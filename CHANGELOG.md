@@ -33,6 +33,19 @@ listed where they changed.
   runs the hook right away, with `{ source: 'replay' }`. A plugin loaded after boot no longer needs its own sync.
 - Old names warn the same way everywhere: once each, in development only (the same rule as OZI-W001), in the
   page's language.
+- **Manifest format 2 (first plugin: ozi-toggle):**
+  - The part of the manifest the code needs ships inside the plugin's JS, so nothing is fetched to configure it.
+  - Each setting comes from the attribute, then the site-wide `pluginConf` (keyed by the attribute name, e.g.
+    `oziConf({ pluginConf: { toggle: { slide: 400 } } })`), then the manifest default.
+  - An invalid value warns in development and falls back to the default.
+  - New public `OZI.manifest('toggle')` returns a Promise of the full manifest.
+  - `OZI.inspect()` shows where each value came from and keeps the plugin's own events in its history (not only
+    `ozi:change`).
+
+### Removed
+- **`toggle-plugin`** (the toggle's Livewire integration file). The toggle has no form value: to send its state to
+  the server, listen to `ozi:toggle-change`. Asking for `toggle-plugin` in `@oziScripts` warns that it was removed
+  in 3.0, and the rest still loads.
 
 ## [2.14.0] — 2026-12-02
 

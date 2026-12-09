@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite manifesto formato 2 (piloto ozi-toggle, etapa 2)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<h1>Aceite manifesto formato 2 <small>(#41 B34/B36, #42 B28 — piloto <code>ozi-toggle</code>, etapa 2)</small></h1>
+<p>Critério: a fatia de execução embutida no plugin é registrada no core (sem rede); o core resolve a configuração
+(atributo → <code>pluginConf</code> → padrão do manifesto) e avisa valor inválido; <code>OZI.manifest()</code> devolve o
+manifesto completo; o <code>OZI.inspect</code> mostra a origem e guarda os eventos do plugin no histórico; o toggle não
+tem ficha de integração (<code>"value": null</code>).</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<button type="button" id="t" data-ozi-toggle-trigger="m">abrir</button>
+<p id="cAttr"  data-ozi-toggle-content="m" data-ozi-toggle-slide="250" hidden>slide 250</p>
+<p id="cEmpty" data-ozi-toggle-content="x" data-ozi-toggle-slide hidden>slide vazio<br>linha</p>
+<p id="cBad"   data-ozi-toggle-content="y" data-ozi-toggle-slide="abc" hidden>slide inválido</p>
+<p id="cNone"  data-ozi-toggle-content="z" hidden>sem slide</p>
+
+<script>
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).join(' ')); return _warn.apply(console, arguments); };
+</script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    // padrão do site para a presença sem valor do -slide (chave = nome do atributo, #41 B27)
+    oziConf({ plugins: ['toggle'], lang: 'pt-BR', pluginConf: { toggle: { slide: 333 } } });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $id = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var duracao = function (el) { var a = el.getAnimations ? el.getAnimations() : []; return a.length ? a[0].effect.getTiming().duration : null; };
+    var entrada = function (r, attr) { return (r.config || []).filter(function (c) { return c.attr === attr; })[0] || null; };
+
+    var vered = $id('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 10s'; vered.className = 'fail'; }, 10000);
+
+    OZI.ready(async function () {
+        var todos = true;
+        try {
+            // ── 1. fatia de execução registrada no core (B34)
+            var rt = OZI.attrs.runtime('toggle');
+            todos = check('1a fatia do toggle registrada no core (formato 2, sem rede)',
+                !!rt && rt.format === 2 && rt.namespace === 'toggle') && todos;
+            todos = check('1b "value": null (sem valor de formulário) e a API declarada',
+                !!rt && rt.value === null && rt.api.indexOf('open') > -1 && rt.api.indexOf('syncAll') > -1) && todos;
+            var slideRt = rt && rt.attributes.filter(function (a) { return a.name === 'data-ozi-toggle-slide'; })[0];
+            todos = check('1c a fatia não leva descrições (só o que o código usa)',
+                !!slideRt && slideRt.type === 'int' && slideRt.empty === 600 && !('desc' in slideRt)) && todos;
+            var tagRede = (performance.getEntriesByType('resource') || []).filter(function (e) { return /ozi-toggle\.manifest\.json/.test(e.name); });
+            todos = check('1d o boot não buscou o manifesto pela rede', tagRede.length === 0, tagRede.map(function (e) { return e.name; }).join(' ')) && todos;
+
+            // ── 2. config resolvida (atributo → pluginConf → padrão)
+            var ca = OZI.attrs.config($id('cAttr'), 'toggle', true);
+            todos = check('2a atributo com valor: slide 250, origem attribute',
+                ca.values.slide === 250 && ca.origin.slide === 'attribute', JSON.stringify(ca)) && todos;
+            var ce = OZI.attrs.config($id('cEmpty'), 'toggle', true);
+            todos = check('2b presença sem valor: o pluginConf do site (333) vence o padrão do manifesto (600)',
+                ce.values.slide === 333 && ce.origin.slide === 'pluginConf', JSON.stringify(ce)) && todos;
+            var antes = avisos.length;
+            var cb = OZI.attrs.config($id('cBad'), 'toggle', true);
+            var avBad = avisos.slice(antes).filter(function (a) { return a.indexOf('[OZI:toggle]') === 0 && a.indexOf('abc') > -1; });
+            todos = check('2c valor inválido "abc": o core avisa (tag do plugin) e usa o padrão da presença (600)',
+                cb.values.slide === 600 && cb.origin.slide === 'default' && avBad.length === 1, avBad.join(' | ')) && todos;
+            OZI.attrs.config($id('cBad'), 'toggle');
+            todos = check('2d o aviso do mesmo valor sai uma vez', avisos.slice(antes).filter(function (a) { return a.indexOf('abc') > -1; }).length === 1) && todos;
+            var cn = OZI.attrs.config($id('cNone'), 'toggle', true);
+            todos = check('2e atributo ausente: pluginConf (333)', cn.values.slide === 333 && cn.origin.slide === 'pluginConf', JSON.stringify(cn.values)) && todos;
+            delete OZI.conf.pluginConf.toggle;
+            var cn2 = OZI.attrs.config($id('cNone'), 'toggle', true);
+            todos = check('2f atributo ausente sem pluginConf: padrão do manifesto (null = sem slide)',
+                cn2.values.slide === null && cn2.origin.slide === 'default') && todos;
+            OZI.conf.pluginConf.toggle = { slide: 333 };
+
+            // o plugin usa a config do core de verdade
+            OZI.behaviors.toggle.open('x'); await wait(20);
+            todos = check('2g o toggle anima com o valor resolvido pelo core (333 do pluginConf)', duracao($id('cEmpty')) === 333, String(duracao($id('cEmpty')))) && todos;
+
+            // ── 3. OZI.manifest() público (B36)
+            todos = check('3a OZI.manifest é função pública', typeof OZI.manifest === 'function') && todos;
+            var p1 = OZI.manifest('toggle'), p2 = OZI.manifest('ozi-toggle');
+            var full = await p1;
+            todos = check('3b OZI.manifest("toggle") resolve o manifesto completo (com descrições nas 3 línguas)',
+                !!full && full.format === 2 && full.attributes.some(function (a) { return a.desc && a.desc['pt-BR'] && a.desc.en && a.desc.es; })) && todos;
+            todos = check('3c buscado uma vez ("toggle" e "ozi-toggle" dão a mesma Promise)', p1 === p2) && todos;
+            todos = check('3d plugin sem manifesto: resolve null', (await OZI.manifest('naoexiste')) === null) && todos;
+
+            // ── 4. inspect: origem, problema e histórico (B28)
+            var rBad = await OZI.inspect($id('cBad'));
+            var eb = entrada(rBad, 'data-ozi-toggle-slide');
+            todos = check('4a inspect: a config é a do core (valor inválido → padrão) e vira problema bad-value',
+                !!eb && eb.value === 600 && eb.from === 'default' && rBad.problems.some(function (p) { return p.code === 'bad-value'; }), JSON.stringify(eb)) && todos;
+            var rEmp = await OZI.inspect($id('cEmpty'));
+            var ee = entrada(rEmp, 'data-ozi-toggle-slide');
+            todos = check('4b inspect: origem pluginConf', !!ee && ee.value === 333 && ee.from === 'pluginConf', JSON.stringify(ee)) && todos;
+            $id('t').click(); await wait(400);
+            var rT = await OZI.inspect($id('t'));
+            var nomes = (rT.events || []).map(function (e) { return e.name; });
+            todos = check('4c histórico: os eventos ozi:toggle-* do trigger entram (não só ozi:change)',
+                nomes.indexOf('ozi:toggle-change') > -1 && nomes.indexOf('ozi:toggle-open') > -1, JSON.stringify(nomes)) && todos;
+            var ultimo = (rT.events || []).filter(function (e) { return e.name === 'ozi:toggle-change'; }).pop();
+            todos = check('4d entrada do histórico com valor e source', !!ultimo && ultimo.value === true && ultimo.source === 'user', JSON.stringify(ultimo)) && todos;
+            OZI.inspect._record($id('t'), { name: 'toggle-log', message: 'teste' });
+            var rT2 = await OZI.inspect($id('t'));
+            todos = check('4e _record() grava no mesmo histórico (para os data-ozi-*-log)',
+                (rT2.events || []).some(function (e) { return e.name === 'toggle-log' && e.message === 'teste'; })) && todos;
+
+            // ── 5. sem ficha de integração
+            var map = (window.OziConf && OziConf.getPluginMap) ? OziConf.getPluginMap() : {};
+            todos = check('5a "toggle-plugin" fora do _pluginMap', !('toggle-plugin' in map)) && todos;
+            todos = check('5b nenhuma ficha registrada para o toggle',
+                !(OZI.integrations && OZI.integrations.getPlugin && OZI.integrations.getPlugin('toggle'))) && todos;
+
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            todos = false;
+        }
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE manifesto formato 2: PASSOU' : '✗ ACEITE manifesto formato 2: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

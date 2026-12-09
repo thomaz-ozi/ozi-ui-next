@@ -60,7 +60,6 @@ class OziAssets
         'check-plugin'        => 'integrations/plugins/ozi-check.plugin.js',
         'editor-plugin'       => 'integrations/plugins/ozi-editor.plugin.js',
         'search-plugin'       => 'integrations/plugins/ozi-search.plugin.js',
-        'toggle-plugin'       => 'integrations/plugins/ozi-toggle.plugin.js',
         'livewire-adapter'    => 'integrations/adapters/ozi-livewire.adapter.js',
         // Shims de transição v1→v2 (opt-in; REMOVER NO CORTE — contrato v2 §emit)
         'change-v1-shim'      => 'integrations/adapters/ozi-change-v1-compat.shim.js',
@@ -124,13 +123,12 @@ class OziAssets
         'auth-plugin'         => ['auth'],
         'check-plugin'        => ['check'],
         'search-plugin'       => ['search'],
-        'toggle-plugin'       => ['toggle'],
     ];
 
     protected array $groups = [
         'auth'     => ['validate', 'password', 'auth', 'check', 'toggle'],
         'forms'    => ['validate', 'actions', 'loaddata', 'select', 'autocomplete'],
-        'livewire' => ['select-plugin', 'autocomplete-plugin', 'audio-plugin', 'auth-plugin', 'check-plugin', 'editor-plugin', 'search-plugin', 'toggle-plugin', 'livewire-adapter'],
+        'livewire' => ['select-plugin', 'autocomplete-plugin', 'audio-plugin', 'auth-plugin', 'check-plugin', 'editor-plugin', 'search-plugin', 'livewire-adapter'],
         'shims-v1' => ['change-v1-shim', 'check-v1-shim'], // transição v1→v2; removível no corte
         'full'     => [], // array vazio = todos
     ];
@@ -157,7 +155,8 @@ class OziAssets
     ];
 
     /** Plugins que saíram, com a versão. */
-    protected array $removedKeys = ['copy' => '2.0', 'paste' => '2.0'];
+    // 3.x: 'toggle-plugin' saiu (o toggle não tem valor de formulário; #44, piloto etapa 2)
+    protected array $removedKeys = ['copy' => '2.0', 'paste' => '2.0', 'toggle-plugin' => '3.0'];
 
     protected const W002_TEXT = [
         'pt-BR' => ['unknown' => "OZI-W002 chave desconhecida '%s' em %s.", 'suggest' => "Você quis dizer '%s'?",

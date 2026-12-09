@@ -21,6 +21,17 @@
 // fora de `data-ozi-` não entra no registro do W001 (o aviso só varre `data-ozi-*`): a deriva é
 // conferida igual, o registro não é gerado.
 //
+// [3.x] Formato 2 (#41 B15/B34, piloto ozi-toggle): `"format": 2` no lugar de `"manifest": 1`. Soma:
+//   - atributos com padrão tipado (`default` número/booleano/null; `int` aceita `"empty"` = valor da
+//     presença sem valor, e `"min"`);
+//   - `events[].detail` como objeto { campo: tipo };
+//   - `api` (funções públicas: name, args, returns, desc), `slots`, `value` (contrato de controle de
+//     formulário; null = o plugin não tem valor de formulário, como o toggle);
+//   - a FATIA DE EXECUÇÃO (sem as descrições) é embutida no JS principal do plugin
+//     ({tipo}/ozi-{nome}/js/ozi-{nome}.js) entre `// >>> manifest:runtime` e `// <<< manifest:runtime`.
+//     O core resolve a configuração por ela, sem rede (#41: nada de JSON buscado a cada plugin).
+//   O formato 1 continua valendo para quem ainda não foi portado.
+//
 // Uso:  node tools/build-manifest.mjs [dir plugins/ozi-ui] [--check]   (padrão: public/plugins/ozi-ui)
 //   --check  não grava; sai com 1 se o registro gerado estiver desatualizado ou houver deriva (CI).
 // Sem dependência npm. Saída determinística.
@@ -94,7 +105,9 @@ const inW001 = (d) => prefixOf(d) === `data-ozi-${d.namespace}`;
 function validate(m) {
     const d = m.data, where = rel(m.file);
     const ns = d.namespace;
-    if (d.manifest !== 1) fail(`${where}: "manifest" deve ser 1`);
+    const f2 = d.format === 2;
+    if (!f2 && d.manifest !== 1) fail(`${where}: "manifest" deve ser 1 (ou "format": 2)`);
+    if (f2 && d.manifest !== undefined) fail(`${where}: formato 2 usa "format": 2, sem "manifest"`);
     if (!ns || !/^[a-z]+$/.test(ns)) { fail(`${where}: "namespace" ausente ou inválido`); return false; }
     if (d.plugin !== `ozi-${ns}`) fail(`${where}: "plugin" deve ser "ozi-${ns}"`);
     if (m.kind.slice(0, -1) !== d.type) fail(`${where}: "type" deve ser "${m.kind.slice(0, -1)}" (pasta ${m.kind}/)`);
@@ -129,8 +142,25 @@ function validate(m) {
         if (a.type === 'enum' && !(Array.isArray(a.values) && a.values.length)) fail(`${where}: "${n}" é enum sem "values"`);
         if (a.values && !['enum', 'flag', 'bool'].includes(a.type)) fail(`${where}: "${n}": "values" só em enum/flag`);
         if (a.type === 'enum' && a.default !== undefined && !a.values.includes(a.default)) fail(`${where}: "${n}": default fora de values`);
-        if (a.default !== undefined && typeof a.default !== 'string') fail(`${where}: "${n}": default deve ser texto`);
+        if (!f2 && a.default !== undefined && typeof a.default !== 'string') fail(`${where}: "${n}": default deve ser texto`);
+        if (f2 && a.default !== undefined && a.default !== null && !['string', 'number', 'boolean'].includes(typeof a.default)) fail(`${where}: "${n}": default deve ser texto, número, booleano ou null`);
+        if (a.type === 'int' && a.default != null && !Number.isInteger(a.default) && !(typeof a.default === 'string' && /^-?\d+$/.test(a.default))) fail(`${where}: "${n}": default de int deve ser inteiro`);
+        if (a.empty !== undefined && !(f2 && a.type === 'int' && Number.isInteger(a.empty))) fail(`${where}: "${n}": "empty" só em int do formato 2, inteiro`);
+        if (a.min !== undefined && !(a.type === 'int' && Number.isInteger(a.min))) fail(`${where}: "${n}": "min" só em int, inteiro`);
         for (const l of LANGS) if (!a.desc || !String(a.desc[l] || '').trim()) fail(`${where}: "${n}" sem descrição ${l}`);
+    }
+    if (f2) {
+        for (const e of d.events || []) {
+            if (!e.detail || typeof e.detail !== 'object' || Array.isArray(e.detail)) fail(`${where}: evento "${e.name}": no formato 2, "detail" é { campo: tipo }`);
+            else for (const [k, t] of Object.entries(e.detail)) if (typeof t !== 'string' || !t) fail(`${where}: evento "${e.name}": tipo de "${k}" ausente`);
+        }
+        if (!Array.isArray(d.api)) fail(`${where}: formato 2 precisa de "api" (lista; vazia se não houver)`);
+        else for (const a of d.api) {
+            if (!a.name || !/^[a-zA-Z]\w*$/.test(a.name)) fail(`${where}: api com nome inválido (${a.name})`);
+            for (const l of LANGS) if (!a.desc || !String(a.desc[l] || '').trim()) fail(`${where}: api "${a.name}" sem descrição ${l}`);
+        }
+        if (!Array.isArray(d.slots)) fail(`${where}: formato 2 precisa de "slots" (lista; vazia se não houver)`);
+        if (!('value' in d)) fail(`${where}: formato 2 precisa de "value" (null se o plugin não tem valor de formulário)`);
     }
     for (const n of d.internal || []) {
         if (!n.startsWith(base + '-')) fail(`${where}: interno "${n}" fora do namespace ${base}`);
@@ -388,6 +418,55 @@ for (const m of manifests) {
         const deps = [...pm[1].matchAll(/'([a-z-]+)'/g)].map((x) => x[1]).sort().join(',');
         const mine = [...(d.deps || [])].sort().join(',');
         if (deps !== mine) fail(`${where}: deps [${mine}] ≠ _pluginMap [${deps}]`);
+    }
+
+    // [3.x] formato 2: fatia de execução embutida no JS principal do plugin
+    if (d.format === 2 && m.kind !== 'integrations') {
+        const main = join(m.dir, 'js', `${d.plugin}.js`);
+        if (!existsSync(main)) fail(`${where}: formato 2 sem o JS principal ${rel(main)}`);
+        else {
+            const pick = (a) => {
+                const o = { name: a.name, type: a.type };
+                for (const k of ['default', 'empty', 'min', 'values']) if (a[k] !== undefined) o[k] = a[k];
+                return o;
+            };
+            const slice = {
+                format: 2, plugin: d.plugin, namespace: ns,
+                attributes: own.map(pick),
+                events: (d.events || []).map((e) => ({ name: e.name, detail: e.detail })),
+                api: (d.api || []).map((a) => a.name),
+                slots: (d.slots || []).map((x) => (typeof x === 'string' ? x : x.name)),
+                value: d.value === undefined ? null : d.value,
+            };
+            const mainSrc = read(main);
+            const eol = mainSrc.includes('\r\n') ? '\r\n' : '\n';
+            const norm = mainSrc.replace(/\r\n/g, '\n');
+            const reRt = /^([ \t]*)\/\/ >>> manifest:runtime\b[^\n]*\n[\s\S]*?^[ \t]*\/\/ <<< manifest:runtime[^\n]*$/m;
+            const mm = norm.match(reRt);
+            if (!mm) fail(`${rel(main)}: formato 2 sem os marcadores // >>> manifest:runtime ... // <<< manifest:runtime`);
+            else {
+                const ind2 = mm[1];
+                // compacto: uma chave por linha; listas de objetos com um objeto por linha
+                const one = (v) => JSON.stringify(v).replace(/,"/g, ', "').replace(/":/g, '": ');
+                const entries = Object.entries(slice).map(([k, v]) => {
+                    if (Array.isArray(v) && v.length && typeof v[0] === 'object') {
+                        return `${ind2}    "${k}": [\n` + v.map((o) => `${ind2}        ${one(o)}`).join(',\n') + `\n${ind2}    ]`;
+                    }
+                    return `${ind2}    "${k}": ${one(v)}`;
+                });
+                const body = '{\n' + entries.join(',\n') + `\n${ind2}}`;
+                const blk = [
+                    `${ind2}// >>> manifest:runtime — fatia de execução de ${rel(m.file)}, gerada por tools/build-manifest.mjs; não editar à mão`,
+                    `${ind2}var MANIFEST = ${body};`,
+                    `${ind2}// <<< manifest:runtime`,
+                ].join('\n');
+                const next = norm.replace(reRt, () => blk);
+                if (next !== norm) {
+                    if (check) fail(`${rel(main)}: fatia do manifesto desatualizada: rode node tools/build-manifest.mjs`);
+                    else { writeFileSync(main, next.replace(/\n/g, eol)); console.log(`gerado   ${rel(main)} (fatia do manifesto)`); }
+                }
+            }
+        }
     }
 
     console.log(`ok       ${d.plugin}: ${author.length} atributos, ${internal.length} internos, ${evDecl.size} eventos, ${langDecl.size} chaves` +

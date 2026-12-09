@@ -17,8 +17,14 @@
  *   - T-f/B37: window.OziToggle e oziToggleToggle/Open/Close/Sync avisam (saem na 4.0);
  *          oficial = OZI.behaviors.toggle.
  *   - T-g: detail sem `id` (fica `name`; contrato: component, name, value, source + open).
- *   Etapa 2 (sessão própria): manifesto formato 2 embutido, integração genérica (sai a ficha
- *   integrations/plugins/ozi-toggle.plugin.js), histórico único do OZI.inspect.
+ * 3.x (2026-12-08) — piloto, etapa 2 (#41 B34/B36, #42 B28):
+ *   - Manifesto formato 2: a fatia de execução vem embutida abaixo (MANIFEST, gerada pelo build) e é
+ *     registrada no core (OZI.attrs). O -slide é lido pela configuração resolvida do core (atributo →
+ *     pluginConf.toggle.slide → padrão do manifesto): nenhum padrão repetido aqui; valor inválido avisa
+ *     no core.
+ *   - Sem valor de formulário ("value": null): a ficha integrations/plugins/ozi-toggle.plugin.js saiu.
+ *     Para levar o estado ao servidor, ouça o ozi:toggle-change.
+ *   - Os eventos ozi:toggle-* entram no histórico do OZI.inspect (eventos do manifesto).
  *
  * Responsabilidade:
  *   - Show/hide declarativo de conteúdo via trigger
@@ -126,10 +132,47 @@
 
     var LEGACY_CLASS = 'ozi-toggle-d-none';  // apelido (3.x) do atributo hidden
 
-    var DEFAULTS = {
-        slideTime:    600,
-        iconFadeTime: 280
+    // [3.x etapa 2] o padrão do -slide vem do manifesto (MANIFEST abaixo); fica só o que não é atributo
+    var ICON_FADE_MS = 280;
+
+    // >>> manifest:runtime — fatia de execução de behaviors/ozi-toggle/ozi-toggle.manifest.json, gerada por tools/build-manifest.mjs; não editar à mão
+    var MANIFEST = {
+        "format": 2,
+        "plugin": "ozi-toggle",
+        "namespace": "toggle",
+        "attributes": [
+            {"name": "data-ozi-toggle-trigger", "type": "string"},
+            {"name": "data-ozi-toggle-content", "type": "string"},
+            {"name": "data-ozi-toggle-show", "type": "flag"},
+            {"name": "data-ozi-toggle-hide", "type": "flag"},
+            {"name": "data-ozi-toggle-icon", "type": "flag"},
+            {"name": "data-ozi-toggle-slide", "type": "int", "empty": 600, "min": 0},
+            {"name": "data-ozi-toggle-options", "type": "map"}
+        ],
+        "events": [
+            {"name": "ozi:toggle-open", "detail": {"component": "'ozi-toggle'", "name": "string", "value": "boolean", "source": "'user' | 'api'", "open": "boolean"}},
+            {"name": "ozi:toggle-close", "detail": {"component": "'ozi-toggle'", "name": "string", "value": "boolean", "source": "'user' | 'api'", "open": "boolean"}},
+            {"name": "ozi:toggle-change", "detail": {"component": "'ozi-toggle'", "name": "string", "value": "boolean", "source": "'user' | 'api'", "open": "boolean"}}
+        ],
+        "api": ["open", "close", "toggle", "sync", "syncAll", "inspect"],
+        "slots": [],
+        "value": null
     };
+    // <<< manifest:runtime
+
+    // registra a fatia no core: config resolvida, W001, inspect e OZI.manifest
+    (function () {
+        var a = window.OziAttrs || (window.OZI && window.OZI.attrs);
+        if (a && typeof a._registerManifest === 'function') a._registerManifest(MANIFEST);
+    })();
+
+    /** Duração do -slide para a presença sem valor (o "empty" do manifesto). */
+    function slideEmpty() {
+        for (var i = 0; i < MANIFEST.attributes.length; i++) {
+            if (MANIFEST.attributes[i].name === ATTRS.slide) return MANIFEST.attributes[i].empty;
+        }
+        return 0;
+    }
 
 
     // ---------------------------------------------
@@ -230,34 +273,45 @@
         return options;
     }
 
-    // [3.x T-c] data-ozi-toggle-slide: presença liga (600 ms); valor = duração em ms.
-    // Valor que não é inteiro ≥ 0 avisa (#40 B11) e usa o padrão.
-    function slideMs(raw, label) {
+    // [3.x T-c + etapa 2] data-ozi-toggle-slide pela configuração resolvida do core (atributo →
+    // pluginConf.toggle.slide → manifesto). Valor inválido: o core avisa e devolve o padrão. Sem o core
+    // (carga avulsa), lê o próprio atributo com o padrão do manifesto embutido.
+    function slideOf(content) {
+        var a = window.OziAttrs || (window.OZI && window.OZI.attrs);
+        var c = (a && typeof a.config === 'function') ? a.config(content, MANIFEST.namespace) : null;
+        if (c && typeof c.slide === 'number') return c.slide;
+        var v = str(content.getAttribute(ATTRS.slide));
+        return /^\d+$/.test(v) ? parseInt(v, 10) : slideEmpty();
+    }
+
+    // apelido da 2.x "slide-time:N;": número ou o padrão do manifesto (inválido avisa)
+    function legacySlide(raw) {
         var v = str(raw);
-        if (v === '') return DEFAULTS.slideTime;
         if (/^\d+$/.test(v)) return parseInt(v, 10);
-        devWarn('slide-invalid:' + v, {
-            'pt-BR': label + '="' + v + '" não é uma duração em ms (ex.: "400"); usando ' + DEFAULTS.slideTime + '.',
-            'en':    label + '="' + v + '" is not a duration in ms (e.g. "400"); using ' + DEFAULTS.slideTime + '.',
-            'es':    label + '="' + v + '" no es una duración en ms (ej.: "400"); usando ' + DEFAULTS.slideTime + '.'
-        });
-        return DEFAULTS.slideTime;
+        if (v !== '') {
+            devWarn('slide-time-invalid:' + v, {
+                'pt-BR': 'slide-time:' + v + ' inválido (inteiro); usando ' + slideEmpty() + '.',
+                'en':    'slide-time:' + v + ' is invalid (integer); using ' + slideEmpty() + '.',
+                'es':    'slide-time:' + v + ' no es válido (entero); usando ' + slideEmpty() + '.'
+            });
+        }
+        return slideEmpty();
     }
 
     function resolveOptions(content) {
         if (content.hasAttribute(ATTRS.slide)) {
-            return { hasOptions: true, slideTime: motion(slideMs(content.getAttribute(ATTRS.slide), ATTRS.slide)) };
+            return { hasOptions: true, slideTime: motion(slideOf(content)) };
         }
 
         var rawOptions = str(content.getAttribute(ATTRS.options));
         if (!rawOptions) {
-            return { hasOptions: false, slideTime: DEFAULTS.slideTime };
+            return { hasOptions: false, slideTime: 0 };
         }
 
         // apelido da 2.x: data-ozi-toggle-options="slide-time:N;"
         renamed(ATTRS.options + '="slide-time:N;"', ATTRS.slide + '="N"');
         var parsed = parseOptions(rawOptions);
-        var ms = ('slide-time' in parsed) ? slideMs(parsed['slide-time'], 'slide-time') : DEFAULTS.slideTime;
+        var ms = ('slide-time' in parsed) ? legacySlide(parsed['slide-time']) : slideEmpty();
         return { hasOptions: true, slideTime: motion(ms) };
     }
 
@@ -437,7 +491,7 @@
         runBatch(
             els,
             function (el, next) {
-                _fade(el, fromOpacity, toOpacity, motion(DEFAULTS.iconFadeTime), next);
+                _fade(el, fromOpacity, toOpacity, motion(ICON_FADE_MS), next);
             },
             done
         );
@@ -463,7 +517,7 @@
         var nextIcons    = nextEl    ? nextEl.querySelectorAll(SELECTORS.icon)    : [];
 
         // sem icones (ou movimento reduzido, T-c) — aplica direto
-        if ((!currentIcons.length && !nextIcons.length) || motion(DEFAULTS.iconFadeTime) === 0) {
+        if ((!currentIcons.length && !nextIcons.length) || motion(ICON_FADE_MS) === 0) {
             applyTriggerIndicatorState(trigger, id, state);
             if (typeof done === 'function') done();
             return;

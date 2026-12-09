@@ -39,6 +39,16 @@
  *        known(), meta(), gone(name), hintText(hint) }.
  *
  * Changelog:
+ *   - 3.x (2026-12-08, versão = a do pacote, #57) — manifesto formato 2 em tempo de execução (#41 B34/B36,
+ *       piloto ozi-toggle, etapa 2):
+ *       - `_registerManifest(fatia)`: o plugin registra a fatia de execução embutida no seu JS pelo build
+ *         (sem rede). `runtime(ns)` devolve a fatia.
+ *       - `config(el, ns, withOrigin?)`: configuração resolvida no core, um lugar só para os padrões:
+ *         atributo → pluginConf[ns][nome-do-atributo] (#41 B27) → padrão do manifesto. Atributo presente
+ *         sem valor (`"empty"` do manifesto, ex.: data-ozi-toggle-slide) usa o pluginConf, se houver. Valor inválido
+ *         avisa (#40 B11, OZI.helpers._devWarn, só em desenvolvimento) e usa o padrão.
+ *       - `OZI.manifest(ns)` (público, B36): Promise do manifesto completo (o .json, buscado uma vez). A
+ *         URL era calculada no ozi-inspect; agora mora aqui e o inspect usa esta.
  *   - v1.2.1: [I18N] a dica do atributo que saiu ("use receitas Alpine", no `data-ozi-copy`/`-paste`)
  *       saía em português nas 3 línguas: era o texto cru do GONE_PREFIXES. Agora `hintText()` a
  *       traduz (`attrs.hintAlpineRecipes`), como o `ozi:check` já fazia no terminal; o valor no
@@ -447,7 +457,169 @@
     // [6] EXPOSIÇÃO + BOOT
     // ─────────────────────────────────────────────
 
+    // ─────────────────────────────────────────────
+    // [3.x] MANIFESTO EM TEMPO DE EXECUÇÃO (formato 2, #41 B34/B36)
+    // ─────────────────────────────────────────────
+
+    var _runtime   = {};      // ns → fatia de execução (registrada pelo plugin)
+    var _fullCache = {};      // ns → Promise do manifesto completo
+    var _attrsBase = (function () {
+        var me  = document.currentScript;
+        var src = me && me.src ? String(me.src) : '';
+        var i   = src.indexOf('core/ozi-attrs.js');
+        return i > -1 ? src.slice(0, i) : null;
+    })();
+
+    function _helpersDev() {
+        var h = (window.OZI && window.OZI.helpers && window.OZI.helpers._devWarn) ? window.OZI.helpers : window.OziHelpers;
+        return h && typeof h._devWarn === 'function' ? h : null;
+    }
+
+    function registerManifest(slice) {
+        if (!slice || !slice.namespace || slice.format !== 2) return false;
+        _runtime[slice.namespace] = slice;
+        if (typeof api !== 'undefined' && typeof api._onManifest === 'function') {
+            try { api._onManifest(slice); } catch (e) {}
+        }
+        return true;
+    }
+
+    function runtime(ns) { return _runtime[ns] || null; }
+
+    var INVALID = {
+        'pt-BR': '{attr}="{v}" inválido ({expected}); usando {fallback}.',
+        'en':    '{attr}="{v}" is invalid ({expected}); using {fallback}.',
+        'es':    '{attr}="{v}" no es válido ({expected}); usando {fallback}.'
+    };
+    var EXPECTED = {
+        'int':  { 'pt-BR': 'inteiro', 'en': 'integer', 'es': 'entero' },
+        'bool': { 'pt-BR': 'true/false', 'en': 'true/false', 'es': 'true/false' },
+        'enum': { 'pt-BR': 'um de: ', 'en': 'one of: ', 'es': 'uno de: ' }
+    };
+
+    function _fallbackOf(a, present) {
+        if (present && a.empty !== undefined) return a.empty;
+        return a.default === undefined ? null : a.default;
+    }
+
+    /** Converte o texto do atributo pelo tipo. { ok, value } */
+    function _typed(a, raw) {
+        var v = String(raw == null ? '' : raw).trim();
+        switch (a.type) {
+            case 'int':
+                if (v === '' && a.empty !== undefined) return { ok: true, value: a.empty, empty: true };
+                if (!/^-?\d+$/.test(v)) return { ok: false };
+                var n = parseInt(v, 10);
+                if (a.min !== undefined && n < a.min) return { ok: false };
+                return { ok: true, value: n };
+            case 'flag':
+                return { ok: true, value: true };
+            case 'bool':
+                if (v === '' || TRUE_WORDS[v.toLowerCase()]) return { ok: true, value: true };
+                if (FALSE_WORDS[v.toLowerCase()]) return { ok: true, value: false };
+                return { ok: false };
+            case 'enum':
+                return (a.values || []).indexOf(v) > -1 ? { ok: true, value: v } : { ok: false };
+            default:
+                return { ok: true, value: v };
+        }
+    }
+    var TRUE_WORDS  = { 'true': 1, '1': 1, 'yes': 1, 'on': 1 };
+    var FALSE_WORDS = { 'false': 1, '0': 1, 'no': 1, 'off': 1 };
+
+    function _warnInvalid(ns, a, raw, fallback) {
+        var h = _helpersDev();
+        if (!h) return;
+        var text = {};
+        Object.keys(INVALID).forEach(function (l) {
+            var exp = EXPECTED[a.type] ? EXPECTED[a.type][l] + (a.type === 'enum' ? (a.values || []).join(', ') : '') : a.type;
+            if (a.type === 'int' && a.min !== undefined) exp += ' ≥ ' + a.min;
+            text[l] = INVALID[l].replace('{attr}', a.name).replace('{v}', String(raw)).replace('{expected}', exp)
+                                .replace('{fallback}', fallback === null ? '—' : String(fallback));
+        });
+        h._devWarn('invalid:' + a.name + '=' + String(raw), text, ns);
+    }
+
+    /**
+     * Configuração resolvida de `el` para o plugin `ns`, pela fatia do manifesto:
+     * atributo → pluginConf[ns][chave] → padrão. Chave = nome do atributo sem o prefixo
+     * `data-ozi-{ns}-` (#41 B27). Famílias `{x}` ficam de fora (o plugin lê as variantes).
+     * @returns {object|null} valores; com withOrigin, { values, origin } (attribute|pluginConf|default)
+     */
+    function config(el, ns, withOrigin) {
+        var m = _runtime[ns];
+        if (!m || !el || !el.getAttribute) return null;
+        var base   = 'data-ozi-' + ns;
+        var conf   = (window.OZI && window.OZI.conf) || {};
+        var pc     = (conf.pluginConf && conf.pluginConf[ns]) || {};
+        var values = {}, origin = {};
+        (m.attributes || []).forEach(function (a) {
+            if (a.name.indexOf('{') > -1) return;
+            var key = a.name === base ? ns : a.name.slice(base.length + 1);
+            if (el.hasAttribute(a.name)) {
+                var raw = el.getAttribute(a.name);
+                var r = _typed(a, raw);
+                // presença sem valor ("empty"): o padrão do site (pluginConf) vence o do manifesto
+                if (r.ok && r.empty && Object.prototype.hasOwnProperty.call(pc, key)) {
+                    var re = (typeof pc[key] === 'string') ? _typed(a, pc[key]) : { ok: true, value: pc[key] };
+                    if (re.ok) { values[key] = re.value; origin[key] = 'pluginConf'; return; }
+                }
+                if (r.ok) { values[key] = r.value; origin[key] = 'attribute'; return; }
+                var fb = _fallbackOf(a, true);
+                _warnInvalid(ns, a, raw, fb);
+                values[key] = fb; origin[key] = 'default';
+                return;
+            }
+            if (Object.prototype.hasOwnProperty.call(pc, key)) {
+                var pv = pc[key];
+                var rp = (typeof pv === 'string') ? _typed(a, pv) : { ok: true, value: pv };
+                if (rp.ok) { values[key] = rp.value; origin[key] = 'pluginConf'; return; }
+            }
+            values[key] = (a.type === 'flag' && a.default === undefined) ? false : _fallbackOf(a, false);
+            origin[key] = 'default';
+        });
+        return withOrigin ? { values: values, origin: origin } : values;
+    }
+
+    /** URL do manifesto completo (.json ao lado do plugin). */
+    function _manifestUrl(ns) {
+        var conf = (window.OziConf && window.OziConf.get && (function () { try { return window.OziConf.get(); } catch (e) { return null; } })())
+                || (window.OZI && window.OZI.conf) || {};
+        var base = String((conf.core && conf.core.urlBase) || _attrsBase || './plugins/ozi-ui/').replace(/\/?$/, '/');
+        var name = 'ozi-' + ns + '.manifest.json';
+        if (ns === 'livewire') return base + 'integrations/adapters/' + name;
+        var map = {};
+        try { map = (window.OziConf && window.OziConf.getPluginMap && window.OziConf.getPluginMap()) || {}; } catch (e) {}
+        var entry = map[ns];
+        if (!entry || !entry.js) return null;
+        var dir = entry.js.replace(/\/[^\/]+$/, '');
+        if (/\/js$/.test(dir)) dir = dir.replace(/\/js$/, '');
+        return base + dir + '/' + name;
+    }
+
+    /**
+     * OZI.manifest(ns) — público (B36): Promise do manifesto completo, ou null se indisponível.
+     * Buscado uma vez por plugin. Para a fatia de execução (síncrona, sem rede): OZI.attrs.runtime(ns).
+     */
+    function manifest(ns) {
+        ns = String(ns || '').replace(/^ozi-/, '');
+        if (_fullCache[ns]) return _fullCache[ns];
+        var url = _manifestUrl(ns);
+        var p = (!url || typeof fetch !== 'function') ? Promise.resolve(null)
+            : fetch(url, { credentials: 'same-origin' })
+                .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+                .catch(function () { return null; });
+        _fullCache[ns] = p;
+        return p;
+    }
+    manifest.url = _manifestUrl;
+
     var api = {
+        // [3.x] manifesto em tempo de execução
+        _registerManifest: registerManifest,
+        runtime:  runtime,
+        config:   config,
+        manifest: manifest,
         scan:    scan,
         isKnown: isKnown,
         suggest: suggest,
@@ -472,13 +644,17 @@
     };
 
     window.OziAttrs = api;
-    if (window.OZI) window.OZI.attrs = api;
+    if (window.OZI) {
+        window.OZI.attrs = api;
+        window.OZI.manifest = manifest;      // [3.x] público (B36)
+    }
 
     var hooks = window.OziHooks || (window.OZI && window.OZI.hooks);
     if (hooks && hooks.afterRender && typeof hooks.afterRender.register === 'function') {
         // FIFO: registrado no core, roda antes dos plugins em cada render
         hooks.afterRender.register('core:attrs', function (root) {
             if (window.OZI && !window.OZI.attrs) window.OZI.attrs = api;
+            if (window.OZI && !window.OZI.manifest) window.OZI.manifest = manifest;
             scan(root);
         });
     } else if (document.readyState === 'loading') {

@@ -323,12 +323,7 @@
             lang: null
         },
 
-        'toggle-plugin': {
-            deps: ['toggle'],
-            js:   'integrations/plugins/ozi-toggle.plugin.js',
-            css:  null,
-            lang: null
-        },
+        // 'toggle-plugin' saiu na 3.x (#44, etapa 2): o toggle não tem valor de formulário
 
         'livewire': {
             deps: [],
@@ -361,7 +356,6 @@
         'auth-plugin',
         'check-plugin',
         'search-plugin',
-        'toggle-plugin',
         'select-plugin',
         'livewire'
     ];

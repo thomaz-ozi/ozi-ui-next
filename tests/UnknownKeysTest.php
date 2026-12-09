@@ -68,6 +68,20 @@ class UnknownKeysTest extends TestCase
         $this->assertStringContainsString("OZI-W002 unknown key &#039;copy&#039; in @oziScripts. It was removed in 2.0.", $html);
     }
 
+    /** 3.x (#44, piloto etapa 2): a ficha do toggle saiu; quem ainda a pede é avisado, o resto carrega. */
+    public function test_toggle_plugin_was_removed_in_3_0(): void
+    {
+        config(['app.debug' => true]);
+        $this->app->setLocale('en');
+
+        $html = $this->assets()->scripts(['toggle', 'toggle-plugin']);
+
+        $this->assertStringContainsString("OZI-W002 unknown key &#039;toggle-plugin&#039; in @oziScripts. It was removed in 3.0.", $html);
+        $this->assertStringContainsString('behaviors/ozi-toggle/js/ozi-toggle.js', $html);
+        $this->assertStringNotContainsString('ozi-toggle.plugin.js', $html);
+        $this->assertStringNotContainsString('ozi-toggle.plugin.js', $this->assets()->scripts(['livewire']));
+    }
+
     public function test_styles_warn_too(): void
     {
         config(['app.debug' => true]);

@@ -6,6 +6,13 @@
  * 2026-12-08
  *
  * Changelog:
+ *   - 3.x (2026-12-08, versão = a do pacote, #57) — piloto ozi-toggle, etapa 2:
+ *       - manifesto: a fatia embutida no plugin (formato 2, OZI.attrs.runtime) vem primeiro, sem rede; o
+ *         completo vem do OZI.manifest() (ozi-attrs.js), e saiu daqui o cálculo da URL (#41 B36);
+ *       - formato 2: a config mostrada é a que o core resolveu (OZI.attrs.config), com a origem
+ *         attribute / pluginConf / default, e valor inválido vira problema `bad-value` (#41 B34a);
+ *       - histórico único (#42 B28): além do ozi:change, todo evento declarado nas fatias registradas
+ *         (ozi:toggle-* etc.); `OziInspect._record(el, entrada)` para os `data-ozi-{plugin}-log`.
  *   - v1.0.2: [FIX] `OZI.inspect.version` dizia 1.0.0 desde a 1.0.1; agora acompanha o cabeçalho.
  *   - v1.0.1 (pacote 2.13.1): `data-ozi-required=""` ganha mensagem própria (`requiredEmpty`, problema
  *       A2): diz que ali vale NÃO obrigatório e que no ozi-select/ozi-autocomplete o mesmo vazio torna o
@@ -57,16 +64,7 @@
 
     var EVENTS_MAX = 10;
 
-    /* base dos assets pelo próprio <script src>, capturada no carregamento. Até o ozi-conf 3.2.1
-       (pacote 2.13.1) o OziConf.core.urlBase voltava a null em parte dos wire:navigate (o ozi-conf
-       reexecutado depois do boot criava uma instância vazia); com o pacote misturado ou um host que
-       carregue o core à mão, a base do próprio arquivo continua sendo a fonte segura. */
-    var _selfBase = (function () {
-        var me = document.currentScript;
-        var src = me && me.src ? String(me.src) : '';
-        var i = src.indexOf('core/ozi-inspect.js');
-        return i > -1 ? src.slice(0, i) : null;
-    })();
+    // [3.x] a base do manifesto (URL) mora no ozi-attrs.js (OZI.manifest), não mais aqui
     var TRUE_WORDS  = { 'true': 1, '1': 1, 'yes': 1, 'on': 1 };
     var FALSE_WORDS = { 'false': 1, '0': 1, 'no': 1, 'off': 1 };
 
@@ -216,30 +214,19 @@
 
     var _manifests = {};
 
-    function _manifestUrl(ns) {
-        var key   = ns === 'livewire' ? 'livewire' : ns;
-        var entry = _pluginMap()[key];
-        var conf  = _confObj();
-        var base  = String((conf.core && conf.core.urlBase) || _selfBase || './plugins/ozi-ui/').replace(/\/?$/, '/');
-        var name  = 'ozi-' + ns + '.manifest.json';
-        if (ns === 'livewire') return base + 'integrations/adapters/' + name;
-        if (!entry || !entry.js) return null;
-        var dir = entry.js.replace(/\/[^\/]+$/, '');          // .../ozi-select/js
-        if (/\/js$/.test(dir)) dir = dir.replace(/\/js$/, ''); // .../ozi-select
-        return base + dir + '/' + name;
-    }
-
+    /** { manifest, url }: a fatia embutida (formato 2) primeiro; senão o .json pelo OZI.manifest(). */
     function _manifest(ns) {
         if (_manifests[ns]) return _manifests[ns];
-        var url = _manifestUrl(ns);
+        var a  = _attrs();
+        var rt = a && typeof a.runtime === 'function' ? a.runtime(ns) : null;
         var p;
-        if (!url || typeof fetch !== 'function') {
-            p = Promise.resolve({ manifest: null, url: url });
+        if (rt) {
+            p = Promise.resolve({ manifest: rt, url: '(embutido no plugin)' });
+        } else if (a && typeof a.manifest === 'function') {
+            var url = a.manifest.url ? a.manifest.url(ns) : null;
+            p = a.manifest(ns).then(function (m) { return { manifest: m, url: url }; });
         } else {
-            p = fetch(url, { credentials: 'same-origin' })
-                .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-                .then(function (m) { return { manifest: m, url: url }; })
-                .catch(function () { return { manifest: null, url: url }; });
+            p = Promise.resolve({ manifest: null, url: null });
         }
         _manifests[ns] = p;
         return p;
@@ -359,7 +346,38 @@
         if (list.length > EVENTS_MAX) list.shift();
     }
 
-    if (document && document.addEventListener) document.addEventListener('ozi:change', _onChange, true);
+    var _listening = {};
+    function _listen(name) {
+        if (_listening[name] || !document || !document.addEventListener) return;
+        _listening[name] = true;
+        document.addEventListener(name, _onChange, true);
+    }
+    _listen('ozi:change');
+
+    // [3.x B28] eventos declarados nas fatias dos manifestos (formato 2): os já registrados e os próximos
+    function _listenManifest(slice) {
+        (slice && slice.events || []).forEach(function (ev) { if (ev && ev.name) _listen(ev.name); });
+    }
+    (function () {
+        var a = _attrs();
+        if (!a) return;
+        var prev = a._onManifest;
+        a._onManifest = function (slice) { _listenManifest(slice); if (typeof prev === 'function') prev(slice); };
+        (a.meta ? a.meta().namespaces : []).forEach(function (ns) { if (a.runtime) _listenManifest(a.runtime(ns)); });
+    })();
+
+    /** [3.x B28] entrada no histórico de um elemento (para os data-ozi-{plugin}-log). Só em desenvolvimento. */
+    function _record(el, entry) {
+        if (!_events || !_devMode() || !el || el.nodeType !== 1) return;
+        var found = _rootOf(el, _meta());
+        var root  = found ? found.el : el;
+        var list = _events.get(root);
+        if (!list) { list = []; _events.set(root, list); }
+        var e = { name: (entry && entry.name) || 'log', at: _now() };
+        for (var k in entry) if (k !== 'name') e[k] = _short(entry[k]);
+        list.push(e);
+        if (list.length > EVENTS_MAX) list.shift();
+    }
 
     // ─────────────────────────────────────────────
     // [8] CONFIG GENÉRICA — D1, D9
@@ -414,6 +432,25 @@
             });
             return { config: config, parts: parts };
         }
+        var core = _attrs();
+        if (manifest.format === 2 && core && typeof core.config === 'function') {
+            // [3.x B34a] o que o plugin recebe é o que o core resolveu: mostra o mesmo, com a origem
+            var res  = core.config(root, ns, true) || { values: {}, origin: {} };
+            var base = 'data-ozi-' + ns;
+            (manifest.attributes || []).forEach(function (a) {
+                var k = a.name === base ? ns : a.name.slice(base.length + 1);
+                if (!(k in res.values)) return;
+                var present = root.hasAttribute(a.name);
+                var v = res.values[k], from = res.origin[k];
+                if (!present && from === 'default' && (v === null || v === false)) return;
+                var entry = { attr: a.name, value: v, from: from };
+                if (present && from === 'default') {
+                    entry.note = _t('badValue', { value: root.getAttribute(a.name), values: a.type });
+                    problems.push({ code: 'bad-value', attr: a.name, message: entry.note });
+                }
+                config.push(entry);
+            });
+        } else {
         var shared = (manifest.shared || []).map(function (n) { return { name: n, type: 'bool' }; });
         _expand(manifest.attributes || []).concat(shared).forEach(function (a) {
             var name = a.name;
@@ -448,6 +485,7 @@
                 config.push(e2);
             }
         });
+        }
         // compartilhados presentes na raiz que o manifesto não lista (campo do validate)
         _meta().shared.forEach(function (name) {
             if (!root.hasAttribute(name)) return;
@@ -752,6 +790,7 @@
     // ─────────────────────────────────────────────
 
     inspect._events = _events;   // para os aceites
+    inspect._record = _record;   // [3.x B28] histórico para os data-ozi-{plugin}-log
     inspect.version = '1.0.2';
     window.OziInspect = inspect;
     // só se pendura num OZI que já existe: criar um parcial aqui quebraria a ponte do @oziScripts

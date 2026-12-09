@@ -52,7 +52,7 @@ asserção falha no ozi-toggle 3.0.0 / ficha 3.0.0.</p>
 
 <script src="../plugins/ozi-ui/ozi.js"></script>
 <script>
-    oziConf({ plugins: ['toggle', 'toggle-plugin'] });
+    oziConf({ plugins: ['toggle'] });   // 3.x: a ficha toggle-plugin saiu (#44, etapa 2)
 
     var erros = [];
     window.addEventListener('error', function (ev) {
@@ -132,19 +132,11 @@ asserção falha no ozi-toggle 3.0.0 / ficha 3.0.0.</p>
             todos = check('[5] clique: source "user"',
                 eventos.length === 1 && eventos[0].source === 'user' && eventos[0].value === true) && todos;
 
-            // ---- [6] ficha Livewire, chamada como o adapter chama: getValue(getInstance(el)) ----
-            var p = OZI.integrations.getPlugin('toggle');
-            var el = $('t5');
-            todos = check('[6] ficha: getValue(inst) = true com o conteúdo aberto',
-                !!p && p.getValue(p.getInstance(el)) === true, 'valor=' + (p && p.getValue(p.getInstance(el)))) && todos;
-            eventos = [];
-            p.setValue(el, 'false'); await wait(30);
-            todos = check('[6] ficha: setValue("false") fecha',
-                !shown($('c5')) && p.getValue(p.getInstance(el)) === false) && todos;
-            todos = check('[6] ficha: setValue emite source "api" (o adapter não repropaga)',
-                eventos.length === 1 && eventos[0].source === 'api') && todos;
-            p.setValue(el, true); await wait(30);
-            todos = check('[6] ficha: setValue(true) abre', shown($('c5'))) && todos;
+            // ---- [6] 3.x (#44, etapa 2): o toggle não tem valor de formulário; a ficha Livewire saiu ----
+            var semFicha = !(OZI.integrations && OZI.integrations.getPlugin && OZI.integrations.getPlugin('toggle'));
+            todos = check('[6] 3.x: nenhuma ficha de integração registrada para o toggle', semFicha) && todos;
+            todos = check('[6] 3.x: o manifesto declara "value": null',
+                !!OZI.attrs.runtime('toggle') && OZI.attrs.runtime('toggle').value === null) && todos;
 
             todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
 
