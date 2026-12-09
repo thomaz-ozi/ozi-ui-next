@@ -138,7 +138,7 @@ asserção falha no ozi-audio 4.3.0 / ozi-attrs 1.1.4. Gravação com <code>Medi
                 !!r4 && r4.d.source === 'api', 'source=' + (r4 && r4.d.source)) && todos;
             todos = check('[4] stopRecord() pela API: ozi:change com source "api"',
                 !!c4 && c4.d.source === 'api', 'source=' + (c4 && c4.d.source)) && todos;
-            window.oziLoadData = function () { return Promise.resolve({ ok: true, status: 200 }); };
+            OZI.modules.load.send = function () { return Promise.resolve({ ok: true, status: 200 }); };   // 3.x: envio pelo ozi-load
             api.save('a4'); await wait(100);
             var s4 = last('ozi:audio-saved', 'a4');
             todos = check('[4] save() pela API: ozi:audio-saved com source "api"',

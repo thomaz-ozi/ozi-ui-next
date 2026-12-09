@@ -33,8 +33,8 @@ tem ficha de integração (<code>"value": null</code>).</p>
 </script>
 <script src="../plugins/ozi-ui/ozi.js"></script>
 <script>
-    // padrão do site para a presença sem valor do -slide (chave = nome do atributo, #41 B27)
-    oziConf({ plugins: ['toggle'], lang: 'pt-BR', pluginConf: { toggle: { slide: 333 } } });
+    // padrão do site para a presença sem valor do -slide: forma da #41 B27 (behaviors.toggle, chave = nome do atributo)
+    oziConf({ plugins: ['toggle'], lang: 'pt-BR', behaviors: { toggle: { slide: 333 } } });
 
     var erros = [];
     window.addEventListener('error', function (ev) {

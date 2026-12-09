@@ -305,27 +305,7 @@
             });
         }
 
-        if (!Object.getOwnPropertyDescriptor(window, 'zldConf')) {
-            Object.defineProperty(window, 'zldConf', {
-                get: function () {
-                    _log('warn', 'window.zldConf depreciado → use oziConf({ pluginConf: { loaddata: {} } })');
-                    return window.__zldConf ||
-                        (OZI.conf && OZI.conf.pluginConf && OZI.conf.pluginConf.loaddata) ||
-                        {};
-                },
-                configurable: true
-            });
-        }
-
-        if (!Object.getOwnPropertyDescriptor(window, 'oziLoaddata')) {
-            Object.defineProperty(window, 'oziLoaddata', {
-                get: function () {
-                    _log('warn', 'window.oziLoaddata depreciado → use window.oziLoadData');
-                    return window.oziLoadData || null;
-                },
-                configurable: true
-            });
-        }
+        // 3.x: window.zldConf e window.oziLoaddata são apelidos do próprio ozi-load (com aviso)
 
         if (!Object.getOwnPropertyDescriptor(window, 'OziFrameworks')) {
             Object.defineProperty(window, 'OziFrameworks', {

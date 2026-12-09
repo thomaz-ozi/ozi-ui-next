@@ -1,14 +1,15 @@
 /**
  * ------------------------------------------
- * ozi-loaddata-collector
+ * ozi-load-collector (ex-ozi-loaddata-collector)
  * ------------------------------------------
- * Ver: 2.0.0
- * 2026-07-03
+ * Pacote ozi-ui/core 3.x — versão = a do pacote (#57).
  *
+ * 3.x (2026-12-08): carregado pelo deps do manifesto do ozi-load (L13), não mais injetado pelo
+ *   plugin. collect() aceita catchGroupId/catchItemName (as chaves zld* da 2.x continuam).
  *
  * Responsabilidade:
- *   - Orquestrador de coleta exclusivo do ozi-loaddata
- *   - Traduz o vocabulario do loadData (zldCatchGroupId, zldCatchItemName)
+ *   - Orquestrador de coleta exclusivo do ozi-load
+ *   - Traduz o vocabulario do ozi-load (catchGroupId, catchItemName)
  *     para containers que o ozi-validate entende
  *   - Separa injecao direta (campo:valor) da validacao real
  *   - Agrega resultados de multiplos containers em um unico retorno
@@ -143,8 +144,8 @@
     // [3] FUNCAO PRINCIPAL — collect
     //
     // @param {object} config
-    //   zldCatchGroupId  {Array|string} — IDs de containers a validar
-    //   zldCatchItemName {Array|string} — nomes de campos (ou campo:valor)
+    //   catchGroupId  {Array|string} — IDs de containers a validar (2.x: zldCatchGroupId)
+    //   catchItemName {Array|string} — nomes de campos (ou campo:valor) (2.x: zldCatchItemName)
     //   formData         {FormData}     — formData existente para agregar (opcional)
     //   silent           {boolean}      — nao aplica classes visual
     //   log              {boolean}      — ativa logs internos
@@ -155,8 +156,8 @@
     function collect(config) {
         config = config || {};
 
-        var groupIds   = _parseList(config.zldCatchGroupId);
-        var itemNames  = _parseList(config.zldCatchItemName);
+        var groupIds   = _parseList(config.catchGroupId  !== undefined ? config.catchGroupId  : config.zldCatchGroupId);
+        var itemNames  = _parseList(config.catchItemName !== undefined ? config.catchItemName : config.zldCatchItemName);
         var silent     = config.silent  === true;
         var log        = config.log     === true;
 

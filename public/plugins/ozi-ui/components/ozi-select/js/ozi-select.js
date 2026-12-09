@@ -1634,7 +1634,7 @@
                     if (json && Array.isArray(json.actions)) {
                         var actionsModule = window.OZI && window.OZI.modules && window.OZI.modules.actions;
                         if (actionsModule && typeof actionsModule.run === 'function') { actionsModule.run(json.actions); }
-                        else if (typeof window.zldActions === 'function') { window.zldActions(json.actions); }
+                        /* 3.x: sem o window.zldActions (apelido da 2.x); o OZI.modules.actions vem pelo deps */
                     }
                     if (!response.ok) return null;
                     var options   = self.extractOptionsFromRemoteResponse(json);

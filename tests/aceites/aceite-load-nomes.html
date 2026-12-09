@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-load: nome e vocabulário (camada 1)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-load</code> — nome e vocabulário <small>(3.x, #35 · #45 L1/L7/L13–L20, camada 1)</small></h1>
+<p>Critério: o plugin é o <code>ozi-load</code> (<code>OZI.modules.load</code>), o collector vem pelo <code>deps</code>,
+os atributos são <code>data-ozi-load-*</code> (presença liga), o servidor recebe <code>X-OZI-Load</code> e
+<code>ozi_json[i]</code>, as classes têm o prefixo do dono, e todo nome da 2.x continua funcionando com aviso.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div id="grupo"><input name="nome" value="Ana"></div>
+
+<button type="button" id="bNovo" data-ozi-load-url="/srv/ok" data-ozi-load-destiny-id="dNovo"
+        data-ozi-load-catch-group-id="grupo" data-ozi-load-json='[{"a":1}]' data-ozi-load-form-busy>novo</button>
+<div id="dNovo"></div>
+
+<button type="button" id="bVelho" data-zld-url="/srv/ok" data-zld-destiny-id="dVelho" data-zld-form-busy="false">velho</button>
+<div id="dVelho"></div>
+
+<button type="button" id="bErro" data-ozi-load-url="/srv/erro" data-ozi-load-destiny-id="dErro">erro</button>
+<div id="dErro"></div>
+
+<div id="dApi"></div>
+<div id="dAcao"></div>
+
+<script>
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).join(' ')); return _warn.apply(console, arguments); };
+    var renomeados = function (trecho) { return avisos.filter(function (a) { return a.indexOf(trecho) > -1 && /renomead|renamed/.test(a); }); };
+
+    // dublê do servidor: registra cada envio e responde sem rede
+    var envios = [];
+    window.fetch = function (url, opts) {
+        envios.push({ url: String(url), method: opts && opts.method, headers: (opts && opts.headers) || {}, body: opts && opts.body });
+        var erro = /erro/.test(url);
+        return new Promise(function (ok) {
+            setTimeout(function () {
+                ok(new Response(erro ? '<h1>boom</h1>' : '<p class="resp">resposta ' + url + '</p>',
+                    { status: erro ? 500 : 200, headers: { 'content-type': 'text/html' } }));
+            }, 20);
+        });
+    };
+</script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    // 'loaddata' de propósito: apelido de 'load' na lista de plugins (avisa e carrega)
+    oziConf({ plugins: ['loaddata'], lang: 'pt-BR' });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $id = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var campos = function (fd) { var o = {}; if (fd && fd.forEach) fd.forEach(function (v, k) { o[k] = v; }); return o; };
+
+    var vered = $id('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 10s'; vered.className = 'fail'; }, 10000);
+
+    OZI.ready(async function () {
+        var todos = true;
+        try {
+            var load = OZI.modules.load;
+
+            // ── 1. nome do plugin, API e carga
+            todos = check('1a OZI.modules.load com a API (send, inspect, applyTriggerState…)',
+                !!load && ['send', 'inspect', 'applyTriggerState', 'syncRelatedTriggers', 'initInteractiveValidation', 'evalAllTriggers', 'renderDependencies']
+                    .every(function (f) { return typeof load[f] === 'function'; })) && todos;
+            var srcs = Array.prototype.map.call(document.querySelectorAll('script[src]'), function (s) { return s.src; });
+            todos = check('1b carregou modules/ozi-load/js/ozi-load.js (e nada de ozi-loaddata)',
+                srcs.some(function (s) { return /modules\/ozi-load\/js\/ozi-load\.js/.test(s); }) && !srcs.some(function (s) { return /loaddata/.test(s); })) && todos;
+            var coll = srcs.filter(function (s) { return /ozi-load-collector\.js/.test(s); });
+            todos = check('1c collector pelo deps (L13): um <script> só, e window.OziCollector pronto', coll.length === 1 && !!window.OziCollector, coll.length + ' tag(s)') && todos;
+            todos = check("1d 'loaddata' na lista de plugins: carregou o load e avisou o nome novo",
+                renomeados("'loaddata'").length === 1 && renomeados("'loaddata'")[0].indexOf("'load'") > -1, renomeados("'loaddata'").join(' | ')) && todos;
+            todos = check('1e W001 conhece data-ozi-load-* (inclusive o estado)',
+                OZI.attrs.isKnown('data-ozi-load-url') && OZI.attrs.isKnown('data-ozi-load-busy') && OZI.attrs.meta().namespaces.indexOf('load') > -1) && todos;
+
+            // ── 2. envio com os nomes novos (o aviso do botão antigo já saiu na subida: conta só os daqui)
+            var avisosAntes = avisos.length;
+            envios.length = 0;
+            $id('bNovo').click();
+            await wait(10);
+            todos = check('2a form-busy pela presença: data-ozi-load-busy="true" durante o envio',
+                $id('bNovo').getAttribute('data-ozi-load-busy') === 'true') && todos;
+            await wait(600);
+            var e1 = envios[0] || {};
+            todos = check('2b cabeçalho só X-OZI-Load: true (sem X-ZLD, L19)', e1.headers['X-OZI-Load'] === 'true' && !('X-ZLD' in e1.headers), JSON.stringify(e1.headers)) && todos;
+            var f1 = campos(e1.body);
+            todos = check('2c campo ozi_json[0] (L20) e o campo do grupo', f1['ozi_json[0]'] === '{"a":1}' && f1.nome === 'Ana' && !('zldJson[0]' in f1), JSON.stringify(f1)) && todos;
+            todos = check('2d resposta no destino', !!$id('dNovo').querySelector('.resp')) && todos;
+            todos = check('2e estado escrito com o prefixo novo (busy volta a false; valid)',
+                $id('bNovo').getAttribute('data-ozi-load-busy') === 'false' && $id('bNovo').hasAttribute('data-ozi-load-valid') &&
+                !$id('bNovo').hasAttribute('data-zld-busy') && !$id('bNovo').hasAttribute('data-zld-valid')) && todos;
+            todos = check('2f barra de progresso com a classe nova (.ozi-load-progress)', !!document.querySelector('.ozi-load-progress') && !document.querySelector('.ozi-progress')) && todos;
+            todos = check('2g o envio com os nomes novos não avisou nada', avisos.length === avisosAntes, avisos.slice(avisosAntes).join(' | ')) && todos;
+
+            // ── 3. nomes antigos: funcionam e avisam (uma vez por nome)
+            envios.length = 0;
+            $id('bVelho').click(); await wait(400);
+            todos = check('3a data-zld-url ainda envia, ao destino do data-zld-destiny-id', envios.length === 1 && !!$id('dVelho').querySelector('.resp')) && todos;
+            todos = check('3b data-zld-form-busy="false" (nome antigo) mantém a leitura da 2.x: não ocupa',
+                $id('bVelho').getAttribute('data-ozi-load-busy') !== 'true') && todos;
+            var avZ = renomeados('data-zld-url');
+            todos = check('3c aviso data-zld-url → data-ozi-load-url', avZ.length === 1 && avZ[0].indexOf('data-ozi-load-url') > -1, avZ.join(' | ')) && todos;
+            $id('bVelho').click(); await wait(400);
+            todos = check('3d segundo clique: o aviso não repete', renomeados('data-zld-url').length === 1) && todos;
+
+            envios.length = 0;
+            var r = load.send({ zldUrl: '/srv/ok', zldDestinyId: 'dApi' });
+            await (r && r.then ? r : wait(300));
+            todos = check('3e opções antigas na chamada JS (zldUrl, zldDestinyId) funcionam e avisam',
+                envios.length === 1 && !!$id('dApi').querySelector('.resp') && renomeados('zldUrl').length === 1) && todos;
+
+            var semEnum = Object.keys(window).indexOf('oziLoadData') === -1 && Object.keys(window).indexOf('zldConf') === -1;
+            var a1 = window.oziLoadData;
+            todos = check('3f window.oziLoadData === OZI.modules.load.send, avisa, e não é enumerável',
+                a1 === load.send && semEnum && renomeados('window.oziLoadData').length === 1) && todos;
+
+            OZI.modules.actions.run([{ type: 'zld-load', payload: { url: '/srv/ok', destinyId: 'dAcao' } }]);
+            await wait(400);
+            todos = check("3g ação 'zld-load' (L16) ainda carrega e avisa o nome novo 'load'",
+                !!$id('dAcao').querySelector('.resp') && renomeados("'zld-load'").length === 1) && todos;
+
+            // ── 4. configuração: forma nova (modules.load) e o legacyNames
+            oziConf({ modules: { load: { legacyNames: true } } });
+            envios.length = 0;
+            load.send({ url: '/srv/ok', json: [{ b: 2 }] }); await wait(200);
+            todos = check('4a modules.load.legacyNames: true manda zldJson[0] (transição do PHP do app)',
+                campos((envios[0] || {}).body)['zldJson[0]'] === '{"b":2}') && todos;
+            oziConf({ modules: { load: { legacyNames: false } } });
+
+            // ── 5. classes do alerta (L17)
+            $id('bErro').click(); await wait(400);
+            todos = check('5a erro HTTP mostra o alerta com .ozi-load-alert (libera .ozi-alert* para o K4)',
+                !!$id('dErro').querySelector('.ozi-load-alert.ozi-load-alert-warning') && !$id('dErro').querySelector('.ozi-alert')) && todos;
+
+            // ── 6. inspect
+            var ri = await OZI.inspect($id('bVelho'));
+            todos = check('6a inspect: plugin "load" e o nome antigo apontado',
+                ri.plugin === 'load' && ri.problems.some(function (p) { return p.code === 'renamed' && /data-zld-url → data-ozi-load-url/.test(p.message); })) && todos;
+
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            todos = false;
+        }
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE ozi-load nomes: PASSOU' : '✗ ACEITE ozi-load nomes: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

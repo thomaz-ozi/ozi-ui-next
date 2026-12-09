@@ -30,7 +30,7 @@ que é enviado (o runner bloqueia rede externa).</p>
     <input name="obrigatorio" data-ozi-required="true" value="">
 </div>
 
-<!-- botão FORA do bind automático (sem data-zld-url): estado só vem do busy -->
+<!-- botão FORA do bind automático (sem data-ozi-load-url): estado só vem do busy -->
 <button id="btn-busy" type="button">enviar</button>
 
 <div id="destino-troca"></div>
@@ -38,7 +38,7 @@ que é enviado (o runner bloqueia rede externa).</p>
 
 <script src="../plugins/ozi-ui/ozi.js"></script>
 <script>
-    oziConf({ plugins: ['loaddata', 'validate'] });
+    oziConf({ plugins: ['load', 'validate'] });
 
     var erros = [], errosOpacos = 0, _step = 'boot';
     window.addEventListener('error', function (ev) {
@@ -128,20 +128,20 @@ que é enviado (o runner bloqueia rede externa).</p>
 
             // ── 1. CSRF fora da URL ─────────────────────────────────────
             _step = 'csrf';
-            oziLoadData({ zldUrl: '/relatorio', zldMode: 'window', zldCatchGroupId: 'grupo' });
+            OZI.modules.load.send({ url: '/relatorio', mode: 'window', catchGroupId: 'grupo' });
             var urlW = aberturas[0] || '';
             todos = check('[CSRF] window: _token NÃO vai para a URL', urlW.indexOf('_token') === -1 && urlW.indexOf('TOKEN-SECRETO') === -1, urlW) && todos;
             todos = check('[CSRF] window: o campo comum continua indo (nome=Ana)', urlW.indexOf('nome=Ana') !== -1, urlW) && todos;
 
-            oziLoadData({ zldUrl: '/busca', zldMode: 'page', zldModeMethod: 'GET', zldCatchGroupId: 'grupo' });
+            OZI.modules.load.send({ url: '/busca', mode: 'page', modeMethod: 'GET', catchGroupId: 'grupo' });
             var sGet = submits[0] || { campos: {} };
             todos = check('[CSRF] page GET: sem _token no formulário', !('_token' in sGet.campos), JSON.stringify(sGet.campos)) && todos;
 
-            oziLoadData({ zldUrl: '/salvar', zldMode: 'page', zldModeMethod: 'POST', zldCatchGroupId: 'grupo' });
+            OZI.modules.load.send({ url: '/salvar', mode: 'page', modeMethod: 'POST', catchGroupId: 'grupo' });
             var sPost = submits[1] || { campos: {} };
             todos = check('[CSRF] page POST: _token continua no corpo (não quebra o Laravel)', sPost.campos._token === 'TOKEN-SECRETO-123') && todos;
 
-            await oziLoadData({ zldUrl: '/ok', zldCatchGroupId: 'grupo' });
+            await OZI.modules.load.send({ url: '/ok', catchGroupId: 'grupo' });
             var pPost = pedidos[pedidos.length - 1];
             todos = check('[CSRF] fetch POST: _token no corpo e no header X-CSRF-TOKEN',
                 pPost.opts.body && pPost.opts.body.get('_token') === 'TOKEN-SECRETO-123' &&
@@ -150,27 +150,27 @@ que é enviado (o runner bloqueia rede externa).</p>
             // ── 2. zldFormClear só com resposta ok ──────────────────────
             _step = 'form-clear';
             var nome = document.querySelector('#grupo [name="nome"]');
-            await oziLoadData({ zldUrl: '/erro', zldCatchGroupId: 'grupo', zldFormClear: true, zldDestinyId: 'destino-append', zldDestinyAppend: true });
+            await OZI.modules.load.send({ url: '/erro', catchGroupId: 'grupo', formClear: true, destinyId: 'destino-append', destinyAppend: true });
             todos = check('[formClear] resposta 500: o que o usuário digitou é mantido', nome.value === 'Ana', 'valor="' + nome.value + '"') && todos;
 
-            await oziLoadData({ zldUrl: '/ok', zldCatchGroupId: 'grupo', zldFormClear: true });
+            await OZI.modules.load.send({ url: '/ok', catchGroupId: 'grupo', formClear: true });
             todos = check('[formClear] resposta 200: limpa normalmente', nome.value === '') && todos;
             nome.value = 'Ana';
 
             // ── 3. resposta antiga não sobrescreve a nova ───────────────
             _step = 'corrida';
-            var lenta  = oziLoadData({ zldUrl: '/ok?d=400&b=ANTIGA', zldDestinyId: 'destino-troca' });
-            var rapida = oziLoadData({ zldUrl: '/ok?d=50&b=NOVA',    zldDestinyId: 'destino-troca' });
+            var lenta  = OZI.modules.load.send({ url: '/ok?d=400&b=ANTIGA', destinyId: 'destino-troca' });
+            var rapida = OZI.modules.load.send({ url: '/ok?d=50&b=NOVA',    destinyId: 'destino-troca' });
             var rL = await lenta, rR = await rapida;
             await wait(500);
             var txt = document.getElementById('destino-troca').textContent.trim();
             todos = check('[corrida] destino fica com a resposta NOVA', txt === 'NOVA', 'destino="' + txt + '"') && todos;
             todos = check('[corrida] o envio antigo volta com aborted: true', rL.aborted === true && rR.aborted === false) && todos;
             todos = check('[corrida] abortar não renderiza alerta de erro de conexão',
-                !document.querySelector('#destino-troca .ozi-alert')) && todos;
+                !document.querySelector('#destino-troca .ozi-load-alert')) && todos;
 
-            var a1 = oziLoadData({ zldUrl: '/ok?d=300&b=P1', zldDestinyId: 'destino-append', zldDestinyAppend: true });
-            var a2 = oziLoadData({ zldUrl: '/ok?d=50&b=P2',  zldDestinyId: 'destino-append', zldDestinyAppend: true });
+            var a1 = OZI.modules.load.send({ url: '/ok?d=300&b=P1', destinyId: 'destino-append', destinyAppend: true });
+            var a2 = OZI.modules.load.send({ url: '/ok?d=50&b=P2',  destinyId: 'destino-append', destinyAppend: true });
             await a1; await a2;
             var partes = Array.prototype.map.call(document.querySelectorAll('#destino-append .r'), function (p) { return p.textContent; });
             todos = check('[corrida] com append NÃO aborta: as duas partes chegam',
@@ -178,19 +178,19 @@ que é enviado (o runner bloqueia rede externa).</p>
 
             // ── 4. sem <span> órfão no body ─────────────────────────────
             _step = 'span-orfao';
-            var antes = document.body.querySelectorAll('[id^="zld-script-"]').length;
-            await oziLoadData({ zldUrl: '/ok' });
-            await oziLoadData({ zldUrl: '/ok' });
-            var depois = document.body.querySelectorAll('[id^="zld-script-"]').length;
+            var antes = document.body.querySelectorAll('[id^="ozi-load-"]').length;
+            await OZI.modules.load.send({ url: '/ok' });
+            await OZI.modules.load.send({ url: '/ok' });
+            var depois = document.body.querySelectorAll('[id^="ozi-load-"]').length;
             todos = check('[span] chamada por JS não deixa elemento no body', depois === antes, antes + ' → ' + depois) && todos;
 
             // ── 5. botão coerente quando a validação barra o envio ──────
             _step = 'botao';
             var btn = document.getElementById('btn-busy');
-            var r5 = oziLoadData({ zldUrl: '/ok', zldCatchGroupId: 'grupo-invalido', zldFormBusy: true }, null, btn);
+            var r5 = OZI.modules.load.send({ url: '/ok', catchGroupId: 'grupo-invalido', formBusy: true }, null, btn);
             todos = check('[botão] validação barrou o envio (perm > 0)', r5 && r5.perm > 0) && todos;
-            todos = check('[botão] data-zld-busy volta a "false"', btn.getAttribute('data-zld-busy') === 'false',
-                'data-zld-busy=' + btn.getAttribute('data-zld-busy')) && todos;
+            todos = check('[botão] data-ozi-load-busy volta a "false"', btn.getAttribute('data-ozi-load-busy') === 'false',
+                'data-ozi-load-busy=' + btn.getAttribute('data-ozi-load-busy')) && todos;
             todos = check('[botão] aria-disabled acompanha a classe (sem classe → "false")',
                 !btn.classList.contains('ozi-disabled') && btn.getAttribute('aria-disabled') === 'false',
                 'classe=' + btn.classList.contains('ozi-disabled') + ' aria=' + btn.getAttribute('aria-disabled')) && todos;
@@ -200,13 +200,13 @@ que é enviado (o runner bloqueia rede externa).</p>
             var arq = new File(['conteudo'], 'doc.txt', { type: 'text/plain' });
             submits.length = 0; avisos.length = 0; aberturas.length = 0;
 
-            oziLoadData({ zldUrl: '/upload', zldMode: 'page', zldModeMethod: 'POST', zldFiles: [{ name: 'doc', file: arq }] });
+            OZI.modules.load.send({ url: '/upload', mode: 'page', modeMethod: 'POST', files: [{ name: 'doc', file: arq }] });
             var sUp = submits[0] || { campos: {} };
             todos = check('[arquivo] page POST: vai num <input type=file> com o arquivo',
                 sUp.campos.doc && sUp.campos.doc.type === 'file' && sUp.campos.doc.n === 1, JSON.stringify(sUp.campos.doc)) && todos;
             todos = check('[arquivo] page POST: enctype multipart/form-data', sUp.enctype === 'multipart/form-data', sUp.enctype) && todos;
 
-            oziLoadData({ zldUrl: '/abrir', zldMode: 'window', zldFiles: [{ name: 'doc', file: arq }] });
+            OZI.modules.load.send({ url: '/abrir', mode: 'window', files: [{ name: 'doc', file: arq }] });
             todos = check('[arquivo] window: avisa no console em vez de sumir em silêncio',
                 avisos.some(function (a) { return a.indexOf('"doc"') !== -1; })) && todos;
             todos = check('[arquivo] window: não manda "[object File]" na URL',

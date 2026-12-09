@@ -518,7 +518,7 @@
                 if (json && Array.isArray(json.actions)) {
                     var act = window.OZI && window.OZI.modules && window.OZI.modules.actions;
                     if (act && typeof act.run === 'function') act.run(json.actions);
-                    else if (typeof window.zldActions === 'function') window.zldActions(json.actions);
+                    /* 3.x: sem o window.zldActions (apelido da 2.x); o OZI.modules.actions vem pelo deps */
                 }
                 if (!r.res.ok) return;
                 var raw = Array.isArray(json) ? json : (json && Array.isArray(json.options) ? json.options : []);

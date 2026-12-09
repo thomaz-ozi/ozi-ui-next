@@ -23,7 +23,7 @@ class OziAssets
         'reset'        => 'shared/css/ozi-reset.css',
         'utilities'    => 'shared/css/ozi-utilities.css',
         'validate'     => 'modules/ozi-validate/css/ozi-validate.css',
-        'loaddata'     => 'modules/ozi-loaddata/css/ozi-loaddata.css',
+        'load'         => 'modules/ozi-load/css/ozi-load.css',
         'select'       => 'components/ozi-select/css/ozi-select.css',
         'autocomplete' => 'components/ozi-autocomplete/css/ozi-autocomplete.css',
         'editor'       => 'components/ozi-editor/css/ozi-editor.css',
@@ -43,7 +43,8 @@ class OziAssets
         // o editor declara deps:['validate','editor-sanitize'] no _pluginMap,
         // então precisa vir ANTES dele — mesma ordem do _allPlugins
         'editor-sanitize'     => 'modules/ozi-editor-sanitize/js/ozi-editor-sanitize.js',
-        'loaddata'            => 'modules/ozi-loaddata/js/ozi-loaddata.js',
+        'load-collector'      => 'modules/ozi-load/js/ozi-load-collector.js',   // 3.x L13: pelo deps
+        'load'                => 'modules/ozi-load/js/ozi-load.js',
         'select'              => 'components/ozi-select/js/ozi-select.js',
         'autocomplete'        => 'components/ozi-autocomplete/js/ozi-autocomplete.js',
         'editor'              => 'components/ozi-editor/js/ozi-editor.js',
@@ -82,7 +83,7 @@ class OziAssets
      */
     protected array $availableLangs = [
         'shared'       => 'shared/lang/{lang}.js',
-        'loaddata'     => 'modules/ozi-loaddata/lang/{lang}.js',
+        'load'         => 'modules/ozi-load/lang/{lang}.js',
         'select'       => 'components/ozi-select/lang/{lang}.js',
         'autocomplete' => 'components/ozi-autocomplete/lang/{lang}.js',
         'editor'       => 'components/ozi-editor/lang/{lang}.js',
@@ -109,12 +110,12 @@ class OziAssets
      * conhece o alias.
      */
     protected array $scriptDeps = [
-        'loaddata'            => ['validate', 'actions'],
-        'select'              => ['loaddata', 'suggest', 'validate'],
-        'autocomplete'        => ['loaddata', 'suggest', 'validate'],
+        'load'                => ['validate', 'actions', 'load-collector'],
+        'select'              => ['load', 'suggest', 'validate'],
+        'autocomplete'        => ['load', 'suggest', 'validate'],
         'editor'              => ['validate', 'editor-sanitize'],
         'editor-md'           => ['editor'],
-        'audio'               => ['loaddata'],
+        'audio'               => ['load'],
         'auth'                => ['password'],
         'select-plugin'       => ['select'],
         'autocomplete-plugin' => ['autocomplete'],
@@ -127,7 +128,7 @@ class OziAssets
 
     protected array $groups = [
         'auth'     => ['validate', 'password', 'auth', 'check', 'toggle'],
-        'forms'    => ['validate', 'actions', 'loaddata', 'select', 'autocomplete'],
+        'forms'    => ['validate', 'actions', 'load', 'select', 'autocomplete'],
         'livewire' => ['select-plugin', 'autocomplete-plugin', 'audio-plugin', 'auth-plugin', 'check-plugin', 'editor-plugin', 'search-plugin', 'livewire-adapter'],
         'shims-v1' => ['change-v1-shim', 'check-v1-shim'], // transição v1→v2; removível no corte
         'full'     => [], // array vazio = todos
@@ -156,15 +157,24 @@ class OziAssets
 
     /** Plugins que saíram, com a versão. */
     // 3.x: 'toggle-plugin' saiu (o toggle não tem valor de formulário; #44, piloto etapa 2)
+    // 3.x: chave antiga que continua valendo (carrega a nova) e avisa, como o W002 (#35 L14)
+    protected array $renamedKeys = ['loaddata' => 'load'];
+
+    /** @var array<string,string> renomeadas usadas na última chamada: antiga => nova */
+    protected array $renamedUsed = [];
+
     protected array $removedKeys = ['copy' => '2.0', 'paste' => '2.0', 'toggle-plugin' => '3.0'];
 
     protected const W002_TEXT = [
         'pt-BR' => ['unknown' => "OZI-W002 chave desconhecida '%s' em %s.", 'suggest' => "Você quis dizer '%s'?",
-                    'removed' => 'Ela saiu na %s.', 'more' => 'Lista de chaves: %s'],
+                    'removed' => 'Ela saiu na %s.', 'more' => 'Lista de chaves: %s',
+                    'renamed' => "OZI-W002 a chave '%s' em %s foi renomeada para '%s' na 3.0 (ainda funciona; sai na 4.0)."],
         'en'    => ['unknown' => "OZI-W002 unknown key '%s' in %s.", 'suggest' => "Did you mean '%s'?",
-                    'removed' => 'It was removed in %s.', 'more' => 'Key list: %s'],
+                    'removed' => 'It was removed in %s.', 'more' => 'Key list: %s',
+                    'renamed' => "OZI-W002 the key '%s' in %s was renamed to '%s' in 3.0 (it still works; removed in 4.0)."],
         'es'    => ['unknown' => "OZI-W002 clave desconocida '%s' en %s.", 'suggest' => "¿Quiso decir '%s'?",
-                    'removed' => 'Se eliminó en la %s.', 'more' => 'Lista de claves: %s'],
+                    'removed' => 'Se eliminó en la %s.', 'more' => 'Lista de claves: %s',
+                    'renamed' => "OZI-W002 la clave '%s' en %s se renombró a '%s' en la 3.0 (todavía funciona; se elimina en la 4.0)."],
     ];
 
     public function __construct()
@@ -217,6 +227,7 @@ class OziAssets
     public function styles(array $only = []): string
     {
         $this->unknownKeys = [];
+        $this->renamedUsed = [];
         $map = $this->resolveKeys($this->availableStyles, $only);
 
         // 2.11.1: o ozi-reset.css sai SEMPRE, também com lista de chaves, como no standalone
@@ -237,6 +248,7 @@ class OziAssets
     public function scripts(array $only = []): string
     {
         $this->unknownKeys = [];
+        $this->renamedUsed = [];
         $map = $this->resolveKeys($this->availableScripts, $only, true);
 
         $helpersUrl      = $this->base . 'core/helpers/ozi-helpers.js?v='  . $this->version;
@@ -387,6 +399,11 @@ class OziAssets
                 continue;
             }
 
+            if (isset($this->renamedKeys[$key])) {
+                $this->renamedUsed[$key] = $this->renamedKeys[$key];
+                $key = $this->renamedKeys[$key];
+            }
+
             if (!isset($available[$key]) && !in_array($key, $this->knownKeys(), true)) {
                 $this->unknownKeys[$key] = true;   // OZI-W002 (ver unknownKeysWarning)
                 continue;
@@ -522,6 +539,10 @@ class OziAssets
             }
 
             $messages[] = '[OZI] ' . $message . ' ' . sprintf($t['more'], 'https://oziui.com/docs/warnings#ozi-w002');
+        }
+
+        foreach ($this->renamedUsed as $old => $new) {
+            $messages[] = '[OZI] ' . sprintf($t['renamed'], $old, $directive, $new);
         }
 
         return $messages;

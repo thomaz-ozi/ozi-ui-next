@@ -1,4 +1,19 @@
-# ozi-loaddata.js — CHANGELOG
+# ozi-load.js (ex-ozi-loaddata.js) — CHANGELOG
+
+---
+
+## [3.x] — 2026-12-08 · porte, camada 1: nome e vocabulário (#35, #45) · versão = a do pacote (#57)
+
+- `ozi-loaddata` → `ozi-load` (`modules/ozi-load/`, `OZI.modules.load`, chave `'load'`; `'loaddata'` avisa).
+- `data-zld-*`/`data-ld-*` → `data-ozi-load-*` (presença liga); antigos com aviso e leitura da 2.x.
+- Opções JS sem `zld`; configuração em `oziConf({ modules: { load } })`; estado `data-ozi-load-*`.
+- Classes `.ozi-load-alert*`, `.ozi-load-progress*`, `.ozi-load-busy`; dicionário `load.*`.
+- `X-OZI-Load` (sai o `X-ZLD`); `ozi_json[i]` (com `legacyNames`); ação `'load'` (`'zld-load'` avisa).
+- Collector pelo `deps` do manifesto; `data-zld-reload-script` e `data-zld-checkbox` saíram.
+- Manifesto formato 2 embutido; `window.oziLoadData` e os `window.zld*` viram apelidos com aviso.
+- Camada 2 (próxima): eventos `ozi:load-*`, sempre `Promise`, GET com query string, timeout de 30 s.
+
+As entradas abaixo são da linha 2.x, como `ozi-loaddata.js`.
 
 ---
 

@@ -28,15 +28,36 @@ listed where they changed.
   - `window.OziToggle`, the `oziToggle*` functions and the `.ozi-toggle-d-none` class still work with a warning;
     they are removed in 4.0.
 
+- **`ozi-loaddata` is now `ozi-load`** (3.x, first part of its port). Every 2.x name still works and warns once,
+  in development only; the old names are removed in 4.0.
+  - Plugin key `'load'` (`'loaddata'` still loads it, with a warning) and API `OZI.modules.load.send(options)`
+    (`window.oziLoadData` is an alias).
+  - Attributes `data-ozi-load-*` (`data-zld-*` and `data-ld-*` keep working). With the new names, on/off attributes
+    turn on by **presence**; the old names keep the 2.x reading (`="true"`).
+  - JavaScript options without `zld` (`url`, `destinyId`, `mode`, `modeMethod`, `json`, `files`…). Settings go in
+    `oziConf({ modules: { load: { … } } })`.
+  - State attributes `data-ozi-load-busy/-valid/-disabled/-show-errors`; CSS classes `.ozi-load-alert*`,
+    `.ozi-load-progress*`, `.ozi-load-busy` (`.ozi-alert*` is now free for a future alert component).
+  - Server action `{ type: 'load' }` (`'zld-load'` still works, with a warning).
+  - **For your PHP code:** requests now send only the `X-OZI-Load: true` header (no `X-ZLD`), and JSON rows arrive
+    as `ozi_json[i]` instead of `zldJson[i]`. During the migration, `oziConf({ modules: { load: { legacyNames: true } } })`
+    keeps sending `zldJson[i]`. This also applies to `ozi-audio` recordings.
+  - The collector loads as a declared dependency (`load-collector`), not injected by the plugin.
+  - `data-zld-reload-script` and `data-zld-checkbox` are gone (they never had an effect).
+  - `php artisan ozi:check --lint` points each `data-zld-*` in your views to its new name.
+
 ### Core
 - **Hooks registered late now run:** `OZI.hooks.afterRender.register()` called after the page's first render pass
   runs the hook right away, with `{ source: 'replay' }`. A plugin loaded after boot no longer needs its own sync.
 - Old names warn the same way everywhere: once each, in development only (the same rule as OZI-W001), in the
   page's language.
+- **Per-plugin settings by kind:** `oziConf({ components: { select: {…} }, modules: { load: {…} }, behaviors: { toggle: {…} } })`,
+  keyed by attribute or option name. `pluginConf` keeps working.
 - **Manifest format 2 (first plugin: ozi-toggle):**
   - The part of the manifest the code needs ships inside the plugin's JS, so nothing is fetched to configure it.
-  - Each setting comes from the attribute, then the site-wide `pluginConf` (keyed by the attribute name, e.g.
-    `oziConf({ pluginConf: { toggle: { slide: 400 } } })`), then the manifest default.
+  - Each setting comes from the attribute, then the site-wide default (keyed by the attribute name, e.g.
+    `oziConf({ behaviors: { toggle: { slide: 400 } } })`; `components`, `modules` and `behaviors` all work, and
+    the older `pluginConf` too), then the manifest default.
   - An invalid value warns in development and falls back to the default.
   - New public `OZI.manifest('toggle')` returns a Promise of the full manifest.
   - `OZI.inspect()` shows where each value came from and keeps the plugin's own events in its history (not only

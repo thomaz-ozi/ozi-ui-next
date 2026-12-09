@@ -21,16 +21,16 @@ externa): <code>/ok?d=ms&amp;b=texto</code> responde 200, <code>/erro</code> 500
 <div id="veredito">aguardando boot…</div>
 
 <!-- 1. append pelo HTML: "carregar mais" -->
-<button id="ap1" type="button" data-zld-url="/ok?d=300&b=P1" data-zld-destiny-id="dest-ap" data-zld-destiny-append="true">mais 1</button>
-<button id="ap2" type="button" data-zld-url="/ok?d=50&b=P2"  data-zld-destiny-id="dest-ap" data-zld-destiny-append="true">mais 2</button>
+<button id="ap1" type="button" data-ozi-load-url="/ok?d=300&b=P1" data-ozi-load-destiny-id="dest-ap" data-ozi-load-destiny-append>mais 1</button>
+<button id="ap2" type="button" data-ozi-load-url="/ok?d=50&b=P2"  data-ozi-load-destiny-id="dest-ap" data-ozi-load-destiny-append>mais 2</button>
 <div id="dest-ap"><p class="r">P0</p></div>
 
-<!-- 2. before pelo HTML (a doc escreve data-zld-destiny-Before; o HTML não diferencia caixa) -->
-<button id="bf" type="button" data-zld-url="/ok?b=ANTES" data-zld-destiny-id="dest-bf" data-zld-destiny-Before="true">antes</button>
+<!-- 2. before pelo HTML (a doc escreve data-ozi-load-destiny-Before; o HTML não diferencia caixa) -->
+<button id="bf" type="button" data-ozi-load-url="/ok?b=ANTES" data-ozi-load-destiny-id="dest-bf" data-ozi-load-destiny-Before="true">antes</button>
 <div id="wrap-bf"><div id="dest-bf">FIXO</div></div>
 
-<!-- 3. data-zld-log com valor que não é JSON -->
-<button id="lg" type="button" data-zld-url="/ok?b=LOG" data-zld-destiny-id="dest-lg" data-zld-log="yes">log</button>
+<!-- 3. data-ozi-load-log com valor que não é JSON -->
+<button id="lg" type="button" data-ozi-load-url="/ok?b=LOG" data-ozi-load-destiny-id="dest-lg" data-ozi-load-log>log</button>
 <div id="dest-lg"></div>
 
 <!-- 4. alertas no idioma da página (en) -->
@@ -40,7 +40,7 @@ externa): <code>/ok?d=ms&amp;b=texto</code> responde 200, <code>/erro</code> 500
 
 <script src="../plugins/ozi-ui/ozi.js"></script>
 <script>
-    oziConf({ plugins: ['loaddata', 'validate'], lang: 'en' });
+    oziConf({ plugins: ['load', 'validate'], lang: 'en' });
 
     var erros = [], errosOpacos = 0, _step = 'boot';
     window.addEventListener('error', function (ev) {
@@ -51,7 +51,7 @@ externa): <code>/ok?d=ms&amp;b=texto</code> responde 200, <code>/erro</code> 500
     var _origErr = console.error;
     console.error = function () {
         var msg = Array.prototype.slice.call(arguments).join(' ');
-        // o fetch rejeitado de propósito (/caiu) só loga com data-zld-log; nada aqui é esperado
+        // o fetch rejeitado de propósito (/caiu) só loga com data-ozi-load-log; nada aqui é esperado
         erros.push('[' + _step + '] console.error: ' + msg);
         _origErr.apply(console, arguments);
     };
@@ -113,7 +113,7 @@ externa): <code>/ok?d=ms&amp;b=texto</code> responde 200, <code>/erro</code> 500
             await waitFor(function () { return !!window.OziCollector; }, 3000);
             await wait(50);
 
-            // ── 1. data-zld-destiny-append lido do HTML ─────────────────────
+            // ── 1. data-ozi-load-destiny-append lido do HTML ─────────────────────
             _step = 'append';
             document.getElementById('ap1').click();
             document.getElementById('ap2').click();
@@ -123,7 +123,7 @@ externa): <code>/ok?d=ms&amp;b=texto</code> responde 200, <code>/erro</code> 500
             todos = check('[append] HTML: as duas respostas chegam e o conteúdo anterior fica',
                 partes.join(',') === 'P0,P1,P2' || partes.join(',') === 'P0,P2,P1', JSON.stringify(partes)) && todos;
 
-            // ── 2. data-zld-destiny-before lido do HTML ─────────────────────
+            // ── 2. data-ozi-load-destiny-before lido do HTML ─────────────────────
             _step = 'before';
             document.getElementById('bf').click();
             await wait(100);
@@ -136,13 +136,13 @@ externa): <code>/ok?d=ms&amp;b=texto</code> responde 200, <code>/erro</code> 500
             todos = check('[before] HTML: o conteúdo do destino fica intacto',
                 document.getElementById('dest-bf').textContent === 'FIXO') && todos;
 
-            // ── 3. data-zld-log="yes" não quebra o clique ───────────────────
+            // ── 3. data-ozi-load-log não quebra o clique ───────────────────
             _step = 'log';
             var errosAntes = erros.length;
             document.getElementById('lg').click();
             await wait(100);
             // 5.0.2: JSON.parse("yes") → SyntaxError no listener de clique, nada era enviado
-            todos = check('[log] data-zld-log="yes": o clique envia e renderiza',
+            todos = check('[log] data-ozi-load-log: o clique envia e renderiza',
                 document.getElementById('dest-lg').textContent.trim() === 'LOG',
                 'destino="' + document.getElementById('dest-lg').textContent.trim() + '"') && todos;
             todos = check('[log] sem SyntaxError no clique', erros.slice(errosAntes).every(function (e) {
@@ -151,18 +151,18 @@ externa): <code>/ok?d=ms&amp;b=texto</code> responde 200, <code>/erro</code> 500
 
             // ── 4. alertas pelo dicionário (página em en) ───────────────────
             _step = 'i18n';
-            await oziLoadData({ zldUrl: '/caiu', zldDestinyId: 'dest-net' });
+            await OZI.modules.load.send({ url: '/caiu', destinyId: 'dest-net' });
             var net = document.getElementById('dest-net').textContent;
             // 5.0.2: "Nao foi possivel carregar." fixo em português
             todos = check('[i18n] rede caiu: alerta em inglês', net.indexOf('Could not load.') !== -1 &&
                 net.indexOf('Check your connection.') !== -1, net) && todos;
 
-            await oziLoadData({ zldUrl: '/erro', zldDestinyId: 'dest-500' });
+            await OZI.modules.load.send({ url: '/erro', destinyId: 'dest-500' });
             var e500 = document.getElementById('dest-500').textContent;
             todos = check('[i18n] HTTP 500 (HTML): título e status pelo dicionário', e500.indexOf('Error loading.') !== -1 &&
                 e500.indexOf('Status 500') !== -1, e500) && todos;
 
-            await oziLoadData({ zldUrl: '/json', zldDestinyId: 'dest-json' });
+            await OZI.modules.load.send({ url: '/json', destinyId: 'dest-json' });
             var ej = document.getElementById('dest-json').textContent;
             todos = check('[i18n] JSON inválido: alerta em inglês', ej.indexOf('Invalid JSON response.') !== -1, ej) && todos;
 
@@ -170,11 +170,11 @@ externa): <code>/ok?d=ms&amp;b=texto</code> responde 200, <code>/erro</code> 500
                 !/carregar|Verifique|inválid/i.test(net + e500 + ej)) && todos;
 
             todos = check('[i18n] chaves antigas sem tela (sending/success) saíram do dicionário',
-                OZI.lang.t('loadData.sending') === 'loadData.sending' && OZI.lang.t('loadData.success') === 'loadData.success') && todos;
+                OZI.lang.t('load.sending') === 'load.sending' && OZI.lang.t('load.success') === 'load.success') && todos;
 
             // a interpolação {status} vem do OZI.lang (e do fallback interno sem ele)
-            todos = check('[i18n] loadData.status interpola {status}', OZI.lang.t('loadData.status', { status: 404 }) === 'Status 404',
-                OZI.lang.t('loadData.status', { status: 404 })) && todos;
+            todos = check('[i18n] load.status interpola {status}', OZI.lang.t('load.status', { status: 404 }) === 'Status 404',
+                OZI.lang.t('load.status', { status: 404 })) && todos;
 
             _step = 'fim';
             await wait(1200); // finishUi (400 ms) e progress bar (600 ms)

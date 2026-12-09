@@ -306,6 +306,15 @@ class OziCheckCommand extends Command
                     $where = $rel . ':' . ($i + 1);
                     $isZld = str_starts_with($name, 'data-zld');
 
+                    // 3.x (#35 L1): data-zld-* foi renomeado para data-ozi-load-*; o nome antigo ainda funciona
+                    if ($isZld && isset($known['data-ozi-load-' . substr($name, 9)])) {
+                        $found++;
+                        $this->line('  <fg=yellow>⚠</> ' . $this->t('check.renamed', [
+                            'where' => $where, 'old' => $raw, 'new' => 'data-ozi-load-' . substr($name, 9)]));
+                        if (!isset($used['load'])) $used['load'] = $where;
+                        continue;
+                    }
+
                     if ($isZld ? !isset($zldKnown[$name]) : !isset($known[$name])) {
                         $found++;
                         $this->line('  <fg=yellow>⚠</> '
@@ -352,7 +361,7 @@ class OziCheckCommand extends Command
     /** Chave do @oziScripts que um atributo conhecido exige, ou null (atributo compartilhado). */
     protected function lintPluginKey(string $name, array $namespaces): ?string
     {
-        if (str_starts_with($name, 'data-zld')) return 'loaddata';
+        if (str_starts_with($name, 'data-zld')) return 'load';   // 3.x: o plugin é o ozi-load
         if ($name === 'data-ozi-editor-md') return 'editor-md';
         foreach ($namespaces as $ns) {
             $base = 'data-ozi-' . $ns;

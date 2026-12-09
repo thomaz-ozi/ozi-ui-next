@@ -4,13 +4,13 @@
  "plugin": "ozi-audio",
  "namespace": "audio",
  "type": "component",
- "deps": ["loaddata"],
+ "deps": ["load"],
  "groups": [
   { "id": "mode", "title": { "pt-BR": "Modo e áudio", "en": "Mode and audio", "es": "Modo y audio" },
     "note": { "pt-BR": "Todos os atributos vão num `<div>` vazio: o componente monta os controles dentro dele. Sem `id`, ele ganha um (`ozi-audio-N`), que é a chave da API (`OZI.components.audio.play('id')`).", "en": "All attributes go on an empty `<div>`: the component builds the controls inside it. Without an `id`, it gets one (`ozi-audio-N`), which is the API key (`OZI.components.audio.play('id')`).", "es": "Todos los atributos van en un `<div>` vacío: el componente arma los controles dentro. Sin `id`, recibe uno (`ozi-audio-N`), que es la clave de la API (`OZI.components.audio.play('id')`)." } },
   { "id": "controls", "title": { "pt-BR": "Controles", "en": "Controls", "es": "Controles" } },
   { "id": "save", "title": { "pt-BR": "Envio da gravação", "en": "Sending the recording", "es": "Envío de la grabación" },
-    "note": { "pt-BR": "O botão Salvar só aparece com `data-ozi-audio-save-url`. O envio é um `POST` pelo `ozi-loaddata` (o token CSRF só vai para a mesma origem), com o arquivo e um JSON com `duration`, `mimeType` e `size`. No modo `recorder`, salvar com sucesso volta ao início, pronto para outra gravação.", "en": "The Save button only appears with `data-ozi-audio-save-url`. Sending is a `POST` through `ozi-loaddata` (the CSRF token only goes to the same origin), with the file and a JSON with `duration`, `mimeType` and `size`. In `recorder` mode, a successful save goes back to the start, ready for another recording.", "es": "El botón Guardar solo aparece con `data-ozi-audio-save-url`. El envío es un `POST` por `ozi-loaddata` (el token CSRF solo va al mismo origen), con el archivo y un JSON con `duration`, `mimeType` y `size`. En el modo `recorder`, guardar con éxito vuelve al inicio, listo para otra grabación." } },
+    "note": { "pt-BR": "O botão Salvar só aparece com `data-ozi-audio-save-url`. O envio é um `POST` pelo `ozi-load` (o token CSRF só vai para a mesma origem), com o arquivo e um JSON com `duration`, `mimeType` e `size`. No modo `recorder`, salvar com sucesso volta ao início, pronto para outra gravação.", "en": "The Save button only appears with `data-ozi-audio-save-url`. Sending is a `POST` through `ozi-load` (the CSRF token only goes to the same origin), with the file and a JSON with `duration`, `mimeType` and `size`. In `recorder` mode, a successful save goes back to the start, ready for another recording.", "es": "El botón Guardar solo aparece con `data-ozi-audio-save-url`. El envío es un `POST` por `ozi-load` (el token CSRF solo va al mismo origen), con el archivo y un JSON con `duration`, `mimeType` y `size`. En el modo `recorder`, guardar con éxito vuelve al inicio, listo para otra grabación." } },
   { "id": "skin", "title": { "pt-BR": "Skin clarity", "en": "Clarity skin", "es": "Skin clarity" } },
   { "id": "debug", "title": { "pt-BR": "Debug", "en": "Debug", "es": "Debug" } }
  ],

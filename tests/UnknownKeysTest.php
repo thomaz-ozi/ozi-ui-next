@@ -68,6 +68,21 @@ class UnknownKeysTest extends TestCase
         $this->assertStringContainsString("OZI-W002 unknown key &#039;copy&#039; in @oziScripts. It was removed in 2.0.", $html);
     }
 
+    /** 3.x (#35 L14): 'loaddata' virou 'load'; a chave antiga carrega o ozi-load e avisa. */
+    public function test_loaddata_key_was_renamed_to_load(): void
+    {
+        config(['app.debug' => true]);
+        $this->app->setLocale('en');
+
+        $html = $this->assets()->scripts(['loaddata']);
+
+        $this->assertStringContainsString("OZI-W002 the key &#039;loaddata&#039; in @oziScripts was renamed to &#039;load&#039; in 3.0", $html);
+        $this->assertStringContainsString('modules/ozi-load/js/ozi-load.js', $html);
+        $this->assertStringContainsString('modules/ozi-load/js/ozi-load-collector.js', $html);
+        $this->assertStringNotContainsString('ozi-loaddata', $html);
+        $this->assertStringNotContainsString("unknown key &#039;loaddata&#039;", $html);
+    }
+
     /** 3.x (#44, piloto etapa 2): a ficha do toggle saiu; quem ainda a pede é avisado, o resto carrega. */
     public function test_toggle_plugin_was_removed_in_3_0(): void
     {

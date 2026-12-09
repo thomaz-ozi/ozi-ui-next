@@ -171,6 +171,14 @@
             internal: []
         },
         // <<< manifest:toggle
+        // >>> manifest:load — gerado de modules/ozi-load/ozi-load.manifest.json por tools/build-manifest.mjs; não editar à mão
+        load: {
+            author: ['api', 'catch-group-id', 'catch-item-name', 'destiny-append', 'destiny-before',
+                'destiny-id', 'expect-json', 'form-busy', 'form-clear', 'json', 'log', 'mode',
+                'mode-method', 'mode-page-target', 'url'],
+            internal: ['busy', 'disabled', 'show-errors', 'valid']
+        },
+        // <<< manifest:load
         // >>> manifest:livewire — gerado de integrations/adapters/ozi-livewire.manifest.json por tools/build-manifest.mjs; não editar à mão
         livewire: {
             author: ['args', 'call', 'defer', 'model', 'native', 'options-event', 'text-model',

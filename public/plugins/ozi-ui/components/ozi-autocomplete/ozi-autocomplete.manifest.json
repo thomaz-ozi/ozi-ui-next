@@ -4,7 +4,7 @@
  "plugin": "ozi-autocomplete",
  "namespace": "autocomplete",
  "type": "component",
- "deps": ["loaddata", "suggest", "validate"],
+ "deps": ["load", "suggest", "validate"],
  "groups": [
   { "id": "identity", "title": { "pt-BR": "Campo e dados", "en": "Field and data", "es": "Campo y datos" } },
   { "id": "messages", "title": { "pt-BR": "Mensagens", "en": "Messages", "es": "Mensajes" } },

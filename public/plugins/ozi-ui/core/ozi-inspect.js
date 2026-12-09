@@ -201,9 +201,7 @@
             return (i && i.getAdapter && i.getAdapter('livewire')) || null;
         }
         return (O.components && O.components[ns]) || (O.modules && O.modules[ns]) ||
-               (O.behaviors && O.behaviors[ns]) ||
-               // o loaddata só se expõe no window (oziLoadData), não em OZI.modules
-               (ns === 'loaddata' ? window.oziLoadData || null : null);
+               (O.behaviors && O.behaviors[ns]) || null;   // 3.x: o ozi-load está em OZI.modules.load
     }
 
     function _camel(s) { return String(s).replace(/-([a-z])/g, function (m, c) { return c.toUpperCase(); }); }
@@ -240,13 +238,13 @@
     function _authorAttrsOf(el, ns, meta) {
         var out = [];
         if (!el || !el.attributes) return out;
-        var isZld = ns === 'loaddata';
+        var isLoad = ns === 'load';   // 3.x: os data-zld-* da 2.x contam como do ozi-load (o gancho aponta o nome novo)
         var reg   = meta.registry[ns];
         var internal = {};
         if (reg) reg.internal.forEach(function (s) { internal['data-ozi-' + ns + '-' + s] = true; });
         for (var i = 0; i < el.attributes.length; i++) {
             var n = el.attributes[i].name;
-            if (isZld) { if (n.indexOf('data-zld-') === 0) out.push(n); continue; }
+            if (isLoad && n.indexOf('data-zld-') === 0) { out.push(n); continue; }
             if ((n === 'data-ozi-' + ns || n.indexOf('data-ozi-' + ns + '-') === 0) && !internal[n]) out.push(n);
         }
         return out;
@@ -260,7 +258,7 @@
     function _namespacesOf(el, meta) {
         // <script data-ozi-select-options> / <template data-ozi-select-footer>: parte, nunca raiz
         if (el.tagName === 'SCRIPT' || el.tagName === 'TEMPLATE') return [];
-        var list = meta.namespaces.concat(['loaddata']).filter(function (ns, i, a) { return a.indexOf(ns) === i; });
+        var list = meta.namespaces.slice();   // 3.x: o ozi-load (data-ozi-load-*) entrou no registro
         var out  = list.filter(function (ns) { return _authorAttrsOf(el, ns, meta).length > 0; });
         // campo só com os compartilhados (data-ozi-required…) é do validate
         if (!out.length && _hasShared(el, meta)) out.push('validate');
@@ -541,9 +539,20 @@
         if (!entry || !entry.deps) return;
         entry.deps.forEach(function (dep) {
             var k  = _camel(dep);
-            var ok = _api(dep) || _api(k) || window['Ozi' + k.charAt(0).toUpperCase() + k.slice(1)];
+            var ok = _api(dep) || _api(k) || window['Ozi' + k.charAt(0).toUpperCase() + k.slice(1)] || _scriptOf(dep);
             if (!ok) problems.push({ code: 'dep-missing', dep: dep, message: _t('depMissing', { dep: dep }) });
         });
+    }
+
+    /** [3.x] dependência sem API própria (ex.: load-collector): o arquivo dela está na página? */
+    function _scriptOf(dep) {
+        var e = _pluginMap()[dep];
+        if (!e || !e.js) return false;
+        var scripts = document.scripts || [];
+        for (var i = 0; i < scripts.length; i++) {
+            if (String(scripts[i].src || '').indexOf(e.js) > -1) return true;
+        }
+        return false;
     }
 
     function _livewireProblems(el, problems) {
@@ -597,7 +606,7 @@
 
     function _keyOf(root, ns, manifest) {
         if (ns === 'audio' && root.id) return root.id;   // o audio guarda a instância pelo id (o valor é o modo)
-        var base = ns === 'loaddata' ? null : root.getAttribute('data-ozi-' + ns);
+        var base = ns === 'load' ? null : root.getAttribute('data-ozi-' + ns);
         if (base) return base;
         var keyed = KEYED[ns] ? [].concat(KEYED[ns]) : [];
         for (var k = 0; k < keyed.length; k++) {

@@ -182,7 +182,10 @@ duplicada, instância presa fora do DOM, seção de tema e CSS faltando.</p>
             var rg = await OZI.inspect('#gate');
             todos = check('5h validate (gate): estado do form, campo email inválido', rg.state && rg.state.role === 'gate' && rg.state.valid === false && rg.state.invalid.length === 1, rg.state) && todos;
             var rz = await OZI.inspect('#zld');
-            todos = check('5i loaddata: gancho no window.oziLoadData, busy false', rz.plugin === 'loaddata' && rz.loaded && rz.mounted === true && rz.state.busy === false, rz) && todos;
+            todos = check('5i load (3.x, ex-loaddata): gancho no OZI.modules.load, busy false, nome antigo apontado',
+                rz.plugin === 'load' && rz.loaded && rz.mounted === true && rz.state.busy === false &&
+                rz.problems.some(function (p) { return p.code === 'renamed' && /data-zld-url → data-ozi-load-url/.test(p.message); }) &&
+                !rz.problems.some(function (p) { return p.code === 'dep-missing'; }), rz) && todos;
 
             // 6. plugin não carregado + CSS faltando
             var rt = await OZI.inspect('#tg');

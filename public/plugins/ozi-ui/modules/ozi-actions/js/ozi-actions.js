@@ -321,18 +321,22 @@
             setTimeout(function () { window.location.reload(); }, delay);
         },
 
-        'zld-load': function (action, ctx) {
+        // [3.x L16] a ação segue o nome do plugin: 'load'. 'zld-load' é apelido com aviso (sai na 4.0)
+        'load': function (action, ctx) {
             var p = action.payload || action;
             if (!p) return;
-            // delega para OZI.modules.loadData (correto) ou fallback window
-            var loadData = window.OZI && window.OZI.modules && window.OZI.modules.loadData;
-            if (typeof loadData === 'function') {
-                loadData(p, undefined, ctx && ctx.trigger);
-            } else if (typeof window.oziLoadData === 'function') {
-                window.oziLoadData(p);
+            var load = window.OZI && window.OZI.modules && window.OZI.modules.load;
+            if (load && typeof load.send === 'function') {
+                load.send(p, undefined, ctx && ctx.trigger);
             } else {
-                _log('zld-load: oziLoadData indisponivel');
+                _log('load: OZI.modules.load indisponivel (carregue o ozi-load)');
             }
+        },
+
+        'zld-load': function (action, ctx) {
+            var h = (window.OZI && window.OZI.helpers) || window.OziHelpers;
+            if (h && typeof h._renamed === 'function') h._renamed("{ type: 'zld-load' }", "{ type: 'load' }", 'actions');
+            return _universalHandlers.load(action, ctx);
         },
 
         'eval': function (action) {
@@ -461,7 +465,7 @@
             window.OZI.modules.actions = actions;
         }
 
-        // compat v0.x — zldActions
+        // compat v0.x — zldActions (B2: sai com a rampa)
         window.zldActions = function (actionsArr, ctx) {
             if (window.OZI && window.OZI.conf && window.OZI.conf.core && window.OZI.conf.core.log) {
                 console.warn('[OZI] zldActions depreciado. Use OZI.modules.actions.run().');

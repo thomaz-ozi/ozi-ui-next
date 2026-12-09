@@ -23,9 +23,9 @@ progress bar, render no destino e limpeza pós-envio sem jQuery.</p>
 </div>
 
 <button id="trigger1"
-        data-zld-url="data:text/html,%3Cp%20id%3D%22injected%22%3Econte%C3%BAdo%20carregado%3C%2Fp%3E"
-        data-zld-destiny-id="destino1"
-        data-zld-catch-group-id="grupo">
+        data-ozi-load-url="data:text/html,%3Cp%20id%3D%22injected%22%3Econte%C3%BAdo%20carregado%3C%2Fp%3E"
+        data-ozi-load-destiny-id="destino1"
+        data-ozi-load-catch-group-id="grupo">
     enviar
 </button>
 <div id="destino1"></div>
@@ -33,7 +33,7 @@ progress bar, render no destino e limpeza pós-envio sem jQuery.</p>
 <!-- ÚNICO script externo da página: -->
 <script src="../plugins/ozi-ui/ozi.js"></script>
 <script>
-    oziConf({ plugins: ['loaddata', 'validate'], core: { log: true } });
+    oziConf({ plugins: ['load', 'validate'], core: { log: true } });
 
     // Nota: sob file:// + carregamento dinamico de scripts (padrao usado pelo
     // proprio loader de plugins do ozi.js), o headless as vezes reporta um
@@ -91,7 +91,7 @@ progress bar, render no destino e limpeza pós-envio sem jQuery.</p>
             var trigger1 = document.getElementById('trigger1');
             var input    = document.querySelector('#grupo [name="nome"]');
 
-            todos = check('window.oziLoadData carregado', typeof window.oziLoadData === 'function') && todos;
+            todos = check('OZI.modules.load.send carregado (3.x)', typeof OZI.modules.load.send === 'function') && todos;
             todos = check('jQuery ausente (window.jQuery === undefined)',
                 typeof window.jQuery === 'undefined') && todos;
 
@@ -110,11 +110,11 @@ progress bar, render no destino e limpeza pós-envio sem jQuery.</p>
             // --- estado inicial: trigger invalido (campo "nome" vazio required) ---
             _step = 'aguardando-estado-inicial';
             try {
-                await waitFor(function () { return trigger1.getAttribute('data-zld-valid') === 'false'; }, 3000);
+                await waitFor(function () { return trigger1.getAttribute('data-ozi-load-valid') === 'false'; }, 3000);
             } catch (e) { /* checado abaixo mesmo assim */ }
 
             todos = check('boot: trigger marcado invalido (campo required vazio)',
-                trigger1.getAttribute('data-zld-valid') === 'false') && todos;
+                trigger1.getAttribute('data-ozi-load-valid') === 'false') && todos;
             todos = check('boot: classe ozi-disabled aplicada no trigger',
                 trigger1.classList.contains('ozi-disabled')) && todos;
             todos = check('boot: aria-disabled="true" no trigger',
@@ -127,11 +127,11 @@ progress bar, render no destino e limpeza pós-envio sem jQuery.</p>
 
             _step = 'aguardando-validacao-interativa';
             try {
-                await waitFor(function () { return trigger1.getAttribute('data-zld-valid') === 'true'; }, 2000);
+                await waitFor(function () { return trigger1.getAttribute('data-ozi-load-valid') === 'true'; }, 2000);
             } catch (e) { /* checado abaixo mesmo assim */ }
 
             todos = check('interativo: trigger fica válido após preencher campo',
-                trigger1.getAttribute('data-zld-valid') === 'true') && todos;
+                trigger1.getAttribute('data-ozi-load-valid') === 'true') && todos;
             todos = check('interativo: classe ozi-disabled removida',
                 !trigger1.classList.contains('ozi-disabled')) && todos;
             todos = check('interativo: aria-disabled="false"',
@@ -148,8 +148,8 @@ progress bar, render no destino e limpeza pós-envio sem jQuery.</p>
 
             todos = check('renderToDestiny: HTML do fetch injetado em #destino1',
                 !!document.querySelector('#destino1 #injected')) && todos;
-            todos = check('progress bar: elemento .ozi-progress criado dinamicamente',
-                !!document.querySelector('.ozi-progress')) && todos;
+            todos = check('progress bar: elemento .ozi-load-progress criado dinamicamente',
+                !!document.querySelector('.ozi-load-progress')) && todos;
 
             // --- compat retroativa ---
             todos = check('aliases zld* expostos (compat v0.x)',
@@ -164,7 +164,7 @@ progress bar, render no destino e limpeza pós-envio sem jQuery.</p>
 
             // --- OziCollector direto ---
             _step = 'collector-direto';
-            var collected = window.OziCollector.collect({ zldCatchGroupId: ['grupo'], silent: true });
+            var collected = window.OziCollector.collect({ catchGroupId: ['grupo'], silent: true });
             todos = check('OziCollector.collect(): isValid true com campo preenchido', collected.isValid === true) && todos;
             todos = check('OziCollector.collect(): data.nome === "Thomaz"', collected.data.nome === 'Thomaz') && todos;
 

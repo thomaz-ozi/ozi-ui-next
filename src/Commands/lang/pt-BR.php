@@ -38,6 +38,7 @@ return [
     'check.keys_ok'        => 'chaves do @oziScripts/@oziStyles nas views',
     'check.lint_no_registry' => '--lint: <fg=white>core/ozi-attrs.json</> indisponível (pacote anterior à 2.12.0?): atributos não conferidos',
     'check.lint_no_views'  => '--lint: sem resources/views.',
+    'check.renamed'        => "OZI-W001 <fg=white>{where}</> <fg=white>'{old}'</> foi renomeado para <fg=white>'{new}'</> na 3.0 (ainda funciona; sai na 4.0)",
     'check.w001'           => 'OZI-W001 <fg=white>{where}</> atributo desconhecido <fg=white>\'{name}\'</>',
     'check.w003'           => 'OZI-W003 <fg=white>{where}</> plugin <fg=white>\'{key}\'</> usado e nenhum @oziScripts das views o carrega — acrescente {tip}',
     'check.w003_group'     => "o grupo 'livewire'",

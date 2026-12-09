@@ -1,9 +1,22 @@
 /**
  * ------------------------------------------
- * ozi-loaddata
+ * ozi-load (ex-ozi-loaddata)
  * ------------------------------------------
- * Ver: 5.1.0
- * 2026-11-30
+ * Pacote ozi-ui/core 3.x — sem número próprio: a versão é a do pacote (tag, #56/#57).
+ *
+ * 3.x (2026-12-08) — porte, camada 1: nome e vocabulário (#35, #45 L1/L7/L13–L20):
+ *   - plugin ozi-load: pasta modules/ozi-load/, OZI.modules.load (send, inspect, …), chave 'load'
+ *     ('loaddata' é apelido com aviso no oziConf/@oziScripts). Logs [OZI:load].
+ *   - atributos data-ozi-load-* (data-zld-* e data-ld-* continuam, com aviso; os antigos mantêm a
+ *     leitura da 2.x, "true" liga; os novos ligam pela presença, B25). data-zld-reload-script e
+ *     data-zld-checkbox saíram (L7). Estado escrito: data-ozi-load-busy/-valid/-disabled/-show-errors.
+ *   - opções da chamada JS sem "zld": url, destinyId, mode, modeMethod, json, files… (os nomes zld* e ld* avisam).
+ *   - configuração: oziConf({ modules: { load: { … } } }) com as chaves sem "zld" (as antigas avisam).
+ *   - classes .ozi-load-alert*, .ozi-load-progress*, .ozi-load-busy (L17/L18); dicionário load.*.
+ *   - cabeçalho só X-OZI-Load: true (L19); campo ozi_json[i] (L20; legacyNames: true manda zldJson[i]).
+ *   - collector pelo deps do manifesto (L13): saiu a injeção que procurava o próprio <script>.
+ *   - manifesto formato 2 embutido (fatia abaixo); padrões dos atributos pela config do core.
+ *   Camada 2 (próxima sessão): eventos ozi:load-*, sempre Promise, GET com query string, timeout…
  *
  * Responsabilidade:
  *   - Orquestra fetch, UI, progress bar, busy state, actions
@@ -17,13 +30,14 @@
  *   - Nao conhece adapters de componentes OZI
  *
  * Dependencias:
- *   - ozi-loaddata-collector.js (auto-carregado antes do boot)
+ *   - ozi-load-collector.js (deps do manifesto: o @oziScripts / OZI.assets carrega antes)
  *   - ozi-validate.js (OZI.modules.validate — carregado pelo ozi-conf antes deste)
  *   - zero jQuery (contrato de camadas v2)
  *
- * Expoe: window.oziLoadData, window.__zldConf
+ * Expoe: OZI.modules.load. Apelidos com aviso (3.x, saem na 4.0): window.oziLoadData,
+ *        window.oziLoaddata, window.__zldConf, window.zldConf e os window.zld* auxiliares.
  *
- * Changelog:
+ * Changelog (linha 2.x, como ozi-loaddata):
  *   - v5.1.0: `oziLoadData.inspect(el)` (gancho do OZI.inspect, N8, 2.13.0): ocupado,
  *       aria-disabled, coletor pronto. O loaddata se expõe só no window; o inspect procura aqui.
  *   - v5.0.3: 3 correcoes achadas pelo manifesto (ozi-loaddata.manifest.json, pacote 2.11.4):
@@ -97,138 +111,199 @@
 (function (window, document) {
     'use strict';
 
-    if (window.__zld_inited) return;
-    window.__zld_inited = true;
+    if (window.__oziLoadInited) return;
+    window.__oziLoadInited = true;
 
 
     // ---------------------------------------------
-    // [1] AUTO-CARREGAMENTO DO COLLECTOR
-    // Detecta o proprio diretorio e carrega
-    // ozi-loaddata-collector.js antes de iniciar.
-    // Mesmo padrao usado pelo ozi.js para subsistemas.
+    // [1] MANIFESTO (formato 2) — fatia gerada pelo build
     // ---------------------------------------------
 
-    function _loadCollector() {
-        return new Promise(function (resolve) {
-            // ja carregado
-            if (window.OziCollector) { resolve(); return; }
+    // >>> manifest:runtime — fatia de execução de modules/ozi-load/ozi-load.manifest.json, gerada por tools/build-manifest.mjs; não editar à mão
+    var MANIFEST = {
+        "format": 2,
+        "plugin": "ozi-load",
+        "namespace": "load",
+        "attributes": [
+            {"name": "data-ozi-load-url", "type": "url"},
+            {"name": "data-ozi-load-mode", "type": "enum", "default": "fetch", "values": ["fetch", "window", "page"]},
+            {"name": "data-ozi-load-mode-method", "type": "string", "default": "POST"},
+            {"name": "data-ozi-load-mode-page-target", "type": "string", "default": "_self"},
+            {"name": "data-ozi-load-catch-group-id", "type": "list"},
+            {"name": "data-ozi-load-catch-item-name", "type": "list"},
+            {"name": "data-ozi-load-json", "type": "string"},
+            {"name": "data-ozi-load-destiny-id", "type": "string"},
+            {"name": "data-ozi-load-destiny-append", "type": "flag"},
+            {"name": "data-ozi-load-destiny-before", "type": "flag"},
+            {"name": "data-ozi-load-expect-json", "type": "flag"},
+            {"name": "data-ozi-load-api", "type": "flag"},
+            {"name": "data-ozi-load-form-busy", "type": "flag"},
+            {"name": "data-ozi-load-form-clear", "type": "flag"},
+            {"name": "data-ozi-load-log", "type": "flag"}
+        ],
+        "events": [],
+        "api": ["send", "inspect", "applyTriggerState", "syncRelatedTriggers", "initInteractiveValidation", "evalAllTriggers", "renderDependencies"],
+        "slots": [],
+        "value": null
+    };
+    // <<< manifest:runtime
 
-            // detecta o diretorio do proprio script
-            var selfUrl = (function () {
-                var scripts = document.getElementsByTagName('script');
-                for (var i = 0; i < scripts.length; i++) {
-                    var src = scripts[i].src || '';
-                    if (/ozi-loaddata\.js(\?|$)/.test(src)) {
-                        return src.replace(/ozi-loaddata\.js(\?.*)?$/, '');
-                    }
-                }
-                return '';
-            })();
-
-            var collectorUrl = selfUrl + 'ozi-loaddata-collector.js';
-
-            // evita duplicata
-            if (document.querySelector('script[src="' + collectorUrl + '"]')) {
-                resolve(); return;
-            }
-
-            var s    = document.createElement('script');
-            s.type   = 'text/javascript';
-            s.src    = collectorUrl;
-            s.async  = false;
-
-            s.onload  = function () { resolve(); };
-            s.onerror = function () {
-                console.error('[oziLoadData] falha ao carregar ozi-loaddata-collector.js');
-                resolve(); // nao quebra o boot — collect() vai avisar
-            };
-
-            document.head.appendChild(s);
-        });
-    }
+    (function () {
+        var a = window.OziAttrs || (window.OZI && window.OZI.attrs);
+        if (a && typeof a._registerManifest === 'function') a._registerManifest(MANIFEST);
+    })();
 
 
     // ---------------------------------------------
-    // [2] CONFIGURACAO GLOBAL
+    // [2] CONFIGURACAO — padrões do módulo
+    // oziConf({ modules: { load: { chave: valor } } }) → OZI.conf.pluginConf.load
     // ---------------------------------------------
 
-    var zldConf = {
-        zldProgressBarGlobalOption: true,
-        zldProgressBarGlobalClass:  'ozi-progress',
-        zldProgressLoadingClass:    'ozi-progress-loading',
-        zldProgressSuccessClass:    'ozi-progress-success',
-        zldProgressErrorClass:      'ozi-progress-error',
+    var conf = {
+        progressBarGlobalOption: true,
+        progressBarGlobalClass:  'ozi-load-progress',
+        progressLoadingClass:    'ozi-load-progress-loading',
+        progressSuccessClass:    'ozi-load-progress-success',
+        progressErrorClass:      'ozi-load-progress-error',
 
-        // [FIX-CSS] defaults neutros OZI — classMap do tema sobrescreve via _zldClassMap()
-        zldResponseValidClass:   'ozi-valid',
-        zldResponseInvalidClass: 'ozi-invalid',
+        // neutros OZI — o classMap do tema sobrescreve via _classMapOf()
+        responseValidClass:   'ozi-valid',
+        responseInvalidClass: 'ozi-invalid',
 
-        zldInteractiveValidation: true,
-        zldInteractiveEvents:     'input change blur',
+        interactiveValidation: true,
+        interactiveEvents:     'input change blur',
 
-        zldButtonDisabledClass: 'ozi-disabled',
-        zldButtonEnabledClass:  '',
-        zldUseNativeDisabled:   false,
-        zldAriaDisabled:        true,
+        buttonDisabledClass: 'ozi-disabled',
+        buttonEnabledClass:  '',
+        useNativeDisabled:   false,
+        ariaDisabled:        true,
 
-        zldAlertClass:        'ozi-alert',
-        zldAlertWarningClass: 'ozi-alert-warning',
-        zldAlertDangerClass:  'ozi-alert-danger',
-        zldAlertMetaClass:    'ozi-alert-meta',
+        alertClass:        'ozi-load-alert',
+        alertWarningClass: 'ozi-load-alert-warning',
+        alertDangerClass:  'ozi-load-alert-danger',
+        alertMetaClass:    'ozi-load-alert-meta',
 
-        zldHooks: {
+        // [L20] true = manda o campo com o nome da 2.x (zldJson[i]) durante a migração do PHP do app
+        legacyNames: false,
+
+        hooks: {
             beforeRender: [],
             afterRender:  []
         },
 
-        zldLog: false
+        log: false
     };
 
+    function helpers() {
+        var h = (window.OZI && window.OZI.helpers && window.OZI.helpers._devWarn) ? window.OZI.helpers : window.OziHelpers;
+        return h && typeof h._devWarn === 'function' ? h : null;
+    }
 
-    // ---------------------------------------------
-    // [3] API DE CONFIGURACAO INTERNA
-    // Uso exclusivo interno — configura apenas zldConf.
-    // NAO exportado para window — o ponto unico de
-    // configuracao global e window.oziConf do ozi.js.
-    // ---------------------------------------------
+    function renamed(oldName, newName) {
+        var h = helpers();
+        if (h) h._renamed(oldName, newName, 'load');
+    }
 
-    function _applyZldConf(conf) {
-        conf = conf || {};
+    function _cap(k) { return k.charAt(0).toUpperCase() + k.slice(1); }
 
-        var assign = function (key, confKey) {
-            confKey = confKey || key;
-            if (conf[confKey] !== undefined) zldConf[key] = conf[confKey];
-        };
-
-        assign('zldProgressBarGlobalOption');
-        assign('zldProgressBarGlobalClass');
-        assign('zldProgressLoadingClass');
-        assign('zldProgressSuccessClass');
-        assign('zldProgressErrorClass');
-        assign('zldResponseValidClass');
-        assign('zldResponseInvalidClass');
-        assign('zldInteractiveValidation');
-        assign('zldInteractiveEvents');
-        assign('zldButtonDisabledClass');
-        assign('zldButtonEnabledClass');
-        assign('zldUseNativeDisabled');
-        assign('zldAriaDisabled');
-        assign('zldAlertClass');
-        assign('zldAlertWarningClass');
-        assign('zldAlertDangerClass');
-        assign('zldAlertMetaClass');
-        assign('zldLog');
-
-        if (conf.zldHooks) {
-            if (Array.isArray(conf.zldHooks.beforeRender)) {
-                zldConf.zldHooks.beforeRender = conf.zldHooks.beforeRender;
-            }
-            if (Array.isArray(conf.zldHooks.afterRender)) {
-                zldConf.zldHooks.afterRender = conf.zldHooks.afterRender;
-            }
+    /** Opção do módulo: oziConf modules.load → (apelido: pluginConf.loaddata, chaves zld*) → padrão. */
+    function opt(key) {
+        var pc = (window.OZI && window.OZI.conf && window.OZI.conf.pluginConf) || {};
+        var load = pc.load || {};
+        if (Object.prototype.hasOwnProperty.call(load, key)) return load[key];
+        var old = pc.loaddata || {};
+        var oldKey = 'zld' + _cap(key);
+        if (Object.prototype.hasOwnProperty.call(old, oldKey) || Object.prototype.hasOwnProperty.call(old, key)) {
+            renamed('oziConf loaddata.' + (old[oldKey] !== undefined ? oldKey : key), 'modules.load.' + key);
+            return old[oldKey] !== undefined ? old[oldKey] : old[key];
         }
+        return conf[key];
+    }
 
-        return zldConf;
+    // ── atributos: novos (data-ozi-load-*) e antigos (data-zld-*, data-ld-*) ──
+    // [atributo 3.x, chave da opção (camelCase, #41 B27), liga/desliga?, nome 2.x, nome v0]
+    var ATTR_MAP = [
+        ['data-ozi-load-url',              'url',            0, 'data-zld-url',              'data-ld-url'],
+        ['data-ozi-load-destiny-id',       'destinyId',      0, 'data-zld-destiny-id',       'data-ld-destiny-id'],
+        ['data-ozi-load-destiny-append',   'destinyAppend',  1, 'data-zld-destiny-append',   'data-ld-destiny-append'],
+        ['data-ozi-load-destiny-before',   'destinyBefore',  1, 'data-zld-destiny-before',   'data-ld-destiny-before'],
+        ['data-ozi-load-catch-group-id',   'catchGroupId',   0, 'data-zld-catch-group-id',   'data-ld-catch-group-id'],
+        ['data-ozi-load-catch-item-name',  'catchItemName',  0, 'data-zld-catch-item-name',  'data-ld-catch-item-name'],
+        ['data-ozi-load-mode',             'mode',           0, 'data-zld-mode',             'data-ld-way'],
+        ['data-ozi-load-mode-method',      'modeMethod',     0, 'data-zld-mode-method',      'data-ld-way-page-method'],
+        ['data-ozi-load-mode-page-target', 'modePageTarget', 0, 'data-zld-mode-page-target', 'data-ld-way-page-target'],
+        ['data-ozi-load-form-clear',       'formClear',      1, 'data-zld-form-clear',       'data-ld-form-clear'],
+        ['data-ozi-load-form-busy',        'formBusy',       1, 'data-zld-form-busy',        'data-ld-busy'],
+        ['data-ozi-load-json',             'json',           0, 'data-zld-json',             null],
+        ['data-ozi-load-expect-json',      'expectJson',     1, 'data-zld-expect-json',      'data-ld-expect-json'],
+        ['data-ozi-load-api',              'api',            1, 'data-zld-api',              'data-ld-api'],
+        ['data-ozi-load-log',              'log',            1, 'data-zld-log',              'data-ld-log']
+    ];
+
+    var SEL_TRIGGER = '[data-ozi-load-url], [data-zld-url]';
+
+    /** Nome 3.x de um atributo da 2.x (para o inspect apontar). */
+    function _newNameOf(oldName) {
+        for (var i = 0; i < ATTR_MAP.length; i++) {
+            if (ATTR_MAP[i][3] === oldName || ATTR_MAP[i][4] === oldName) return ATTR_MAP[i][0];
+        }
+        return null;
+    }
+
+    /**
+     * Configuração de um gatilho. Atributo novo pela config do core (presença liga, B25); se só
+     * existir o antigo, lê como na 2.x ("true" liga) e avisa o nome novo uma vez.
+     */
+    function _readEl(el) {
+        var a = window.OziAttrs || (window.OZI && window.OZI.attrs);
+        var core = (a && typeof a.config === 'function') ? a.config(el, 'load') : null;
+        var out = {};
+        ATTR_MAP.forEach(function (m) {
+            var name = m[0], key = m[1], flag = !!m[2];
+            if (el.hasAttribute(name)) {
+                out[key] = core && key in core ? core[key] : (flag ? true : el.getAttribute(name));
+                return;
+            }
+            var olds = [m[3], m[4]];
+            for (var i = 0; i < olds.length; i++) {
+                if (olds[i] && el.hasAttribute(olds[i])) {
+                    renamed(olds[i], name);
+                    var raw = el.getAttribute(olds[i]);
+                    out[key] = flag ? _bool(raw) : raw;
+                    return;
+                }
+            }
+            out[key] = core && key in core ? core[key] : (flag ? false : undefined);
+        });
+        return out;
+    }
+
+    // ── opções da chamada JS: novas e antigas (zld*/ld*) ──
+    var LEGACY_OPTS = {
+        url: ['zldUrl', 'ldUrl'], destinyId: ['zldDestinyId', 'ldDestinyId'],
+        destinyAppend: ['zldDestinyAppend', 'ldDestinyAppend'], destinyBefore: ['zldDestinyBefore', 'ldDestinyBefore'],
+        catchGroupId: ['zldCatchGroupId', 'ldCatchGroupId'], catchItemName: ['zldCatchItemName', 'ldCatchItemName', 'ldCatchItenName'],
+        mode: ['zldMode', 'ldWay'], modeMethod: ['zldModeMethod', 'ldWayPageMethod'],
+        modePageTarget: ['zldModePageTarget', 'ldWayPageTarget'], formClear: ['zldFormClear', 'ldFormClear'],
+        formBusy: ['zldFormBusy', 'ldBusy'], expectJson: ['zldExpectJson', 'ldExpectJson'], api: ['zldApi', 'ldApi'],
+        json: ['zldJson'], files: ['zldFiles'], log: ['zldLog', 'ldLog']
+    };
+
+    function _normalize(data) {
+        data = data || {};
+        var out = {};
+        Object.keys(LEGACY_OPTS).forEach(function (key) {
+            if (data[key] !== undefined) { out[key] = data[key]; return; }
+            var olds = LEGACY_OPTS[key];
+            for (var i = 0; i < olds.length; i++) {
+                if (data[olds[i]] !== undefined) {
+                    renamed('{ ' + olds[i] + ' }', '{ ' + key + ' }');
+                    out[key] = data[olds[i]];
+                    return;
+                }
+            }
+        });
+        return out;
     }
 
 
@@ -236,7 +311,8 @@
     // [4] HELPERS
     // ---------------------------------------------
 
-    function zldParseBool(val) {
+    function _bool(val) {
+        if (val === true) return true;
         if (val === undefined || val === null) return false;
         var s = String(val).trim().toLowerCase();
         return s === 'true' || s === '1' || s === 'on' || s === 'yes';
@@ -255,20 +331,20 @@
     }
 
     function _tStatus(status) {
-        return _t('loadData.status', 'Status {status}', { status: status });
+        return _t('load.status', 'Status {status}', { status: status });
     }
 
-    function zldGenerateId() {
-        return 'zld-' + Date.now() + '-' + Math.floor(Math.random() * 10000);
+    function _genId() {
+        return 'ozi-load-' + Date.now() + '-' + Math.floor(Math.random() * 10000);
     }
 
-    function zldSafeById(id, log) {
+    function _byId(id, log) {
         if (id && typeof id === 'string' && id.trim() !== '') {
             var el = document.getElementById(id);
             if (el) return el;
-            if (log) console.warn('[oziLoadData] Elemento nao encontrado: #' + id);
+            if (log) console.warn('[OZI:load] Elemento nao encontrado: #' + id);
         } else {
-            if (log) console.warn('[oziLoadData] ID vazio passado para zldSafeById()');
+            if (log) console.warn('[OZI:load] ID vazio passado para _byId()');
         }
         return null;
     }
@@ -290,34 +366,34 @@
     }
 
     // ---------------------------------------------
-    // _zldClassMap — le OZI.conf.classMap primeiro,
-    // com zldConf como fallback.
+    // _classMapOf — le OZI.conf.classMap primeiro,
+    // com a opção do módulo como fallback.
     // Mesma filosofia do _classMap() dos componentes:
-    // o tema ativo define as classes, zldConf e fallback.
+    // o tema ativo define as classes, a opção é fallback.
     // ---------------------------------------------
 
-    function _zldClassMap(key, zldFallback) {
-        var conf   = window.OZI && window.OZI.conf;
-        var mapped = conf && conf.classMap && conf.classMap[key];
-        return mapped || zldFallback || '';
+    function _classMapOf(key, fallback) {
+        var c      = window.OZI && window.OZI.conf;
+        var mapped = c && c.classMap && c.classMap[key];
+        return mapped || fallback || '';
     }
 
     // flag de reentrada por fase — impede que um hook do afterRender
     // dispare outro afterRender antes do primeiro terminar (loop)
     var _renderRunning = { before: false, after: false };
 
-    function zldRenderDependencies(root, loadData, phase) {
+    function _renderDependencies(root, loadData, phase) {
         if (!root) return;
 
         // protecao contra reentrada — corta o loop imediatamente
         if (_renderRunning[phase]) {
-            if (loadData && loadData.zldLog) {
-                console.warn('[oziLoadData] zldRenderDependencies reentrada bloqueada — phase:', phase);
+            if (loadData && loadData.log) {
+                console.warn('[OZI:load] _renderDependencies reentrada bloqueada — phase:', phase);
             }
             return;
         }
 
-        var hooks = (zldConf && zldConf.zldHooks) || {};
+        var hooks = opt('hooks') || {};
         var list  = phase === 'before' ? hooks.beforeRender : hooks.afterRender;
 
         _renderRunning[phase] = true;
@@ -327,8 +403,8 @@
                     try {
                         if (typeof fn === 'function') fn(root, loadData);
                     } catch (e) {
-                        if (loadData && loadData.zldLog) {
-                            console.warn('[oziLoadData] Hook erro (' + phase + ')', e);
+                        if (loadData && loadData.log) {
+                            console.warn('[OZI:load] Hook erro (' + phase + ')', e);
                         }
                     }
                 });
@@ -339,11 +415,8 @@
 
         // ── ponte OZI.hooks ───────────────────────────────────────────
         // Re-inicializa componentes OZI (ozi-select, ozi-editor, etc.) no
-        // conteudo recem-injetado. Quando o boot e feito via @oziScripts
-        // (OziAssets), a ponte zldConf.zldHooks -> OZI.hooks que o ozi.js
-        // instala em _bridgeHooks() nao existe; sem isto, plugins registrados
-        // em OZI.hooks.afterRender (ex: 'component:select') nunca disparam em
-        // conteudo carregado por fetch — o ozi-select nao inicializa no offcanvas.
+        // conteudo recem-injetado: plugins registrados em OZI.hooks.afterRender
+        // (ex: 'component:select') rodam no destino depois do render.
         var OZI     = window.OZI;
         var channel = OZI && OZI.hooks &&
             (phase === 'before' ? OZI.hooks.beforeRender : OZI.hooks.afterRender);
@@ -352,20 +425,20 @@
             try {
                 channel.run(root, loadData);
             } catch (e) {
-                if (loadData && loadData.zldLog) {
-                    console.warn('[oziLoadData] OZI.hooks.run erro (' + phase + ')', e);
+                if (loadData && loadData.log) {
+                    console.warn('[OZI:load] OZI.hooks.run erro (' + phase + ')', e);
                 }
             }
         }
     }
 
-    function zldParseList(raw) {
+    function _parseList(raw) {
         return window.OziCollector
             ? window.OziCollector.parseList(raw)
             : (Array.isArray(raw) ? raw : (raw ? String(raw).split(',').map(function (x) { return x.trim(); }).filter(Boolean) : []));
     }
 
-    function zldNormalizeDomId(v) {
+    function _normId(v) {
         return window.OziCollector
             ? window.OziCollector.normalizeDomId(v)
             : String(v == null ? '' : v).trim().replace(/^['"]|['"]$/g, '').replace(/^#/, '');
@@ -374,26 +447,26 @@
     /* [5.0.2, SEGURANCA] titulo e meta do alerta sao TEXTO. O titulo pode ser o
        `json.message` do servidor, que costuma repetir o que o usuario digitou
        ("O nome <x> e invalido"); antes entrava cru no HTML e executava. */
-    var _zldEscMap = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-    function _zldEscape(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return _zldEscMap[c]; }); }
+    var _escMap = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+    function _esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return _escMap[c]; }); }
 
-    function zldBuildAlertHtml(type, title, meta) {
+    function _alertHtml(type, title, meta) {
         var isDanger    = String(type || '').toLowerCase() === 'danger';
         var alertClass  = [
-            zldConf.zldAlertClass,
-            isDanger ? zldConf.zldAlertDangerClass : zldConf.zldAlertWarningClass
+            opt('alertClass'),
+            isDanger ? opt('alertDangerClass') : opt('alertWarningClass')
         ].filter(Boolean).join(' ');
 
-        return '<div class="' + _zldEscape(alertClass) + '">' +
-            '<b>' + _zldEscape(title || '') + '</b>' +
-            (meta ? '<div class="' + _zldEscape(zldConf.zldAlertMetaClass) + '">' + _zldEscape(meta) + '</div>' : '') +
+        return '<div class="' + _esc(alertClass) + '">' +
+            '<b>' + _esc(title || '') + '</b>' +
+            (meta ? '<div class="' + _esc(opt('alertMetaClass')) + '">' + _esc(meta) + '</div>' : '') +
             '</div>';
     }
 
     /* [5.0.2, SEGURANCA] o token CSRF da sessao so vai para a MESMA ORIGEM. Antes o
-       header X-CSRF-TOKEN e o _token no corpo seguiam para qualquer zldUrl — uma URL de
+       header X-CSRF-TOKEN e o _token no corpo seguiam para qualquer url — uma URL de
        outro dominio (ou `//host`) recebia o token da sessao do usuario. */
-    function _zldSameOrigin(url) {
+    function _sameOrigin(url) {
         try { return new URL(String(url || ''), window.location.href).origin === window.location.origin; }
         catch (e) { return false; }
     }
@@ -402,15 +475,15 @@
     var _inflight = {};
 
     // [5.0.1] devolve o botao ao estado coerente com a validade atual dele: classe,
-    // aria-disabled e data-zld-busy andam juntos (antes a classe saia e o aria ficava).
+    // aria-disabled e data-ozi-load-busy andam juntos (antes a classe saia e o aria ficava).
     function _releaseButton(button) {
-        var stillInvalid = button.getAttribute('data-zld-disabled') === 'true';
+        var stillInvalid = button.getAttribute('data-ozi-load-disabled') === 'true';
 
-        if (zldConf.zldButtonDisabledClass) _classListOp(button, zldConf.zldButtonDisabledClass, stillInvalid ? 'add' : 'remove');
-        if (zldConf.zldButtonEnabledClass)  _classListOp(button, zldConf.zldButtonEnabledClass,  stillInvalid ? 'remove' : 'add');
-        if (zldConf.zldAriaDisabled)        button.setAttribute('aria-disabled', stillInvalid ? 'true' : 'false');
+        if (opt('buttonDisabledClass')) _classListOp(button, opt('buttonDisabledClass'), stillInvalid ? 'add' : 'remove');
+        if (opt('buttonEnabledClass'))  _classListOp(button, opt('buttonEnabledClass'),  stillInvalid ? 'remove' : 'add');
+        if (opt('ariaDisabled'))        button.setAttribute('aria-disabled', stillInvalid ? 'true' : 'false');
 
-        button.setAttribute('data-zld-busy', 'false');
+        button.setAttribute('data-ozi-load-busy', 'false');
     }
 
     function _isFile(value) {
@@ -419,8 +492,8 @@
 
     // falha alto: arquivo que nao cabe no modo de envio nao some em silencio
     function _warnFileDropped(field, where) {
-        console.warn('[oziLoadData] arquivo do campo "' + field + '" NAO foi enviado: ' + where +
-            ' nao transporta arquivos. Use zldMode "fetch" ou "page" com POST.');
+        console.warn('[OZI:load] arquivo do campo "' + field + '" NAO foi enviado: ' + where +
+            ' nao transporta arquivos. Use mode "fetch" ou "page" com POST.');
     }
 
 
@@ -428,15 +501,15 @@
     // [5] PROGRESS BAR
     // ---------------------------------------------
 
-    function zldGetProgressBar() {
-        var cls = zldConf.zldProgressBarGlobalClass;
+    function _progressBar() {
+        var cls = opt('progressBarGlobalClass');
         var bar = document.querySelector('.' + cls);
 
         if (!bar) {
             bar = document.createElement('div');
             bar.className = cls;
             var inner = document.createElement('div');
-            inner.className = 'ozi-progress-bar';
+            inner.className = 'ozi-load-progress-bar';
             bar.appendChild(inner);
             document.body.insertBefore(bar, document.body.firstChild);
         }
@@ -444,22 +517,22 @@
         return bar;
     }
 
-    function zldProgressStart() {
-        if (!zldConf.zldProgressBarGlobalOption) return;
-        var bar = zldGetProgressBar();
-        _classListOp(bar, zldConf.zldProgressSuccessClass, 'remove');
-        _classListOp(bar, zldConf.zldProgressErrorClass,   'remove');
-        _classListOp(bar, zldConf.zldProgressLoadingClass, 'add');
+    function _progressStart() {
+        if (!opt('progressBarGlobalOption')) return;
+        var bar = _progressBar();
+        _classListOp(bar, opt('progressSuccessClass'), 'remove');
+        _classListOp(bar, opt('progressErrorClass'),   'remove');
+        _classListOp(bar, opt('progressLoadingClass'), 'add');
     }
 
-    function zldProgressFinish(success) {
-        if (!zldConf.zldProgressBarGlobalOption) return;
-        var bar         = zldGetProgressBar();
+    function _progressFinish(success) {
+        if (!opt('progressBarGlobalOption')) return;
+        var bar         = _progressBar();
         var finishClass = success !== false
-            ? zldConf.zldProgressSuccessClass
-            : zldConf.zldProgressErrorClass;
+            ? opt('progressSuccessClass')
+            : opt('progressErrorClass');
 
-        _classListOp(bar, zldConf.zldProgressLoadingClass, 'remove');
+        _classListOp(bar, opt('progressLoadingClass'), 'remove');
         _classListOp(bar, finishClass, 'add');
 
         setTimeout(function () {
@@ -474,7 +547,7 @@
 
     function _collect(config) {
         if (!window.OziCollector) {
-            console.error('[oziLoadData] OziCollector nao disponivel. Verifique se ozi-loaddata-collector.js carregou.');
+            console.error('[OZI:load] OziCollector nao disponivel. Verifique se ozi-load-collector.js carregou (deps do manifesto).');
             return {
                 formData:        config.formData || new FormData(),
                 data:            {},
@@ -486,8 +559,8 @@
         }
 
         return window.OziCollector.collect({
-            zldCatchGroupId:  config.zldCatchGroupId,
-            zldCatchItemName: config.zldCatchItemName,
+            catchGroupId:  config.catchGroupId,
+            catchItemName: config.catchItemName,
             formData:         config.formData,
             silent:           config.silent,
             log:              config.log
@@ -500,41 +573,37 @@
     // ---------------------------------------------
 
     function _readTriggerConfig(el) {
+        var c = _readEl(el);
         return {
-            zldCatchGroupId:  zldParseList(
-                el.dataset.zldCatchGroupId || el.getAttribute('data-zld-catch-group-id')
-            ),
-            zldCatchItemName: zldParseList(
-                el.dataset.zldCatchItemName || el.dataset.ldCatchItemName
-            ),
-            // [5.0.3] zldParseBool: JSON.parse quebrava com `yes`/`on`
-            log: zldParseBool(el.dataset.zldLog)
+            catchGroupId:  _parseList(c.catchGroupId),
+            catchItemName: _parseList(c.catchItemName),
+            log:           !!c.log
         };
     }
 
-    function zldApplyTriggerState(el, isValid) {
+    function applyTriggerState(el, isValid) {
         var valid = !!isValid;
 
-        if (!el.hasAttribute('data-zld-show-errors')) {
-            el.setAttribute('data-zld-show-errors', 'false');
+        if (!el.hasAttribute('data-ozi-load-show-errors')) {
+            el.setAttribute('data-ozi-load-show-errors', 'false');
         }
 
-        el.setAttribute('data-zld-valid',    valid ? 'true' : 'false');
-        el.setAttribute('data-zld-disabled', valid ? 'false' : 'true');
+        el.setAttribute('data-ozi-load-valid',    valid ? 'true' : 'false');
+        el.setAttribute('data-ozi-load-disabled', valid ? 'false' : 'true');
 
-        if (zldConf.zldAriaDisabled) {
+        if (opt('ariaDisabled')) {
             el.setAttribute('aria-disabled', valid ? 'false' : 'true');
         }
 
-        if (zldConf.zldButtonDisabledClass) {
-            _classListOp(el, zldConf.zldButtonDisabledClass, valid ? 'remove' : 'add');
+        if (opt('buttonDisabledClass')) {
+            _classListOp(el, opt('buttonDisabledClass'), valid ? 'remove' : 'add');
         }
 
-        if (zldConf.zldButtonEnabledClass) {
-            _classListOp(el, zldConf.zldButtonEnabledClass, valid ? 'add' : 'remove');
+        if (opt('buttonEnabledClass')) {
+            _classListOp(el, opt('buttonEnabledClass'), valid ? 'add' : 'remove');
         }
 
-        if (zldConf.zldUseNativeDisabled === true) {
+        if (opt('useNativeDisabled') === true) {
             el.disabled = !valid;
         }
     }
@@ -544,8 +613,8 @@
 
         var fieldName = String(field.name || '').trim();
 
-        var insideGroup = triggerConfig.zldCatchGroupId.some(function (rawId) {
-            var id = zldNormalizeDomId(rawId);
+        var insideGroup = triggerConfig.catchGroupId.some(function (rawId) {
+            var id = _normId(rawId);
             if (!id) return false;
             var container = document.getElementById(id);
             return !!(container && container.contains(field));
@@ -553,7 +622,7 @@
 
         if (insideGroup) return true;
 
-        return triggerConfig.zldCatchItemName.some(function (item) {
+        return triggerConfig.catchItemName.some(function (item) {
             if (!item || String(item).indexOf(':') !== -1) return false;
             return String(item).trim() === fieldName;
         });
@@ -566,27 +635,27 @@
         var cfg = _readTriggerConfig(triggerEl);
 
         var result = _collect({
-            zldCatchGroupId:  cfg.zldCatchGroupId,
-            zldCatchItemName: cfg.zldCatchItemName,
-            silent:           true,
-            log:              cfg.log
+            catchGroupId:  cfg.catchGroupId,
+            catchItemName: cfg.catchItemName,
+            silent:        true,
+            log:           cfg.log
         });
 
-        zldApplyTriggerState(triggerEl, result.isValid);
+        applyTriggerState(triggerEl, result.isValid);
     }
 
     function _evalAllTriggers(scope) {
         var root = scope || document;
-        _matchSelfAndDescendants(root, '[data-zld-url]').forEach(function (el) {
+        _matchSelfAndDescendants(root, SEL_TRIGGER).forEach(function (el) {
             _evalTriggerState(el);
         });
     }
 
-    function zldSyncRelatedTriggers(field) {
+    function syncRelatedTriggers(field) {
         var validate = window.OZI && window.OZI.modules && window.OZI.modules.validate;
         if (!validate || typeof validate.field !== 'function') return;
 
-        var triggers = Array.prototype.slice.call(document.querySelectorAll('[data-zld-url]'));
+        var triggers = Array.prototype.slice.call(document.querySelectorAll(SEL_TRIGGER));
 
         var belongs = triggers.some(function (trigger) {
             return _fieldMatchesTrigger(field, _readTriggerConfig(trigger));
@@ -603,12 +672,12 @@
         });
     }
 
-    function zldInitInteractiveValidation(scope) {
+    function initInteractiveValidation(scope) {
         var root = scope || document;
 
-        _matchSelfAndDescendants(root, '[data-zld-url]').forEach(function (el) {
-            el.setAttribute('data-zld-show-errors', 'false');
-            el.setAttribute('data-zld-busy',        'false');
+        _matchSelfAndDescendants(root, SEL_TRIGGER).forEach(function (el) {
+            el.setAttribute('data-ozi-load-show-errors', 'false');
+            el.setAttribute('data-ozi-load-busy',        'false');
 
             _evalTriggerState(el);
         });
@@ -619,7 +688,7 @@
     // [8] ACTIONS
     // ---------------------------------------------
 
-    function zldActions(actionsArr, ctx) {
+    function _runActions(actionsArr, ctx) {
         if (!Array.isArray(actionsArr) || !actionsArr.length) return;
 
         var actionsModule = window.OZI && window.OZI.modules && window.OZI.modules.actions;
@@ -628,7 +697,7 @@
             return;
         }
 
-        console.warn('[oziLoadData] OZI.modules.actions indisponivel — executando fallback basico.');
+        console.warn('[OZI:load] OZI.modules.actions indisponivel — executando fallback basico.');
         actionsArr.forEach(function (action) {
             if (!action || !action.type) return;
             try {
@@ -638,18 +707,18 @@
                     window.location.reload();
                 }
             } catch (e) {
-                console.error('[oziLoadData] zldActions fallback erro:', e);
+                console.error('[OZI:load] actions (fallback) erro:', e);
             }
         });
     }
 
 
     // ---------------------------------------------
-    // [9] oziLoadData — funcao principal
+    // [9] send — funcao principal (ex-oziLoadData)
     // ---------------------------------------------
 
-    function oziLoadData(data, loadAttribute, clickedEl) {
-        data = data || null;
+    function send(data, loadAttribute, clickedEl) {
+        var o = _normalize(data);
 
         var formData = new FormData();
 
@@ -659,80 +728,79 @@
         };
 
         var loadData = {
-            zldLog: zldParseBool(data && (data.zldLog || data.ldLog)),
+            log: _bool(o.log),
 
-            zldUrl:           (data && (data.zldUrl           || data.ldUrl))           || '',
-            zldDestinyId:     (data && (data.zldDestinyId      || data.ldDestinyId))     || '',
-            zldDestinyAppend: zldParseBool(data && (data.zldDestinyAppend || data.ldDestinyAppend)),
-            zldDestinyBefore: zldParseBool(data && (data.zldDestinyBefore || data.ldDestinyBefore)),
+            url:           o.url || '',
+            destinyId:     o.destinyId || '',
+            destinyAppend: _bool(o.destinyAppend),
+            destinyBefore: _bool(o.destinyBefore),
 
-            zldCatchGroupId:  data && (data.zldCatchGroupId  || data.ldCatchGroupId),
-            zldCatchItemName: data && (data.zldCatchItemName || data.ldCatchItemName || data.ldCatchItenName),
+            catchGroupId:  o.catchGroupId,
+            catchItemName: o.catchItemName,
 
-            zldMode:           (data && (data.zldMode           || data.ldWay))            || 'fetch',
-            zldModeMethod:     (data && (data.zldModeMethod     || data.ldWayPageMethod))  || 'POST',
-            zldModePageTarget: (data && (data.zldModePageTarget || data.ldWayPageTarget))  || '_self',
+            mode:           o.mode || 'fetch',
+            modeMethod:     o.modeMethod || 'POST',
+            modePageTarget: o.modePageTarget || '_self',
 
-            zldFormClear:    zldParseBool(data && (data.zldFormClear   || data.ldFormClear)),
-            zldFormBusy:     zldParseBool(data && (data.zldFormBusy    || data.ldBusy)),
-            zldReloadScript: zldParseBool(data && (data.zldReloadScript || data.ldReload)),
-            zldExpectJson:   zldParseBool(data && (data.zldExpectJson  || data.ldExpectJson)),
-            zldApi:          zldParseBool(data && (data.zldApi         || data.ldApi)),
+            formClear:  _bool(o.formClear),
+            formBusy:   _bool(o.formBusy),
+            expectJson: _bool(o.expectJson),
+            api:        _bool(o.api),
 
-            zldJson:     data && data.zldJson,
-            zldCheckbox: data && (data.zldCheckbox || data.ldCheckbox),
-            zldFiles:    (data && Array.isArray(data.zldFiles)) ? data.zldFiles : []
+            json:  o.json,
+            files: Array.isArray(o.files) ? o.files : []
         };
 
-        if (loadData.zldLog) console.log('[oziLoadData] loadData:', loadData);
+        if (loadData.log) console.log('[OZI:load] loadData:', loadData);
 
-        loadData.zldCatchGroupId  = zldParseList(loadData.zldCatchGroupId);
-        loadData.zldCatchItemName = zldParseList(loadData.zldCatchItemName);
+        loadData.catchGroupId  = _parseList(loadData.catchGroupId);
+        loadData.catchItemName = _parseList(loadData.catchItemName);
 
         // [5.0.1] sem clickedEl (chamada por JS) nao cria mais um <span> no <body>:
-        // cada chamada deixava um elemento orfao. zldId continua existindo (ctx das actions).
+        // cada chamada deixava um elemento orfao. id continua existindo (ctx das actions).
         var elementData = clickedEl || null;
         if (elementData && (!elementData.id || elementData.id.trim() === '')) {
-            elementData.id = zldGenerateId();
+            elementData.id = _genId();
         }
-        loadData.zldId = elementData ? elementData.id : 'zld-script-' + zldGenerateId();
+        loadData.id = elementData ? elementData.id : 'ozi-load-script-' + _genId();
 
-        var button = elementData ? zldSafeById(loadData.zldId, loadData.zldLog) : null;
+        var button = elementData ? _byId(loadData.id, loadData.log) : null;
 
         // ── busy state ────────────────────────────────────────────
-        if (loadData.zldFormBusy === true && button) {
-            var disabledClass = zldConf.zldButtonDisabledClass || '';
+        if (loadData.formBusy === true && button) {
+            var disabledClass = opt('buttonDisabledClass') || '';
             if (disabledClass && button.classList.contains(disabledClass)) return { perm: 1 };
 
-            if (disabledClass)                  _classListOp(button, disabledClass, 'add');
-            if (zldConf.zldButtonEnabledClass) _classListOp(button, zldConf.zldButtonEnabledClass, 'remove');
-            if (zldConf.zldAriaDisabled)       button.setAttribute('aria-disabled', 'true');
-            button.setAttribute('data-zld-busy', 'true');
+            if (disabledClass)              _classListOp(button, disabledClass, 'add');
+            if (opt('buttonEnabledClass')) _classListOp(button, opt('buttonEnabledClass'), 'remove');
+            if (opt('ariaDisabled'))       button.setAttribute('aria-disabled', 'true');
+            button.setAttribute('data-ozi-load-busy', 'true');
         }
 
         // ── coleta via collector ──────────────────────────────────
         var collected = _collect({
-            zldCatchGroupId:  loadData.zldCatchGroupId,
-            zldCatchItemName: loadData.zldCatchItemName,
-            formData:         formData,
-            silent:           false,
-            log:              loadData.zldLog
+            catchGroupId:  loadData.catchGroupId,
+            catchItemName: loadData.catchItemName,
+            formData:      formData,
+            silent:        false,
+            log:           loadData.log
         });
 
         formData = collected.formData;
-        loadData.zldValidateName = collected.zldValidateName;
+        loadData.invalidNames = collected.zldValidateName;
 
-        // ── zldJson ───────────────────────────────────────────────
-        if (loadData.zldJson) {
+        // ── json (L20: campo ozi_json[i]; legacyNames: true manda zldJson[i]) ──
+        if (loadData.json) {
+            var jsonField = opt('legacyNames') === true ? 'zldJson' : 'ozi_json';
             try {
-                var arr = Array.isArray(loadData.zldJson)
-                    ? loadData.zldJson
-                    : JSON.parse(loadData.zldJson);
+                var arr = Array.isArray(loadData.json)
+                    ? loadData.json
+                    : JSON.parse(loadData.json);
                 arr.forEach(function (row, i) {
-                    formData.append('zldJson[' + i + ']', JSON.stringify(row));
+                    formData.append(jsonField + '[' + i + ']', JSON.stringify(row));
                 });
             } catch (e) {
-                if (loadData.zldLog) console.warn('[oziLoadData] zldJson invalido:', loadData.zldJson);
+                if (loadData.log) console.warn('[OZI:load] json invalido:', loadData.json);
             }
         }
 
@@ -742,9 +810,9 @@
         // servidor e Referer. Remove tambem o _token coletado de um @csrf dentro do grupo.
         var csrfMeta    = document.querySelector('meta[name="csrf-token"]');
         var token       = csrfMeta ? csrfMeta.getAttribute('content') : null;
-        var sendMethod  = (loadData.zldModeMethod || 'POST').toUpperCase();
-        var tokenInBody = (loadData.zldMode === 'fetch' || loadData.zldMode === 'page') && sendMethod !== 'GET' &&
-                          _zldSameOrigin(loadData.zldUrl);
+        var sendMethod  = (loadData.modeMethod || 'POST').toUpperCase();
+        var tokenInBody = (loadData.mode === 'fetch' || loadData.mode === 'page') && sendMethod !== 'GET' &&
+                          _sameOrigin(loadData.url);
 
         if (!tokenInBody) {
             formData.delete('_token');
@@ -753,8 +821,8 @@
         }
 
         // ── arquivos ──────────────────────────────────────────────
-        if (Array.isArray(loadData.zldFiles) && loadData.zldFiles.length) {
-            loadData.zldFiles.forEach(function (entry) {
+        if (Array.isArray(loadData.files) && loadData.files.length) {
+            loadData.files.forEach(function (entry) {
                 if (!entry || !entry.name || !entry.file) return;
                 var fieldName = String(entry.name).trim();
                 if (!fieldName) return;
@@ -769,21 +837,21 @@
 
         // ── bloqueio de validacao ─────────────────────────────────
         if (!collected.isValid) {
-            // [5.0.1] antes so tirava a classe: aria-disabled e data-zld-busy ficavam "true"
+            // [5.0.1] antes so tirava a classe: aria-disabled e data-ozi-load-busy ficavam "true"
             // e o leitor de tela seguia anunciando o botao como desabilitado.
-            if (button && button.getAttribute('data-zld-busy') === 'true') _releaseButton(button);
+            if (button && button.getAttribute('data-ozi-load-busy') === 'true') _releaseButton(button);
             dataResponse.perm = collected.ldValidate;
             return dataResponse;
         }
 
-        var v_url = loadData.zldUrl;
+        var v_url = loadData.url;
 
         // [5.0.1] resposta antiga nao sobrescreve a nova: so no modo de SUBSTITUICAO do
         // destino. Com append/before cada resposta acrescenta conteudo (ex.: "carregar
         // mais") e abortar a anterior perderia dados.
-        var destKey    = loadData.zldDestinyId || '';
-        var replaces   = !!destKey && !loadData.zldDestinyAppend && !loadData.zldDestinyBefore;
-        var controller = (replaces && loadData.zldMode === 'fetch' && typeof AbortController === 'function')
+        var destKey    = loadData.destinyId || '';
+        var replaces   = !!destKey && !loadData.destinyAppend && !loadData.destinyBefore;
+        var controller = (replaces && loadData.mode === 'fetch' && typeof AbortController === 'function')
             ? new AbortController()
             : null;
 
@@ -794,11 +862,11 @@
 
         var isAborted = function () { return !!(controller && controller.signal.aborted); };
 
-        zldProgressStart();
+        _progressStart();
 
         var finishUi = function (success) {
             // abortado: a barra de progresso pertence ao envio mais novo, nao mexe nela
-            if (!isAborted()) zldProgressFinish(success !== false);
+            if (!isAborted()) _progressFinish(success !== false);
 
             if (button) {
                 setTimeout(function () { _releaseButton(button); }, 400);
@@ -808,29 +876,29 @@
         var renderToDestiny = function (html) {
             if (isAborted()) return;
 
-            var ld_destiny = loadData.zldDestinyId;
+            var ld_destiny = loadData.destinyId;
             if (!ld_destiny) return;
 
             var destiny = document.getElementById(ld_destiny);
             if (!destiny) {
-                if (loadData.zldLog) console.warn('[oziLoadData] destino nao encontrado:', ld_destiny);
+                if (loadData.log) console.warn('[OZI:load] destino nao encontrado:', ld_destiny);
                 return;
             }
 
             var root = destiny;
 
-            zldRenderDependencies(root, loadData, 'before');
+            _renderDependencies(root, loadData, 'before');
 
-            if (loadData.zldDestinyAppend)      destiny.insertAdjacentHTML('beforeend', html);
-            else if (loadData.zldDestinyBefore) destiny.insertAdjacentHTML('beforebegin', html);
-            else                                destiny.innerHTML = html;
+            if (loadData.destinyAppend)      destiny.insertAdjacentHTML('beforeend', html);
+            else if (loadData.destinyBefore) destiny.insertAdjacentHTML('beforebegin', html);
+            else                             destiny.innerHTML = html;
 
-            zldRenderDependencies(root, loadData, 'after');
+            _renderDependencies(root, loadData, 'after');
         };
 
         var handleHttpErrorHtml = function (status, html) {
             if (isAborted()) return;
-            renderToDestiny(zldBuildAlertHtml('warning', _t('loadData.error', 'Erro ao carregar.'), _tStatus(status)));
+            renderToDestiny(_alertHtml('warning', _t('load.error', 'Erro ao carregar.'), _tStatus(status)));
 
             var titleEl = document.getElementById('logErrorLaravelOziTitle');
             if (titleEl) titleEl.textContent = String(status);
@@ -848,18 +916,19 @@
 
         // ── modos de envio ────────────────────────────────────────
 
-        if (loadData.zldMode === 'fetch') {
-            var method    = (loadData.zldModeMethod || 'POST').toUpperCase();
-            var wantsJson = loadData.zldApi === true || loadData.zldExpectJson === true || method !== 'GET';
+        if (loadData.mode === 'fetch') {
+            var method    = (loadData.modeMethod || 'POST').toUpperCase();
+            var wantsJson = loadData.api === true || loadData.expectJson === true || method !== 'GET';
 
+            // [3.x L19] só X-OZI-Load (o X-ZLD saiu sem transição; o ozi:upgrade acha no PHP do app)
             var headers = {
                 'X-Requested-With': 'XMLHttpRequest',
-                'X-ZLD':            'true',
+                'X-OZI-Load':       'true',
                 'Accept':           wantsJson ? 'application/json' : 'text/html, */*;q=0.8'
             };
 
             var csrf = document.querySelector('meta[name="csrf-token"]');
-            if (csrf && _zldSameOrigin(v_url)) headers['X-CSRF-TOKEN'] = csrf.getAttribute('content');
+            if (csrf && _sameOrigin(v_url)) headers['X-CSRF-TOKEN'] = csrf.getAttribute('content');
 
             var fetchOptions = method === 'GET'
                 ? { method: method, headers: headers }
@@ -884,18 +953,18 @@
 
                             if (isAborted()) { dataResponse.aborted = true; return dataResponse; }
 
-                            if (loadData.zldLog) {
-                                console.log('[oziLoadData] JSON response:', { status: response.status, ok: response.ok, json: json });
+                            if (loadData.log) {
+                                console.log('[OZI:load] JSON response:', { status: response.status, ok: response.ok, json: json });
                             }
 
                             if (json && Array.isArray(json.actions)) {
-                                zldActions(json.actions, { loadData: loadData, response: response, json: json });
+                                _runActions(json.actions, { loadData: loadData, response: response, json: json });
                             }
 
                             if (!response.ok && !(json && json.actions && json.actions.length)) {
-                                renderToDestiny(zldBuildAlertHtml(
+                                renderToDestiny(_alertHtml(
                                     'warning',
-                                    (json && json.message) || _t('loadData.processError', 'Erro ao processar.'),
+                                    (json && json.message) || _t('load.processError', 'Erro ao processar.'),
                                     _tStatus(response.status)
                                 ));
                             }
@@ -904,8 +973,8 @@
                         }).catch(function (err) {
                             dataResponse.error = err;
                             if (isAborted()) { dataResponse.aborted = true; return dataResponse; }
-                            renderToDestiny(zldBuildAlertHtml('danger', _t('loadData.invalidJson', 'Resposta JSON inválida.'),
-                                _t('loadData.invalidJsonHint', 'Verifique o retorno da rota.')));
+                            renderToDestiny(_alertHtml('danger', _t('load.invalidJson', 'Resposta JSON inválida.'),
+                                _t('load.invalidJsonHint', 'Verifique o retorno da rota.')));
                             return dataResponse;
                         });
                     }
@@ -921,9 +990,9 @@
                 .catch(function (err) {
                     dataResponse.error = err;
                     if (isAborted()) { dataResponse.aborted = true; return dataResponse; }
-                    if (loadData.zldLog) console.error('[oziLoadData] fetch falhou:', err);
-                    renderToDestiny(zldBuildAlertHtml('danger', _t('loadData.network', 'Não foi possível carregar.'),
-                        _t('loadData.networkHint', 'Verifique sua conexão.')));
+                    if (loadData.log) console.error('[OZI:load] fetch falhou:', err);
+                    renderToDestiny(_alertHtml('danger', _t('load.network', 'Não foi possível carregar.'),
+                        _t('load.networkHint', 'Verifique sua conexão.')));
                     return dataResponse;
                 })
                 .finally(function () {
@@ -933,8 +1002,8 @@
 
                     // [5.0.1] so limpa com resposta ok: antes limpava no erro de rede e no 422,
                     // e o usuario perdia o que tinha digitado.
-                    if (loadData.zldFormClear && dataResponse.ok && !dataResponse.aborted) {
-                        (loadData.zldCatchGroupId || []).forEach(function (groupId) {
+                    if (loadData.formClear && dataResponse.ok && !dataResponse.aborted) {
+                        (loadData.catchGroupId || []).forEach(function (groupId) {
                             if (!groupId) return;
                             var group = document.getElementById(groupId);
                             if (!group) return;
@@ -943,9 +1012,9 @@
                                 var inputs = group.querySelectorAll('[name="' + key + '"]');
                                 inputs.forEach(function (input) {
                                     if (input.type !== 'hidden') {
-                                        // [FIX-CSS] usa _zldClassMap para respeitar o tema ativo
-                                        _classListOp(input, _zldClassMap('valid',   zldConf.zldResponseValidClass),   'remove');
-                                        _classListOp(input, _zldClassMap('invalid', zldConf.zldResponseInvalidClass), 'remove');
+                                        // [FIX-CSS] usa _classMapOf para respeitar o tema ativo
+                                        _classListOp(input, _classMapOf('valid',   opt('responseValidClass')),   'remove');
+                                        _classListOp(input, _classMapOf('invalid', opt('responseInvalidClass')), 'remove');
                                         input.value = '';
                                     }
                                 });
@@ -954,21 +1023,21 @@
                     }
                 });
 
-        } else if (loadData.zldMode === 'window') {
+        } else if (loadData.mode === 'window') {
             var qs = '';
             formData.forEach(function (value, key) {
                 // [5.0.1] arquivo nao cabe numa query string: avisa em vez de enviar "[object File]"
-                if (_isFile(value)) { _warnFileDropped(key, "zldMode 'window'"); return; }
+                if (_isFile(value)) { _warnFileDropped(key, "mode 'window'"); return; }
                 qs += encodeURIComponent(key) + '=' + encodeURIComponent(value) + '&';
             });
-            window.open(loadData.zldUrl + '?' + qs, '_blank', 'noopener,noreferrer');
+            window.open(loadData.url + '?' + qs, '_blank', 'noopener,noreferrer');
             finishUi();
 
-        } else if (loadData.zldMode === 'page') {
+        } else if (loadData.mode === 'page') {
             var form = document.createElement('form');
             form.method = sendMethod;
-            form.target = loadData.zldModePageTarget || '_self';
-            form.action = loadData.zldUrl;
+            form.target = loadData.modePageTarget || '_self';
+            form.action = loadData.url;
 
             formData.forEach(function (value, key) {
                 var input = document.createElement('input');
@@ -978,7 +1047,7 @@
                     // [5.0.1] antes virava um hidden com "[object File]". Com POST vai num
                     // <input type=file> de verdade (DataTransfer); com GET nao ha como enviar.
                     if (sendMethod === 'GET' || typeof DataTransfer !== 'function') {
-                        _warnFileDropped(key, "zldMode 'page' com GET");
+                        _warnFileDropped(key, "mode 'page' com GET");
                         return;
                     }
                     var dt = new DataTransfer();
@@ -1000,7 +1069,7 @@
             finishUi();
 
         } else {
-            if (loadData.zldLog) console.warn('[oziLoadData] zldMode invalido:', loadData.zldMode);
+            if (loadData.log) console.warn('[OZI:load] mode invalido:', loadData.mode);
             finishUi();
         }
 
@@ -1014,42 +1083,22 @@
     // ---------------------------------------------
 
     function _handleDispatch(el, e) {
-        // [5.0.3] zldParseBool: JSON.parse lancava SyntaxError com `yes`/`on` e o clique morria
-        var zldLog = zldParseBool(el.dataset.zldLog);
+        // [3.x] atributos novos pela config do core; antigos (data-zld-*) com aviso, leitura da 2.x
+        var attributes = _readEl(el);
+        var log = !!attributes.log;
 
-        var attributes = {
-            zldUrl:            el.dataset.zldUrl,
-            zldDestinyId:      el.dataset.zldDestinyId,
-            // [5.0.3] lidos do HTML (antes so pela chamada por JS)
-            zldDestinyAppend:  el.dataset.zldDestinyAppend,
-            zldDestinyBefore:  el.dataset.zldDestinyBefore,
-            zldCatchGroupId:   el.dataset.zldCatchGroupId || el.getAttribute('data-zld-catch-group-id'),
-            zldCatchItemName:  el.dataset.zldCatchItemName || el.dataset.ldCatchItemName,
-            zldMode:           el.dataset.zldMode   || el.dataset.ldWay  || 'fetch',
-            zldModeMethod:     el.dataset.zldModeMethod,
-            zldModePageTarget: el.dataset.zldModePageTarget,
-            zldFormClear:      el.dataset.zldFormClear,
-            zldFormBusy:       el.dataset.zldFormBusy === 'true',
-            zldReloadScript:   el.dataset.zldReloadScript === 'true',
-            zldJson:           el.dataset.zldJson,
-            zldCheckbox:       el.dataset.zldCheckbox,
-            zldExpectJson:     el.dataset.zldExpectJson,
-            zldApi:            el.dataset.zldApi,
-            zldLog:            zldLog
-        };
-
-        if (zldConf.zldInteractiveValidation === true) {
-            el.setAttribute('data-zld-show-errors', 'true');
+        if (opt('interactiveValidation') === true) {
+            el.setAttribute('data-ozi-load-show-errors', 'true');
 
             var cfg = _readTriggerConfig(el);
             var result = _collect({
-                zldCatchGroupId:  cfg.zldCatchGroupId,
-                zldCatchItemName: cfg.zldCatchItemName,
-                silent:           false,
-                log:              cfg.log
+                catchGroupId:  cfg.catchGroupId,
+                catchItemName: cfg.catchItemName,
+                silent:        false,
+                log:           cfg.log
             });
 
-            if (zldLog) console.log('[oziLoadData] validacao no clique:', result);
+            if (log) console.log('[OZI:load] validacao no clique:', result);
 
             if (!result || result.isValid !== true) {
                 e.preventDefault();
@@ -1058,17 +1107,17 @@
             }
         }
 
-        oziLoadData(attributes, null, el);
+        send(attributes, null, el);
     }
 
     document.addEventListener('click', function (e) {
-        var el = e.target.closest('[data-zld-url]');
+        var el = e.target.closest(SEL_TRIGGER);
         if (!el) return;
         _handleDispatch(el, e);
     });
 
     document.addEventListener('change', function (e) {
-        var el = e.target.closest('select[data-zld-url]');
+        var el = e.target.closest('select[data-ozi-load-url], select[data-zld-url]');
         if (!el) return;
         _handleDispatch(el, e);
     });
@@ -1081,13 +1130,13 @@
     var _syncDebounceTimer = null;
 
     function _onInteractiveFieldEvent(e) {
-        if (zldConf.zldInteractiveValidation !== true) return;
+        if (opt('interactiveValidation') !== true) return;
         var field = e.target;
         if (!field.matches('input, select, textarea')) return;
 
         clearTimeout(_syncDebounceTimer);
         _syncDebounceTimer = setTimeout(function () {
-            zldSyncRelatedTriggers(field);
+            syncRelatedTriggers(field);
         }, 150);
     }
 
@@ -1105,99 +1154,96 @@
 
 
     // ---------------------------------------------
-    // [13] EXPORTS PUBLICOS
+    // [13] API PUBLICA — OZI.modules.load
     // ---------------------------------------------
 
-    window.__zldConf = zldConf;
-
-    try {
-        Object.defineProperty(window, 'zldConf', {
-            get: function () { return zldConf; },
-            configurable: true
-        });
-    } catch (e) {
-        // ozi.js ja definiu como getter — ok
-    }
-
-    // [FIX-P1] window.oziConf NAO e mais exportado aqui.
-    // A funcao _applyZldConf() e uso interno — configura apenas zldConf.
-    // O ponto unico de configuracao global e window.oziConf do ozi.js,
-    // que delega para OziConf.apply() e atualiza OZI.conf (tema, lang, plugins).
-    // Exportar oziConf aqui sobrescrevia o oziConf do core apos loadPlugins().
-
-    /* [5.1.0, N8] gancho do OZI.inspect (core/ozi-inspect.js): só leitura. O loaddata se expõe só
-       no window (oziLoadData), não em OZI.modules; o inspect procura o gancho aqui. */
-    oziLoadData.inspect = function (el) {
+    /* [5.1.0, N8] gancho do OZI.inspect (core/ozi-inspect.js): só leitura. */
+    function inspect(el) {
         if (!el || el.nodeType !== 1) return { mounted: false };
         var has = false;
         for (var i = 0; i < el.attributes.length; i++) {
-            if (el.attributes[i].name.indexOf('data-zld-') === 0) { has = true; break; }
+            var n = el.attributes[i].name;
+            if (n.indexOf('data-ozi-load-') === 0 || n.indexOf('data-zld-') === 0) { has = true; break; }
         }
         if (!has) return { mounted: false };
-        return { mounted: true, state: {
-            busy:         el.getAttribute('data-zld-busy') === 'true',
+        var out = { mounted: true, state: {
+            busy:         el.getAttribute('data-ozi-load-busy') === 'true',
             ariaDisabled: el.getAttribute('aria-disabled') === 'true',
             collector:    !!window.OziCollector
         } };
+        var olds = [];
+        for (var j = 0; j < el.attributes.length; j++) {
+            if (el.attributes[j].name.indexOf('data-zld-') === 0) olds.push(el.attributes[j].name);
+        }
+        if (olds.length) {
+            out.problems = olds.map(function (n) { return { code: 'renamed', message: n + ' → ' + (_newNameOf(n) || '(saiu na 3.0)') }; });
+        }
+        return out;
+    }
+
+    var loadApi = {
+        send:                      send,
+        inspect:                   inspect,
+        applyTriggerState:         applyTriggerState,
+        syncRelatedTriggers:       syncRelatedTriggers,
+        initInteractiveValidation: initInteractiveValidation,
+        evalAllTriggers:           _evalAllTriggers,
+        renderDependencies:        _renderDependencies,
+        conf:                      conf
     };
 
-    window.oziLoadData          = oziLoadData;
+    if (window.OZI) {
+        window.OZI.modules = window.OZI.modules || {};
+        window.OZI.modules.load = loadApi;
+    }
 
-    // alias deprecado
-    Object.defineProperty(window, 'oziLoaddata', {
-        get: function () {
-            if (zldConf.zldLog) {
-                console.warn('[oziLoadData] window.oziLoaddata deprecado. Use window.oziLoadData (D maiusculo).');
-            }
-            return oziLoadData;
-        },
-        configurable: true
+    // [3.x B37] apelidos com aviso (uma vez por nome, só em desenvolvimento); saem na 4.0
+    var LEGACY = [
+        ['oziLoadData',                  'OZI.modules.load.send()',                      send],
+        ['oziLoaddata',                  'OZI.modules.load.send()',                      send],
+        ['__zldConf',                    "oziConf({ modules: { load: { … } } })",        conf],
+        ['zldConf',                      "oziConf({ modules: { load: { … } } })",        conf],
+        ['zldRenderDependencies',        'OZI.modules.load.renderDependencies()',        _renderDependencies],
+        ['zldParseBool',                 'OZI.helpers.parseBool()',                      _bool],
+        ['zldGenerateId',                'OZI.helpers.generateId()',                     _genId],
+        ['zldSafeById',                  'OZI.helpers.safeById()',                       _byId],
+        ['zldParseList',                 'OZI.helpers.parseList()',                      _parseList],
+        ['zldNormalizeDomId',            'OZI.helpers.normalizeDomId()',                 _normId],
+        ['zldApplyTriggerState',         'OZI.modules.load.applyTriggerState()',         applyTriggerState],
+        ['zldSyncRelatedTriggers',       'OZI.modules.load.syncRelatedTriggers()',       syncRelatedTriggers],
+        ['zldInitInteractiveValidation', 'OZI.modules.load.initInteractiveValidation()', initInteractiveValidation],
+        ['zldEvalAllTriggers',           'OZI.modules.load.evalAllTriggers()',           _evalAllTriggers]
+    ];
+    LEGACY.forEach(function (l) {
+        var get = function () { return l[2]; };
+        // o ozi.js 2.x definia window.zldConf; e o helpers define zldParseBool & cia.: troca pelo apelido daqui
+        try { if (Object.prototype.hasOwnProperty.call(window, l[0])) delete window[l[0]]; } catch (e) {}
+        var h = helpers();
+        if (h && typeof h._aliasProp === 'function') {
+            h._aliasProp(window, l[0], 'window.' + l[0], l[1], get, 'load');
+        } else if (!Object.prototype.hasOwnProperty.call(window, l[0])) {
+            Object.defineProperty(window, l[0], { get: get, enumerable: false, configurable: true });
+        }
     });
-
-    window.zldActions               = zldActions;
-    window.zldRenderDependencies    = zldRenderDependencies;
-    window.zldParseBool             = zldParseBool;
-    window.zldGenerateId            = zldGenerateId;
-    window.zldSafeById              = zldSafeById;
-    window.zldParseList             = zldParseList;
-    window.zldNormalizeDomId        = zldNormalizeDomId;
-    window.zldApplyTriggerState     = zldApplyTriggerState;
-    window.zldSyncRelatedTriggers   = zldSyncRelatedTriggers;
-    window.zldInitInteractiveValidation = zldInitInteractiveValidation;
-    window.zldEvalAllTriggers           = _evalAllTriggers;
 
 
     // ---------------------------------------------
     // [14] BOOT
-    //
-    // _loadCollector() e async — carrega ozi-loaddata-collector.js
-    // via <script> injetado no head.
-    //
-    // A inicializacao interativa (zldInitInteractiveValidation) e o
-    // registro do hook afterRender ficam DENTRO do .then() para garantir
-    // que OziCollector ja existe antes de _collect() ser chamado.
+    // O collector vem antes pelo deps do manifesto (L13). O hook afterRender
+    // do core faz o replay da 1ª rodada (#44 T-a): basta registrar.
     // ---------------------------------------------
 
-    function _initReady() {
-        zldInitInteractiveValidation(document);
-    }
-
-    _loadCollector().then(function () {
-        if (zldConf.zldLog) console.log('[oziLoadData] collector pronto. Iniciando validacao interativa...');
-
-        // inicializacao segura — OziCollector garantido aqui
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', _initReady);
-        } else {
-            _initReady();
-        }
-
-        // hook afterRender — re-init em conteudo dinamico
-        zldConf.zldHooks.afterRender.push(function (root) {
-            zldInitInteractiveValidation(root);
-        });
-
-        if (zldConf.zldLog) console.log('[oziLoadData] boot concluido.');
+    conf.hooks.afterRender.push(function (root) {
+        initInteractiveValidation(root);
     });
+
+    var hooksCore = window.OZI && window.OZI.hooks && window.OZI.hooks.afterRender;
+    if (hooksCore && typeof hooksCore.register === 'function') {
+        hooksCore.register('module:load', function (root) { initInteractiveValidation(root); });
+    } else if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function () { initInteractiveValidation(document); });
+    } else {
+        initInteractiveValidation(document);
+    }
 
 })(window, document);

@@ -1,5 +1,5 @@
 /**
- * modules/ozi-loaddata/lang/es.js
+ * modules/ozi-load/lang/es.js
  */
 
 (function (window) {
@@ -8,7 +8,7 @@
     if (!lang || !lang.register) return;
 
     lang.register('es', {
-        loadData: {
+        load: {
             error:           'Error al cargar.',
             processError:    'Error al procesar.',
             invalidJson:     'Respuesta JSON inválida.',

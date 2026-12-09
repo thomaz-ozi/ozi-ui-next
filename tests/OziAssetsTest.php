@@ -11,7 +11,8 @@ class OziAssetsTest extends TestCase
     private const SANITIZE  = 'modules/ozi-editor-sanitize/js/ozi-editor-sanitize.js';
     private const EDITOR    = 'components/ozi-editor/js/ozi-editor.js';
     private const SELECT    = 'components/ozi-select/js/ozi-select.js';
-    private const LOADDATA  = 'modules/ozi-loaddata/js/ozi-loaddata.js';
+    private const LOADDATA  = 'modules/ozi-load/js/ozi-load.js';             // 3.x: ozi-loaddata → ozi-load
+    private const COLLECTOR = 'modules/ozi-load/js/ozi-load-collector.js';   // 3.x L13: pelo deps
     private const ACTIONS   = 'modules/ozi-actions/js/ozi-actions.js';
     private const SUGGEST   = 'modules/ozi-suggest/js/ozi-suggest.js';
 
@@ -32,7 +33,7 @@ class OziAssetsTest extends TestCase
         // select → loaddata → actions (actions não é dep direta do select)
         $paths = $this->pluginPaths($this->assets()->scripts(['select']));
 
-        foreach ([self::LOADDATA, self::SUGGEST, self::VALIDATE, self::ACTIONS, self::SELECT] as $path) {
+        foreach ([self::LOADDATA, self::COLLECTOR, self::SUGGEST, self::VALIDATE, self::ACTIONS, self::SELECT] as $path) {
             $this->assertContains($path, $paths);
         }
     }

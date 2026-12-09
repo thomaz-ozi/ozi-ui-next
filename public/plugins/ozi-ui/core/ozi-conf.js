@@ -6,6 +6,14 @@
  *  Ver: 3.2.1
  *  2026-11-30
  *
+ *  3.x (2026-12-08, versão = a do pacote, #57):
+ *    - forma da configuração por plugin decidida na #41 (B27) e na #45: oziConf({ components: { select: {…} },
+ *      modules: { load: {…} }, behaviors: { toggle: {…} } }) vai para o mesmo pluginConf[nome] de sempre
+ *      (pluginConf continua aceito). Chave = nome do atributo ou da opção.
+ *    - ozi-loaddata → ozi-load (#35 L14): entradas 'load' e 'load-collector' (o collector pelo deps, L13);
+ *      'loaddata' na lista de plugins vira apelido de 'load', com aviso. Os padrões do módulo moram no
+ *      próprio ozi-load.js (saiu o pluginConf.loaddata daqui).
+ *
  *  v3.2.1 — [FIX] guarda de singleton (`if (window.OziConf) return`), como os demais arquivos do
  *    core. No `wire:navigate` o Livewire reexecuta os scripts do <body>, e a ordem de execução
  *    deles não é garantida: quando este arquivo rodava DEPOIS do core/ozi-assets-boot.js, trocava
@@ -69,7 +77,7 @@
         fallbackLang:'en',
         warnUnknown: null,        // null = só em dev (APP_DEBUG / localhost) | true | false — ver core/ozi-attrs.js
 
-        plugins: 'all',           // 'all' | ['loaddata', 'select', ...]
+        plugins: 'all',           // 'all' | ['load', 'select', ...]
 
         core: {
             urlBase:  null,   // resolvido pelo ozi.js via auto-detecção do <script src>
@@ -79,10 +87,6 @@
 
         // configurações por plugin — sobrescritas via oziConf({ plugins: { select: {} } })
         pluginConf: {
-            loaddata: {
-                progressBarGlobalClass: 'ozi-progress',
-                interactiveValidation:  true
-            },
             select: {
                 imageDimension: '24px',
                 autoObserve:    false
@@ -194,24 +198,32 @@
             lang: null
         },
 
-        'loaddata': {
-            deps: ['validate', 'actions'],
-            js:   'modules/ozi-loaddata/js/ozi-loaddata.js',
-            css:  'modules/ozi-loaddata/css/ozi-loaddata.css',
-            lang: 'modules/ozi-loaddata/lang/{lang}.js'
+        // [3.x L13] o collector é dependência declarada, não mais injetado pelo plugin
+        'load-collector': {
+            deps: [],
+            js:   'modules/ozi-load/js/ozi-load-collector.js',
+            css:  null,
+            lang: null
+        },
+
+        'load': {
+            deps: ['validate', 'actions', 'load-collector'],
+            js:   'modules/ozi-load/js/ozi-load.js',
+            css:  'modules/ozi-load/css/ozi-load.css',
+            lang: 'modules/ozi-load/lang/{lang}.js'
         },
 
         // ── components ─────────────────────────────
 
         'select': {
-            deps: ['loaddata', 'suggest', 'validate'],
+            deps: ['load', 'suggest', 'validate'],
             js:   'components/ozi-select/js/ozi-select.js',
             css:  'components/ozi-select/css/ozi-select.css',
             lang: 'components/ozi-select/lang/{lang}.js'
         },
 
         'autocomplete': {
-            deps: ['loaddata', 'suggest', 'validate'],
+            deps: ['load', 'suggest', 'validate'],
             js:   'components/ozi-autocomplete/js/ozi-autocomplete.js',
             css:  'components/ozi-autocomplete/css/ozi-autocomplete.css',
             lang: 'components/ozi-autocomplete/lang/{lang}.js'
@@ -232,7 +244,7 @@
         },
 
         'audio': {
-            deps: ['loaddata'],
+            deps: ['load'],
             js:   'components/ozi-audio/js/ozi-audio.js',
             css:  'components/ozi-audio/css/ozi-audio.css',
             lang: 'components/ozi-audio/lang/{lang}.js'
@@ -340,7 +352,8 @@
         'suggest',
         'password-rules',
         'editor-sanitize',
-        'loaddata',
+        'load-collector',
+        'load',
         'select',
         'autocomplete',
         'editor',
@@ -399,6 +412,39 @@
      * Retorna lista ordenada sem duplicatas.
      * ───────────────────────────────────────────── */
 
+    // [3.x] nomes antigos de plugin: funcionam e avisam (uma vez, só em desenvolvimento)
+    var RENAMED_PLUGINS = { 'loaddata': 'load' };
+
+    function _renamedPlugin(name) {
+        var neu = RENAMED_PLUGINS[name];
+        if (!neu) return name;
+        var h = window.OziHelpers || (window.OZI && window.OZI.helpers);
+        if (h && typeof h._renamed === 'function') h._renamed("'" + name + "'", "'" + neu + "'", 'conf');
+        return neu;
+    }
+
+    /**
+     * [3.x, #41 B27 / #45] oziConf({ components|modules|behaviors|integrations: { nome: {…} } }) →
+     * pluginConf[nome]. Devolve uma cópia rasa sem as quatro chaves.
+     */
+    var KINDS = ['components', 'modules', 'behaviors', 'integrations'];
+    function _byKind(userConfig) {
+        var has = KINDS.some(function (k) { return userConfig[k] && typeof userConfig[k] === 'object'; });
+        if (!has) return userConfig;
+        var out = {};
+        Object.keys(userConfig).forEach(function (k) { if (KINDS.indexOf(k) === -1) out[k] = userConfig[k]; });
+        out.pluginConf = _deepMerge({}, userConfig.pluginConf || {});
+        KINDS.forEach(function (k) {
+            var group = userConfig[k];
+            if (!group || typeof group !== 'object') return;
+            Object.keys(group).forEach(function (name) {
+                var target = name;   // 'loaddata' segue como está: o ozi-load avisa ao ler (opt)
+                out.pluginConf[target] = _deepMerge(out.pluginConf[target] || {}, group[name] || {});
+            });
+        });
+        return out;
+    }
+
     function _resolvePlugins(requested) {
         var list = requested === 'all' ? _allPlugins.slice() : (Array.isArray(requested) ? requested : []);
 
@@ -418,7 +464,7 @@
             resolved.push(name);
         }
 
-        list.forEach(function (name) { add(String(name).trim()); });
+        list.forEach(function (name) { add(_renamedPlugin(String(name).trim())); });
         return resolved;
     }
 
@@ -480,6 +526,7 @@
          */
         apply: function (userConfig) {
             if (!userConfig || typeof userConfig !== 'object') return;
+            userConfig = _byKind(userConfig);
 
             if (!_conf) {
                 // ainda não inicializado — acumula

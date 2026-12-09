@@ -771,20 +771,8 @@
     // ─────────────────────────────────────────────
 
     function _bindZldCompat() {
-        var zld = window.__zldConf || (window.zldConf && window.zldConf.zldHooks ? window.zldConf : null);
-        if (zld && zld.zldHooks && Array.isArray(zld.zldHooks.afterRender)) {
-            var alreadyBound = zld.zldHooks.afterRender.some(function (fn) {
-                return fn && fn.__oziSearchHook === true;
-            });
-            if (!alreadyBound) {
-                var hook = function (root) {
-                    var target = (root && root.jquery) ? root[0] : root; // root pode vir como objeto jQuery de hosts v1
-                    searchAPI.init(target || document);
-                };
-                hook.__oziSearchHook = true;
-                zld.zldHooks.afterRender.push(hook);
-            }
-        }
+        /* 3.x (#35): saiu a compat com o zldConf.zldHooks. O HTML que o ozi-load injeta já passa
+           pelo OZI.hooks.afterRender (com replay no core), onde este plugin está registrado. */
     }
 
 

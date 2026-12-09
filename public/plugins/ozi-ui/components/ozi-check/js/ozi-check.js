@@ -471,25 +471,8 @@
     // ─────────────────────────────────────────────
 
     function _bindZldCompat() {
-        if (
-            window.zldConf &&
-            window.zldConf.zldHooks &&
-            Array.isArray(window.zldConf.zldHooks.afterRender)
-        ) {
-            var alreadyBound = window.zldConf.zldHooks.afterRender.some(function (fn) {
-                return fn && fn.__oziCheckAfterRender === true;
-            });
-
-            if (!alreadyBound) {
-                var hook = function (root) {
-                    var isJq = root && typeof window.jQuery !== 'undefined' && root instanceof window.jQuery; // guard-ok: compat v1, sem dependência
-                    var target = isJq ? root[0] : root;
-                    refresh(target || document);
-                };
-                hook.__oziCheckAfterRender = true;
-                window.zldConf.zldHooks.afterRender.push(hook);
-            }
-        }
+        /* 3.x (#35): saiu a compat com o zldConf.zldHooks. O HTML que o ozi-load injeta já passa
+           pelo OZI.hooks.afterRender (com replay no core), onde este plugin está registrado. */
     }
 
 

@@ -986,28 +986,30 @@
     OziAudio.prototype._saveRecording = function (source) {
         var self   = this;
         source     = source || 'user';
-        var sender = window.oziLoadData || window.oziLoaddata || null;
+        // [3.x] envio pelo ozi-load (#50 AU-d, #35 L14): opções sem "zld"
+        var load   = window.OZI && window.OZI.modules && window.OZI.modules.load;
+        var sender = load && typeof load.send === 'function' ? load.send : null;
 
         if (!this.recordedFile) { this._dbg('save abortado: sem gravação');   this._setStatus(_t('audio.noRecording', 'Sem gravação'));    return; }
         if (!this.saveUrl)      { this._dbg('save abortado: sem save-url');   this._setStatus(_t('audio.noDestiny',   'Sem destino'));      return; }
-        if (!sender)            { this._dbg('save abortado: oziLoadData ausente'); this._setStatus(_t('audio.senderError', 'ZLD indisponível')); return; }
+        if (!sender)            { this._dbg('save abortado: OZI.modules.load ausente'); this._setStatus(_t('audio.senderError', 'ZLD indisponível')); return; }
 
         if (this.save) this.save.disabled = true;
         this._setStatus(_t('audio.sending', 'Enviando...'));
         this._dbg('save() → ' + this.saveUrl + ' (campo=' + this.saveField + ')');
 
         var payload = {
-            zldUrl:        this.saveUrl,
-            zldMode:       'fetch',
-            zldModeMethod: 'POST',
-            zldExpectJson: true,
-            zldApi:        true,
-            zldFiles: [{
+            url:        this.saveUrl,
+            mode:       'fetch',
+            modeMethod: 'POST',
+            expectJson: true,
+            api:        true,
+            files: [{
                 name:     this.saveField,
                 file:     this.recordedFile,
                 filename: this.recordedFile.name || ('gravacao.' + this._guessExtension(this.recordedMimeType))
             }],
-            zldJson: [{
+            json: [{
                 duration: parseFloat(this.recordDuration.toFixed(2)),
                 mimeType: this.recordedFile.type || this.recordedMimeType || '',
                 size:     this.recordedFile.size || 0,

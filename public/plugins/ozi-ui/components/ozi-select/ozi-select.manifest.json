@@ -4,7 +4,7 @@
  "plugin": "ozi-select",
  "namespace": "select",
  "type": "component",
- "deps": ["loaddata", "suggest", "validate"],
+ "deps": ["load", "suggest", "validate"],
  "groups": [
   { "id": "identity", "title": { "pt-BR": "Identificação e dados", "en": "Identification and data", "es": "Identificación y datos" } },
   { "id": "mode", "title": { "pt-BR": "Modo de seleção", "en": "Selection mode", "es": "Modo de selección" } },

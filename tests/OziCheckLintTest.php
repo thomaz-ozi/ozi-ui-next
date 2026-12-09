@@ -48,7 +48,7 @@ class OziCheckLintTest extends TestCase
             '<div data-ozi-select="uf" data-ozi-select-value-placeholder="Estado"',
             '     data-ozi-livewire-model="uf" data-ozi-required="true"></div>',
             '<textarea data-ozi-editor-md="texto"></textarea>',
-            '<button data-zld-url="/salvar" data-zld-form-busy="true">Salvar</button>',
+            '<button data-ozi-load-url="/salvar" data-ozi-load-form-busy>Salvar</button>',
         ]) . "\n");
 
         [$exit, $out] = $this->lint();
@@ -103,16 +103,18 @@ class OziCheckLintTest extends TestCase
         $this->assertStringContainsString("'data-ozi-copy' — saiu na 2.0 (receitas Alpine)", $out);
     }
 
-    public function test_zld_prefix_is_checked_too(): void
+    /** 3.x (#35 L1): data-zld-* foi renomeado para data-ozi-load-*; o lint aponta o nome novo e confere o novo. */
+    public function test_zld_names_point_to_ozi_load(): void
     {
-        $this->writeView('layout', "@oziScripts(['loaddata'])\n");
-        $this->writeView('form', "<button data-zld-url=\"/a\" data-zld-destny-id=\"d\">ok</button>\n");
+        $this->writeView('layout', "@oziScripts(['load'])\n");
+        $this->writeView('form', "<button data-zld-url=\"/a\">ok</button>\n<button data-ozi-load-url=\"/b\" data-ozi-load-destny-id=\"d\">ok</button>\n");
 
         [$exit, $out] = $this->lint();
 
         $this->assertSame(1, $exit, $out);
-        $this->assertStringContainsString("atributo desconhecido 'data-zld-destny-id' — você quis dizer 'data-zld-destiny-id'?", $out);
-        $this->assertStringNotContainsString("'data-zld-url'", $out);
+        $this->assertStringContainsString("form.blade.php:1 'data-zld-url' foi renomeado para 'data-ozi-load-url' na 3.0", $out);
+        $this->assertStringContainsString("atributo desconhecido 'data-ozi-load-destny-id' — você quis dizer 'data-ozi-load-destiny-id'?", $out);
+        $this->assertStringNotContainsString('OZI-W003', $out);
     }
 
     public function test_plugin_not_loaded(): void
@@ -140,7 +142,7 @@ class OziCheckLintTest extends TestCase
         // select puxa loaddata/validate; o grupo forms traz autocomplete
         $this->writeView('layout', "@oziScripts(['select', 'forms'])\n");
         $this->writeView('form', implode("\n", [
-            '<button data-zld-url="/a">ok</button>',
+            '<button data-ozi-load-url="/a">ok</button>',
             '<input data-ozi-validate="cpf">',
             '<input data-ozi-autocomplete="cidade">',
         ]) . "\n");
