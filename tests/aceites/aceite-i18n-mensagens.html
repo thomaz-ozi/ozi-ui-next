@@ -86,7 +86,8 @@ regra → valor inválido (até a 2.2.2 os três diziam "Required field"); (3) a
             var r = OZI.modules.validate.container({ container: document.getElementById('f') });
             todos = check('2a e-mail vazio → "Required field"', fb('email-vazio') === 'Required field', fb('email-vazio')) && todos;
             todos = check('2b e-mail "joao@" → "Enter a valid email address."', fb('email-mal') === 'Enter a valid email address.', fb('email-mal')) && todos;
-            todos = check('2c "ab" com minlength 5 → "Invalid value."', fb('curto') === 'Invalid value.', fb('curto')) && todos;
+            // [3.x #46 V9] mensagem por regra, com parâmetro (era o genérico "Invalid value.")
+            todos = check('2c "ab" com minlength 5 → "At least 5 characters."', fb('curto') === 'At least 5 characters.', fb('curto')) && todos;
             todos = check('2d mensagem do app vence no e-mail mal formado', fb('email-custom') === 'Use your work email', fb('email-custom')) && todos;
             todos = check('2e e-mail válido não mostra erro', fb('email-ok') === '(oculto)', fb('email-ok')) && todos;
             todos = check('2f isValid false com os 4 inválidos', r.isValid === false && r.invalidFields.length === 4,

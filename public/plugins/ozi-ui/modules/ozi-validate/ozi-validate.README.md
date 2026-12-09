@@ -12,6 +12,12 @@
 > | Adapter sem `nativeElement` recebia jQuery | Todo adapter recebe o `Element` |
 > | `window.OziValidate`, `window.oziValidateContainer` | `OZI.modules.validate` (os antigos avisam) |
 > | CSS opcional (`css: null`) | Carrega sempre com o validate |
+> | Formato só no obrigatório; `pattern` ignorado | Formato sempre que preenchido (`el.validity`); opcional certo fica neutro |
+> | 3 mensagens (`required`, `email`, `invalid`) | Uma por regra + `data-ozi-{regra}-message` |
+> | Sem ARIA; mensagem só se houver feedback no HTML | `aria-invalid` + `aria-describedby`; o feedback é criado quando falta |
+> | Erro do servidor por conta do app | `data-ozi-error="…"` |
+> | Interativo só em campo nativo | Também no `ozi:change` dos componentes |
+> | — | `data-ozi-match`, `reset(escopo)` |
 
 Motor genérico de validação de campos, com *adapter pattern* para componentes de terceiros e
 próprios. Inclui o gate de envio declarativo (`data-ozi-validate` no botão de submit).

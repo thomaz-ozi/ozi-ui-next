@@ -2,6 +2,29 @@
 
 ---
 
+## [3.x] — 2026-12-09 · porte, camada 2: comportamento (#46 V3, V5, V6, V7, V9, V10, V12)
+
+- **Formato conferido sempre que o campo está preenchido, também no opcional** (V3), pelo `el.validity` do
+  navegador: `type="email"`/`url`/`number`, `pattern`, `min`/`max`, `step`. `minlength`/`maxlength` à mão (valem
+  também para valor vindo do servidor). E-mail como o navegador e o Laravel (`joao@empresa` passa; a regex própria
+  exigia ponto). **Formulário que passava pode ser barrado.** Opcional preenchido e certo fica **neutro**; verde só
+  no obrigatório.
+- **Mensagem por regra** (V9): `common.email`, `url`, `number`, `minlength` ({min}), `maxlength` ({max}), `min`,
+  `max`, `pattern`, `match`, `invalid`, nas 3 línguas. Ordem: `data-ozi-{regra}-message` → `data-ozi-required-message`
+  → chave da regra.
+- **ARIA** (V5): `aria-invalid="true"` e `aria-describedby` para o feedback (id gerado), preservando os ids do app.
+  **Sem feedback ao lado do campo, o validate cria um** (classe `feedback` do tema, `data-ozi-validate-feedback`).
+- **Erro do servidor** (V6): `data-ozi-error="mensagem"` mostra o campo inválido na carga e em todo conteúdo novo
+  (afterRender), até a pessoa mexer nele. Não barra o gate. (No componente, por ora, só o estado; a parte do
+  `<x-ozi-*>` vem com os componentes Blade, B13.)
+- **Modo interativo** escuta também o `ozi:change` dos componentes (V7).
+- **`data-ozi-match`** (V10): `name` no mesmo form, ou `#id`; mudar o campo de origem revê a confirmação já
+  preenchida; alvo inexistente avisa em desenvolvimento.
+- **`OZI.modules.validate.reset(escopo)`** (V12): classes, feedback, ARIA e `data-ozi-error`. O
+  `data-ozi-load-form-clear` chama depois de uma resposta ok.
+- `min`/`max` agora só valem onde o HTML os aplica (`number`, `date`…); antes eram comparados à mão em qualquer
+  `input`.
+
 ## [3.x] — 2026-12-09 · porte, camada 1: estrutura (#46, #40 B25/B26/B37, #42 B18) · versão = a do pacote (#57)
 
 - **"Obrigatório" numa regra só:** o adapter responde (`isRequired(el)`, B26); sem ele, `required` nativo ou
@@ -19,8 +42,6 @@
 - CSS: carrega sempre com o validate (`_pluginMap`; o `@oziStyles` segue as dependências). `.ozi-validated` veio do
   `ozi-utilities.css`.
 - `oziConf({ modules: { validate: { interactiveValidation } } })`; a chave em `loaddata`/`load` avisa.
-- Camada 2 (próxima): formato pelo `el.validity`, ARIA, `data-ozi-error`, `ozi:change`, mensagem por regra,
-  `data-ozi-match`, `reset(container)`.
 
 As entradas abaixo são da linha 2.x.
 

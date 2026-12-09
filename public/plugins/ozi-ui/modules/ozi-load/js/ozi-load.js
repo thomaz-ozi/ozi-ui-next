@@ -1232,14 +1232,20 @@
                                 formData.forEach(function (value, key) {
                                     var inputs = group.querySelectorAll('[name="' + key + '"]');
                                     inputs.forEach(function (input) {
-                                        if (input.type !== 'hidden') {
-                                            // [FIX-CSS] usa _classMapOf para respeitar o tema ativo
-                                            _classListOp(input, _classMapOf('valid',   opt('responseValidClass')),   'remove');
-                                            _classListOp(input, _classMapOf('invalid', opt('responseInvalidClass')), 'remove');
-                                            input.value = '';
-                                        }
+                                        if (input.type !== 'hidden') input.value = '';
                                     });
                                 });
+
+                                // [3.x #46 V12] o estado (classes, feedback, ARIA, erro do servidor) é do validate
+                                var vmod = window.OZI && window.OZI.modules && window.OZI.modules.validate;
+                                if (vmod && typeof vmod.reset === 'function') {
+                                    vmod.reset(group);
+                                } else {
+                                    group.querySelectorAll('input, select, textarea').forEach(function (input) {
+                                        _classListOp(input, _classMapOf('valid',   opt('responseValidClass')),   'remove');
+                                        _classListOp(input, _classMapOf('invalid', opt('responseInvalidClass')), 'remove');
+                                    });
+                                }
                             });
                         }
 

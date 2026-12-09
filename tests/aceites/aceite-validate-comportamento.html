@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-validate: comportamento (camada 2)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    .fixtures { opacity: .35; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-validate</code> — comportamento <small>(3.x, #46 V3/V5/V6/V7/V9/V10/V12, camada 2)</small></h1>
+<p>Critério: formato conferido sempre que preenchido (também no opcional, pelo <code>el.validity</code>; opcional certo fica
+neutro); mensagem por regra com a ordem regra → geral → idioma; <code>aria-invalid</code>/<code>aria-describedby</code>
+com feedback criado quando falta; <code>data-ozi-error</code> até mexer, sem barrar o gate; <code>ozi:change</code> no
+modo interativo; <code>data-ozi-match</code>; <code>reset(escopo)</code> e o <code>form-clear</code> do load chamando.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div class="fixtures">
+<form id="f3" novalidate>
+    <div><input id="optMail" name="optMail" type="email" value="joao@"><div class="ozi-feedback"></div></div>
+    <div><input id="optMailOk" name="optMailOk" type="email" value="joao@empresa"></div>
+    <div><input id="reqOk" name="reqOk" required value="Ana"></div>
+    <div><input id="pat" name="pat" pattern="[0-9]{5}" value="12ab"><div class="ozi-feedback"></div></div>
+    <div><input id="curto" name="curto" minlength="3" value="ab"><div class="ozi-feedback"></div></div>
+    <div><input id="num" name="num" type="number" min="5" value="1"><div class="ozi-feedback"></div></div>
+    <div><input id="site" name="site" type="url" value="nao-e-url"><div class="ozi-feedback"></div></div>
+    <div><input id="vazioOpt" name="vazioOpt" type="email" value=""></div>
+</form>
+
+<form id="f9" novalidate>
+    <div><input id="m1" name="m1" type="email" value="x@" data-ozi-email-message="E-MAIL DO APP" data-ozi-required-message="GERAL DO APP"><div class="ozi-feedback"></div></div>
+    <div><input id="m2" name="m2" minlength="4" value="ab" data-ozi-required-message="GERAL DO APP"><div class="ozi-feedback"></div></div>
+    <div><input id="m3" name="m3" required value="" data-ozi-required-message="GERAL DO APP"><div class="ozi-feedback"></div></div>
+</form>
+
+<form id="f5" novalidate>
+    <div><input id="aria1" name="aria1" required value="" aria-describedby="dica"><div class="ozi-feedback"></div><small id="dica">dica</small></div>
+    <div><input id="semFb" name="semFb" required value=""></div>
+</form>
+
+<form id="f6" novalidate data-ozi-validate>
+    <div><input id="srv" name="srv" value="ja@existe.com" data-ozi-error="Este e-mail já está em uso."><div class="ozi-feedback"></div></div>
+    <button type="submit" id="gate6" data-ozi-validate>Enviar</button>
+</form>
+
+<div id="c7" data-ozi-validate>
+    <div id="comp7" data-fake7="x" data-ozi-required></div>
+</div>
+
+<form id="f10" novalidate data-ozi-validate>
+    <input id="senha" name="senha" value="abc123">
+    <input id="conf" name="senha_confirmation" data-ozi-match="senha" value="abc999"><div class="ozi-feedback"></div>
+    <input id="conf2" name="conf2" data-ozi-match="#senha" value="abc123">
+    <input id="semAlvo" name="semAlvo" data-ozi-match="nao_existe" value="x">
+</form>
+
+<div id="g12">
+    <div><input id="r1" name="r1" required value=""><div class="ozi-feedback"></div></div>
+    <div><input id="r2" name="r2" value="ok" data-ozi-error="erro do servidor"></div>
+</div>
+
+<div id="gLoad"><input id="l1" name="l1" required value="Ana"></div>
+</div>
+
+<script>
+    window.fetch = function () {
+        return Promise.resolve(new Response('<p>ok</p>', { status: 200, headers: { 'content-type': 'text/html' } }));
+    };
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).join(' ')); return _warn.apply(console, arguments); };
+</script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['load'], lang: 'pt-BR' });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var T = function (k, p) { return OZI.lang.t(k, p); };
+    var $id = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var fbOf = function (id) { var n = $id(id).nextElementSibling; return n && n.classList.contains('ozi-feedback') ? n : null; };
+    var msg = function (id) { var f = fbOf(id); return f ? f.textContent : null; };
+    var inv = function (id) { return $id(id).classList.contains('ozi-invalid'); };
+    var val = function (id) { return $id(id).classList.contains('ozi-valid'); };
+    var digita = function (id, v) { var el = $id(id); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+    var vered = $id('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 10s'; vered.className = 'fail'; }, 10000);
+
+    OZI.ready(async function () {
+        var todos = true;
+        try {
+            var v = OZI.modules.validate;
+
+            // ── V3: formato também no opcional preenchido
+            var r3 = v.container({ container: '#f3' });
+            var n3 = r3.invalidFields.map(function (f) { return f.name; });
+            todos = check('V3a e-mail OPCIONAL mal formado barra (entra em invalidFields) e mostra common.email',
+                n3.indexOf('optMail') > -1 && inv('optMail') && msg('optMail') === T('common.email'), msg('optMail')) && todos;
+            todos = check('V3b e-mail como o navegador: joao@empresa passa (a regex da 2.x exigia ponto)', n3.indexOf('optMailOk') === -1) && todos;
+            todos = check('V3c opcional preenchido e certo fica NEUTRO; obrigatório certo fica verde (autor)',
+                !val('optMailOk') && !inv('optMailOk') && val('reqOk')) && todos;
+            todos = check('V3d pattern conferido (pelo el.validity)', n3.indexOf('pat') > -1 && msg('pat') === T('common.pattern'), msg('pat')) && todos;
+            todos = check('V3e minlength com valor que veio do servidor (sem edição) também barra, com {min}',
+                n3.indexOf('curto') > -1 && msg('curto') === T('common.minlength', { min: 3 }), msg('curto')) && todos;
+            todos = check('V3f number abaixo do min: common.min com {min}', n3.indexOf('num') > -1 && msg('num') === T('common.min', { min: '5' }), msg('num')) && todos;
+            todos = check('V3g url mal formada: common.url', n3.indexOf('site') > -1 && msg('site') === T('common.url'), msg('site')) && todos;
+            todos = check('V3h opcional vazio não conta nem marca', n3.indexOf('vazioOpt') === -1 && !inv('vazioOpt') && !val('vazioOpt')) && todos;
+
+            // ── V9: mensagem por regra (regra → geral → idioma)
+            v.container({ container: '#f9' });
+            todos = check('V9a a mensagem da regra vence a geral (data-ozi-email-message)', msg('m1') === 'E-MAIL DO APP', msg('m1')) && todos;
+            todos = check('V9b regra sem mensagem própria cai na geral (data-ozi-required-message)', msg('m2') === 'GERAL DO APP', msg('m2')) && todos;
+            todos = check('V9c vazio usa a geral', msg('m3') === 'GERAL DO APP', msg('m3')) && todos;
+
+            // ── V5: ARIA e feedback criado
+            v.container({ container: '#f5' });
+            var a1 = $id('aria1'), fb1 = fbOf('aria1');
+            var ids = (a1.getAttribute('aria-describedby') || '').split(/\s+/);
+            todos = check('V5a aria-invalid="true" e aria-describedby com o id do feedback (o "dica" do app fica)',
+                a1.getAttribute('aria-invalid') === 'true' && !!fb1.id && ids.indexOf(fb1.id) > -1 && ids.indexOf('dica') > -1, a1.getAttribute('aria-describedby')) && todos;
+            var criado = $id('semFb').nextElementSibling;
+            todos = check('V5b sem feedback ao lado: o validate cria um (classe do tema, marcado, com a mensagem)',
+                !!criado && criado.hasAttribute('data-ozi-validate-feedback') && criado.classList.contains('ozi-feedback') &&
+                criado.textContent === T('common.required') && $id('semFb').getAttribute('aria-describedby') === criado.id) && todos;
+            a1.value = 'ok'; v.field(a1);
+            todos = check('V5c corrigido: aria-invalid sai e o describedby volta a só "dica"',
+                !a1.hasAttribute('aria-invalid') && a1.getAttribute('aria-describedby') === 'dica', a1.getAttribute('aria-describedby')) && todos;
+
+            // ── V6: erro do servidor
+            todos = check('V6a data-ozi-error na carga: inválido com a mensagem do servidor (ARIA junto)',
+                inv('srv') && msg('srv') === 'Este e-mail já está em uso.' && $id('srv').getAttribute('aria-invalid') === 'true', msg('srv')) && todos;
+            $id('srv').dispatchEvent(new Event('focusout', { bubbles: true }));
+            todos = check('V6b sair do campo sem mexer não apaga o erro', inv('srv') && $id('srv').hasAttribute('data-ozi-error')) && todos;
+            var pronto = null;
+            document.addEventListener('ozi:validate-ready', function (e) { pronto = e.detail; }, { once: true });
+            $id('f6').addEventListener('submit', function (e) { e.preventDefault(); }, { once: true });
+            $id('gate6').click(); await wait(30);
+            todos = check('V6c o erro do servidor não barra o gate (ozi:validate-ready)', !!pronto && pronto.isValid === true) && todos;
+            $id('srv').setAttribute('data-ozi-error', 'Este e-mail já está em uso.');
+            v.reset('#f6'); $id('srv').setAttribute('data-ozi-error', 'Este e-mail já está em uso.');
+            OZI.hooks.afterRender.run($id('f6'));   // como depois de um morph do Livewire
+            await wait(10);
+            var voltou = inv('srv');
+            digita('srv', 'novo@email.com');
+            todos = check('V6d o afterRender reaplica; mexer no campo tira o erro e valida normal',
+                voltou && !$id('srv').hasAttribute('data-ozi-error') && !inv('srv')) && todos;
+
+            // ── V7: ozi:change de um componente no modo interativo
+            var estados = [];
+            v.registerAdapter({ name: 'fake7', match: function (el) { return el.hasAttribute('data-fake7'); },
+                isValid: function () { return false; }, getValue: function () { return null; },
+                setState: function (el, st) { estados.push(st); } });
+            OZI.helpers.emit($id('comp7'), 'ozi:change', { component: 'fake7', name: 'x', value: null, source: 'user' });
+            todos = check('V7 o ozi:change da raiz do componente valida pelo adapter', estados.indexOf('invalid') > -1, estados.join(',')) && todos;
+
+            // ── V10: data-ozi-match
+            v.field($id('conf'));
+            todos = check('V10a confirmação diferente: common.match', inv('conf') && msg('conf') === T('common.match'), msg('conf')) && todos;
+            digita('conf', 'abc123');
+            todos = check('V10b igual: deixa de ser inválida', !inv('conf')) && todos;
+            digita('senha', 'outra');
+            todos = check('V10c mudar o campo de origem revê a confirmação já preenchida', inv('conf')) && todos;
+            digita('senha', 'abc123');
+            todos = check('V10d também por #id', v.field($id('conf2')).valid === true) && todos;
+            var antes = avisos.length;
+            v.field($id('semAlvo'));
+            todos = check('V10e alvo inexistente: avisa e não barra', v.field($id('semAlvo')).valid === true &&
+                avisos.slice(antes).some(function (a) { return /data-ozi-match="nao_existe"/.test(a); })) && todos;
+
+            // ── V12: reset(escopo)
+            v.container({ container: '#g12' });
+            OZI.hooks.afterRender.run($id('g12'));
+            var sujo = inv('r1') && inv('r2');
+            v.reset('#g12');
+            todos = check('V12a reset limpa classes, ARIA, feedback e o data-ozi-error do escopo',
+                sujo && !inv('r1') && !inv('r2') && !$id('r1').hasAttribute('aria-invalid') && !$id('r2').hasAttribute('data-ozi-error') &&
+                fbOf('r1').style.display === 'none') && todos;
+
+            var chamou = null, orig = v.reset;
+            v.reset = function (s) { chamou = s; return orig.apply(this, arguments); };
+            await OZI.modules.load.send({ url: '/srv/ok', catchGroupId: 'gLoad', formClear: true });
+            v.reset = orig;
+            todos = check('V12b o form-clear do ozi-load chama validate.reset(grupo)', chamou === $id('gLoad') && $id('l1').value === '') && todos;
+
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            todos = false;
+        }
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE ozi-validate comportamento: PASSOU' : '✗ ACEITE ozi-validate comportamento: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

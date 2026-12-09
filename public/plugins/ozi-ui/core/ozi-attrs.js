@@ -189,7 +189,7 @@
         // >>> manifest:validate — gerado de modules/ozi-validate/ozi-validate.manifest.json por tools/build-manifest.mjs; não editar à mão
         validate: {
             author: ['', 'group'],
-            internal: []
+            internal: ['feedback']
         },
         // <<< manifest:validate
     };

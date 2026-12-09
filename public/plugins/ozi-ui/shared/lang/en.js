@@ -42,6 +42,14 @@
             required: 'Required field',
             email:    'Enter a valid email address.',
             invalid:  'Invalid value.',
+            url:      'Enter a valid address.',
+            number:   'Enter a number.',
+            minlength: 'At least {min} characters.',
+            maxlength: 'At most {max} characters.',
+            min:      'The minimum value is {min}.',
+            max:      'The maximum value is {max}.',
+            pattern:  'Invalid format.',
+            match:    'The values do not match.',
             optional: 'Optional',
 
             // — confirmations —

@@ -91,6 +91,25 @@ listed where they changed.
     (`@oziStyles(['select'])` brings the validate and load CSS), like `@oziScripts`.
   - Setting: `oziConf({ modules: { validate: { interactiveValidation: false } } })` (the `loaddata` key warns).
 
+- **ozi-validate behavior** (3.x, second part of its port):
+  - **The format is checked whenever a field is filled, optional fields too**, through the browser's `el.validity`
+    (`type="email"`/`url`/`number`, `pattern`, `min`/`max`, `step`; `minlength`/`maxlength` also for values that came
+    from the server). **A form that used to pass can now be blocked** (e.g. an optional email field with `joao@`).
+    Email follows the browser and Laravel's `email` rule (`joao@company` passes; 2.x required a dot). A correct
+    optional field stays neutral; green is for required fields.
+  - **One message per rule**, with parameters (`common.minlength`: "At least {min} characters."…), and
+    `data-ozi-{rule}-message` per field (`-email-`, `-minlength-`, `-pattern-`, `-match-`…). Order: the rule's own
+    message → `data-ozi-required-message` → the rule's language key.
+  - **Accessibility:** `aria-invalid` and `aria-describedby` on invalid fields. If a field has no feedback element
+    next to it, the validate creates one, so the message always reaches the screen and screen readers.
+  - **Server errors:** print `data-ozi-error="{{ $message }}"` (e.g. inside `@error`) and the field shows as invalid
+    with that message until the user changes it. It does not block resubmitting.
+  - Validation while typing also listens to components (`ozi:change`).
+  - **`data-ozi-match="password"`** (or `#id`): the value must equal the other field. It is where Laravel's
+    `confirmed` rule maps.
+  - **`OZI.modules.validate.reset(scope)`** clears the validation state of a whole form or container;
+    `data-ozi-load-form-clear` calls it.
+
 ### Core
 - **Hooks registered late now run:** `OZI.hooks.afterRender.register()` called after the page's first render pass
   runs the hook right away, with `{ source: 'replay' }`. A plugin loaded after boot no longer needs its own sync.

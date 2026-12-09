@@ -14,8 +14,16 @@
  *   - eventos com o `detail` do contrato comum (`value: null`).
  *   - `oziConf({ modules: { validate: { interactiveValidation } } })`; a chave em `loaddata` avisa.
  *   - CSS carrega sempre com o validate (`css` no _pluginMap; classes da #42).
- *   Camada 2 (próxima): formato pelo el.validity, ARIA, data-ozi-error, ozi:change, mensagem por regra,
- *   data-ozi-match, reset(container).
+ *
+ * 3.x (2026-12-09) — porte, camada 2: comportamento (#46 V3, V5, V6, V7, V9, V10, V12):
+ *   - V3 formato sempre que preenchido (também no opcional), pelo el.validity; minlength/maxlength à mão;
+ *     e-mail como o navegador (saiu a regex que exigia ponto). Opcional certo fica neutro (autor).
+ *   - V5 aria-invalid + aria-describedby; sem feedback ao lado, o validate cria um (autor).
+ *   - V6 data-ozi-error="msg": inválido com a mensagem do servidor até a pessoa mexer; não barra o gate (autor).
+ *   - V7 o modo interativo escuta também o ozi:change dos componentes.
+ *   - V9 mensagem por regra: data-ozi-{regra}-message → data-ozi-required-message → common.{regra} (autor).
+ *   - V10 data-ozi-match="name|#id"; a confirmação é revista quando o campo de origem muda.
+ *   - V12 OZI.modules.validate.reset(escopo).
  *
  * Changelog (linha 2.x):
  *
@@ -158,7 +166,7 @@
             {"name": "ozi:validate-broken", "detail": {"component": "'ozi-validate'", "name": "string | null", "value": "null", "source": "'user'", "invalidFields": "string[]", "isValid": "false"}},
             {"name": "ozi:validate-ready", "detail": {"component": "'ozi-validate'", "name": "string | null", "value": "null", "source": "'user'", "invalidFields": "string[]", "isValid": "true"}}
         ],
-        "api": ["container", "field", "isRequired", "applyState", "registerAdapter", "initInteractive", "getAdapters", "inspect"],
+        "api": ["container", "field", "reset", "isRequired", "applyState", "registerAdapter", "initInteractive", "getAdapters", "inspect"],
         "slots": [],
         "value": null
     };
@@ -285,54 +293,191 @@
     // Classes via classMap — sem Bootstrap hardcoded.
     // ---------------------------------------------
 
-    // [2.2.3] Mensagem pela CAUSA. Antes, todo campo inválido mostrava `common.required`, inclusive
-    // um e-mail PREENCHIDO e mal formado ("joao@" → "Campo obrigatório"). A mensagem do app
-    // (`data-ozi-required-message`) continua vencendo em qualquer caso, como sempre: só o padrão muda.
-    function _tf(key, fallback) {
-        var v = _t(key);
-        return (v && v !== key) ? v : fallback;
+    // ── [3.x camada 2] conferência do campo nativo (#46 V3, V10) ──────────────────────────────
+    // Obrigatório vazio → 'required'. Preenchido (obrigatório OU NÃO) → formato: minlength/maxlength à
+    // mão (o validity.tooShort só dispara depois de edição do usuário; valor vindo do servidor passaria);
+    // o resto pelo el.validity do navegador (e-mail como o navegador e a regra `email` do Laravel:
+    // aceita joao@empresa); por fim o data-ozi-match. Devolve { valid, rule, params }.
+
+    function _typeOf(el) { return (el.getAttribute('type') || 'text').toLowerCase(); }
+
+    function _isFilled(el) {
+        var type = _typeOf(el);
+        if (type === 'checkbox') return el.checked;
+        if (type === 'radio')    return _checkedRadio(el) !== null;
+        if (type === 'file')     return !!(el.files && el.files.length > 0);
+        if (el.tagName === 'SELECT' && el.multiple) {
+            for (var i = 0; i < el.options.length; i++) if (el.options[i].selected && el.options[i].value !== '') return true;
+            return false;
+        }
+        return String(el.value == null ? '' : el.value).trim() !== '';
     }
 
-    function _invalidMessage(el) {
+    /** [V10] o outro campo do data-ozi-match: `name` no mesmo form (fora de form, só entre os sem form) ou `#id`. */
+    function _matchTarget(el) {
+        var ref = String(el.getAttribute('data-ozi-match') || '').trim();
+        if (!ref) return null;
+        if (ref.charAt(0) === '#') return document.getElementById(ref.slice(1));
+        if (el.form) {
+            var n = el.form.elements.namedItem(ref);
+            if (n && !n.tagName && n.length !== undefined) n = n[0];   // RadioNodeList: o 1º
+            return n || null;
+        }
+        var list = document.getElementsByName(ref);
+        for (var i = 0; i < list.length; i++) if (list[i] !== el && !list[i].form) return list[i];
+        return null;
+    }
+
+    function _check(el) {
+        if (_isDisabled(el)) return { valid: true, rule: null };
+        var type     = _typeOf(el);
+        var required = _isRequired(el, _nativeAdapter);
+        var vs       = el.validity;
+
+        // letras num type="number": o navegador deixa o value vazio e marca badInput
+        if (vs && vs.badInput) return { valid: false, rule: 'number' };
+
+        if (!_isFilled(el)) return required ? { valid: false, rule: 'required' } : { valid: true, rule: null };
+        if (type === 'checkbox' || type === 'radio' || type === 'file') return { valid: true, rule: null };
+
+        var v    = String(el.value);
+        var minL = parseInt(el.getAttribute('minlength') || '', 10);
+        var maxL = parseInt(el.getAttribute('maxlength') || '', 10);
+        if (minL > 0 && v.length < minL) return { valid: false, rule: 'minlength', params: { min: minL } };
+        if (maxL > 0 && v.length > maxL) return { valid: false, rule: 'maxlength', params: { max: maxL } };
+
+        if (vs) {
+            if (vs.typeMismatch)    return { valid: false, rule: type === 'email' ? 'email' : (type === 'url' ? 'url' : 'invalid') };
+            if (vs.patternMismatch) return { valid: false, rule: 'pattern' };
+            if (vs.rangeUnderflow)  return { valid: false, rule: 'min', params: { min: el.getAttribute('min') } };
+            if (vs.rangeOverflow)   return { valid: false, rule: 'max', params: { max: el.getAttribute('max') } };
+            if (vs.stepMismatch)    return { valid: false, rule: 'invalid' };
+        }
+
+        if (el.hasAttribute('data-ozi-match')) {
+            var other = _matchTarget(el);
+            if (!other) {
+                var h = _helpers();
+                if (h) h._devWarn('match-sem-alvo:' + el.getAttribute('data-ozi-match'), {
+                    'pt-BR': 'data-ozi-match="' + el.getAttribute('data-ozi-match') + '": campo não achado (use o name de um campo do mesmo form, ou #id). A regra fica sem efeito.',
+                    en:      'data-ozi-match="' + el.getAttribute('data-ozi-match') + '": field not found (use the name of a field in the same form, or #id). The rule has no effect.',
+                    es:      'data-ozi-match="' + el.getAttribute('data-ozi-match') + '": campo no encontrado (use el name de un campo del mismo form, o #id). La regla no tiene efecto.'
+                }, 'validate');
+            } else if (String(other.value == null ? '' : other.value) !== v) {
+                return { valid: false, rule: 'match' };
+            }
+        }
+        return { valid: true, rule: null };
+    }
+
+    // ── [3.x V9] mensagem por regra ───────────────────────────────────────────────────────────
+    // Ordem: data-ozi-{regra}-message → data-ozi-required-message (vale para tudo que não tem a sua)
+    // → chave common.{regra} com parâmetro. Nomes literais: o build confere o manifesto pelo código.
+    var RULE_ATTR = {
+        email:     'data-ozi-email-message',
+        url:       'data-ozi-url-message',
+        number:    'data-ozi-number-message',
+        minlength: 'data-ozi-minlength-message',
+        maxlength: 'data-ozi-maxlength-message',
+        min:       'data-ozi-min-message',
+        max:       'data-ozi-max-message',
+        pattern:   'data-ozi-pattern-message',
+        match:     'data-ozi-match-message'
+    };
+    var RULE_FALLBACK = {
+        required:  'Campo obrigatório',
+        email:     'Informe um e-mail válido.',
+        url:       'Informe um endereço válido.',
+        number:    'Informe um número.',
+        minlength: 'Mínimo de {min} caracteres.',
+        maxlength: 'Máximo de {max} caracteres.',
+        min:       'O valor mínimo é {min}.',
+        max:       'O valor máximo é {max}.',
+        pattern:   'Formato inválido.',
+        match:     'Os valores não conferem.',
+        invalid:   'Valor inválido.'
+    };
+
+    function _ruleMessage(el, rule, params) {
+        rule = rule || 'required';
         // [3.x V4] o apelido data-zld-required-message saiu (o W001 avisa)
-        var custom = el.getAttribute('data-ozi-required-message');
-        if (custom) return custom;
-
-        var tag  = el.tagName;
-        var type = (el.getAttribute('type') || 'text').toLowerCase();
-        var filled = (tag === 'INPUT' || tag === 'TEXTAREA')
-            && type !== 'checkbox' && type !== 'radio' && type !== 'file'
-            && String(el.value || '').trim() !== '';
-
-        if (!filled)          return _tf('common.required', 'Campo obrigatório');
-        if (type === 'email') return _tf('common.email',    'Informe um e-mail válido.');
-        return _tf('common.invalid', 'Valor inválido.');
+        var own = RULE_ATTR[rule] ? el.getAttribute(RULE_ATTR[rule]) : null;
+        if (own) return own;
+        var general = el.getAttribute('data-ozi-required-message');
+        if (general) return general;
+        var key  = 'common.' + rule;
+        var lang = window.OZI && window.OZI.lang;
+        var v    = (lang && typeof lang.t === 'function') ? lang.t(key, params) : '';
+        if (v && v !== key) return v;
+        return String(RULE_FALLBACK[rule] || RULE_FALLBACK.invalid).replace(/\{(\w+)\}/g, function (m, k) {
+            return params && params[k] !== undefined ? params[k] : m;
+        });
     }
 
-    function _applyState(el, state) {
-        var clsInvalid  = _classMap('invalid',  'ozi-invalid');
-        var clsValid    = _classMap('valid',     'ozi-valid');
-        var clsFeedback = _classMap('feedback',  'ozi-feedback');
+    // ── [3.x V5] feedback e ARIA ──────────────────────────────────────────────────────────────
+    // Sem feedback ao lado do campo, o validate cria um (classe 'feedback' do tema, marcado com
+    // data-ozi-validate-feedback) logo depois dele: a mensagem sempre chega à tela e ao leitor de tela.
+    var _fbSeq = 0;
+
+    function _feedbackOf(el, create) {
+        var cls = _classMap('feedback', 'ozi-feedback');
+        var fb  = _findFeedbackSibling(el, cls);
+        if (fb || !create || !el.parentNode) return fb;
+        fb = document.createElement('div');
+        _classListOp(fb, cls, 'add');
+        fb.setAttribute('data-ozi-validate-feedback', '');
+        el.insertAdjacentElement('afterend', fb);
+        return fb;
+    }
+
+    function _tokens(el, attr) {
+        return String(el.getAttribute(attr) || '').split(/\s+/).filter(Boolean);
+    }
+
+    function _setAria(el, fb) {
+        el.setAttribute('aria-invalid', 'true');
+        if (!fb) return;
+        if (!fb.id) fb.id = 'ozi-feedback-' + (++_fbSeq);
+        var t = _tokens(el, 'aria-describedby');
+        if (t.indexOf(fb.id) === -1) { t.push(fb.id); el.setAttribute('aria-describedby', t.join(' ')); }
+    }
+
+    function _clearAria(el, fb) {
+        el.removeAttribute('aria-invalid');
+        fb = fb || _feedbackOf(el, false);
+        if (!fb || !fb.id) return;
+        var t = _tokens(el, 'aria-describedby').filter(function (x) { return x !== fb.id; });
+        if (t.length) el.setAttribute('aria-describedby', t.join(' '));
+        else el.removeAttribute('aria-describedby');
+    }
+
+    /** Estado visual + ARIA de um campo nativo. `message` força o texto (erro do servidor, V6). */
+    function _applyState(el, state, message) {
+        var clsInvalid = _classMap('invalid', 'ozi-invalid');
+        var clsValid   = _classMap('valid',   'ozi-valid');
 
         _classListOp(el, clsInvalid, 'remove');
         _classListOp(el, clsValid,   'remove');
 
         if (state === 'invalid') {
             _classListOp(el, clsInvalid, 'add');
-            var msg = _invalidMessage(el);
-            var feedback = _findFeedbackSibling(el, clsFeedback);
-            if (feedback) { feedback.textContent = msg; feedback.style.display = ''; }
-
-        } else if (state === 'valid') {
-            _classListOp(el, clsValid, 'add');
-            var fb = _findFeedbackSibling(el, clsFeedback);
-            if (fb) fb.style.display = 'none';
-
-        } else {
-            // reset
-            var fbReset = _findFeedbackSibling(el, clsFeedback);
-            if (fbReset) fbReset.style.display = 'none';
+            var r   = message ? null : _check(el);
+            var msg = message || _ruleMessage(el, r && !r.valid ? r.rule : 'required', r && r.params);
+            var fb  = _feedbackOf(el, true);
+            if (fb) { fb.textContent = msg; fb.style.display = ''; }
+            _setAria(el, fb);
+            return;
         }
+
+        if (state === 'valid') _classListOp(el, clsValid, 'add');
+        var f = _feedbackOf(el, false);
+        if (f) f.style.display = 'none';
+        _clearAria(el, f);
+    }
+
+    /** Estado depois de validar: inválido; obrigatório válido = verde; opcional válido = neutro (autor, 09/12). */
+    function _stateFor(valid, required) {
+        return !valid ? 'invalid' : (required ? 'valid' : 'reset');
     }
 
 
@@ -348,40 +493,10 @@
             return tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA';
         },
 
+        // [3.x V3] obrigatório vazio OU formato errado (também em campo opcional preenchido); a regex
+        // própria de e-mail (exigia ponto) saiu: vale o navegador. Detalhe em _check().
         isValid: function (el) {
-            var type     = (el.getAttribute('type') || 'text').toLowerCase();
-            var required = _isRequired(el, _nativeAdapter);
-
-            if (_isDisabled(el)) return true;
-            if (!required) return true;
-
-            var val = el.value;
-
-            if (type === 'checkbox') return el.checked;
-
-            if (type === 'radio') return _checkedRadio(el) !== null;   // [2.3.1] escopo do form
-
-            if (type === 'file') {
-                return !!(el.files && el.files.length > 0);
-            }
-
-            if (type === 'email') {
-                if (!val || val.trim() === '') return false;
-                return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val.trim());
-            }
-
-            var minLen = parseInt(el.getAttribute('minlength') || '0', 10);
-            if (minLen > 0 && (!val || val.length < minLen)) return false;
-
-            var maxLen = parseInt(el.getAttribute('maxlength') || '0', 10);
-            if (maxLen > 0 && val && val.length > maxLen) return false;
-
-            var min = el.getAttribute('min');
-            var max = el.getAttribute('max');
-            if (min !== null && val !== '' && parseFloat(val) < parseFloat(min)) return false;
-            if (max !== null && val !== '' && parseFloat(val) > parseFloat(max)) return false;
-
-            return val !== null && val !== undefined && String(val).trim() !== '';
+            return _check(el).valid;
         },
 
         getValue: function (el) {
@@ -560,13 +675,13 @@
                 data[name] = value;
             }
 
-            if (!silent && required) {
-                _call(adapter, 'setState', el, valid ? 'valid' : 'invalid');
-            } else if (!silent && !required) {
-                _call(adapter, 'setState', el, 'reset');
-            }
+            // [3.x V3] no campo nativo o formato vale também no opcional preenchido (isValid já confere);
+            // nos componentes, como antes, só o obrigatório conta (o formato deles vem no porte de cada um)
+            var counts = adapter === _nativeAdapter ? !valid : (required && !valid);
 
-            if (required && !valid) {
+            if (!silent) _call(adapter, 'setState', el, _stateFor(!counts, required));
+
+            if (counts) {
                 invalidFields.push({ el: el, name: label, adapter: adapter.name });
                 if (!firstInvalid) firstInvalid = el;
             }
@@ -594,15 +709,43 @@
     var _interactiveBound = false;
     var _interactiveSelector = '[data-ozi-validate] input, [data-ozi-validate] select, [data-ozi-validate] textarea';
 
+    /** Valida um campo agora e marca o estado (nativo: obrigatório ou formato; componente: só obrigatório). */
+    function _validateNow(el) {
+        var adapter  = _getAdapter(el);
+        var required = _isRequired(el, adapter);
+        if (adapter !== _nativeAdapter && !required) return;
+        var valid = _call(adapter, 'isValid', el);
+        _call(adapter, 'setState', el, _stateFor(valid, required));
+    }
+
+    /** [V10] mexeu no campo de origem: a confirmação (data-ozi-match) que já tem valor é conferida de novo. */
+    function _revalidateMatches(el) {
+        if (!el.name && !el.id) return;
+        var scope = el.form || document;
+        Array.prototype.forEach.call(scope.querySelectorAll('[data-ozi-match]'), function (d) {
+            if (d === el || !_isFilled(d) || _matchTarget(d) !== el) return;
+            _validateNow(d);
+        });
+    }
+
     function _onInteractiveEvent(e) {
-        var el = e.target.closest(_interactiveSelector);
+        var t = e.target;
+        if (!t || t.nodeType !== 1) return;
+
+        // [3.x V7] o ozi:change sai da raiz do componente (select, autocomplete, editor…), que não é input
+        var el = e.type === 'ozi:change'
+            ? (t.closest('[data-ozi-validate]') ? t : null)
+            : t.closest(_interactiveSelector);
         if (!el) return;
 
-        var adapter  = _getAdapter(el);
-        if (!_isRequired(el, adapter)) return;
+        // [3.x V6] o erro do servidor fica até a pessoa mexer no campo; sair do campo sem mexer não o apaga
+        if (el.hasAttribute('data-ozi-error')) {
+            if (e.type === 'focusout') return;
+            el.removeAttribute('data-ozi-error');
+        }
 
-        var valid = _call(adapter, 'isValid', el);
-        _call(adapter, 'setState', el, valid ? 'valid' : 'invalid');
+        _validateNow(el);
+        _revalidateMatches(el);
     }
 
     function _initInteractive() {
@@ -610,9 +753,49 @@
         _interactiveBound = true;
 
         // 'focusout' no lugar de 'blur' — blur nao faz bubble, delegacao precisa de bubble
-        document.addEventListener('input',    _onInteractiveEvent);
-        document.addEventListener('change',   _onInteractiveEvent);
-        document.addEventListener('focusout', _onInteractiveEvent);
+        document.addEventListener('input',      _onInteractiveEvent);
+        document.addEventListener('change',     _onInteractiveEvent);
+        document.addEventListener('focusout',   _onInteractiveEvent);
+        document.addEventListener('ozi:change', _onInteractiveEvent);   // [3.x V7]
+    }
+
+    // ---------------------------------------------
+    // [9a] ERRO DO SERVIDOR (V6) e RESET (V12)
+    // ---------------------------------------------
+
+    /**
+     * [V6] campo com data-ozi-error="mensagem" (impresso pelo servidor, ex.: @error do Blade) aparece
+     * inválido, com a mensagem do servidor, até a pessoa mexer nele. Não barra o gate (autor, 09/12): o
+     * servidor confere de novo no reenvio. Componente: o adapter marca o estado (a mensagem do servidor
+     * no componente vem no porte de cada um).
+     */
+    function _applyServerErrors(root) {
+        var scope = (root && root.querySelectorAll) ? root : document;
+        var list = Array.prototype.slice.call(scope.querySelectorAll('[data-ozi-error]'));
+        if (scope.nodeType === 1 && scope.hasAttribute('data-ozi-error')) list.unshift(scope);
+        list.forEach(function (el) {
+            var msg = String(el.getAttribute('data-ozi-error') || '').trim();
+            if (!msg) return;
+            var adapter = _getAdapter(el);
+            if (adapter === _nativeAdapter) _applyState(el, 'invalid', msg);
+            else _call(adapter, 'setState', el, 'invalid');
+        });
+    }
+
+    /** [V12] limpa classes, feedback, ARIA e o erro do servidor de todos os campos do escopo. */
+    function _reset(scopeArg) {
+        var helpers = window.OZI && window.OZI.helpers;
+        var scope = scopeArg ? (helpers ? helpers.toElement(scopeArg) : scopeArg) : document;
+        if (!scope || !scope.querySelectorAll) return;
+        var fields = _collectFields(scope);
+        if (scope.nodeType === 1 && _isCollectible(scope) && fields.indexOf(scope) === -1) fields.unshift(scope);
+        fields.forEach(function (el) {
+            el.removeAttribute('data-ozi-error');
+            var adapter = _getAdapter(el);
+            _call(adapter, 'setState', el, 'reset');
+            if (adapter !== _nativeAdapter) _clearAria(el);
+        });
+        _classListOp(scope.nodeType === 1 ? scope : document.documentElement, _classMap('formValidated', 'ozi-validated'), 'remove');
     }
 
 
@@ -760,12 +943,16 @@
             var valid    = _call(adapter, 'isValid', el);
             var value    = _call(adapter, 'getValue', el);
 
-            if (required) {
-                _call(adapter, 'setState', el, valid ? 'valid' : 'invalid');
+            // [3.x V3] nativo: obrigatório ou formato (opcional válido fica neutro); componente: só obrigatório
+            if (adapter === _nativeAdapter || required) {
+                _call(adapter, 'setState', el, _stateFor(valid, required));
             }
 
             return { valid: valid, value: value };
         },
+
+        /** [3.x V12] limpa classes, feedback, ARIA e o data-ozi-error de todos os campos do escopo (o form-clear do ozi-load chama). */
+        reset: _reset,
 
         /** [3.x B26] o campo é obrigatório? (adapter.isRequired → required nativo → data-ozi-required pela presença) */
         isRequired: function (elArg) {
@@ -874,10 +1061,15 @@
             window.OZI.modules.validate = validate;
         }
 
+        // [3.x V6] o erro do servidor (data-ozi-error) aparece na página e em todo conteúdo novo (morph do
+        // Livewire, resposta do ozi-load); o replay do ozi-hooks cobre a 1ª passada
         if (window.OZI && window.OZI.hooks) {
             window.OZI.hooks.afterRender.register('module:validate', function (root) {
                 _initInteractive();
+                _applyServerErrors(root);
             });
+        } else {
+            _applyServerErrors(document);
         }
     }
 
