@@ -157,7 +157,7 @@
         // <<< manifest:search
         // >>> manifest:toggle — gerado de behaviors/ozi-toggle/ozi-toggle.manifest.json por tools/build-manifest.mjs; não editar à mão
         toggle: {
-            author: ['content', 'hide', 'icon', 'options', 'show', 'trigger'],
+            author: ['content', 'hide', 'icon', 'options', 'show', 'slide', 'trigger'],
             internal: []
         },
         // <<< manifest:toggle

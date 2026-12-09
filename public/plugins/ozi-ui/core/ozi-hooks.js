@@ -22,6 +22,11 @@
  * Consumido por: ozi.js (window.OziHooks)
  * Usado por: todos os plugins via OZI.hooks.afterRender.register()
  *
+ * 3.x (2026-12-08, versão = a do pacote, #57) — replay (#44 T-a, vale para todos os plugins):
+ *   register(id, fn) feito DEPOIS da 1ª rodada da fonte 'dom' executa fn(document,
+ *   { source: 'replay' }) na hora. Antes o hook tardio não rodava, e cada plugin carregado
+ *   depois do boot (ozi.js/OZI.assets) precisava sincronizar à mão (contorno do toggle 3.0.1).
+ *
  * Changelog v1.0.2:
  *   - Corrigido: Livewire 4 — adicionado hook 'commit' no formato v4
  *     (payload unico {component, succeed, ...}) — dispara afterRender apos
@@ -80,6 +85,8 @@
         var _sources   = {};
         // controle de quais fontes ja foram conectadas
         var _connected = {};
+        // [3.x T-a] a fonte 'dom' (1a rodada da pagina) ja rodou: registro tardio ganha replay
+        var _domRan    = false;
 
         var channel = {
 
@@ -107,6 +114,15 @@
 
                 _registry[id] = fn;
                 _log('info', channelName + '.register(): "' + id + '" registrado.');
+
+                // [3.x T-a] replay: a 1a rodada ja passou, entao roda agora no documento
+                if (_domRan) {
+                    try {
+                        fn(document, { source: 'replay' });
+                    } catch (err) {
+                        _log('warn', channelName + '.register("' + id + '"): erro no replay:', err);
+                    }
+                }
             },
 
             // -----------------------------------------
@@ -130,6 +146,7 @@
             // @param {object}       ctx  — contexto adicional (ex: componente Livewire)
             // -----------------------------------------
             run: function (root, ctx) {
+                if (ctx && ctx.source === 'dom') _domRan = true;
                 var ids = Object.keys(_registry);
                 _log('info', channelName + '.run() — ' + ids.length + ' hooks, root:', root || 'document');
 

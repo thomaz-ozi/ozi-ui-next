@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-toggle com prefers-reduced-motion (#44 T-c)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-toggle</code>: <code>prefers-reduced-motion: reduce</code> <small>(#44 T-c)</small></h1>
+<p>Critério: com o sistema pedindo menos movimento (o runner emula a mídia nesta página), o slide e o fade do
+ícone ficam com duração 0: o conteúdo abre e fecha na hora, sem animação.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<button type="button" id="t" data-ozi-toggle-trigger="r">
+    <span data-ozi-toggle-show><span data-ozi-toggle-icon id="i1">▼</span> abrir</span>
+    <span data-ozi-toggle-hide><span data-ozi-toggle-icon id="i2">▲</span> fechar</span>
+</button>
+<p id="c" data-ozi-toggle-content="r" data-ozi-toggle-slide="800" hidden>conteúdo<br>linha</p>
+
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['toggle'] });
+
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var vered = document.getElementById('veredito');
+    var anims = function (el) { return el.getAnimations ? el.getAnimations().length : 0; };
+
+    OZI.ready(function () {
+        var todos = true;
+        var c = document.getElementById('c');
+        todos = check('pré: o runner emulou prefers-reduced-motion: reduce', matchMedia('(prefers-reduced-motion: reduce)').matches) && todos;
+
+        document.getElementById('t').click();
+        // sem animação, o resultado é síncrono: nada de esperar
+        todos = check('abre na hora, sem animação de slide (800 ms ignorados)',
+            getComputedStyle(c).display !== 'none' && anims(c) === 0 && !c.style.height, 'animações: ' + anims(c)) && todos;
+        todos = check('ícone troca sem fade', anims(document.getElementById('i1')) === 0 && anims(document.getElementById('i2')) === 0) && todos;
+
+        document.getElementById('t').click();
+        todos = check('fecha na hora', getComputedStyle(c).display === 'none' && anims(c) === 0) && todos;
+
+        vered.textContent = todos ? '✓ ACEITE ozi-toggle movimento reduzido: PASSOU' : '✗ ACEITE ozi-toggle movimento reduzido: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

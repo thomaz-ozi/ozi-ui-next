@@ -320,44 +320,18 @@
      * [10] APELIDOS DO NOME ANTIGO (3.x, saem na 4.0)
      *
      * OZI.loader e window.OziLoader devolvem esta mesma API e avisam uma vez
-     * por nome, só em desenvolvimento (OziAttrs.enabled(): mesma regra do
-     * OZI-W001, #25/D8). Não enumeráveis: varrer o OZI não dispara o aviso.
+     * por nome, só em desenvolvimento: OZI.helpers._aliasProp (core, 3.x).
+     * Não enumeráveis: varrer o OZI não dispara o aviso. Sem o helpers
+     * (carga fora do ozi.js), o apelido existe sem aviso.
      * ───────────────────────────────────────────── */
 
-    var MSG = {
-        'pt-BR': '{old} foi renomeado para OZI.assets na 3.0 (o nome antigo sai na 4.0).',
-        'en':    '{old} was renamed to OZI.assets in 3.0 (the old name is removed in 4.0).',
-        'es':    '{old} se renombró a OZI.assets en la 3.0 (el nombre antiguo se elimina en la 4.0).'
-    };
-    var _warned = {};
-
-    function _isDev() {
-        var a = window.OziAttrs || (window.OZI && window.OZI.attrs);
-        return !!(a && typeof a.enabled === 'function' && a.enabled());
-    }
-
-    function _locale() {
-        var lang = window.OZI && window.OZI.lang;           // current é getter (ozi-lang.js)
-        var cur  = String((lang && lang.current) || '');
-        var base = cur.split('-')[0];
-        return MSG[cur] ? cur : (MSG[base] ? base : 'pt-BR');
-    }
-
-    function _renamed(old) {
-        if (!_warned[old] && _isDev()) {
-            _warned[old] = true;
-            console.warn('[OZI:assets] ' + MSG[_locale()].replace('{old}', old));
-        }
-        return OziAssets;
-    }
-
     function _alias(target, prop, label) {
-        if (!target || Object.prototype.hasOwnProperty.call(target, prop)) return;
-        Object.defineProperty(target, prop, {
-            get: function () { return _renamed(label); },
-            enumerable: false,
-            configurable: true
-        });
+        var h = window.OziHelpers;
+        if (h && typeof h._aliasProp === 'function') {
+            h._aliasProp(target, prop, label, 'OZI.assets', function () { return OziAssets; }, 'assets');
+        } else if (target && !Object.prototype.hasOwnProperty.call(target, prop)) {
+            Object.defineProperty(target, prop, { get: function () { return OziAssets; }, enumerable: false, configurable: true });
+        }
     }
 
     window.OziAssets = OziAssets;

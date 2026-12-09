@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-toggle v3 (piloto, #44 etapa 1)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    .fixture { border: 1px dashed #ccc; padding: .5rem; margin: .5rem 0; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-toggle</code> 3.x <small>(piloto do porte, #44 T-a a T-g)</small></h1>
+<p>Critério: replay do hook tardio no core (T-a), evento do trigger clicado (T-b), <code>data-ozi-toggle-slide</code>
+com apelido e valor inválido (T-c), <code>hidden</code> e a classe antiga (T-d), teclado (T-e), apelidos globais
+com aviso (T-f) e <code>detail</code> sem <code>id</code> (T-g).</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div class="fixture">
+    <button type="button" id="b1" data-ozi-toggle-trigger="g1"><span data-ozi-toggle-show id="b1s">abrir</span><span data-ozi-toggle-hide id="b1h">fechar</span></button>
+    <button type="button" id="b2" data-ozi-toggle-trigger="g1">outro trigger</button>
+    <p id="c1" data-ozi-toggle-content="g1" hidden>conteúdo g1</p>
+</div>
+<div class="fixture">
+    <div id="d2" data-ozi-toggle-trigger="g2">div como trigger</div>
+    <p id="c2" data-ozi-toggle-content="g2" hidden>conteúdo g2</p>
+</div>
+<div class="fixture">
+    <p id="c3" data-ozi-toggle-content="g3" data-ozi-toggle-slide hidden>slide padrão<br>linha</p>
+    <p id="c4" data-ozi-toggle-content="g4" data-ozi-toggle-slide="250" hidden>slide 250<br>linha</p>
+    <p id="c5" data-ozi-toggle-content="g5" data-ozi-toggle-slide="abc" hidden>slide inválido<br>linha</p>
+    <p id="c6" data-ozi-toggle-content="g6" data-ozi-toggle-options="slide-time:300;" hidden>apelido options<br>linha</p>
+    <p id="c7" data-ozi-toggle-content="g7" class="ozi-toggle-d-none">classe antiga</p>
+</div>
+
+<script>
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).join(' ')); return _warn.apply(console, arguments); };
+    var doToggle = function () { return avisos.filter(function (a) { return a.indexOf('[OZI:toggle]') === 0; }); };
+</script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['toggle'], lang: 'pt-BR' });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+
+    var evs = [];
+    document.addEventListener('ozi:toggle-change', function (e) { evs.push({ target: e.target.id || e.target.nodeName, detail: e.detail }); });
+
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $id = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var shown = function (el) { return getComputedStyle(el).display !== 'none'; };
+    var duracao = function (el) { var a = el.getAnimations ? el.getAnimations() : []; return a.length ? a[0].effect.getTiming().duration : null; };
+    var tecla = function (el, key) {
+        var ev = new KeyboardEvent('keydown', { key: key, bubbles: true, cancelable: true });
+        el.dispatchEvent(ev);
+        return ev.defaultPrevented;
+    };
+
+    var vered = $id('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 10s'; vered.className = 'fail'; }, 10000);
+
+    OZI.ready(async function () {
+        var todos = true;
+        try {
+            var api = OZI.behaviors.toggle;
+
+            // ── T-a: sincronizado no boot sem o sync manual; replay do registro tardio (core)
+            todos = check('T-a1 boot: rótulos sincronizados (show visível, hide escondido, aria-expanded=false)',
+                shown($id('b1s')) && !shown($id('b1h')) && $id('b1').getAttribute('aria-expanded') === 'false') && todos;
+            var tardio = null;
+            OZI.hooks.afterRender.register('teste:tardio', function (root, ctx) { tardio = { root: root, ctx: ctx }; });
+            todos = check('T-a2 hook registrado depois da 1ª rodada roda na hora com source "replay"',
+                !!tardio && tardio.root === document && tardio.ctx && tardio.ctx.source === 'replay', JSON.stringify(tardio && tardio.ctx)) && todos;
+            OZI.hooks.afterRender.unregister('teste:tardio');
+
+            // ── T-b + T-g: evento do trigger clicado; detail sem id
+            evs.length = 0;
+            $id('b2').click(); await wait(30);
+            var e1 = evs[evs.length - 1];
+            todos = check('T-b1 clique no 2º trigger: o evento sai dele (b2), não do 1º', !!e1 && e1.target === 'b2', e1 && e1.target) && todos;
+            todos = check('T-d1 abrir remove o atributo hidden e mostra', !$id('c1').hasAttribute('hidden') && shown($id('c1'))) && todos;
+            todos = check('T-g detail = { component, name, value, source, open } sem id',
+                !!e1 && JSON.stringify(Object.keys(e1.detail).sort()) === JSON.stringify(['component', 'name', 'open', 'source', 'value'])
+                && e1.detail.name === 'g1' && e1.detail.source === 'user' && e1.detail.open === true, e1 && JSON.stringify(e1.detail)) && todos;
+            evs.length = 0;
+            api.close('g1'); await wait(30);
+            var e2 = evs[evs.length - 1];
+            todos = check('T-b2 pela API: do 1º trigger (b1), source "api"', !!e2 && e2.target === 'b1' && e2.detail.source === 'api', e2 && (e2.target + ' ' + e2.detail.source)) && todos;
+            todos = check('T-d2 fechar volta a esconder (display:none inline)', !shown($id('c1')) && $id('c1').style.display === 'none') && todos;
+
+            // ── T-e: teclado
+            var d2 = $id('d2');
+            todos = check('T-e1 trigger <div> ganhou role="button" e tabindex="0"', d2.getAttribute('role') === 'button' && d2.getAttribute('tabindex') === '0') && todos;
+            todos = check('T-e2 trigger <button> não ganhou role/tabindex', !$id('b1').hasAttribute('role') && !$id('b1').hasAttribute('tabindex')) && todos;
+            evs.length = 0;
+            tecla(d2, 'Enter'); await wait(30);
+            todos = check('T-e3 Enter no <div> abre (source "user", do próprio trigger)',
+                shown($id('c2')) && evs.length === 1 && evs[0].target === 'd2' && evs[0].detail.source === 'user') && todos;
+            var prevenido = tecla(d2, ' '); await wait(30);
+            todos = check('T-e4 Espaço fecha e não rola a página (preventDefault)', !shown($id('c2')) && prevenido === true) && todos;
+            var naoEsse = tecla($id('b1'), 'Enter'); await wait(30);
+            todos = check('T-e5 Enter no <button> não é tratado pelo toggle (o nativo vira clique)', naoEsse === false && !shown($id('c1'))) && todos;
+
+            // ── T-c: slide
+            api.open('g3'); await wait(20);
+            todos = check('T-c1 data-ozi-toggle-slide sem valor: 600 ms', duracao($id('c3')) === 600, String(duracao($id('c3')))) && todos;
+            api.open('g4'); await wait(20);
+            todos = check('T-c2 data-ozi-toggle-slide="250": 250 ms', duracao($id('c4')) === 250, String(duracao($id('c4')))) && todos;
+            var antes = doToggle().length;
+            api.open('g5'); await wait(20);
+            todos = check('T-c3 valor inválido "abc": avisa e usa 600',
+                duracao($id('c5')) === 600 && doToggle().length === antes + 1 && /abc/.test(doToggle()[antes] || ''), doToggle()[antes]) && todos;
+            api.close('g5'); await wait(700); api.open('g5'); await wait(20);
+            todos = check('T-c4 o aviso do valor inválido sai uma vez só', doToggle().length === antes + 1) && todos;
+            api.open('g6'); await wait(20);
+            var av6 = doToggle().filter(function (a) { return a.indexOf('data-ozi-toggle-options') > -1; });
+            todos = check('T-c5 apelido data-ozi-toggle-options="slide-time:300;": funciona (300 ms) e avisa o nome novo',
+                duracao($id('c6')) === 300 && av6.length === 1 && av6[0].indexOf('data-ozi-toggle-slide') > -1, av6.join(' | ')) && todos;
+
+            // ── T-d: classe antiga
+            api.close('g7'); await wait(30); api.open('g7'); await wait(30);
+            todos = check('T-d3 .ozi-toggle-d-none (apelido) ainda abre', shown($id('c7'))) && todos;
+            var insp = api.inspect($id('c7'));
+            todos = check('T-d4 inspect aponta a classe antiga (problems: renamed → hidden)',
+                !!insp.problems && insp.problems.some(function (p) { return p.code === 'renamed' && /hidden/.test(p.message); }), JSON.stringify(insp.problems)) && todos;
+
+            // ── T-f: apelidos globais
+            var chaves = Object.keys(window);
+            todos = check('T-f1 apelidos não são enumeráveis (varrer o window não avisa)',
+                chaves.indexOf('OziToggle') === -1 && chaves.indexOf('oziToggleOpen') === -1) && todos;
+            OZI.conf.warnUnknown = false;
+            var calado = window.OziToggle;
+            var semAviso = doToggle().filter(function (a) { return a.indexOf('window.OziToggle') > -1; }).length === 0;
+            OZI.conf.warnUnknown = true;
+            todos = check('T-f2 com o aviso desligado (produção), window.OziToggle funciona calado', calado === api && semAviso) && todos;
+            var x1 = window.OziToggle, x2 = window.OziToggle;
+            var avG = doToggle().filter(function (a) { return a.indexOf('window.OziToggle') > -1; });
+            todos = check('T-f3 window.OziToggle === OZI.behaviors.toggle e avisa uma vez',
+                x1 === api && x2 === api && avG.length === 1 && avG[0].indexOf('OZI.behaviors.toggle') > -1, avG.join(' | ')) && todos;
+            window.oziToggleOpen('g1'); await wait(30);
+            var avF = doToggle().filter(function (a) { return a.indexOf('window.oziToggleOpen') > -1; });
+            todos = check('T-f4 window.oziToggleOpen("g1") abre e avisa o nome novo', shown($id('c1')) && avF.length === 1 && avF[0].indexOf('open()') > -1, avF.join(' | ')) && todos;
+
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            todos = false;
+        }
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE ozi-toggle 3.x: PASSOU' : '✗ ACEITE ozi-toggle 3.x: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

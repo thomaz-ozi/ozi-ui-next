@@ -17,6 +17,22 @@ listed where they changed.
   `OZI.loader` and `window.OziLoader` still work as aliases and warn once each, in development only (same rule as
   OZI-W001). They are removed in 4.0. `core/ozi-loader.js` is no longer shipped: if you include it by hand, drop
   the tag (`ozi.js` loads `ozi-assets.js` itself).
+- **ozi-toggle (3.x pilot):**
+  - Close a section by default with the **`hidden`** attribute (opening removes it).
+  - New **`data-ozi-toggle-slide`**: on its own it slides in 600 ms; with a value it is the duration in ms.
+    `data-ozi-toggle-options="slide-time:N;"` still works with a warning.
+  - **Keyboard:** a trigger that is not a `<button>` or `<a href>` gets `role="button"` and `tabindex="0"` and
+    opens with Enter/Space.
+  - **`prefers-reduced-motion`** turns the slide and the icon fade off.
+  - **Events** now come from the trigger that was clicked, and `detail.id` is gone (use `detail.name`).
+  - `window.OziToggle`, the `oziToggle*` functions and the `.ozi-toggle-d-none` class still work with a warning;
+    they are removed in 4.0.
+
+### Core
+- **Hooks registered late now run:** `OZI.hooks.afterRender.register()` called after the page's first render pass
+  runs the hook right away, with `{ source: 'replay' }`. A plugin loaded after boot no longer needs its own sync.
+- Old names warn the same way everywhere: once each, in development only (the same rule as OZI-W001), in the
+  page's language.
 
 ## [2.14.0] — 2026-12-02
 

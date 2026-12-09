@@ -42,6 +42,8 @@ const EMULATE_MEDIA = {
     'aceite-theme-sistema-escuro.html': [{ name: 'prefers-color-scheme', value: 'dark' }],
     // A17 (white-label): a marca do app chega aos tokens no escuro do sistema (pacote 2.10.3)
     'aceite-white-label-sistema-escuro.html': [{ name: 'prefers-color-scheme', value: 'dark' }],
+    // #44 T-c (3.x): slide e fade do ozi-toggle com duração 0 quando o sistema pede menos movimento
+    'aceite-toggle-v3-movimento-reduzido.html': [{ name: 'prefers-reduced-motion', value: 'reduce' }],
 };
 
 // Erro que escape (DevTools caiu, navegador morreu…): sem isto o processo morria com código 1

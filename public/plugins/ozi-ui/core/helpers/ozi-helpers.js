@@ -25,6 +25,10 @@
  * Usado por: todos os plugins
  *
  * Changelog:
+ *   - 3.x (2026-12-08, versão = a do pacote, #57): avisos de desenvolvimento internos
+ *       _devWarn(key, text, tag), _renamed(old, new, tag), _aliasProp(target, prop, …): uma vez
+ *       por chave, só em desenvolvimento (OziAttrs.enabled()), pt-BR/en/es. Base dos apelidos com
+ *       aviso da 3.x (#35, #40 B37/B11, #44). O ozi-assets.js já usa.
  *   - v1.2.0: [PERF] icon(): (1) cache da Promise por URL — o mesmo icone em
  *       varias instancias e pedidos simultaneos viram UMA requisicao (falha
  *       nao fica no cache); (2) pacote por plugin `svg/icons.json` (editor,
@@ -613,6 +617,70 @@
 
 
     // ---------------------------------------------
+    // [10b] AVISOS DE DESENVOLVIMENTO — 3.x (internos, prefixo _)
+    // Nome antigo que continua funcionando (#35, #40 B37, #44) e valor
+    // inválido (#40 B11): avisam UMA vez por chave, só em desenvolvimento
+    // (OziAttrs.enabled(), a regra do OZI-W001, #25/D8). "Desenvolvimento" é
+    // lido na hora do aviso, não no carregamento: no @oziScripts o helpers
+    // carrega antes do ozi-attrs.
+    // ---------------------------------------------
+
+    var DEV_MSG = {
+        'pt-BR': { renamed: '{old} foi renomeado para {new} na 3.0 (o nome antigo sai na 4.0).' },
+        'en':    { renamed: '{old} was renamed to {new} in 3.0 (the old name is removed in 4.0).' },
+        'es':    { renamed: '{old} se renombró a {new} en la 3.0 (el nombre antiguo se elimina en la 4.0).' }
+    };
+    var _devWarned = {};
+
+    function _devEnabled() {
+        var a = window.OziAttrs || (window.OZI && window.OZI.attrs);
+        return !!(a && typeof a.enabled === 'function' && a.enabled());
+    }
+
+    /** Idioma ativo para mensagens do console (pt-BR, en, es; senão pt-BR). */
+    function _devLocale() {
+        var lang = window.OZI && window.OZI.lang;
+        var cur  = String((lang && lang.current) || '');   // current é getter no ozi-lang.js
+        var base = cur.split('-')[0];
+        return DEV_MSG[cur] ? cur : (DEV_MSG[base] ? base : 'pt-BR');
+    }
+
+    /**
+     * Aviso de desenvolvimento, uma vez por chave. `text` pode ser string ou
+     * { 'pt-BR': …, en: …, es: … } (escolhido pelo idioma ativo).
+     * @param {string} key   chave única (repetir a chave não repete o aviso)
+     * @param {string} tag   prefixo: '[OZI:tag]' ('' → '[OZI]')
+     */
+    function devWarn(key, text, tag) {
+        if (_devWarned[key] || !_devEnabled()) return false;
+        _devWarned[key] = true;
+        var msg = (text && typeof text === 'object') ? (text[_devLocale()] || text['pt-BR']) : String(text);
+        console.warn('[OZI' + (tag ? ':' + tag : '') + '] ' + msg);
+        return true;
+    }
+
+    /** Nome antigo usado: "{old} foi renomeado para {new}…", uma vez por nome. */
+    function renamed(oldName, newName, tag) {
+        return devWarn('renamed:' + oldName,
+            DEV_MSG[_devLocale()].renamed.replace('{old}', oldName).replace('{new}', newName), tag);
+    }
+
+    /**
+     * Apelido de propriedade/global com aviso: target[prop] passa a ser um getter
+     * não enumerável (varrer o objeto não avisa) que devolve get() e chama renamed().
+     * Não sobrescreve o que já existe.
+     */
+    function aliasProp(target, prop, oldLabel, newName, get, tag) {
+        if (!target || Object.prototype.hasOwnProperty.call(target, prop)) return;
+        Object.defineProperty(target, prop, {
+            get: function () { renamed(oldLabel, newName, tag); return get(); },
+            enumerable: false,
+            configurable: true
+        });
+    }
+
+
+    // ---------------------------------------------
     // [11] EXPOSICAO — window.OziHelpers
     // Contrato interno para ozi.js.
     // Apos boot, disponivel em OZI.helpers.
@@ -650,7 +718,12 @@
         runBatch:       runBatch,
 
         // [9] concorrencia
-        exclusiveActor: exclusiveActor
+        exclusiveActor: exclusiveActor,
+
+        // [10b] avisos de desenvolvimento — internos (3.x), fora da doc pública
+        _devWarn:   devWarn,
+        _renamed:   renamed,
+        _aliasProp: aliasProp
     };
 
 })(window, document);

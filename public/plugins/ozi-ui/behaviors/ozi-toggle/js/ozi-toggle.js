@@ -2,16 +2,29 @@
  * ------------------------------------------
  * ozi-toggle
  * ------------------------------------------
- * Ver: 3.1.0
- * 2026-11-30
+ * Pacote ozi-ui/core 3.x — sem número próprio: a versão é a do pacote (tag, #56/#57).
  *
- *
+ * 3.x (2026-12-08) — piloto do porte (#44), etapa 1:
+ *   - T-a: sem o contorno do sync manual; o ozi-hooks faz replay do registro tardio (core).
+ *   - T-b: o evento sai do trigger CLICADO (API: 1º trigger; sem trigger, 1º conteúdo).
+ *   - T-c: data-ozi-toggle-slide (presença = 600 ms; valor = ms). data-ozi-toggle-options vira
+ *          apelido com aviso. prefers-reduced-motion: reduce → slide e fade do ícone com duração 0.
+ *          Valor inválido avisa (#40 B11) e usa 600.
+ *   - T-d: `hidden` é o estado inicial documentado; abrir remove o atributo. .ozi-toggle-d-none
+ *          continua como apelido, com aviso no inspect. Fechar segue com display:none inline.
+ *   - T-e: trigger que não é controle nativo recebe role="button" + tabindex="0" e abre com
+ *          Enter/Espaço.
+ *   - T-f/B37: window.OziToggle e oziToggleToggle/Open/Close/Sync avisam (saem na 4.0);
+ *          oficial = OZI.behaviors.toggle.
+ *   - T-g: detail sem `id` (fica `name`; contrato: component, name, value, source + open).
+ *   Etapa 2 (sessão própria): manifesto formato 2 embutido, integração genérica (sai a ficha
+ *   integrations/plugins/ozi-toggle.plugin.js), histórico único do OZI.inspect.
  *
  * Responsabilidade:
  *   - Show/hide declarativo de conteúdo via trigger
  *   - Indicadores visuais de estado no trigger (show/hide elements)
  *   - Animação de ícone coordenada com fade na troca de estado
- *   - Slide animado opcional via data-ozi-toggle-options no content
+ *   - Slide animado opcional via data-ozi-toggle-slide no content
  *   - ARIA: aria-expanded, aria-hidden, aria-controls
  *   - Eventos: ozi:toggle-open, ozi:toggle-close, ozi:toggle-change
  *
@@ -25,13 +38,15 @@
  *   data-ozi-toggle-icon           <- anima com fade na troca de estado
  *
  * Atributos [3] Animação — colocado no CONTENT:
- *   data-ozi-toggle-options="slide-time:600;"  <- ativa slide animado
+ *   data-ozi-toggle-slide          <- ativa slide (600 ms)
+ *   data-ozi-toggle-slide="400"    <- duração em ms
+ *   (apelido com aviso: data-ozi-toggle-options="slide-time:400;")
  *
  * Dependencias: ozi.js (OZI.hooks, OZI.helpers) — zero jQuery (contrato de camadas v2).
- * Expoe: OZI.behaviors.toggle, window.OziToggle (compat)
- *        window.oziToggleToggle/Open/Close/Sync (compat v0.x)
+ * Expoe: OZI.behaviors.toggle. Apelidos com aviso (3.x, saem na 4.0): window.OziToggle,
+ *        window.oziToggleToggle/Open/Close/Sync.
  *
- * Changelog:
+ * Changelog (linha 2.x, com número próprio):
  *   - v3.1.0: `inspect(el)` (gancho do OZI.inspect, N8, 2.13.0): papel (trigger/content), nome, nº
  *       de triggers e conteúdos, aberto, aria-expanded; `no-content` no trigger sem conteúdo. Só
  *       leitura.
@@ -86,7 +101,8 @@
     // [1] GUARD - Singleton
     // ---------------------------------------------
 
-    if (window.OziToggle) return;
+    // [3.x] hasOwnProperty, não window.OziToggle: o apelido é getter e avisaria
+    if (Object.prototype.hasOwnProperty.call(window, 'OziToggle')) return;
 
 
     // ---------------------------------------------
@@ -104,8 +120,11 @@
     var ATTRS = {
         trigger: 'data-ozi-toggle-trigger',
         content: 'data-ozi-toggle-content',
-        options: 'data-ozi-toggle-options'
+        slide:   'data-ozi-toggle-slide',
+        options: 'data-ozi-toggle-options'   // apelido (3.x) de -slide
     };
+
+    var LEGACY_CLASS = 'ozi-toggle-d-none';  // apelido (3.x) do atributo hidden
 
     var DEFAULTS = {
         slideTime:    600,
@@ -133,10 +152,36 @@
     }
 
     // [3.0.1] mostra limpando o display inline; se o CSS ainda esconde (classe com
-    // display:none, atributo hidden), usa block, como o show() do jQuery da v1
+    // display:none), usa block, como o show() do jQuery da v1.
+    // [3.x T-d] o atributo hidden é o estado inicial documentado: abrir o remove.
     function reveal(el) {
+        if (el.hasAttribute('hidden')) el.removeAttribute('hidden');
         el.style.display = '';
         if (window.getComputedStyle(el).display === 'none') el.style.display = 'block';
+    }
+
+    // [3.x T-c] prefers-reduced-motion: reduce → animações com duração 0
+    function reducedMotion() {
+        return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    }
+
+    function motion(ms) {
+        return reducedMotion() ? 0 : ms;
+    }
+
+    function helpers() {
+        return (window.OZI && window.OZI.helpers && window.OZI.helpers._devWarn) ? window.OZI.helpers
+             : (window.OziHelpers && window.OziHelpers._devWarn ? window.OziHelpers : null);
+    }
+
+    function devWarn(key, text) {
+        var h = helpers();
+        if (h) h._devWarn(key, text, 'toggle');
+    }
+
+    function renamed(oldName, newName) {
+        var h = helpers();
+        if (h) h._renamed(oldName, newName, 'toggle');
     }
 
 
@@ -185,19 +230,35 @@
         return options;
     }
 
-    function resolveOptions(content) {
-        var rawOptions = str(content.getAttribute(ATTRS.options));
+    // [3.x T-c] data-ozi-toggle-slide: presença liga (600 ms); valor = duração em ms.
+    // Valor que não é inteiro ≥ 0 avisa (#40 B11) e usa o padrão.
+    function slideMs(raw, label) {
+        var v = str(raw);
+        if (v === '') return DEFAULTS.slideTime;
+        if (/^\d+$/.test(v)) return parseInt(v, 10);
+        devWarn('slide-invalid:' + v, {
+            'pt-BR': label + '="' + v + '" não é uma duração em ms (ex.: "400"); usando ' + DEFAULTS.slideTime + '.',
+            'en':    label + '="' + v + '" is not a duration in ms (e.g. "400"); using ' + DEFAULTS.slideTime + '.',
+            'es':    label + '="' + v + '" no es una duración en ms (ej.: "400"); usando ' + DEFAULTS.slideTime + '.'
+        });
+        return DEFAULTS.slideTime;
+    }
 
+    function resolveOptions(content) {
+        if (content.hasAttribute(ATTRS.slide)) {
+            return { hasOptions: true, slideTime: motion(slideMs(content.getAttribute(ATTRS.slide), ATTRS.slide)) };
+        }
+
+        var rawOptions = str(content.getAttribute(ATTRS.options));
         if (!rawOptions) {
             return { hasOptions: false, slideTime: DEFAULTS.slideTime };
         }
 
-        var parsed    = parseOptions(rawOptions);
-        var slideTime = parseInt(parsed['slide-time'], 10);
-
-        if (isNaN(slideTime)) slideTime = DEFAULTS.slideTime;
-
-        return { hasOptions: true, slideTime: slideTime };
+        // apelido da 2.x: data-ozi-toggle-options="slide-time:N;"
+        renamed(ATTRS.options + '="slide-time:N;"', ATTRS.slide + '="N"');
+        var parsed = parseOptions(rawOptions);
+        var ms = ('slide-time' in parsed) ? slideMs(parsed['slide-time'], 'slide-time') : DEFAULTS.slideTime;
+        return { hasOptions: true, slideTime: motion(ms) };
     }
 
 
@@ -376,7 +437,7 @@
         runBatch(
             els,
             function (el, next) {
-                _fade(el, fromOpacity, toOpacity, DEFAULTS.iconFadeTime, next);
+                _fade(el, fromOpacity, toOpacity, motion(DEFAULTS.iconFadeTime), next);
             },
             done
         );
@@ -401,8 +462,8 @@
         var currentIcons = currentEl ? currentEl.querySelectorAll(SELECTORS.icon) : [];
         var nextIcons    = nextEl    ? nextEl.querySelectorAll(SELECTORS.icon)    : [];
 
-        // sem icones — aplica direto
-        if (!currentIcons.length && !nextIcons.length) {
+        // sem icones (ou movimento reduzido, T-c) — aplica direto
+        if ((!currentIcons.length && !nextIcons.length) || motion(DEFAULTS.iconFadeTime) === 0) {
             applyTriggerIndicatorState(trigger, id, state);
             if (typeof done === 'function') done();
             return;
@@ -448,7 +509,7 @@
     function applyShow(content, done) {
         var opts = resolveOptions(content);
 
-        if (opts.hasOptions) {
+        if (opts.hasOptions && opts.slideTime > 0) {
             _slideDown(content, opts.slideTime, done);
             return;
         }
@@ -460,7 +521,7 @@
     function applyHide(content, done) {
         var opts = resolveOptions(content);
 
-        if (opts.hasOptions) {
+        if (opts.hasOptions && opts.slideTime > 0) {
             _slideUp(content, opts.slideTime, done);
             return;
         }
@@ -483,7 +544,8 @@
     // ---------------------------------------------
 
     // source: 'user' (clique) | 'api' (chamada pela API publica) — contrato v2
-    function open(id, source) {
+    // origin: elemento de onde o evento sai (T-b: o trigger clicado); sem ele, 1º trigger
+    function open(id, source, origin) {
         id = str(id);
         if (!id) return;
 
@@ -498,13 +560,13 @@
             },
             function () {
                 animateIndicators(id, 'hide');
-                _emit(id, 'ozi:toggle-open', { open: true }, source);
-                _emit(id, 'ozi:toggle-change', { open: true }, source);
+                _emit(id, 'ozi:toggle-open', { open: true }, source, origin);
+                _emit(id, 'ozi:toggle-change', { open: true }, source, origin);
             }
         );
     }
 
-    function close(id, source) {
+    function close(id, source, origin) {
         id = str(id);
         if (!id) return;
 
@@ -519,13 +581,13 @@
             },
             function () {
                 animateIndicators(id, 'show');
-                _emit(id, 'ozi:toggle-close', { open: false }, source);
-                _emit(id, 'ozi:toggle-change', { open: false }, source);
+                _emit(id, 'ozi:toggle-close', { open: false }, source, origin);
+                _emit(id, 'ozi:toggle-change', { open: false }, source, origin);
             }
         );
     }
 
-    function toggle(id, source) {
+    function toggle(id, source, origin) {
         id = str(id);
         if (!id) return;
 
@@ -542,8 +604,8 @@
                 // seguem esse estado (antes invertiam os rotulos do trigger)
                 var opened = isOpen(getContentsById(id)[0]);
                 animateIndicators(id, opened ? 'hide' : 'show');
-                _emit(id, opened ? 'ozi:toggle-open' : 'ozi:toggle-close', { open: opened }, source);
-                _emit(id, 'ozi:toggle-change', { open: opened }, source);
+                _emit(id, opened ? 'ozi:toggle-open' : 'ozi:toggle-close', { open: opened }, source, origin);
+                _emit(id, 'ozi:toggle-change', { open: opened }, source, origin);
             }
         );
     }
@@ -560,6 +622,9 @@
 
         var triggers = getTriggersById(id);
 
+        // [3.x T-e] trigger que não é controle nativo ganha papel de botão e foco
+        triggers.forEach(ensureKeyboard);
+
         // [3.0.1] o estado vem do conteudo (antes: dos rotulos do trigger, e um
         // conteudo aberto de inicio ficava com aria-expanded="false")
         if (triggers.length) {
@@ -568,6 +633,20 @@
         }
 
         syncContentAria(id);
+    }
+
+    // [3.x T-e] controles nativos já respondem a Enter/Espaço com clique
+    function isNativeControl(el) {
+        var tag = el.tagName;
+        if (tag === 'BUTTON' || tag === 'SUMMARY') return true;
+        if (tag === 'A' && el.hasAttribute('href')) return true;
+        return tag === 'INPUT' && /^(button|submit|reset)$/i.test(el.type || '');
+    }
+
+    function ensureKeyboard(trigger) {
+        if (isNativeControl(trigger)) return;
+        if (!trigger.hasAttribute('role'))     trigger.setAttribute('role', 'button');
+        if (!trigger.hasAttribute('tabindex')) trigger.setAttribute('tabindex', '0');
     }
 
     function syncAllGroups(root) {
@@ -590,19 +669,19 @@
     // que nenhum consumidor escuta ozi:toggle-* — sem shim.
     // ---------------------------------------------
 
-    function _emit(id, eventName, extra, source) {
+    function _emit(id, eventName, extra, source, originEl) {
         extra = extra || {};
 
-        var triggers = getTriggersById(id);
-        var contents = getContentsById(id);
-        var origin   = triggers[0] || contents[0] || document;
+        // [3.x T-b] do trigger clicado; pela API, do 1º trigger (sem trigger, do 1º conteúdo)
+        var origin = (originEl && originEl.isConnected) ? originEl
+                   : (getTriggersById(id)[0] || getContentsById(id)[0] || document);
 
+        // [3.x T-g] sem `id`: o nome do grupo é o `name` do contrato comum
         var detail = {
             component: 'ozi-toggle',
             name:      id,
             value:     ('open' in extra) ? extra.open : null,
-            source:    source === 'user' ? 'user' : 'api',
-            id:        id
+            source:    source === 'user' ? 'user' : 'api'
         };
         if ('open' in extra) detail.open = extra.open;
 
@@ -625,7 +704,18 @@
         var id = str(trigger.getAttribute(ATTRS.trigger));
         if (!id) return;
         e.preventDefault();
-        toggle(id, 'user');
+        toggle(id, 'user', trigger);
+    });
+
+    // [3.x T-e] Enter/Espaço no trigger que não é controle nativo (o nativo já vira clique)
+    document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return;
+        var trigger = e.target.closest && e.target.closest(SELECTORS.trigger);
+        if (!trigger || e.target !== trigger || isNativeControl(trigger)) return;
+        var id = str(trigger.getAttribute(ATTRS.trigger));
+        if (!id) return;
+        e.preventDefault();   // Espaço não rola a página
+        toggle(id, 'user', trigger);
     });
 
 
@@ -657,54 +747,68 @@
                 open: contents.length ? contents.every(isOpen) : null,
                 ariaExpanded: role === 'trigger' ? el.getAttribute('aria-expanded') : null
             } };
+            var problems = [];
             if (role === 'trigger' && !contents.length) {
-                out.problems = [{ code: 'no-content', message: ATTRS.content + '="' + id + '" → 0' }];
+                problems.push({ code: 'no-content', message: ATTRS.content + '="' + id + '" → 0' });
             }
+            // [3.x T-d/T-c] apelidos: funcionam, mas o inspect aponta o nome novo
+            if (role === 'content' && el.classList.contains(LEGACY_CLASS)) {
+                problems.push({ code: 'renamed', message: '.' + LEGACY_CLASS + ' → hidden' });
+            }
+            if (role === 'content' && el.hasAttribute(ATTRS.options)) {
+                problems.push({ code: 'renamed', message: ATTRS.options + ' → ' + ATTRS.slide });
+            }
+            if (problems.length) out.problems = problems;
             return out;
         }
     };
 
 
-    // alias objeto v0.x — exposto imediatamente (sem depender do OZI)
-    window.OziToggle = toggleBehavior;
-
-    // aliases funcoes soltas v0.x
-    window.oziToggleToggle = apiToggle;
-    window.oziToggleOpen   = apiOpen;
-    window.oziToggleClose  = apiClose;
-    window.oziToggleSync   = function (id) {
+    // [3.x T-f / B37] apelidos com aviso (uma vez por nome, só em desenvolvimento); saem na 4.0
+    function legacySync(id) {
         if (typeof id === 'undefined' || id === null || str(id) === '') {
             syncAllGroups();
         } else {
             syncGroup(id);
         }
-    };
+    }
+
+    var LEGACY = [
+        ['OziToggle',       'OZI.behaviors.toggle',          toggleBehavior],
+        ['oziToggleToggle', 'OZI.behaviors.toggle.toggle()', apiToggle],
+        ['oziToggleOpen',   'OZI.behaviors.toggle.open()',   apiOpen],
+        ['oziToggleClose',  'OZI.behaviors.toggle.close()',  apiClose],
+        ['oziToggleSync',   'OZI.behaviors.toggle.sync()',   legacySync]
+    ];
+    LEGACY.forEach(function (l) {
+        var h = helpers();
+        var get = function () { return l[2]; };
+        if (h && typeof h._aliasProp === 'function') {
+            h._aliasProp(window, l[0], 'window.' + l[0], l[1], get, 'toggle');
+        } else if (!Object.prototype.hasOwnProperty.call(window, l[0])) {
+            Object.defineProperty(window, l[0], { get: get, enumerable: false, configurable: true });
+        }
+    });
 
 
     // ---------------------------------------------
     // [17] AUTO-INIT E HOOKS
     // ---------------------------------------------
 
-    // registro de namespace e hook — feito direto (core zero-jQuery ja garante
-    // DOM parseado ao carregar este script depois de ozi.js).
-    // [3.0.1] syncAllGroups e chamado aqui tambem: a fonte 'dom' do ozi-hooks roda
-    // antes de este script registrar o hook (nao ha replay para registro tardio).
+    // [3.x T-a] sem o sync manual da 3.0.1: o ozi-hooks faz replay do registro feito depois
+    // da 1ª rodada ('dom'), então o hook basta. Sem o core (OZI.hooks), sincroniza direto.
     function _expose() {
         if (window.OZI && window.OZI.behaviors) {
             window.OZI.behaviors.toggle = toggleBehavior;
         }
 
-        // hook registrado apos o boot — garante que ozi.js ja bootou
-        if (window.OZI && window.OZI.hooks) {
+        if (window.OZI && window.OZI.hooks && window.OZI.hooks.afterRender) {
             window.OZI.hooks.afterRender.register('behavior:toggle', function (root) {
                 syncAllGroups(root);
             });
+        } else {
+            syncAllGroups(document);
         }
-
-        // [3.0.1] sincroniza ja: o registro acima chega depois da 1a rodada do
-        // afterRender (fonte 'dom'), e sem isto o trigger ficava com os dois
-        // rotulos visiveis ate o 1o clique. Repetir o sync e inofensivo.
-        syncAllGroups(document);
     }
 
     if (document.readyState === 'loading') {

@@ -3,6 +3,9 @@
  * Versão: 1.0.0
  * 2026-05-31
  *
+ * 3.x (2026-12-08, #44 T-d): o estado inicial documentado é o atributo `hidden`. A classe abaixo
+ *   continua só como apelido (o OZI.inspect aponta `hidden`); sai na 4.0.
+ *
  * Responsabilidade:
  *   - Estado inicial oculto para data-ozi-toggle-content
  *
