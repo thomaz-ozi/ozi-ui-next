@@ -241,28 +241,19 @@ class OziCheckLintTest extends TestCase
         $this->assertStringContainsString('OZI-W002', $out);
     }
 
-    /** 2.13.1: data-ozi-required vazio ou sem valor é ambíguo (select/autocomplete: obrigatório; editor/campo: não) */
-    public function test_empty_required_is_ambiguous(): void
+    /** 3.x (#40 B25): a presença liga em todo campo; o OZI-W004 ("vazio é ambíguo", 2.13.1) saiu. */
+    public function test_empty_required_is_no_longer_flagged(): void
     {
         $this->writeView('layout', "@oziScripts(['select', 'editor'])\n");
         $this->writeView('form', implode("\n", [
-            '<input name="a" data-ozi-required="">',                                   // 1: vazio
-            '<div data-ozi-select="uf" data-ozi-required></div>',                     // 2: sem valor
-            "<textarea data-ozi-editor-html=\"t\" data-ozi-required=''></textarea>",  // 3: aspas simples
-            '<input name="b" data-ozi-required>',                                     // 4: sem valor antes do >
-            '<input name="c" data-ozi-required="true" data-ozi-required-message="x">', // ok
-            '<input name="d" data-ozi-required = "false">',                           // ok
-            '<input name="e" data-ozi-required="{{ $obrigatorio ? \'true\' : \'false\' }}">', // ok
+            '<input name="a" data-ozi-required="">',
+            '<div data-ozi-select="uf" data-ozi-required></div>',
+            '<input name="b" data-ozi-required>',
         ]) . "\n");
 
         [$exit, $out] = $this->lint();
 
-        $this->assertSame(1, $exit, $out);
-        foreach ([1, 2, 3, 4] as $n) {
-            $this->assertStringContainsString("OZI-W004 resources/views/ozi-lint-fixture/form.blade.php:{$n} data-ozi-required vazio é ambíguo", $out);
-        }
-        $this->assertSame(4, substr_count($out, 'OZI-W004'), $out);
-        $this->assertStringContainsString('--lint: 4 achado(s) nas views e no código do app.', $out);
-        $this->assertStringNotContainsString('OZI-W001', $out);
+        $this->assertSame(0, $exit, $out);
+        $this->assertStringNotContainsString('OZI-W004', $out);
     }
 }

@@ -166,7 +166,7 @@
         'validate': {
             deps: [],
             js:   'modules/ozi-validate/js/ozi-validate.js',
-            css:  null,
+            css:  'modules/ozi-validate/css/ozi-validate.css',   // 3.x (#42 B18): classes de validação moram aqui; carrega sempre
             lang: null
         },
 

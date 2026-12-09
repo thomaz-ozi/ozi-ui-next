@@ -1,30 +1,54 @@
 {
- "_": "Fonte Ãºnica dos atributos do ozi-validate (roadmap pronto-para-ia, N3). Lido por tools/build-manifest.mjs (gera o registro do core/ozi-attrs.js e confere a deriva com o cÃ³digo) e pelo site (tabela de atributos e llms-full.txt). Atributo novo = entrada aqui na mesma mudanÃ§a, senÃ£o o CI reprova.",
- "manifest": 1,
+ "_": "Fonte única dos atributos do ozi-validate. Formato 2 (3.x, #41): a fatia de execução é embutida no js/ozi-validate.js pelo tools/build-manifest.mjs; dela saem o OZI-W001, o aviso de valor inválido e o histórico do OZI.inspect. Atributo novo = entrada aqui na mesma mudança, senão o CI reprova. Os atributos `shared` não têm o prefixo do plugin: valem em qualquer campo ou componente.",
+ "format": 2,
  "plugin": "ozi-validate",
  "namespace": "validate",
  "type": "module",
  "deps": [],
  "groups": [
-  { "id": "gate", "title": { "pt-BR": "Envio do formulÃ¡rio", "en": "Form submission", "es": "EnvÃ­o del formulario" } },
+  { "id": "gate", "title": { "pt-BR": "Envio do formulário", "en": "Form submission", "es": "Envío del formulario" } },
   { "id": "fields", "title": { "pt-BR": "Campos", "en": "Fields", "es": "Campos" },
-    "note": { "pt-BR": "Componentes tambÃ©m tÃªm atributo prÃ³prio (`data-ozi-select-required`, `data-ozi-autocomplete-required`, `data-ozi-editor-required`), e todos aceitam o genÃ©rico `data-ozi-required=\"true\"`. O `required` nativo do HTML tambÃ©m vale (use `novalidate` no `<form>` para o balÃ£o do navegador nÃ£o passar na frente).", "en": "Components also have their own attribute (`data-ozi-select-required`, `data-ozi-autocomplete-required`, `data-ozi-editor-required`), and all of them accept the generic `data-ozi-required=\"true\"`. The native HTML `required` works too (add `novalidate` to the `<form>` so the browser bubble does not jump ahead).", "es": "Los componentes tambiÃ©n tienen su atributo propio (`data-ozi-select-required`, `data-ozi-autocomplete-required`, `data-ozi-editor-required`), y todos aceptan el genÃ©rico `data-ozi-required=\"true\"`. El `required` nativo del HTML tambiÃ©n vale (use `novalidate` en el `<form>` para que el globo del navegador no se adelante)." } }
+    "note": { "pt-BR": "Um campo é obrigatório pelo `required` nativo do HTML ou por `data-ozi-required` (a presença liga, também num componente). Os componentes respondem por conta própria (`isRequired` do adapter). Use `novalidate` no `<form>` para o balão do navegador não passar na frente.", "en": "A field is required through the native HTML `required` or through `data-ozi-required` (presence turns it on, on a component too). Components answer for themselves (the adapter's `isRequired`). Add `novalidate` to the `<form>` so the browser bubble does not jump ahead.", "es": "Un campo es obligatorio por el `required` nativo del HTML o por `data-ozi-required` (la presencia lo activa, también en un componente). Los componentes responden por sí mismos (`isRequired` del adapter). Use `novalidate` en el `<form>` para que el globo del navegador no se adelante." } }
  ],
  "attributes": [
   { "name": "data-ozi-validate", "group": "gate", "type": "flag",
-    "desc": { "pt-BR": "No botÃ£o de envio (`<button type=\"submit\">`, 2.3+): barra o envio enquanto houver campo invÃ¡lido, mostra os erros e foca o primeiro. TambÃ©m barra o `wire:submit` do Livewire. Num container (`<div data-ozi-validate>`): valida os campos obrigatÃ³rios enquanto a pessoa digita", "en": "On the submit button (`<button type=\"submit\">`, 2.3+): blocks the submit while any field is invalid, shows the errors and focuses the first one. It also blocks Livewire's `wire:submit`. On a container (`<div data-ozi-validate>`): validates the required fields as the user types", "es": "En el botÃ³n de envÃ­o (`<button type=\"submit\">`): bloquea el envÃ­o mientras haya un campo invÃ¡lido, muestra los errores y enfoca el primero. TambiÃ©n bloquea el `wire:submit` de Livewire. En un contenedor (`<div data-ozi-validate>`): valida los campos obligatorios mientras se escribe" } },
-  { "name": "data-ozi-validate-group", "group": "gate", "type": "list", "example": "dados,endereco", "since": "2.3",
-    "desc": { "pt-BR": "No botÃ£o: ids dos containers a validar, separados por vÃ­rgula (campos fora do `<form>`). Sem ele, vale o `<form>` do botÃ£o. TambÃ©m Ã© o `name` do `detail` dos eventos", "en": "On the button: ids of the containers to validate, comma-separated (fields outside the `<form>`). Without it, the button's `<form>` is used. It is also the `name` in the events' `detail`", "es": "En el botÃ³n: ids de los contenedores a validar, separados por comas (campos fuera del `<form>`). Sin Ã©l, vale el `<form>` del botÃ³n. TambiÃ©n es el `name` del `detail` de los eventos" } },
+    "desc": { "pt-BR": "No botão de envio (`<button type=\"submit\">`): barra o envio enquanto houver campo inválido, mostra os erros e foca o primeiro. Também barra o `wire:submit` do Livewire. Num container (`<div data-ozi-validate>`): valida os campos obrigatórios enquanto a pessoa digita. A presença liga.", "en": "On the submit button (`<button type=\"submit\">`): blocks the submit while any field is invalid, shows the errors and focuses the first one. It also blocks Livewire's `wire:submit`. On a container (`<div data-ozi-validate>`): validates the required fields as the user types. Presence turns it on.", "es": "En el botón de envío (`<button type=\"submit\">`): bloquea el envío mientras haya un campo inválido, muestra los errores y enfoca el primero. También bloquea el `wire:submit` de Livewire. En un contenedor (`<div data-ozi-validate>`): valida los campos obligatorios mientras se escribe. La presencia lo activa." } },
+  { "name": "data-ozi-validate-group", "group": "gate", "type": "list", "example": "dados,endereco",
+    "desc": { "pt-BR": "No botão: ids dos containers a validar, separados por vírgula (campos fora do `<form>`). Sem ele, vale o `<form>` do botão. Também é o `name` do `detail` dos eventos", "en": "On the button: ids of the containers to validate, comma-separated (fields outside the `<form>`). Without it, the button's `<form>` is used. It is also the `name` in the events' `detail`", "es": "En el botón: ids de los contenedores a validar, separados por comas (campos fuera del `<form>`). Sin él, vale el `<form>` del botón. También es el `name` del `detail` de los eventos" } },
   { "name": "data-ozi-required", "shared": true, "group": "fields", "type": "bool",
-    "desc": { "pt-BR": "Torna o campo obrigatÃ³rio: campo nativo (`input`, `select`, `textarea`) ou a raiz de um componente. Precisa de `=\"true\"`", "en": "Makes the field required: a native field (`input`, `select`, `textarea`) or a component root. Needs `=\"true\"`", "es": "Hace el campo obligatorio: un campo nativo (`input`, `select`, `textarea`) o la raÃ­z de un componente. Necesita `=\"true\"`" } },
+    "desc": { "pt-BR": "Torna o campo obrigatório: campo nativo (`input`, `select`, `textarea`) ou a raiz de um componente. **A presença liga** (`data-ozi-required` sem valor, ou `=\"true\"`); `=\"false\"` desliga. Na 2.x o valor vazio não ligava no `ozi-editor` nem no campo comum", "en": "Makes the field required: a native field (`input`, `select`, `textarea`) or a component root. **Presence turns it on** (`data-ozi-required` with no value, or `=\"true\"`); `=\"false\"` turns it off. In 2.x an empty value did not turn it on in `ozi-editor` or a plain field", "es": "Hace el campo obligatorio: un campo nativo (`input`, `select`, `textarea`) o la raíz de un componente. **La presencia lo activa** (`data-ozi-required` sin valor, o `=\"true\"`); `=\"false\"` lo desactiva. En la 2.x el valor vacío no lo activaba en `ozi-editor` ni en un campo común" } },
   { "name": "data-ozi-required-message", "shared": true, "group": "fields", "type": "string", "default": "lang:common.required",
-    "desc": { "pt-BR": "Mensagem do campo invÃ¡lido. Sem ela, a mensagem segue a causa (2.11.1+): vazio â†’ `common.required`, e-mail mal formado â†’ `common.email`, valor fora da regra â†’ `common.invalid`", "en": "Message for the invalid field. Without it, the message follows the cause (2.11.1+): empty â†’ `common.required`, malformed email â†’ `common.email`, value outside the rule â†’ `common.invalid`", "es": "Mensaje del campo invÃ¡lido. Sin Ã©l, el mensaje sigue la causa (2.11.1+): vacÃ­o â†’ `common.required`, correo mal formado â†’ `common.email`, valor fuera de la regla â†’ `common.invalid`" } }
+    "desc": { "pt-BR": "Mensagem do campo inválido, para qualquer causa. Sem ela, a mensagem segue a causa: vazio → `common.required`, e-mail mal formado → `common.email`, valor fora da regra → `common.invalid`", "en": "Message for the invalid field, for any cause. Without it, the message follows the cause: empty → `common.required`, malformed email → `common.email`, value outside the rule → `common.invalid`", "es": "Mensaje del campo inválido, para cualquier causa. Sin él, el mensaje sigue la causa: vacío → `common.required`, correo mal formado → `common.email`, valor fuera de la regla → `common.invalid`" } }
  ],
  "shared": [],
  "internal": [],
  "events": [
-  { "name": "ozi:validate-broken", "detail": ["component", "name", "invalidFields", "isValid", "source"] },
-  { "name": "ozi:validate-ready", "detail": ["component", "name", "invalidFields", "isValid", "source"] }
+  { "name": "ozi:validate-broken",
+    "detail": { "component": "'ozi-validate'", "name": "string | null", "value": "null", "source": "'user'", "invalidFields": "string[]", "isValid": "false" },
+    "desc": { "pt-BR": "O gate barrou o envio: há campo inválido (o primeiro recebe o foco)", "en": "The gate blocked the submit: there is an invalid field (the first one gets focus)", "es": "El gate bloqueó el envío: hay un campo inválido (el primero recibe el foco)" } },
+  { "name": "ozi:validate-ready",
+    "detail": { "component": "'ozi-validate'", "name": "string | null", "value": "null", "source": "'user'", "invalidFields": "string[]", "isValid": "true" },
+    "desc": { "pt-BR": "O gate deixou o envio seguir: todos os campos estão válidos", "en": "The gate let the submit through: every field is valid", "es": "El gate dejó seguir el envío: todos los campos son válidos" } }
  ],
- "lang": []
+ "lang": [],
+ "api": [
+  { "name": "container", "args": ["config: { container?, groupId?, $elements?, formData?, silent?, focusOnError? }"], "returns": "{ formData, data, isValid, invalidFields }",
+    "desc": { "pt-BR": "Valida e coleta os campos de um escopo (o `document` sem `container`)", "en": "Validates and collects the fields of a scope (the `document` with no `container`)", "es": "Valida y recolecta los campos de un ámbito (el `document` sin `container`)" } },
+  { "name": "field", "args": ["el: Element"], "returns": "{ valid, value }",
+    "desc": { "pt-BR": "Valida um campo e marca o estado dele", "en": "Validates one field and marks its state", "es": "Valida un campo y marca su estado" } },
+  { "name": "isRequired", "args": ["el: Element"], "returns": "boolean",
+    "desc": { "pt-BR": "O campo é obrigatório? Pergunta ao adapter (`isRequired`); sem ele, `required` nativo ou `data-ozi-required` (presença)", "en": "Is the field required? Asks the adapter (`isRequired`); without it, native `required` or `data-ozi-required` (presence)", "es": "¿El campo es obligatorio? Pregunta al adapter (`isRequired`); sin él, `required` nativo o `data-ozi-required` (presencia)" } },
+  { "name": "applyState", "args": ["el: Element", "state: 'valid' | 'invalid' | 'reset'"], "returns": "void",
+    "desc": { "pt-BR": "Aplica um estado visual ao campo pelo adapter dele", "en": "Applies a visual state to the field through its adapter", "es": "Aplica un estado visual al campo por su adapter" } },
+  { "name": "registerAdapter", "args": ["adapter: { name, match(el), isValid(el), getValue(el), setState(el, state), isRequired?(el) }"], "returns": "void",
+    "desc": { "pt-BR": "Ensina o validate a ler um componente. O adapter recebe sempre o `Element`", "en": "Teaches the validate how to read a component. The adapter always receives the `Element`", "es": "Enseña al validate a leer un componente. El adapter recibe siempre el `Element`" } },
+  { "name": "initInteractive", "args": [], "returns": "void",
+    "desc": { "pt-BR": "Liga a validação ao digitar (já ligada por padrão)", "en": "Turns on validation while typing (on by default)", "es": "Activa la validación al escribir (activada por defecto)" } },
+  { "name": "getAdapters", "args": [], "returns": "string[]",
+    "desc": { "pt-BR": "Nomes dos adapters registrados", "en": "Names of the registered adapters", "es": "Nombres de los adapters registrados" } },
+  { "name": "inspect", "args": ["el: Element"], "returns": "object",
+    "desc": { "pt-BR": "Gancho do `OZI.inspect` (só leitura)", "en": "`OZI.inspect` hook (read-only)", "es": "Gancho de `OZI.inspect` (solo lectura)" } }
+ ],
+ "slots": [],
+ "value": null
 }

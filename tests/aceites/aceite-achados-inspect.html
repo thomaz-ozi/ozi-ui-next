@@ -157,12 +157,12 @@
             var uc2 = cfg(re2, 'data-ozi-editor-uicolor');
             todos = check('3i inspect do padrão antigo: origem default', !!uc2 && uc2.from === 'default', uc2) && todos;
 
-            // 4. data-ozi-required="" explica a divergência
+            // 4. [3.x B25] data-ozi-required="" liga em todo campo: a divergência da 2.x (problema A2) acabou
             var rq = await OZI.inspect('#apelido');
             var ca = cfg(rq, 'data-ozi-required');
-            todos = check('4a campo comum: vazio = false, problema A2', !!ca && ca.value === false && codes(rq).indexOf('A2') > -1, rq) && todos;
-            todos = check('4b a nota cita o select e o autocomplete e pede ="true" ou ="false"',
-                !!ca && /ozi-select/.test(ca.note) && /ozi-autocomplete/.test(ca.note) && /="false"/.test(ca.note), ca && ca.note) && todos;
+            todos = check('4a campo comum: vazio = true (B25), sem problema A2', !!ca && ca.value === true && codes(rq).indexOf('A2') === -1, rq) && todos;
+            todos = check('4b sem a nota da 2.x, e o estado do validate concorda (required: true)',
+                !!ca && !ca.note && rq.state && rq.state.required === true, ca && ca.note) && todos;
 
             // por último: init() zera a configuração aplicada pela página
             todos = check('3j padrão do ozi-conf é o mesmo fallback do editor',

@@ -115,11 +115,11 @@ duplicada, instância presa fora do DOM, seção de tema e CSS faltando.</p>
             // no select a presença liga (flag): data-ozi-required="" vale true para ELE
             var rq = cfg(r, 'data-ozi-required');
             todos = check('1e select: data-ozi-required="" vale true (flag do select), origem attribute', rq && rq.value === true && rq.from === 'attribute', rq) && todos;
-            // no campo do validate é bool: vazio = desligado (A2)
+            // [3.x B25] no campo do validate a presença também liga: vazio = obrigatório, sem a armadilha A2
             var r1 = await OZI.inspect('#apelido');
             var rq1 = cfg(r1, 'data-ozi-required');
-            todos = check('1e2 A2 no campo do validate: data-ozi-required="" = false + nota + problema A2',
-                rq1 && rq1.value === false && !!rq1.note && codes(r1).indexOf('A2') > -1, r1) && todos;
+            todos = check('1e2 B25 no campo do validate: data-ozi-required="" = true, sem nota nem problema A2',
+                rq1 && rq1.value === true && !rq1.note && codes(r1).indexOf('A2') === -1, r1) && todos;
             var w = (r.problems || []).filter(function (p) { return p.code === 'OZI-W001'; })[0];
             todos = check('1f W001 com sugestão data-ozi-select-multiple', w && w.attr === 'data-ozi-select-multple' && (w.suggest || []).indexOf('data-ozi-select-multiple') > -1, w) && todos;
             todos = check('1g options em <script> aparece em parts', (r.parts || []).some(function (p) { return p.attr === 'data-ozi-select-options'; }), r.parts) && todos;
@@ -180,7 +180,9 @@ duplicada, instância presa fora do DOM, seção de tema e CSS faltando.</p>
             todos = check('5f validate (campo): required, vazio, inválido; sem o valor', rv.plugin === 'validate' && rv.state.required === true && rv.state.empty === true && rv.state.valid === false && !('value' in rv.state), rv.state) && todos;
             todos = check('5g validate: o inspect não marcou o campo (sem classe de inválido)', !/invalid/.test(document.getElementById('email').className), document.getElementById('email').className) && todos;
             var rg = await OZI.inspect('#gate');
-            todos = check('5h validate (gate): estado do form, campo email inválido', rg.state && rg.state.role === 'gate' && rg.state.valid === false && rg.state.invalid.length === 1, rg.state) && todos;
+            // [3.x B25] o #apelido (data-ozi-required="") agora também é obrigatório e está vazio
+            todos = check('5h validate (gate): estado do form, campos email e apelido inválidos', rg.state && rg.state.role === 'gate' && rg.state.valid === false &&
+                rg.state.invalid.length === 2 && rg.state.invalid.indexOf('email') > -1 && rg.state.invalid.indexOf('apelido') > -1, rg.state) && todos;
             var rz = await OZI.inspect('#zld');
             todos = check('5i load (3.x, ex-loaddata): gancho no OZI.modules.load, busy false, nome antigo apontado',
                 rz.plugin === 'load' && rz.loaded && rz.mounted === true && rz.state.busy === false &&

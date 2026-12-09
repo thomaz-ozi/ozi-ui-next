@@ -2,6 +2,30 @@
 
 ---
 
+## [3.x] — 2026-12-09 · porte, camada 1: estrutura (#46, #40 B25/B26/B37, #42 B18) · versão = a do pacote (#57)
+
+- **"Obrigatório" numa regra só:** o adapter responde (`isRequired(el)`, B26); sem ele, `required` nativo ou
+  `data-ozi-required`. **A presença liga** (B25): `data-ozi-required` sem valor torna obrigatório em todo campo
+  (na 2.x, no `ozi-editor` e no campo comum, o vazio não ligava). `="false"` desliga; outro valor avisa em
+  desenvolvimento e liga. API nova: `OZI.modules.validate.isRequired(el)`.
+- **Sai o `data-zld-required-message`** (V4); use `data-ozi-required-message`.
+- **Adapters recebem sempre o `Element`:** saiu a ponte jQuery (`_wrapLegacy`); a flag `nativeElement` não faz mais
+  diferença.
+- `window.OziValidate` e `window.oziValidateContainer` viram apelidos com aviso (B37; saem na 4.0). O
+  `oziValidateContainer` mora só aqui; com a config da 2.x (`zldCatchGroupId`) ele usa o collector do `ozi-load`.
+- Eventos `ozi:validate-broken`/`-ready` com o `detail` do contrato (`value: null`); entram no histórico do
+  `OZI.inspect`.
+- Manifesto formato 2 embutido no JS.
+- CSS: carrega sempre com o validate (`_pluginMap`; o `@oziStyles` segue as dependências). `.ozi-validated` veio do
+  `ozi-utilities.css`.
+- `oziConf({ modules: { validate: { interactiveValidation } } })`; a chave em `loaddata`/`load` avisa.
+- Camada 2 (próxima): formato pelo `el.validity`, ARIA, `data-ozi-error`, `ozi:change`, mensagem por regra,
+  `data-ozi-match`, `reset(container)`.
+
+As entradas abaixo são da linha 2.x.
+
+---
+
 ## [2.2.3] — 2026-11-26 (fix — mensagem pela causa)
 
 ### Corrigido

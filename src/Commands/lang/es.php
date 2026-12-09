@@ -7,7 +7,7 @@ return [
 
     // ── ozi:check ──
     'check.description'    => 'Verifica que el ecosistema ozi-ui esté instalado correctamente (deriva del _pluginMap)',
-    'check.opt.lint'       => 'Revisa los atributos data-ozi-* de las vistas (OZI-W001, OZI-W004) y que los plugins usados se carguen (OZI-W003); termina con error si encuentra algo',
+    'check.opt.lint'       => 'Revisa los atributos data-ozi-* de las vistas (OZI-W001), que los plugins usados se carguen (OZI-W003) y los nombres 2.x de ozi-load en el código de la app (OZI-W005); termina con error si encuentra algo',
     'check.title'          => '— Verificación del ecosistema (v2)',
     'check.mode.published' => 'Modo: publicado — assets en public/{base}/.',
     'check.mode.route'     => 'Modo: ruta de respaldo — assets servidos desde el paquete por la ruta ozi-ui.asset (vendor:publish es opcional).',
@@ -42,7 +42,6 @@ return [
     'check.w001'           => 'OZI-W001 <fg=white>{where}</> atributo desconocido <fg=white>\'{name}\'</>',
     'check.w003'           => 'OZI-W003 <fg=white>{where}</> el plugin <fg=white>\'{key}\'</> se usa y ningún @oziScripts de las vistas lo carga — agregue {tip}',
     'check.w003_group'     => "el grupo 'livewire'",
-    'check.w004'           => 'OZI-W004 <fg=white>{where}</> <fg=white>data-ozi-required</> vacío es ambiguo: ozi-select y ozi-autocomplete vuelven obligatorio el campo; ozi-editor y un campo común, no. Escriba ="true" o ="false"',
     'check.w005'           => "OZI-W005 <fg=white>{where}</> <fg=white>{old}</> cambió a <fg=white>{new}</> en la 3.0",
     'check.w005.action'    => ' (el nombre antiguo todavía funciona, con aviso en el navegador; se elimina en la 4.0)',
     'check.w005.header'    => ' — ozi-load ya no envía X-ZLD: sin el cambio, el servidor deja de reconocer las peticiones de OZI',

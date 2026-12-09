@@ -7,7 +7,7 @@ return [
 
     // ── ozi:check ──
     'check.description'    => 'Checks that the ozi-ui ecosystem is installed correctly (drift from the _pluginMap)',
-    'check.opt.lint'       => 'Checks the data-ozi-* attributes in the views (OZI-W001, OZI-W004) and that the plugins used are loaded (OZI-W003); exits with an error on any finding',
+    'check.opt.lint'       => 'Checks the data-ozi-* attributes in the views (OZI-W001), that the plugins used are loaded (OZI-W003) and the ozi-load 2.x names in the app code (OZI-W005); exits with an error on any finding',
     'check.title'          => '— Ecosystem check (v2)',
     'check.mode.published' => 'Mode: published — assets in public/{base}/.',
     'check.mode.route'     => 'Mode: route fallback — assets served from the package by the ozi-ui.asset route (vendor:publish is optional).',
@@ -42,7 +42,6 @@ return [
     'check.w001'           => 'OZI-W001 <fg=white>{where}</> unknown attribute <fg=white>\'{name}\'</>',
     'check.w003'           => 'OZI-W003 <fg=white>{where}</> plugin <fg=white>\'{key}\'</> is used and no @oziScripts in the views loads it — add {tip}',
     'check.w003_group'     => "the 'livewire' group",
-    'check.w004'           => 'OZI-W004 <fg=white>{where}</> empty <fg=white>data-ozi-required</> is ambiguous: ozi-select and ozi-autocomplete make the field required; ozi-editor and a plain field do not. Write ="true" or ="false"',
     'check.w005'           => "OZI-W005 <fg=white>{where}</> <fg=white>{old}</> changed to <fg=white>{new}</> in 3.0",
     'check.w005.action'    => ' (the old name still works, with a browser warning; removed in 4.0)',
     'check.w005.header'    => ' — ozi-load no longer sends X-ZLD: without the change, the server stops recognizing OZI requests',

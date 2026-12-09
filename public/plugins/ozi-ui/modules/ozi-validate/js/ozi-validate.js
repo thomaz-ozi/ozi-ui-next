@@ -2,8 +2,22 @@
  * ------------------------------------------
  * ozi-validate
  * ------------------------------------------
- * Ver: 2.3.1
- * 2026-12-01
+ * Pacote ozi-ui/core 3.x — sem número próprio: a versão é a do pacote (tag, #56/#57).
+ *
+ * 3.x (2026-12-09) — porte, camada 1: estrutura (#46, #40 B25/B26/B37, #42 B18):
+ *   - manifesto formato 2 embutido (fatia abaixo): W001, valor inválido e o histórico do OZI.inspect.
+ *   - API nova: OZI.modules.validate.isRequired(el).
+ *   - "obrigatório" numa regra só: `isRequired(el)` do adapter (B26); sem ele, `required` nativo ou
+ *     `data-ozi-required` pela PRESENÇA (B25: vazio liga; "false" desliga; valor inválido avisa e liga).
+ *   - sai o `data-zld-required-message` (V4) e a ponte jQuery dos adapters (`_wrapLegacy`, `nativeElement`).
+ *   - `window.OziValidate` e `window.oziValidateContainer` viram apelidos com aviso (B37; saem na 4.0).
+ *   - eventos com o `detail` do contrato comum (`value: null`).
+ *   - `oziConf({ modules: { validate: { interactiveValidation } } })`; a chave em `loaddata` avisa.
+ *   - CSS carrega sempre com o validate (`css` no _pluginMap; classes da #42).
+ *   Camada 2 (próxima): formato pelo el.validity, ARIA, data-ozi-error, ozi:change, mensagem por regra,
+ *   data-ozi-match, reset(container).
+ *
+ * Changelog (linha 2.x):
  *
  * Responsabilidade:
  *   - Motor generico de validacao de campos por container
@@ -122,7 +136,43 @@
     // [1] GUARD — singleton
     // ---------------------------------------------
 
-    if (window.OziValidate) return;
+    // [3.x] a trava não olha mais o window.OziValidate: ele virou apelido com aviso (B37)
+    if (window.__oziValidateInited) return;
+    window.__oziValidateInited = true;
+
+
+    // ---------------------------------------------
+    // [1b] MANIFESTO (formato 2) — fatia gerada pelo build
+    // ---------------------------------------------
+
+    // >>> manifest:runtime — fatia de execução de modules/ozi-validate/ozi-validate.manifest.json, gerada por tools/build-manifest.mjs; não editar à mão
+    var MANIFEST = {
+        "format": 2,
+        "plugin": "ozi-validate",
+        "namespace": "validate",
+        "attributes": [
+            {"name": "data-ozi-validate", "type": "flag"},
+            {"name": "data-ozi-validate-group", "type": "list"}
+        ],
+        "events": [
+            {"name": "ozi:validate-broken", "detail": {"component": "'ozi-validate'", "name": "string | null", "value": "null", "source": "'user'", "invalidFields": "string[]", "isValid": "false"}},
+            {"name": "ozi:validate-ready", "detail": {"component": "'ozi-validate'", "name": "string | null", "value": "null", "source": "'user'", "invalidFields": "string[]", "isValid": "true"}}
+        ],
+        "api": ["container", "field", "isRequired", "applyState", "registerAdapter", "initInteractive", "getAdapters", "inspect"],
+        "slots": [],
+        "value": null
+    };
+    // <<< manifest:runtime
+
+    (function () {
+        var a = window.OziAttrs || (window.OZI && window.OZI.attrs);
+        if (MANIFEST && a && typeof a._registerManifest === 'function') a._registerManifest(MANIFEST);
+    })();
+
+    function _helpers() {
+        var h = (window.OZI && window.OZI.helpers && window.OZI.helpers._devWarn) ? window.OZI.helpers : window.OziHelpers;
+        return h && typeof h._devWarn === 'function' ? h : null;
+    }
 
 
     // ---------------------------------------------
@@ -150,16 +200,6 @@
         return (lang && typeof lang.t === 'function') ? lang.t(key) : key;
     }
 
-    function _parseBool(el, attr, fallback) {
-        var nativeBool = ['required', 'disabled', 'checked', 'multiple', 'readonly'];
-        if (nativeBool.indexOf(attr) !== -1) {
-            return el[attr] === true;
-        }
-
-        var val = el.getAttribute(attr);
-        if (val === null) return fallback || false;
-        return val === 'true' || val === '1' || val === 'required' || val === attr;
-    }
 
     function _isDisabled(el) {
         return el.disabled === true;
@@ -182,17 +222,32 @@
         return null;
     }
 
-    // ponte de transicao — adapters registrados por componentes ainda v1
-    // (ozi-autocomplete, ozi-editor, ozi-audio) esperam objeto jQuery
-    // ($el.is/$el[0]); removida quando cada um migrar (F2). Adapters v2
-    // (ex: ozi-select) marcam `nativeElement: true` no registerAdapter()
-    // para receber Element puro, sem envelopar.
-    function _wrapLegacy(el) {
-        return (typeof window.jQuery !== 'undefined') ? window.jQuery(el) : el; // guard-ok
+    // [3.x] "obrigatório" numa regra só (#40 B25/B26). `data-ozi-required` liga pela PRESENÇA:
+    // vazio e "true/1/yes/on" ligam, "false/0/no/off" desligam; outro valor avisa (só em dev) e liga.
+    var REQ_TRUE  = { 'true': 1, '1': 1, 'yes': 1, 'on': 1 };
+    var REQ_FALSE = { 'false': 1, '0': 1, 'no': 1, 'off': 1 };
+
+    function _requiredAttr(el) {
+        if (!el.hasAttribute || !el.hasAttribute('data-ozi-required')) return false;
+        var v = String(el.getAttribute('data-ozi-required') || '').trim().toLowerCase();
+        if (v === '' || REQ_TRUE[v]) return true;
+        if (REQ_FALSE[v]) return false;
+        var h = _helpers();
+        if (h) h._devWarn('invalid:data-ozi-required=' + v, {
+            'pt-BR': 'data-ozi-required="' + v + '" não é um valor válido (use o atributo sem valor, ou "true"/"false"): vale como obrigatório.',
+            en:      'data-ozi-required="' + v + '" is not a valid value (use the attribute with no value, or "true"/"false"): treated as required.',
+            es:      'data-ozi-required="' + v + '" no es un valor válido (use el atributo sin valor, o "true"/"false"): vale como obligatorio.'
+        }, 'validate');
+        return true;
     }
 
-    function _adapterArg(adapter, el) {
-        return adapter.nativeElement ? el : _wrapLegacy(el);
+    /** O campo é obrigatório? Pergunta ao adapter (B26); sem `isRequired`, `required` nativo ou `data-ozi-required`. */
+    function _isRequired(el, adapter) {
+        adapter = adapter || _getAdapter(el);
+        if (adapter && adapter !== _nativeAdapter && typeof adapter.isRequired === 'function') {
+            try { return !!adapter.isRequired(el); } catch (e) { /* adapter quebrado: cai na regra comum */ }
+        }
+        return el.required === true || _requiredAttr(el);
     }
 
     // [2.3.1] rádio marcado do MESMO grupo do navegador: dentro do form do campo (form.elements,
@@ -219,9 +274,9 @@
         return null;
     }
 
+    // [3.x] todo adapter recebe o Element (a ponte jQuery da v2 saiu com a rampa, D1)
     function _call(adapter, method, el, extra) {
-        var arg = (adapter === _nativeAdapter) ? el : _adapterArg(adapter, el);
-        return extra === undefined ? adapter[method](arg) : adapter[method](arg, extra);
+        return extra === undefined ? adapter[method](el) : adapter[method](el, extra);
     }
 
 
@@ -239,8 +294,8 @@
     }
 
     function _invalidMessage(el) {
-        var custom = el.getAttribute('data-ozi-required-message')
-            || el.getAttribute('data-zld-required-message');
+        // [3.x V4] o apelido data-zld-required-message saiu (o W001 avisa)
+        var custom = el.getAttribute('data-ozi-required-message');
         if (custom) return custom;
 
         var tag  = el.tagName;
@@ -295,8 +350,7 @@
 
         isValid: function (el) {
             var type     = (el.getAttribute('type') || 'text').toLowerCase();
-            var required = _parseBool(el, 'required', false)
-                || _parseBool(el, 'data-ozi-required', false);
+            var required = _isRequired(el, _nativeAdapter);
 
             if (_isDisabled(el)) return true;
             if (!required) return true;
@@ -370,7 +424,7 @@
     function _getAdapter(el) {
         for (var i = 0; i < _adapters.length; i++) {
             try {
-                if (_adapters[i].match(_adapterArg(_adapters[i], el))) return _adapters[i];
+                if (_adapters[i].match(el)) return _adapters[i];
             } catch (e) {}
         }
         return _nativeAdapter;
@@ -462,8 +516,7 @@
             var adapter  = _getAdapter(el);
             var type     = (el.getAttribute('type') || '').toLowerCase();
             var name     = el.getAttribute('name') || el.id || '';
-            var required = _parseBool(el, 'required', false)
-                || _parseBool(el, 'data-ozi-required', false);
+            var required = _isRequired(el, adapter);
 
             // [FIX v2.2.1] sem nome, um campo opcional não tem o que coletar — mas um
             // obrigatório PRECISA ser validado, senão o form passa com ele vazio.
@@ -546,9 +599,7 @@
         if (!el) return;
 
         var adapter  = _getAdapter(el);
-        var required = _parseBool(el, 'required', false)
-            || _parseBool(el, 'data-ozi-required', false);
-        if (!required) return;
+        if (!_isRequired(el, adapter)) return;
 
         var valid = _call(adapter, 'isValid', el);
         _call(adapter, 'setState', el, valid ? 'valid' : 'invalid');
@@ -603,9 +654,11 @@
     }
 
     function _emitGateEvent(trigger, name, result) {
+        // [3.x] detail do contrato comum (#40): `value` é null (o gate não tem valor de formulário)
         var detail = {
             component:     'ozi-validate',
             name:          trigger.getAttribute('data-ozi-validate-group') || null,
+            value:         null,
             invalidFields: result.invalidFields.map(function (f) { return f.name; }),
             isValid:       result.isValid,
             source:        'user'
@@ -703,8 +756,7 @@
             if (!el) return { valid: true, value: null };
 
             var adapter  = _getAdapter(el);
-            var required = _parseBool(el, 'required', false)
-                || _parseBool(el, 'data-ozi-required', false);
+            var required = _isRequired(el, adapter);
             var valid    = _call(adapter, 'isValid', el);
             var value    = _call(adapter, 'getValue', el);
 
@@ -713,6 +765,13 @@
             }
 
             return { valid: valid, value: value };
+        },
+
+        /** [3.x B26] o campo é obrigatório? (adapter.isRequired → required nativo → data-ozi-required pela presença) */
+        isRequired: function (elArg) {
+            var helpers = window.OZI && window.OZI.helpers;
+            var el = helpers.toElement(elArg);
+            return el ? _isRequired(el) : false;
         },
 
         getAdapters: function () {
@@ -732,7 +791,7 @@
                          invalid: r.invalidFields.map(function (f) { return f.name; }) } };
             }
             var adapter  = _getAdapter(el);
-            var required = _parseBool(el, 'required', false) || _parseBool(el, 'data-ozi-required', false);
+            var required = _isRequired(el, adapter);
             var value    = _call(adapter, 'getValue', el);
             var empty    = value === null || value === undefined || value === '' ||
                            (Array.isArray(value) && value.length === 0);
@@ -749,12 +808,19 @@
     var _interactiveConf = (function () {
         var conf = window.OZI && window.OZI.conf;
         var pc   = conf && conf.pluginConf;
-        // [FEAT v2.2.0] pluginConf.validate.* tem prioridade — pluginConf.loaddata.* mantido
-        // como fallback de compat (era a única chave antes, esquisito p/ o standalone).
+        // oziConf({ modules: { validate: { interactiveValidation } } }). [3.x] a chave antiga em
+        // loaddata (o módulo virou ozi-load) ainda vale, com aviso; sai na 4.0.
         if (pc && pc.validate && pc.validate.interactiveValidation !== undefined) {
             return pc.validate.interactiveValidation !== false;
         }
-        return pc && pc.loaddata ? pc.loaddata.interactiveValidation !== false : true;
+        var old = pc && (pc.loaddata || pc.load);
+        if (old && old.interactiveValidation !== undefined) {
+            var h = _helpers();
+            if (h) h._renamed('oziConf ' + (pc.loaddata ? 'loaddata' : 'load') + '.interactiveValidation',
+                              'modules.validate.interactiveValidation', 'validate');
+            return old.interactiveValidation !== false;
+        }
+        return true;
     })();
 
     if (_interactiveConf) {
@@ -770,19 +836,43 @@
     // [12] EXPOSICAO
     // ---------------------------------------------
 
-    window.OziValidate = validate;
+    // [3.x B37] contrato público = OZI.modules.validate. Os globais antigos viram apelidos com aviso
+    // (uma vez por nome, só em desenvolvimento) e saem na 4.0. O oziValidateContainer aceita também a
+    // config do loaddata da 2.x (zldCatchGroupId/zldCatchItemName): essa vai para o collector do ozi-load.
+    function _legacyContainer(config) {
+        config = config || {};
+        var zld = config.zldCatchGroupId !== undefined || config.zldCatchItemName !== undefined;
+        if (zld && window.OziCollector && typeof window.OziCollector.collect === 'function') {
+            return window.OziCollector.collect({
+                catchGroupId:  config.zldCatchGroupId || [],
+                catchItemName: config.zldCatchItemName || [],
+                formData:      config.formData,
+                silent:        config.applyUi === false
+            });
+        }
+        return _container(config);
+    }
+
+    (function () {
+        var h = _helpers();
+        var defs = [
+            ['OziValidate',          'OZI.modules.validate',             function () { return validate; }],
+            ['oziValidateContainer', 'OZI.modules.validate.container()', function () { return _legacyContainer; }]
+        ];
+        defs.forEach(function (d) {
+            try { if (Object.prototype.hasOwnProperty.call(window, d[0])) delete window[d[0]]; } catch (e) {}
+            if (h && typeof h._aliasProp === 'function') {
+                h._aliasProp(window, d[0], 'window.' + d[0], d[1], d[2], 'validate');
+            } else if (!Object.prototype.hasOwnProperty.call(window, d[0])) {
+                Object.defineProperty(window, d[0], { get: d[2], enumerable: false, configurable: true });
+            }
+        });
+    })();
 
     function _expose() {
         if (window.OZI && window.OZI.modules) {
             window.OZI.modules.validate = validate;
         }
-
-        window.oziValidateContainer = function (config) {
-            if (window.OZI && window.OZI.conf && window.OZI.conf.core && window.OZI.conf.core.log) {
-                console.warn('[OZI] oziValidateContainer depreciado. Use OZI.modules.validate.container().');
-            }
-            return _container(config || {});
-        };
 
         if (window.OZI && window.OZI.hooks) {
             window.OZI.hooks.afterRender.register('module:validate', function (root) {

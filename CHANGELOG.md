@@ -76,6 +76,21 @@ listed where they changed.
     `zldJson` → `ozi_json` (OZI-W005). It only reports file and line; it never edits your code. The `X-ZLD` one
     matters most: ozi-load no longer sends that header, so code that checks it stops recognizing OZI requests silently.
 
+- **ozi-validate** (3.x, first part of its port):
+  - **`data-ozi-required` turns on by presence, on every field.** In 2.x an empty value (`data-ozi-required` or
+    `=""`) made ozi-select and ozi-autocomplete required but **not** ozi-editor or a plain field. In 3.0 it is
+    required everywhere; write `="false"` to turn it off. **Check plain fields and editors that had the empty
+    attribute**: they become required. The `ozi:check --lint` warning OZI-W004 ("empty is ambiguous") is gone.
+  - Components answer "is this field required?" themselves (the adapter's `isRequired(el)`); new
+    `OZI.modules.validate.isRequired(el)`.
+  - `data-zld-required-message` is gone; use `data-ozi-required-message`.
+  - Adapters always receive the `Element` (the jQuery bridge is gone).
+  - `window.OziValidate` and `window.oziValidateContainer` still work and warn once; removed in 4.0.
+  - `ozi:validate-broken`/`-ready` carry `value: null`, like every `ozi:*` event.
+  - The validate CSS always loads with it, and `@oziStyles([...])` now includes the CSS of the dependencies too
+    (`@oziStyles(['select'])` brings the validate and load CSS), like `@oziScripts`.
+  - Setting: `oziConf({ modules: { validate: { interactiveValidation: false } } })` (the `loaddata` key warns).
+
 ### Core
 - **Hooks registered late now run:** `OZI.hooks.afterRender.register()` called after the page's first render pass
   runs the hook right away, with `{ source: 'replay' }`. A plugin loaded after boot no longer needs its own sync.

@@ -228,7 +228,9 @@ class OziAssets
     {
         $this->unknownKeys = [];
         $this->renamedUsed = [];
-        $map = $this->resolveKeys($this->availableStyles, $only);
+        // 3.x (#42 B18): com dependências, como o @oziScripts. As classes de validação moram no CSS do
+        // ozi-validate, e todo plugin que valida (select, editor, load…) precisa dele na página.
+        $map = $this->resolveKeys($this->availableStyles, $only, true);
 
         // 2.11.1: o ozi-reset.css sai SEMPRE, também com lista de chaves, como no standalone
         // (ozi-assets.js). Sem ele, o mesmo componente tinha `box-sizing` diferente no Blade e no

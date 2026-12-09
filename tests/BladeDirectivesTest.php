@@ -28,9 +28,11 @@ class BladeDirectivesTest extends TestCase
     {
         $html = Blade::render("@oziStyles(['select'])");
 
-        // 2.11.1: o reset sai sempre, antes do CSS pedido
-        $this->assertSame(2, substr_count($html, '<link'));
+        // 2.11.1: o reset sai sempre, antes do CSS pedido. 3.x (#42 B18): com as dependências do
+        // select (validate e load), como o @oziScripts: reset + validate + load + select
+        $this->assertSame(4, substr_count($html, '<link'));
         $this->assertStringContainsString('components/ozi-select/css/ozi-select.css', $html);
+        $this->assertStringContainsString('modules/ozi-validate/css/ozi-validate.css', $html);
         $this->assertLessThan(strpos($html, 'ozi-select.css'), strpos($html, 'shared/css/ozi-reset.css'));
     }
 }

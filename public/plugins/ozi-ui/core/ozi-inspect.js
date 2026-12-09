@@ -13,6 +13,8 @@
  *         attribute / pluginConf / default, e valor inválido vira problema `bad-value` (#41 B34a);
  *       - histórico único (#42 B28): além do ozi:change, todo evento declarado nas fatias registradas
  *         (ozi:toggle-* etc.); `OziInspect._record(el, entrada)` para os `data-ozi-{plugin}-log`.
+ *       - `data-ozi-required` vazio vale true em todo campo (#40 B25, porte do ozi-validate): saiu a
+ *         mensagem `requiredEmpty` e o problema A2 dele (a ambiguidade da 2.x acabou).
  *   - v1.0.2: [FIX] `OZI.inspect.version` dizia 1.0.0 desde a 1.0.1; agora acompanha o cabeçalho.
  *   - v1.0.1 (pacote 2.13.1): `data-ozi-required=""` ganha mensagem própria (`requiredEmpty`, problema
  *       A2): diz que ali vale NÃO obrigatório e que no ozi-select/ozi-autocomplete o mesmo vazio torna o
@@ -81,7 +83,6 @@
             gone:        'ele saiu na {since}',
             goneHint:    'ele saiu na {since}; use {hint}',
             emptyBool:   'presente mas sem "true": vale o padrão ({value}). Use ="true" (armadilha A2)',
-            requiredEmpty: 'vazio vale NÃO obrigatório aqui, mas no ozi-select e no ozi-autocomplete o mesmo vazio torna o campo obrigatório. Escreva ="true" ou ="false" (armadilha A2)',
             badValue:    'valor "{value}" fora de {values}',
             flagFalse:   '="{value}" desliga',
             depMissing:  "dependência '{dep}' não carregada",
@@ -107,7 +108,6 @@
             gone:        'it was removed in {since}',
             goneHint:    'it was removed in {since}; use {hint}',
             emptyBool:   'present without "true": the default applies ({value}). Use ="true" (pitfall A2)',
-            requiredEmpty: 'empty means NOT required here, but on ozi-select and ozi-autocomplete the same empty value makes the field required. Write ="true" or ="false" (pitfall A2)',
             badValue:    'value "{value}" not in {values}',
             flagFalse:   '="{value}" turns it off',
             depMissing:  "dependency '{dep}' not loaded",
@@ -133,7 +133,6 @@
             gone:        'se eliminó en la {since}',
             goneHint:    'se eliminó en la {since}; use {hint}',
             emptyBool:   'presente sin "true": vale el predeterminado ({value}). Use ="true" (trampa A2)',
-            requiredEmpty: 'vacío vale NO obligatorio aquí, pero en ozi-select y ozi-autocomplete el mismo vacío vuelve obligatorio el campo. Escriba ="true" o ="false" (trampa A2)',
             badValue:    'valor "{value}" fuera de {values}',
             flagFalse:   '="{value}" lo apaga',
             depMissing:  "dependencia '{dep}' no cargada",
@@ -461,11 +460,12 @@
             if (root.hasAttribute(name)) {
                 var raw = root.getAttribute(name);
                 var entry = { attr: name, value: _parse(a, raw), from: 'attribute' };
-                if (a.type === 'bool' && entry.value === null) {
+                if (name === 'data-ozi-required' && entry.value === null) {
+                    entry.value = true;   // [3.x B25] a presença liga em todo campo; a armadilha A2 acabou
+                } else if (a.type === 'bool' && entry.value === null) {
                     var def = _defaultOf(a);
                     entry.value = def ? def.value : false;
-                    entry.note  = (name === 'data-ozi-required' && !entry.value) ? _t('requiredEmpty')
-                                : _t('emptyBool', { value: String(entry.value) });
+                    entry.note  = _t('emptyBool', { value: String(entry.value) });
                     problems.push({ code: 'A2', attr: name, message: entry.note });
                 } else if (a.type === 'flag' && raw !== '' && entry.value === false) {
                     entry.note = _t('flagFalse', { value: raw });
@@ -491,10 +491,7 @@
             var isBool = name === 'data-ozi-required';
             var raw = root.getAttribute(name);
             var en  = { attr: name, value: isBool ? _parse({ type: 'bool' }, raw) : raw, from: 'attribute' };
-            if (isBool && en.value === null) {
-                en.value = false; en.note = _t('requiredEmpty');
-                problems.push({ code: 'A2', attr: name, message: en.note });
-            }
+            if (isBool && en.value === null) en.value = true;   // [3.x B25] presença liga (era a armadilha A2)
             config.push(en);
         });
         // atributos do mesmo plugin em elementos de dentro (auth: inputs do form; toggle: rótulos)

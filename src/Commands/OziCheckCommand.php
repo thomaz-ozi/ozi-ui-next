@@ -30,9 +30,7 @@ use OziUI\Core\OziAssets;
  *   7. Com --lint (2.12.0, N7 do roadmap "pronto para IA"): os data-ozi-* / data-zld-* das views
  *      contra o registro dos manifestos (OZI-W001, o mesmo do aviso do navegador, lido de
  *      core/ozi-attrs.json) e os plugins usados que nenhum @oziScripts carrega (OZI-W003).
- *      2.13.1: `data-ozi-required` vazio ou sem valor (OZI-W004): o ozi-select/ozi-autocomplete o
- *      tratam como obrigatório, o ozi-editor e o ozi-validate (campo comum) não. Decisão do autor
- *      (30/11): na 2.x só avisa, nenhum plugin muda; unificar fica para a v3.
+ *      3.x (#40 B25): o OZI-W004 (data-ozi-required vazio ambíguo, 2.13.1) saiu: a presença liga em todo campo.
  *      3.x (#45 L16/L19/L20): nomes da 2.x do ozi-load no código do app ('zld-load', X-ZLD,
  *      HTTP_X_ZLD, zldJson) em app/, routes/ e resources/ (OZI-W005). Só aponta; nunca edita.
  *      Achado em 6 ou 7 termina com erro (código 1): serve de verificação no CI e para o agente.
@@ -102,13 +100,9 @@ class OziCheckCommand extends Command
 
     /**
      * Paths individuais do OziAssets fora do _pluginMap de propósito.
-     * validate css: o _pluginMap declara `css: null` porque o visual do
-     * validate é papel do TEMA (bs5/tailwind); este css é o visual do tema
-     * `default`, opt-in via @oziStyles (ver header do próprio arquivo).
+     * 3.x (#42 B18): o CSS do validate saiu daqui; o _pluginMap passou a declará-lo (carrega sempre).
      */
-    protected array $assetsOnlyAllowed = [
-        'modules/ozi-validate/css/ozi-validate.css',
-    ];
+    protected array $assetsOnlyAllowed = [];
 
     /**
      * Chaves cujo nome diverge entre o _pluginMap (JS) e o OziAssets (PHP).
@@ -330,14 +324,8 @@ class OziCheckCommand extends Command
                     if ($key !== null && !isset($used[$key])) $used[$key] = $where;
                 }
 
-                // OZI-W004 (2.13.1): data-ozi-required vazio ou sem valor vale coisas opostas conforme
-                // o plugin. Valor não vazio ("true", "{{ ... }}", sem aspas) fica de fora.
-                if (preg_match_all('/(?<=\s)data-ozi-required(?![\w-])(?!\s*=\s*(?:[^\s"\']|"[^"]|\'[^\']))/i', $line, $rq)) {
-                    foreach ($rq[0] as $_) {
-                        $found++;
-                        $this->line('  <fg=yellow>⚠</> ' . $this->t('check.w004', ['where' => $rel . ':' . ($i + 1)]));
-                    }
-                }
+                // 3.x (#40 B25): o OZI-W004 ("data-ozi-required vazio é ambíguo") saiu. A presença liga em
+                // todo campo; a mudança para quem vem da 2.x está no CHANGELOG (decisão do autor, 09/12).
             }
         }
 

@@ -1,6 +1,17 @@
 # ozi-validate.js
 
-**Versão:** 2.2.0 · **Camada:** `modules/ozi-validate/`
+**Versão:** a do pacote (3.x, #57) · **Camada:** `modules/ozi-validate/` · **API:** `OZI.modules.validate`
+
+> **3.x — estrutura (#46, camada 1 do porte).** O texto abaixo ainda descreve a 2.x; vale a tabela.
+>
+> | 2.x | 3.x |
+> |---|---|
+> | `data-ozi-required=""` não ligava no editor nem no campo comum | A presença liga em todo campo; `="false"` desliga |
+> | Cada plugin lia "obrigatório" do seu jeito | `isRequired(el)` do adapter; `OZI.modules.validate.isRequired(el)` |
+> | `data-zld-required-message` | Saiu: `data-ozi-required-message` |
+> | Adapter sem `nativeElement` recebia jQuery | Todo adapter recebe o `Element` |
+> | `window.OziValidate`, `window.oziValidateContainer` | `OZI.modules.validate` (os antigos avisam) |
+> | CSS opcional (`css: null`) | Carrega sempre com o validate |
 
 Motor genérico de validação de campos, com *adapter pattern* para componentes de terceiros e
 próprios. Inclui o gate de envio declarativo (`data-ozi-validate` no botão de submit).

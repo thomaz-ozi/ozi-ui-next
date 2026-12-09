@@ -1,6 +1,10 @@
 /**
  * modules/ozi-validate/css/ozi-validate.css
- * Versão: 1.0.1
+ * Versão: a do pacote (3.x, #57).
+ *
+ * 3.x (#42 B18): as classes de validação (.ozi-invalid, .ozi-valid, .ozi-feedback, .ozi-validated,
+ * .ozi-disabled) moram aqui, não mais no shared/css/ozi-utilities.css. O arquivo carrega SEMPRE com o
+ * validate (_pluginMap e @oziStyles com dependências), em qualquer tema.
  *
  * Changelog:
  *   - v1.0.1: [FIX] Dark mode respeita data-ozi-theme="light" (o @media era `:root` sem guarda)
@@ -165,6 +169,9 @@ input[type="radio"].ozi-valid ~ label {
     margin-top: var(--ozi-spacing-1, 0.25rem);
     font-size:  var(--ozi-feedback-font-size, 0.875rem);
 }
+
+/* form inteiro validado (classMap formValidated): todo feedback aparece (vinha do ozi-utilities.css) */
+.ozi-validated .ozi-feedback { display: block; }
 
 /* mostra feedback quando campo tem ozi-invalid */
 input.ozi-invalid    ~ .ozi-feedback,

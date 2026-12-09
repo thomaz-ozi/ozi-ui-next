@@ -117,18 +117,29 @@ class OziAssetsTest extends TestCase
 
     public function test_styles_emit_only_what_was_asked_plus_the_reset(): void
     {
-        // 2.11.1: o reset sai sempre, primeiro (igual ao standalone); o resto, só o pedido
+        // 2.11.1: o reset sai sempre, primeiro (igual ao standalone); o resto, só o pedido.
+        // Plugin sem dependência: só ele.
         $this->assertSame(
-            ['shared/css/ozi-reset.css', 'components/ozi-select/css/ozi-select.css'],
+            ['shared/css/ozi-reset.css', 'behaviors/ozi-toggle/css/ozi-toggle.css'],
+            $this->pluginPaths($this->assets()->styles(['toggle']))
+        );
+    }
+
+    /** 3.x (#42 B18): o CSS segue as dependências, como o @oziScripts (o select valida: o CSS do validate vem junto). */
+    public function test_styles_follow_the_dependencies(): void
+    {
+        $this->assertSame(
+            ['shared/css/ozi-reset.css', 'modules/ozi-validate/css/ozi-validate.css', 'modules/ozi-load/css/ozi-load.css',
+             'components/ozi-select/css/ozi-select.css'],
             $this->pluginPaths($this->assets()->styles(['select']))
         );
     }
 
     public function test_reset_is_not_duplicated_when_asked(): void
     {
-        $paths = $this->pluginPaths($this->assets()->styles(['reset', 'select']));
+        $paths = $this->pluginPaths($this->assets()->styles(['reset', 'toggle']));
 
-        $this->assertSame(['shared/css/ozi-reset.css', 'components/ozi-select/css/ozi-select.css'], $paths);
+        $this->assertSame(['shared/css/ozi-reset.css', 'behaviors/ozi-toggle/css/ozi-toggle.css'], $paths);
     }
 
     public function test_reset_comes_alone_when_every_key_is_unknown(): void

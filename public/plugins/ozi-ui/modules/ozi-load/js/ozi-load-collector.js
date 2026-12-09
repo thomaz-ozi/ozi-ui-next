@@ -13,7 +13,7 @@
  *     para containers que o ozi-validate entende
  *   - Separa injecao direta (campo:valor) da validacao real
  *   - Agrega resultados de multiplos containers em um unico retorno
- *   - Expoe oziValidateContainer como alias de compat legado
+ *   - (3.x) o apelido oziValidateContainer saiu daqui: é do ozi-validate (B37)
  *
  * O que NAO faz:
  *   - Nao valida — delega para OZI.modules.validate.container()
@@ -22,7 +22,7 @@
  *
  * Dependencias: ozi-validate.js (OZI.modules.validate) — zero jQuery (contrato de camadas v2).
  * Carregado por: ozi-loaddata.js (auto-carrega antes de iniciar)
- * Expoe: window.OziCollector, window.oziValidateContainer (compat)
+ * Expoe: window.OziCollector (o apelido oziValidateContainer mora no ozi-validate, 3.x)
  *
  * Changelog:
  *   - v2.0.0: [V2-F2] Migracao para JS puro (docs/ozi-ui-v2-contratos.md, dev-hard):
@@ -257,28 +257,5 @@
 
     window.OziCollector = collector;
 
-
-    // ---------------------------------------------
-    // [5] COMPAT — oziValidateContainer
-    // Alias legado permanente — o loadData e codigo
-    // externo que usa oziValidateContainer continua
-    // funcionando sem alteracao.
-    // ---------------------------------------------
-
-    window.oziValidateContainer = function (config) {
-        var conf = window.OZI && window.OZI.conf;
-        if (conf && conf.core && conf.core.log) {
-            console.warn('[OZI] oziValidateContainer depreciado. Use OZI.modules.validate.container() ou OziCollector.collect().');
-        }
-
-        // compat: aceita config no formato antigo do loadData
-        return collect({
-            zldCatchGroupId:  config.zldCatchGroupId  || config.container || [],
-            zldCatchItemName: config.zldCatchItemName || config.zldCatchItemName || [],
-            formData:         config.formData,
-            silent:           config.applyUi === false,
-            log:              config.loadData && config.loadData.zldLog
-        });
-    };
 
 })(window, document);

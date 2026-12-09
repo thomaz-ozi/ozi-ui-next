@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-validate: estrutura (camada 1)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-validate</code> — estrutura <small>(3.x, #46 · #40 B25/B26/B37 · #42 B18, camada 1)</small></h1>
+<p>Critério: manifesto formato 2; "obrigatório" numa regra só (<code>isRequired</code> do adapter, senão <code>required</code>
+ou <code>data-ozi-required</code> pela presença); adapters recebem sempre o <code>Element</code>; sai o
+<code>data-zld-required-message</code>; globais antigos viram apelidos com aviso; eventos com o <code>detail</code> do
+contrato; CSS do validate carregado com ele; a chave <code>interactiveValidation</code> em <code>loaddata</code> avisa.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<form id="f" novalidate>
+    <div><input id="vazio" name="vazio" data-ozi-required><div class="ozi-feedback"></div></div>
+    <div><input id="falso" name="falso" data-ozi-required="false"></div>
+    <div><input id="esquisito" name="esquisito" data-ozi-required="sim"></div>
+    <div><input id="nativo" name="nativo" required></div>
+    <div><input id="zldmsg" name="zldmsg" required data-zld-required-message="MENSAGEM DA 2.X"><div class="ozi-feedback"></div></div>
+    <div id="fake" data-fake="x" data-fake-obrig="1"></div>
+    <button type="submit" id="gate" data-ozi-validate>Enviar</button>
+</form>
+<div id="grupoZld"><input name="cidade" value="Santos"></div>
+
+<script>
+    window.jQuery = function () { return { dublê: true }; };   // a ponte jQuery da v2 não pode mais envelopar
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).join(' ')); return _warn.apply(console, arguments); };
+</script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['load'], lang: 'pt-BR', pluginConf: { loaddata: { interactiveValidation: false } } });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $id = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var renomeados = function (trecho) { return avisos.filter(function (a) { return a.indexOf(trecho) > -1 && /renomead|renamed/.test(a); }); };
+    var vered = $id('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 10s'; vered.className = 'fail'; }, 10000);
+
+    OZI.ready(async function () {
+        var todos = true;
+        try {
+            var v = OZI.modules.validate;
+
+            // 1. manifesto formato 2
+            var rt = OZI.attrs.runtime && OZI.attrs.runtime('validate');
+            todos = check('1a fatia formato 2 registrada (eventos com detail tipado)', !!rt && rt.format === 2 &&
+                rt.events.some(function (e) { return e.name === 'ozi:validate-broken' && e.detail && e.detail.value === 'null'; })) && todos;
+            todos = check('1b W001 conhece data-ozi-validate e o compartilhado data-ozi-required',
+                OZI.attrs.isKnown('data-ozi-validate') && OZI.attrs.isKnown('data-ozi-required') && OZI.attrs.isKnown('data-ozi-validate-group')) && todos;
+
+            // 2. B25: presença liga
+            todos = check('2a data-ozi-required sem valor = obrigatório (B25)', v.isRequired($id('vazio')) === true) && todos;
+            todos = check('2b data-ozi-required="false" = opcional', v.isRequired($id('falso')) === false) && todos;
+            var antes = avisos.length;
+            var esq = v.isRequired($id('esquisito'));
+            todos = check('2c valor inválido ("sim"): avisa e vale como obrigatório', esq === true &&
+                avisos.slice(antes).some(function (a) { return /data-ozi-required="sim"/.test(a); })) && todos;
+            todos = check('2d required nativo continua valendo', v.isRequired($id('nativo')) === true) && todos;
+            var r2 = v.container({ container: '#f', silent: true });
+            var nomes = r2.invalidFields.map(function (f) { return f.name; });
+            todos = check('2e container: o vazio entra como inválido; o "false" não', nomes.indexOf('vazio') > -1 && nomes.indexOf('falso') === -1, nomes.join(',')) && todos;
+
+            // 3. B26: o adapter responde + 4. adapter recebe o Element (sem ponte jQuery)
+            var recebeu = [];
+            v.registerAdapter({
+                name: 'fake',
+                match: function (el) { recebeu.push(el); return el.nodeType === 1 && el.hasAttribute('data-fake'); },
+                isRequired: function (el) { return el.getAttribute('data-fake-obrig') === '1'; },
+                isValid: function () { return false; }, getValue: function () { return null; }, setState: function () {}
+            });
+            todos = check('3 B26: adapter com isRequired decide (sem data-ozi-required no elemento)', v.isRequired($id('fake')) === true) && todos;
+            todos = check('4 adapter sem nativeElement recebe o Element, nunca o jQuery (D1)',
+                recebeu.length > 0 && recebeu.every(function (el) { return el && el.nodeType === 1; })) && todos;
+
+            // 5. V4: data-zld-required-message saiu
+            v.field($id('zldmsg'));
+            var fb = $id('zldmsg').nextElementSibling;
+            todos = check('5 V4: data-zld-required-message não é mais lido (mensagem padrão no feedback)',
+                fb && fb.textContent.indexOf('MENSAGEM DA 2.X') === -1 && fb.textContent.trim() !== '', fb && fb.textContent) && todos;
+
+            // 6. B37: apelidos com aviso
+            var semEnum = Object.keys(window).indexOf('OziValidate') === -1 && Object.keys(window).indexOf('oziValidateContainer') === -1;
+            var a1 = window.OziValidate;
+            todos = check('6a window.OziValidate === OZI.modules.validate, avisa uma vez e não é enumerável',
+                a1 === v && semEnum && renomeados('window.OziValidate').length === 1) && todos;
+            var a2 = window.oziValidateContainer;
+            var rc = a2({ container: '#f', silent: true });
+            var rz = window.oziValidateContainer({ zldCatchGroupId: ['grupoZld'] });
+            todos = check('6b oziValidateContainer: config do container e config zld da 2.x (pelo collector), com aviso',
+                rc && rc.isValid === false && rz && rz.data && rz.data.cidade === 'Santos' && renomeados('window.oziValidateContainer').length === 1, JSON.stringify(rz && rz.data)) && todos;
+
+            // 7. eventos do gate com o detail do contrato + histórico do inspect
+            var ev = null;
+            document.addEventListener('ozi:validate-broken', function (e) { ev = e.detail; }, { once: true });
+            $id('gate').click();
+            await wait(50);
+            todos = check('7a ozi:validate-broken com component, name, value null, source, invalidFields',
+                !!ev && ev.component === 'ozi-validate' && ev.value === null && 'name' in ev && ev.source === 'user' && Array.isArray(ev.invalidFields), JSON.stringify(ev)) && todos;
+            var ri = await OZI.inspect($id('gate'));
+            todos = check('7b o evento entrou no histórico do OZI.inspect (fatia)', (ri.events || []).some(function (e) { return e.name === 'ozi:validate-broken'; })) && todos;
+
+            // 8. CSS do validate carregado com ele (B18)
+            var links = Array.prototype.map.call(document.querySelectorAll('link[rel=stylesheet]'), function (l) { return l.href; });
+            todos = check('8 ozi-validate.css carregado pelo ozi.js (o _pluginMap declara o css)', links.some(function (h) { return /modules\/ozi-validate\/css\/ozi-validate\.css/.test(h); })) && todos;
+
+            // 9. a chave antiga do modo interativo avisa e ainda vale
+            todos = check('9 pluginConf.loaddata.interactiveValidation avisa o nome novo (modules.validate.…)',
+                avisos.some(function (a) { return /loaddata\.interactiveValidation/.test(a) && /modules\.validate\.interactiveValidation/.test(a); })) && todos;
+
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            todos = false;
+        }
+        clearTimeout(watchdog);
+        delete window.jQuery;   // o dublê só existiu para provar o item 4; a guarda do anel limpo (#55) olha o fim
+        vered.textContent = todos ? '✓ ACEITE ozi-validate estrutura: PASSOU' : '✗ ACEITE ozi-validate estrutura: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>
