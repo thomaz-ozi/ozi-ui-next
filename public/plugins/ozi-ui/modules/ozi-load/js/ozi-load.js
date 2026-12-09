@@ -491,6 +491,15 @@
     /* [5.0.2, SEGURANCA] o token CSRF da sessao so vai para a MESMA ORIGEM. Antes o
        header X-CSRF-TOKEN e o _token no corpo seguiam para qualquer url — uma URL de
        outro dominio (ou `//host`) recebia o token da sessao do usuario. */
+    /* [3.x camada 3, anel 2] sem <meta name="csrf-token"> (o normal num app Livewire, que leva o token no
+       próprio <script data-csrf>), o token vem do cookie XSRF-TOKEN que o Laravel põe em toda resposta web.
+       O valor é CRIPTOGRAFADO: só serve no cabeçalho X-XSRF-TOKEN, nunca como _token no corpo. */
+    function _xsrfCookie() {
+        var m = String(document.cookie || '').match(/(?:^|;\s*)XSRF-TOKEN=([^;]*)/);
+        if (!m) return null;
+        try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; }
+    }
+
     function _sameOrigin(url) {
         try { return new URL(String(url || ''), window.location.href).origin === window.location.origin; }
         catch (e) { return false; }
@@ -1082,7 +1091,14 @@
                     'X-OZI-Load':       'true',
                     'Accept':           wantsJson ? 'application/json' : 'text/html, */*;q=0.8'
                 };
-                if (token && _sameOrigin(v_url)) headers['X-CSRF-TOKEN'] = token;
+                if (_sameOrigin(v_url)) {
+                    if (token) {
+                        headers['X-CSRF-TOKEN'] = token;
+                    } else {
+                        var xsrf = _xsrfCookie();
+                        if (xsrf) headers['X-XSRF-TOKEN'] = xsrf;
+                    }
+                }
 
                 var fetchOptions = method === 'GET'
                     ? { method: method, headers: headers }
@@ -1282,6 +1298,19 @@
                     }
                     form.appendChild(input);
                 });
+
+                // um <form> de verdade não leva cabeçalho: sem a meta nem um @csrf no grupo, o Laravel responde 419
+                if (sendMethod !== 'GET' && _sameOrigin(loadData.url) && !formData.has('_token')) {
+                    var hw = helpers();
+                    if (hw) hw._devWarn('load:page-sem-csrf', {
+                        'pt-BR': "mode 'page' com " + sendMethod + ' sem token CSRF: o <form> enviado não leva cabeçalho. ' +
+                                 'Inclua <meta name="csrf-token" content="{{ csrf_token() }}"> no layout ou @csrf dentro do grupo coletado.',
+                        en:      "mode 'page' with " + sendMethod + ' and no CSRF token: the submitted <form> carries no header. ' +
+                                 'Add <meta name="csrf-token" content="{{ csrf_token() }}"> to the layout or @csrf inside the collected group.',
+                        es:      "mode 'page' con " + sendMethod + ' sin token CSRF: el <form> enviado no lleva cabecera. ' +
+                                 'Incluya <meta name="csrf-token" content="{{ csrf_token() }}"> en el layout o @csrf dentro del grupo recolectado.'
+                    }, 'load');
+                }
 
                 document.body.appendChild(form);
                 form.submit();

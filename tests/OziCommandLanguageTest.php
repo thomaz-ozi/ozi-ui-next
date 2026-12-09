@@ -49,7 +49,7 @@ class OziCommandLanguageTest extends TestCase
         $this->assertStringContainsString('— Ecosystem check (v2)', $out);
         $this->assertStringContainsString("unknown attribute 'data-ozi-select-multple' — did you mean 'data-ozi-select-multiple'?", $out);
         $this->assertStringContainsString('✔ Installation OK', $out);
-        $this->assertStringContainsString('--lint: 1 finding(s) in the views.', $out);
+        $this->assertStringContainsString('--lint: 1 finding(s) in the views and app code.', $out);
         $this->assertStringNotContainsString('atributo desconhecido', $out);
     }
 
@@ -66,12 +66,12 @@ class OziCommandLanguageTest extends TestCase
         $this->app->setLocale('pt_BR');
         [, $pt] = $this->check();
         $this->assertStringContainsString("atributo desconhecido 'data-ozi-select-multple' — você quis dizer 'data-ozi-select-multiple'?", $pt);
-        $this->assertStringContainsString('--lint: 1 achado(s) nas views.', $pt);
+        $this->assertStringContainsString('--lint: 1 achado(s) nas views e no código do app.', $pt);
 
         $this->app->setLocale('es_ES');
         [, $es] = $this->check();
         $this->assertStringContainsString("atributo desconocido 'data-ozi-select-multple' — ¿quiso decir 'data-ozi-select-multiple'?", $es);
-        $this->assertStringContainsString('--lint: 1 hallazgo(s) en las vistas.', $es);
+        $this->assertStringContainsString('--lint: 1 hallazgo(s) en las vistas y en el código de la app.', $es);
     }
 
     public function test_lang_option_wins_over_the_app_locale(): void

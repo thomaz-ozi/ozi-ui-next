@@ -33,6 +33,8 @@ use OziUI\Core\OziAssets;
  *      2.13.1: `data-ozi-required` vazio ou sem valor (OZI-W004): o ozi-select/ozi-autocomplete o
  *      tratam como obrigatório, o ozi-editor e o ozi-validate (campo comum) não. Decisão do autor
  *      (30/11): na 2.x só avisa, nenhum plugin muda; unificar fica para a v3.
+ *      3.x (#45 L16/L19/L20): nomes da 2.x do ozi-load no código do app ('zld-load', X-ZLD,
+ *      HTTP_X_ZLD, zldJson) em app/, routes/ e resources/ (OZI-W005). Só aponta; nunca edita.
  *      Achado em 6 ou 7 termina com erro (código 1): serve de verificação no CI e para o agente.
  */
 class OziCheckCommand extends Command
@@ -216,6 +218,7 @@ class OziCheckCommand extends Command
         if ($this->option('lint')) {
             $this->newLine();
             $lintFound = $w002 + $this->lintBlade(app(OziAssets::class));
+            $lintFound += $this->lintAppCode();
         }
 
         $this->newLine();
@@ -355,6 +358,61 @@ class OziCheckCommand extends Command
             $this->line('  <fg=green>✔</> <fg=white>' . $this->t('check.lint_ok') . '</> <fg=gray>OK</>');
         }
 
+        return $found;
+    }
+
+    /**
+     * Nomes da 2.x do ozi-load que o servidor do app lê ou devolve (3.x, #45 L16/L19/L20; OZI-W005).
+     * [regex, nome antigo, nome novo, dica]. O X-ZLD é o que quebra calado: o ozi-load não manda mais
+     * esse cabeçalho, então o PHP que o testa deixa de reconhecer as requisições do OZI.
+     */
+    protected array $appRenames = [
+        ['/[\'"]zld-load[\'"]/',            "'zld-load'", "'load'",      'check.w005.action'],
+        ['/(?<![\w-])X-ZLD(?![\w-])/i',     'X-ZLD',      'X-OZI-Load',  'check.w005.header'],
+        ['/(?<!\w)HTTP_X_ZLD(?!\w)/',       'HTTP_X_ZLD', 'HTTP_X_OZI_LOAD', 'check.w005.header'],
+        ['/(?<!\w)zldJson(?!\w)/',          'zldJson',    'ozi_json',    'check.w005.json'],
+    ];
+
+    /**
+     * --lint (3.x): nomes da 2.x do ozi-load no código do app (app/, routes/, resources/: .php e .js).
+     * Só aponta arquivo:linha e a troca; nunca edita o código do app. Devolve quantos achou.
+     */
+    protected function lintAppCode(): int
+    {
+        $dirs = array_filter([app_path(), base_path('routes'), resource_path()], 'is_dir');
+        $list = [];
+        foreach ($dirs as $dir) {
+            $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS));
+            foreach ($it as $file) {
+                $path = $file->getPathname();
+                if (!preg_match('/\.(php|js|ts|vue|jsx|tsx)$/', $path)) continue;
+                // node_modules/vendor só ABAIXO da pasta varrida (o app pode viver dentro de um vendor/)
+                if (preg_match('#(^|[\\\\/])(node_modules|vendor)[\\\\/]#', substr($path, strlen($dir)))) continue;
+                $list[$path] = true;
+            }
+        }
+        $list = array_keys($list);
+        sort($list);
+
+        $found = 0;
+        foreach ($list as $path) {
+            $src = (string) file_get_contents($path);
+            if (stripos($src, 'zld') === false) continue;
+            $rel = ltrim(str_replace([base_path(), '\\'], ['', '/'], $path), '/');
+            foreach (preg_split('/\R/', $src) as $i => $line) {
+                foreach ($this->appRenames as [$re, $old, $new, $tip]) {
+                    if (!preg_match($re, $line)) continue;
+                    $found++;   // um achado por linha impressa (a contagem bate com o que se vê)
+                    $this->line('  <fg=yellow>⚠</> ' . $this->t('check.w005', [
+                        'where' => $rel . ':' . ($i + 1), 'old' => $old, 'new' => $new,
+                    ]) . $this->t($tip));
+                }
+            }
+        }
+
+        if ($found === 0) {
+            $this->line('  <fg=green>✔</> <fg=white>' . $this->t('check.lint_app_ok') . '</> <fg=gray>OK</>');
+        }
         return $found;
     }
 

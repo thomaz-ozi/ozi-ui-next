@@ -25,7 +25,51 @@ class OziCheckLintTest extends TestCase
     protected function tearDown(): void
     {
         File::deleteDirectory($this->views);
+        File::deleteDirectory(app_path('OziLintFixture'));
+        File::delete(resource_path('js/ozi-lint-fixture.js'));
         parent::tearDown();
+    }
+
+    /** 3.x (#45 L16/L19/L20, OZI-W005): nomes da 2.x do ozi-load que o PHP/JS do app lê ou devolve. */
+    public function test_app_code_with_old_load_names(): void
+    {
+        File::ensureDirectoryExists(app_path('OziLintFixture'));
+        file_put_contents(app_path('OziLintFixture/Controller.php'), implode("\n", [
+            '<?php',
+            "if (\$request->header('X-ZLD') || \$request->hasHeader('x-zld')) {",      // 2: duas
+            "    \$rows = \$request->input('zldJson', []);",                            // 3
+            "    return ['actions' => [['type' => 'zld-load', 'payload' => []]]];",   // 4
+            '}',
+            "\$ajax = isset(\$_SERVER['HTTP_X_ZLD']);",                                  // 6
+            "// não são nomes antigos: X-ZLD-Trace, \$zldJsonExtra, 'data-zld-url', 'load'",
+        ]) . "\n");
+        File::ensureDirectoryExists(resource_path('js'));
+        file_put_contents(resource_path('js/ozi-lint-fixture.js'), "fetch(u, { headers: { 'X-ZLD': 'true' } });\n");
+        $this->writeView('layout', "@oziScripts(['load'])\n");
+
+        [$exit, $out] = $this->lint();
+
+        $this->assertSame(1, $exit, $out);
+        $this->assertStringContainsString("OZI-W005 app/OziLintFixture/Controller.php:2 X-ZLD mudou para X-OZI-Load na 3.0 — o ozi-load não manda mais o X-ZLD", $out);
+        $this->assertStringContainsString("Controller.php:3 zldJson mudou para ozi_json na 3.0 — durante a migração, oziConf({ modules: { load: { legacyNames: true } } })", $out);
+        $this->assertStringContainsString("Controller.php:4 'zld-load' mudou para 'load' na 3.0 (o nome antigo ainda funciona", $out);
+        $this->assertStringContainsString('Controller.php:6 HTTP_X_ZLD mudou para HTTP_X_OZI_LOAD', $out);
+        $this->assertStringContainsString('resources/js/ozi-lint-fixture.js:1 X-ZLD mudou para X-OZI-Load', $out);
+        $this->assertStringNotContainsString('Controller.php:7', $out);
+        $this->assertSame(5, substr_count($out, 'OZI-W005'), $out);   // linha 2 tem duas leituras: um achado por linha
+        $this->assertStringContainsString('--lint: 5 achado(s) nas views e no código do app.', $out);
+        // só aponta: o código do app fica como estava
+        $this->assertStringContainsString("header('X-ZLD')", (string) file_get_contents(app_path('OziLintFixture/Controller.php')));
+    }
+
+    public function test_app_code_clean_says_ok(): void
+    {
+        $this->writeView('layout', "@oziScripts(['load'])\n");
+
+        [$exit, $out] = $this->lint();
+
+        $this->assertSame(0, $exit, $out);
+        $this->assertStringContainsString('--lint: código do app sem nomes da 2.x do ozi-load', $out);
     }
 
     private function writeView(string $name, string $src): void
@@ -71,7 +115,7 @@ class OziCheckLintTest extends TestCase
             "OZI-W001 resources/views/ozi-lint-fixture/form.blade.php:2 atributo desconhecido 'data-ozi-select-multple' — você quis dizer 'data-ozi-select-multiple'?",
             $out
         );
-        $this->assertStringContainsString('--lint: 1 achado(s) nas views.', $out);
+        $this->assertStringContainsString('--lint: 1 achado(s) nas views e no código do app.', $out);
         // o resumo não pode dizer "Tudo certo!" quando o comando termina com código 1
         $this->assertStringNotContainsString('Tudo certo!', $out);
         $this->assertStringContainsString('Instalação OK', $out);
@@ -218,7 +262,7 @@ class OziCheckLintTest extends TestCase
             $this->assertStringContainsString("OZI-W004 resources/views/ozi-lint-fixture/form.blade.php:{$n} data-ozi-required vazio é ambíguo", $out);
         }
         $this->assertSame(4, substr_count($out, 'OZI-W004'), $out);
-        $this->assertStringContainsString('--lint: 4 achado(s) nas views.', $out);
+        $this->assertStringContainsString('--lint: 4 achado(s) nas views e no código do app.', $out);
         $this->assertStringNotContainsString('OZI-W001', $out);
     }
 }

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-load: CSRF pelo cookie XSRF-TOKEN (anel 2)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-load</code> — CSRF sem a meta <small>(3.x, achado do anel 2 em 09/12)</small></h1>
+<p>Critério: sem <code>&lt;meta name="csrf-token"&gt;</code> (o normal num app Livewire), o envio da mesma origem leva o
+cookie <code>XSRF-TOKEN</code> do Laravel no cabeçalho <code>X-XSRF-TOKEN</code> (o valor é criptografado: nunca como
+<code>_token</code> no corpo); outra origem não recebe nada; com a meta, ela vale primeiro; o modo <code>page</code> com
+POST e sem token avisa em desenvolvimento.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div id="grupo"><input name="nome" value="Ana"></div>
+<div id="grupoCsrf"><input type="hidden" name="_token" value="DO-BLADE"><input name="nome" value="Bia"></div>
+<iframe name="alvoPage" title="alvo do modo page" style="display:none"></iframe>
+
+<script>
+    var envios = [];
+    window.fetch = function (url, opts) {
+        envios.push({ url: String(url), method: opts && opts.method, headers: (opts && opts.headers) || {}, body: opts && opts.body });
+        return Promise.resolve(new Response('<p>ok</p>', { status: 200, headers: { 'content-type': 'text/html' } }));
+    };
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).join(' ')); return _warn.apply(console, arguments); };
+</script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['load'], lang: 'pt-BR' });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var campos = function (fd) { var o = {}; if (fd && fd.forEach) fd.forEach(function (v, k) { o[k] = v; }); return o; };
+    var vered = document.getElementById('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 10s'; vered.className = 'fail'; }, 10000);
+
+    OZI.ready(async function () {
+        var todos = true;
+        try {
+            var load = OZI.modules.load;
+            var apaga = function () { document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/'; };
+
+            // a. sem meta e sem cookie: nenhum cabeçalho de token
+            apaga(); envios.length = 0;
+            await load.send({ url: '/srv/ok', catchGroupId: 'grupo' });
+            var h0 = (envios[0] || {}).headers || {};
+            todos = check('a sem meta e sem cookie: nem X-CSRF-TOKEN nem X-XSRF-TOKEN',
+                envios.length === 1 && !('X-CSRF-TOKEN' in h0) && !('X-XSRF-TOKEN' in h0), JSON.stringify(h0)) && todos;
+
+            // b. cookie do Laravel (valor com %3D, como o Laravel grava): vai decodificado no X-XSRF-TOKEN
+            document.cookie = 'XSRF-TOKEN=eyJpdiI6IkFCQyJ9%3D%3D; path=/';
+            envios.length = 0;
+            await load.send({ url: '/srv/ok', catchGroupId: 'grupo' });
+            var e1 = envios[0] || {}, h1 = e1.headers || {};
+            todos = check('b sem meta, com o cookie: X-XSRF-TOKEN com o valor decodificado, sem X-CSRF-TOKEN',
+                h1['X-XSRF-TOKEN'] === 'eyJpdiI6IkFCQyJ9==' && !('X-CSRF-TOKEN' in h1), JSON.stringify(h1)) && todos;
+            todos = check('c o valor criptografado nunca vai como _token no corpo', !('_token' in campos(e1.body)), JSON.stringify(campos(e1.body))) && todos;
+
+            // d. outra origem não recebe o cookie
+            envios.length = 0;
+            await load.send({ url: 'https://outro.exemplo/api', catchGroupId: 'grupo' });
+            var h2 = (envios[0] || {}).headers || {};
+            todos = check('d outra origem: sem X-XSRF-TOKEN', !('X-XSRF-TOKEN' in h2) && !('X-CSRF-TOKEN' in h2), JSON.stringify(h2)) && todos;
+
+            // e. com a meta, ela vale primeiro (como na 2.x)
+            var meta = document.createElement('meta'); meta.name = 'csrf-token'; meta.content = 'DA-META';
+            document.head.appendChild(meta);
+            envios.length = 0;
+            await load.send({ url: '/srv/ok', catchGroupId: 'grupo' });
+            var e3 = envios[0] || {}, h3 = e3.headers || {};
+            todos = check('e com a meta: X-CSRF-TOKEN e _token da meta, sem X-XSRF-TOKEN',
+                h3['X-CSRF-TOKEN'] === 'DA-META' && !('X-XSRF-TOKEN' in h3) && campos(e3.body)._token === 'DA-META', JSON.stringify(h3)) && todos;
+            meta.parentNode.removeChild(meta);
+
+            // f. modo page (um <form> de verdade, sem cabeçalho): sem meta nem @csrf, avisa
+            var antes = avisos.length;
+            await load.send({ url: '/srv/page', mode: 'page', modePageTarget: 'alvoPage', catchGroupId: 'grupo' });
+            var av = avisos.slice(antes).filter(function (a) { return /CSRF/.test(a) && /page/.test(a); });
+            todos = check("f mode 'page' POST sem token: avisa (meta ou @csrf)", av.length === 1 && /csrf-token/.test(av[0]) && /@csrf/.test(av[0]), av.join(' | ')) && todos;
+            antes = avisos.length;
+            await load.send({ url: '/srv/page', mode: 'page', modePageTarget: 'alvoPage', catchGroupId: 'grupoCsrf' });
+            todos = check('g com @csrf no grupo: sem aviso', avisos.slice(antes).filter(function (a) { return /CSRF/.test(a); }).length === 0) && todos;
+
+            apaga();
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            todos = false;
+        }
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE ozi-load CSRF cookie: PASSOU' : '✗ ACEITE ozi-load CSRF cookie: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

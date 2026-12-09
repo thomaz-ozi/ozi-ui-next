@@ -18,7 +18,8 @@ use OziUI\Core\OziVersion;
  *      pacote é só listado, nunca apagado. Sem cópia publicada (rota-fallback), não há o que copiar.
  *   3. Lista as versões desde a última vez que o comando rodou (marcada em storage/app/ozi-ui.version),
  *      tiradas do CHANGELOG.md do pacote, com as correções de segurança em destaque.
- *   4. Roda o `ozi:check --lint` (atributos das views e plugins carregados) e devolve o código dele.
+ *   4. Roda o `ozi:check --lint` (atributos das views, plugins carregados e, na 3.x, os nomes da 2.x do
+ *      ozi-load no código do app: 'zld-load', X-ZLD, zldJson, OZI-W005) e devolve o código dele.
  *
  * Nunca roda o composer nem mexe em config/ozi-ui.php.
  */

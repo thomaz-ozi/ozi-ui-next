@@ -2,6 +2,17 @@
 
 ---
 
+## [3.x] — 2026-12-09 · porte, camada 3: bancadas, demo e código do app
+
+- **CSRF sem a meta (achado do anel 2):** sem `<meta name="csrf-token">`, o envio da mesma origem leva o cookie
+  `XSRF-TOKEN` do Laravel no cabeçalho `X-XSRF-TOKEN` (como o axios). O valor é criptografado: nunca vai como `_token`
+  no corpo. A meta continua valendo primeiro. Sem isso, no Laravel 10–12 todo POST de um layout sem a meta levava 419
+  (o Laravel 13 aceita a mesma origem pelo `Sec-Fetch-Site`).
+- `mode 'page'` com POST e sem token (sem meta nem `@csrf` no grupo) avisa em desenvolvimento: um `<form>` não leva
+  cabeçalho.
+- Manifesto: tipos de retorno da API corrigidos (`inspect` → `object`; `applyTriggerState`, `syncRelatedTriggers`,
+  `initInteractiveValidation`, `evalAllTriggers`, `renderDependencies` → `void`).
+
 ## [3.x] — 2026-12-09 · porte, camada 2: comportamento (#35 itens 7/11/13, #45 L5/L6/L8/L10–L12)
 
 - **Eventos (L5):** `ozi:load-start` (cancelável, depois da coleta e da validação; `e.detail.data` alterável ou

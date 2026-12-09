@@ -67,6 +67,14 @@ listed where they changed.
   - Interactive validation debounces per field, and the progress bar stays on until the last running send ends.
   - Site-wide settings for multi-word attributes (`mode-method`, `form-busy`…) now apply; before, only one-word
     keys did.
+  - **CSRF without the meta tag:** when the layout has no `<meta name="csrf-token">` (common in Livewire apps),
+    same-origin sends use Laravel's `XSRF-TOKEN` cookie in the `X-XSRF-TOKEN` header. On Laravel 10–12 every POST
+    from such a layout used to fail with 419. The meta tag still wins when present. `mode: 'page'` (a real `<form>`,
+    which cannot carry headers) still needs the meta or `@csrf` in the collected group, and warns in development.
+  - **`php artisan ozi:check --lint` (and so `ozi:upgrade`) points to 2.x `ozi-load` names in your app code**
+    (`app/`, `routes/`, `resources/`): `'zld-load'` → `'load'`, `X-ZLD`/`HTTP_X_ZLD` → `X-OZI-Load`/`HTTP_X_OZI_LOAD`,
+    `zldJson` → `ozi_json` (OZI-W005). It only reports file and line; it never edits your code. The `X-ZLD` one
+    matters most: ozi-load no longer sends that header, so code that checks it stops recognizing OZI requests silently.
 
 ### Core
 - **Hooks registered late now run:** `OZI.hooks.afterRender.register()` called after the page's first render pass
