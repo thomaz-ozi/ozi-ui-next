@@ -1,8 +1,13 @@
 /**
- * ozi-loader.js
- * Versão: 1.0.2
+ * ozi-assets.js (ex-ozi-loader.js)
+ * Pacote ozi-ui/core 3.x — sem número próprio: a versão é a do pacote (tag, #56/#57).
  *
- * 2026-10-01
+ * 3.x (2026-12-08): ozi-loader → ozi-assets (#35 item 1, B41). Família "assets" = arquivos da
+ *   biblioteca (JS/CSS/idiomas); "load" (ozi-load) = dados do app. Junta-se ao OziAssets.php,
+ *   ozi-assets-boot.js e ozi-assets-ready.js. Público: OZI.assets. Apelidos com aviso (uma vez
+ *   por nome, só em desenvolvimento, mesma regra do OZI-W001): OZI.loader e window.OziLoader.
+ *   Saem na 4.0. O arquivo core/ozi-loader.js não existe mais no 3.x (decisão do autor, 08/12).
+ *   Logs: [OZI:assets].
  *
  * Responsabilidade:
  *   - Carrega arquivos JS em sequência (ordem importa — deps primeiro)
@@ -13,7 +18,7 @@
  *   - Carrega shared/css/ozi-reset.css e shared/css/ozi-utilities.css
  *     automaticamente antes de qualquer plugin
  *
- * Changelog:
+ * Changelog (linha 2.x, como ozi-loader.js):
  *   - v1.0.2: [FIX] CSS de plugin é inserido ANTES da primeira folha de tema do ozi
  *     (`…/themes/<tema>/*.css`) em vez de no fim do <head>. O `overrides.css` do tema
  *     tem a mesma especificidade das regras do componente e perdia a cascata no modo
@@ -26,7 +31,8 @@
  *     .ozi-feedback, .ozi-hidden, etc.) e precisam estar disponíveis antes
  *     de qualquer componente inicializar.
  *
- * Expõe: window.OziLoader
+ * Expõe: OZI.assets (público) e window.OziAssets (interno, como os demais arquivos do core até a
+ *        limpeza dos window.Ozi* da B37). Apelidos com aviso: OZI.loader, window.OziLoader.
  *
  * Não depende de jQuery — usa fetch/createElement nativos.
  */
@@ -136,7 +142,7 @@
                 if (optional) {
                     resolve();
                 } else {
-                    reject(new Error('[OZI:loader] falha ao carregar: ' + url));
+                    reject(new Error('[OZI:assets] falha ao carregar: ' + url));
                 }
             };
 
@@ -174,10 +180,10 @@
                 return Promise.resolve();
             })
             .then(function () {
-                if (log) console.log('[OZI:loader] plugin carregado: ' + name);
+                if (log) console.log('[OZI:assets] plugin carregado: ' + name);
             })
             .catch(function (err) {
-                console.error('[OZI:loader] erro ao carregar plugin "' + name + '":', err.message);
+                console.error('[OZI:assets] erro ao carregar plugin "' + name + '":', err.message);
             });
     }
 
@@ -226,7 +232,7 @@
         // paralelo — ambos injetados juntos, sem esperar um pelo outro
         files.forEach(function (url) {
             _loadCSS(url);
-            if (log) console.log('[OZI:loader] shared CSS: ' + url);
+            if (log) console.log('[OZI:assets] shared CSS: ' + url);
         });
     }
 
@@ -239,7 +245,7 @@
 
     function _loadPlugins(loadList, log, urlBase) {
         if (!Array.isArray(loadList) || !loadList.length) {
-            if (log) console.log('[OZI:loader] nenhum plugin para carregar.');
+            if (log) console.log('[OZI:assets] nenhum plugin para carregar.');
             return Promise.resolve();
         }
 
@@ -255,10 +261,10 @@
     }
 
     /* ─────────────────────────────────────────────
-     * [9] API PÚBLICA — OziLoader
+     * [9] API PÚBLICA — OZI.assets
      * ───────────────────────────────────────────── */
 
-    var OziLoader = {
+    var OziAssets = {
 
         detectUrlBase: _detectUrlBase,
 
@@ -266,7 +272,7 @@
          * Carrega os subsistemas internos do core.
          */
         loadCore: function (urlBase, log) {
-            if (log) console.log('[OZI:loader] carregando subsistemas core...');
+            if (log) console.log('[OZI:assets] carregando subsistemas core...');
             return _loadCoreSystems(urlBase, log);
         },
 
@@ -280,7 +286,7 @@
          * @returns Promise
          */
         loadPlugins: function (loadList, log, urlBase) {
-            if (log) console.log('[OZI:loader] carregando plugins:', loadList.map(function (p) { return p.name; }).join(', '));
+            if (log) console.log('[OZI:assets] carregando plugins:', loadList.map(function (p) { return p.name; }).join(', '));
             return _loadPlugins(loadList, log, urlBase);
         },
 
@@ -310,6 +316,56 @@
         }
     };
 
-    window.OziLoader = OziLoader;
+    /* ─────────────────────────────────────────────
+     * [10] APELIDOS DO NOME ANTIGO (3.x, saem na 4.0)
+     *
+     * OZI.loader e window.OziLoader devolvem esta mesma API e avisam uma vez
+     * por nome, só em desenvolvimento (OziAttrs.enabled(): mesma regra do
+     * OZI-W001, #25/D8). Não enumeráveis: varrer o OZI não dispara o aviso.
+     * ───────────────────────────────────────────── */
+
+    var MSG = {
+        'pt-BR': '{old} foi renomeado para OZI.assets na 3.0 (o nome antigo sai na 4.0).',
+        'en':    '{old} was renamed to OZI.assets in 3.0 (the old name is removed in 4.0).',
+        'es':    '{old} se renombró a OZI.assets en la 3.0 (el nombre antiguo se elimina en la 4.0).'
+    };
+    var _warned = {};
+
+    function _isDev() {
+        var a = window.OziAttrs || (window.OZI && window.OZI.attrs);
+        return !!(a && typeof a.enabled === 'function' && a.enabled());
+    }
+
+    function _locale() {
+        var lang = window.OZI && window.OZI.lang;           // current é getter (ozi-lang.js)
+        var cur  = String((lang && lang.current) || '');
+        var base = cur.split('-')[0];
+        return MSG[cur] ? cur : (MSG[base] ? base : 'pt-BR');
+    }
+
+    function _renamed(old) {
+        if (!_warned[old] && _isDev()) {
+            _warned[old] = true;
+            console.warn('[OZI:assets] ' + MSG[_locale()].replace('{old}', old));
+        }
+        return OziAssets;
+    }
+
+    function _alias(target, prop, label) {
+        if (!target || Object.prototype.hasOwnProperty.call(target, prop)) return;
+        Object.defineProperty(target, prop, {
+            get: function () { return _renamed(label); },
+            enumerable: false,
+            configurable: true
+        });
+    }
+
+    window.OziAssets = OziAssets;
+    _alias(window, 'OziLoader', 'window.OziLoader');
+
+    if (window.OZI) {
+        window.OZI.assets = OziAssets;
+        _alias(window.OZI, 'loader', 'OZI.loader');
+    }
 
 })(window, document);

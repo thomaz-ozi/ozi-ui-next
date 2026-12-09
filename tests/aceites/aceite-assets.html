@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-assets (ex-ozi-loader, #35 item 1)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-assets</code> <small>(3.x, ex-<code>ozi-loader</code>, #35 item 1 · B41)</small></h1>
+<p>Critério: o boot carrega <code>core/ozi-assets.js</code> (nunca o <code>ozi-loader.js</code>) e liga
+<code>OZI.assets</code>. <code>OZI.loader</code> e <code>window.OziLoader</code> são apelidos da mesma API: avisam
+uma vez por nome, só em desenvolvimento, e não aparecem ao varrer o <code>OZI</code>.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<script>
+    /* captura os avisos antes do boot */
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () {
+        avisos.push(Array.prototype.slice.call(arguments).join(' '));
+        return _warn.apply(console, arguments);
+    };
+    // aviso do apelido = prefixo [OZI:assets] + menção ao nome novo (qualquer idioma)
+    var renomeado = function () { return avisos.filter(function (a) { return a.indexOf('[OZI:assets]') > -1 && a.indexOf('OZI.assets') > -1; }); };
+</script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['validate'], lang: 'pt-BR' }); // idioma fixo: o 4e confere o texto em pt-BR
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        var isOpaco = (ev.message === 'Script error.' && !ev.filename && !ev.lineno);
+        if (isOpaco) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+
+    var vered = document.getElementById('veredito');
+    var watchdog = setTimeout(function () {
+        vered.textContent = '✗ FALHOU — testes não terminaram em 8s';
+        vered.className = 'fail';
+    }, 8000);
+
+    function fim(todos) {
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE ozi-assets: PASSOU' : '✗ ACEITE ozi-assets: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    }
+
+    OZI.ready(function () {
+        var todos = true;
+        try {
+            var api = OZI.assets;
+            var srcs = Array.prototype.map.call(document.querySelectorAll('script[src]'), function (s) { return s.src; });
+
+            // 1. nome novo
+            todos = check('1a OZI.assets existe com a API do carregador',
+                !!api && ['loadJS', 'loadCSS', 'loadPlugins', 'loadSharedCSS', 'detectUrlBase', 'getLoaded']
+                    .every(function (f) { return typeof api[f] === 'function'; })) && todos;
+            todos = check('1b o boot carregou core/ozi-assets.js',
+                srcs.some(function (s) { return /\/core\/ozi-assets\.js(\?|$)/.test(s); })) && todos;
+            todos = check('1c o boot não pediu core/ozi-loader.js',
+                !srcs.some(function (s) { return /ozi-loader\.js/.test(s); }), srcs.filter(function (s) { return /loader/.test(s); }).join(' ')) && todos;
+            todos = check('1d window.OziAssets é a mesma API (interno)', window.OziAssets === api) && todos;
+            todos = check('1e o plugin da lista (validate) foi carregado pelo OZI.assets',
+                !!(OZI.modules && OZI.modules.validate) && api.getLoaded().some(function (u) { return /ozi-validate\.js/.test(u); })) && todos;
+
+            // 2. o boot e a varredura do OZI não disparam o aviso
+            var chaves = Object.keys(OZI);
+            todos = check('2a nenhum aviso de nome antigo durante o boot', renomeado().length === 0, renomeado().join(' | ')) && todos;
+            todos = check('2b "loader" não é enumerável (varrer o OZI não avisa)',
+                chaves.indexOf('loader') === -1 && chaves.indexOf('assets') > -1 && renomeado().length === 0, chaves.join(',')) && todos;
+
+            // 3. aviso desligado (produção / warnUnknown:false): apelido funciona e fica calado
+            OZI.conf.warnUnknown = false;
+            var calado = OZI.loader;
+            todos = check('3a com o aviso desligado, OZI.loader devolve a API sem avisar',
+                calado === api && renomeado().length === 0, renomeado().join(' | ')) && todos;
+            OZI.conf.warnUnknown = true;
+
+            // 4. apelidos em desenvolvimento
+            var a1 = OZI.loader, a2 = OZI.loader;
+            var depoisOzi = renomeado();
+            todos = check('4a OZI.loader === OZI.assets', a1 === api && a2 === api) && todos;
+            todos = check('4b OZI.loader avisa uma vez só (dois acessos)',
+                depoisOzi.length === 1 && depoisOzi[0].indexOf('OZI.loader') > -1 && depoisOzi[0].indexOf('OZI.assets') > -1,
+                depoisOzi.join(' | ')) && todos;
+
+            var w1 = window.OziLoader, w2 = window.OziLoader;
+            var depoisWin = renomeado();
+            todos = check('4c window.OziLoader === OZI.assets', w1 === api && w2 === api) && todos;
+            todos = check('4d window.OziLoader avisa uma vez, separado do OZI.loader',
+                depoisWin.length === 2 && depoisWin[1].indexOf('window.OziLoader') > -1, depoisWin.join(' | ')) && todos;
+            todos = check('4e o aviso sai no idioma ativo (pt-BR)', /renomeado para OZI\.assets/.test(depoisWin[0] || '')) && todos;
+            todos = check('4f o apelido de API antiga funciona: OZI.loader.loadJS é o do OZI.assets',
+                OZI.loader.loadJS === api.loadJS) && todos;
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            fim(false);
+            return;
+        }
+
+        // 5. carga sob demanda pelo nome novo
+        var url = OZI.conf.core.urlBase.replace(/\/$/, '') + '/behaviors/ozi-toggle/js/ozi-toggle.js';
+        OZI.assets.loadJS(url).then(function () {
+            todos = check('5a OZI.assets.loadJS carrega um plugin depois do boot',
+                !!(OZI.behaviors && OZI.behaviors.toggle) && OZI.assets.getLoaded().indexOf(url) > -1) && todos;
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
+            fim(todos);
+        }, function (e) {
+            check('5a OZI.assets.loadJS carrega um plugin depois do boot', false, String(e));
+            fim(false);
+        });
+    });
+</script>
+</body>
+</html>

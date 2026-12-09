@@ -1,6 +1,18 @@
-# ozi-loader.js — CHANGELOG
+# ozi-assets.js (ex-ozi-loader.js) — CHANGELOG
 
 ---
+
+## [3.x] — 2026-12-08 (versão = a do pacote, #57)
+
+### Mudou
+- **`ozi-loader` → `ozi-assets`** (#35 item 1, B41): `core/ozi-assets.js`, `OZI.assets`, logs `[OZI:assets]`.
+  O `core/ozi-loader.js` sai do pacote.
+- **Apelidos com aviso:** `OZI.loader` e `window.OziLoader` devolvem a mesma API e avisam uma vez por nome, só em
+  desenvolvimento (`OziAttrs.enabled()`, regra do OZI-W001). Não enumeráveis. Saem na 4.0.
+- README reescrito a partir do código: o anterior descrevia uma API (`load`, `loadOne`, `resolve`, `isLoaded`,
+  `getCache`, `clearCache`, retry, `failFast`) que nunca existiu neste arquivo.
+
+As entradas abaixo são da linha 2.x, quando o arquivo se chamava `ozi-loader.js`.
 
 ## [1.0.2] — 2026-10-01
 

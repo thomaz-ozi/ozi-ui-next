@@ -11,6 +11,12 @@ listed where they changed.
   field. Asset URLs (`?v=`) and `php artisan ozi:upgrade` read the installed version from Composer
   (`InstalledVersions`). Pre-releases (`3.0.0-alpha.1`, `-beta.N`, `-rc.N`) are understood, and a
   development branch shows the branch and commit (`3.x-dev.b18d7ba` in `?v=`).
+- **`ozi-loader` is now `ozi-assets`** (3.x). `core/ozi-loader.js` → `core/ozi-assets.js`, `OZI.loader` →
+  `OZI.assets`, console prefix `[OZI:assets]`. The "assets" family handles the library's own files; `ozi-load`
+  (coming) handles app data. Only the manual path (`ozi.js`) uses it; `@oziScripts` is unaffected.
+  `OZI.loader` and `window.OziLoader` still work as aliases and warn once each, in development only (same rule as
+  OZI-W001). They are removed in 4.0. `core/ozi-loader.js` is no longer shipped: if you include it by hand, drop
+  the tag (`ozi.js` loads `ozi-assets.js` itself).
 
 ## [2.14.0] — 2026-12-02
 

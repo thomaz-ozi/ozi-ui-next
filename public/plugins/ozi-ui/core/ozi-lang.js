@@ -14,7 +14,7 @@
  *   - Expor window.OziLang como contrato interno para ozi.js
  *
  * NAO faz:
- *   - Nao carrega arquivos de idioma (responsabilidade do ozi-loader.js)
+ *   - Nao carrega arquivos de idioma (responsabilidade do ozi-assets.js, ex-ozi-loader.js)
  *   - Nao detecta idioma do browser automaticamente
  *   - Nao traduz HTML diretamente — so retorna strings
  *

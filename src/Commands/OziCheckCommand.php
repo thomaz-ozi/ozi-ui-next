@@ -70,7 +70,7 @@ class OziCheckCommand extends Command
         'core/ozi-inspect.js',       // OZI.inspect (2.13.0, N8)
         'core/ozi-lang.js',
         'core/helpers/ozi-helpers.js',
-        'core/ozi-loader.js',
+        'core/ozi-assets.js',        // ex-ozi-loader.js (3.x, #35 item 1)
         'core/ozi-integrations.js',
         'core/ozi-assets-boot.js',   // boot do @oziScripts (2.8.0, era inline)
         'core/ozi-assets-ready.js',
@@ -190,7 +190,7 @@ class OziCheckCommand extends Command
             }
 
             // ── 4c. Deriva do `deps:` ────────────────────────────────────
-            // O @oziScripts não passa pelo ozi-loader, então o OziAssets tem o
+            // O @oziScripts não passa pelo ozi-assets.js (ex-ozi-loader), então o OziAssets tem o
             // seu próprio espelho das dependências ($scriptDeps). Se os dois
             // divergirem, volta a valer o problema que a 2.6.0 corrigiu: uma
             // chave emitida sem a dependência que ela precisa em runtime.

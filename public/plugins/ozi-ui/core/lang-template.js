@@ -16,7 +16,7 @@
  *   1. Copie este arquivo para core/lang/XX.js (ex: es.js, fr.js)
  *   2. Traduza todos os valores mantendo as chaves intactas
  *   3. Copie para cada plugin/lang/XX.js e traduza as seções correspondentes
- *   4. Carregue via OZI.loader.load() antes de chamar OZI.lang.use('XX')
+ *   4. Carregue via OZI.assets.loadJS(url) antes de chamar OZI.lang.use('XX')
  *
  * Interpolação: use {param} nas strings que recebem valores dinâmicos
  */

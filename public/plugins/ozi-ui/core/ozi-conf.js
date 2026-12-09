@@ -526,7 +526,7 @@
 
         /**
          * Retorna a lista de arquivos a carregar, na ordem correta.
-         * Chamado pelo ozi-loader.js durante o boot.
+         * Chamado pelo ozi-assets.js (ex-ozi-loader.js) durante o boot.
          *
          * @returns Array de { name, js, css, lang }
          */

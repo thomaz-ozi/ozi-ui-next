@@ -7,7 +7,7 @@
  *   2. Substitua 'XX' pelo código BCP 47 do idioma (ex: 'es', 'fr', 'de')
  *   3. Traduza todos os valores mantendo as chaves intactas
  *   4. Copie o template de cada plugin para component/lang/XX.js
- *   5. Carregue via OZI.loader.load() ou <script> antes de OZI.lang.use('XX')
+ *   5. Carregue via OZI.assets.loadJS(url) ou <script> antes de OZI.lang.use('XX')
  *
  * Interpolação: use {param} nas strings com valores dinâmicos.
  * Ex: 'Mínimo de {min} caracteres' → OZI.lang.t('auth.minChars', { min: 12 })

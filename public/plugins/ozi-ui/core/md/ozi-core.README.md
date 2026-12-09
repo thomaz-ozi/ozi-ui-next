@@ -12,7 +12,7 @@ e expunha `oziConf()`.
 O `core/ozi-core.js` **não é carregado** pelo boot da v2 — ele não está no `_pluginMap` nem no
 `OziAssets.php`. Quem inicia a biblioteca hoje é o **`ozi.js`** na raiz do pacote, que detecta o
 `urlBase` sozinho e carrega os subsistemas na ordem (`ozi-conf` → `ozi-hooks` → `ozi-lang` →
-`ozi-helpers` → `ozi-loader` → `ozi-integrations`).
+`ozi-helpers` → `ozi-assets` (ex-`ozi-loader`, 3.x) → `ozi-integrations`).
 
 ```html
 <!-- v2 -->

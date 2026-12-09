@@ -37,6 +37,10 @@
  *   6. Carrega plugins declarados (default: todos)
  *   7. OZI.isReady = true → dispara callbacks OZI.ready()
  *
+ * 3.x (2026-12-08) — ozi-loader → ozi-assets (#35 item 1, B41): a lista do core carrega
+ *   core/ozi-assets.js e o boot liga OZI.assets. OZI.loader passa a ser apelido com aviso
+ *   (definido pelo próprio ozi-assets.js; sai na 4.0). O OZI nasce sem a chave `loader`.
+ *
  * Pacote 2.9.1 (2026-11-18) — sem bump de OZI.version:
  *   - [FIX] [OZI-11] OZI.hooks nasce como stub com fila (_hooksStub), nao `{}`:
  *     plugin que registra antes do boot (wire:navigate) nao quebra nem perde o
@@ -107,7 +111,7 @@
         lang:         {},
         hooks:        _hooksStub(),
         integrations: {},
-        loader:       {},
+        assets:       {},
 
         isReady:         false,
         _readyCallbacks: []
@@ -260,7 +264,7 @@
             { url: base + 'core/ozi-inspect.js',           optional: true  },
             { url: base + 'core/ozi-lang.js',              optional: true  },
             { url: base + 'core/helpers/ozi-helpers.js',   optional: true  },
-            { url: base + 'core/ozi-loader.js',            optional: false },
+            { url: base + 'core/ozi-assets.js',            optional: false },
             { url: base + 'core/ozi-integrations.js',      optional: true  }
         ];
 
@@ -404,11 +408,11 @@
                     _log('info', 'integrations: ok');
                 }
 
-                if (typeof window.OziLoader !== 'undefined') {
-                    OZI.loader = window.OziLoader;
-                    _log('info', 'loader: ok');
+                if (typeof window.OziAssets !== 'undefined') {
+                    OZI.assets = window.OziAssets;
+                    _log('info', 'assets: ok');
                 } else {
-                    throw new Error('ozi-loader.js não carregou corretamente.');
+                    throw new Error('ozi-assets.js não carregou corretamente.');
                 }
 
                 _installAliases();
@@ -416,7 +420,7 @@
                 var loadList = window.OziConf.getLoadList();
                 _log('info', 'plugins a carregar:', loadList.map(function (p) { return p.name; }).join(', '));
 
-                return OZI.loader.loadPlugins(loadList, conf.core && conf.core.log, _urlBase);
+                return OZI.assets.loadPlugins(loadList, conf.core && conf.core.log, _urlBase);
             })
             .then(function () {
 

@@ -15,7 +15,7 @@ class OziAssets
      | As listas são verificadas contra o _pluginMap do ozi-conf.js (fonte única)
      | pelo comando `php artisan ozi:check`.
      |
-     | v2 (2026-07-21): i18n. Este caminho NÃO passa pelo ozi-loader, então os
+     | v2 (2026-07-21): i18n. Este caminho NÃO passa pelo ozi-assets.js, então os
      | dicionários dos plugins precisam ser emitidos aqui — ver $availableLangs.
      | O locale vem do Laravel (resolveLocale), não do oziConf() do blade.
      */
@@ -74,7 +74,7 @@ class OziAssets
      | $availableScripts de propósito: o `php artisan ozi:check` descarta paths
      | com {lang} ao ler o _pluginMap, então incluí-los ali acusaria deriva falsa.
      |
-     | Por que existe: no boot standalone o ozi-loader.js carrega estes arquivos
+     | Por que existe: no boot standalone o ozi-assets.js carrega estes arquivos
      | a partir do _pluginMap; o @oziScripts não passa pelo loader, então sem esta
      | lista NENHUM dicionário de plugin era registrado e todo _t() caía no
      | fallback embutido, logando "chave nao encontrada" no console.
@@ -98,7 +98,7 @@ class OziAssets
      * (core/ozi-conf.js, fonte única). O `php artisan ozi:check` valida a deriva
      * entre os dois; ao mexer no `deps:` do JS, mexa aqui também.
      *
-     * Existe porque o @oziScripts NÃO passa pelo ozi-loader: até a 2.6.0 esta
+     * Existe porque o @oziScripts NÃO passa pelo ozi-assets.js: até a 2.6.0 esta
      * classe era uma tradução literal chave → caminho, então
      * `@oziScripts(['editor'])` emitia um editor SEM o ozi-editor-sanitize —
      * que desde o editor 4.4.0 é módulo à parte e dá `throw` na 1ª sanitização.
@@ -221,7 +221,7 @@ class OziAssets
         $map = $this->resolveKeys($this->availableStyles, $only);
 
         // 2.11.1: o ozi-reset.css sai SEMPRE, também com lista de chaves, como no standalone
-        // (ozi-loader). Sem ele, o mesmo componente tinha `box-sizing` diferente no Blade e no
+        // (ozi-assets.js). Sem ele, o mesmo componente tinha `box-sizing` diferente no Blade e no
         // ozi.js (foi a causa do `max-height` do popover da 2.7.2). Ele é escopado a
         // `[class*="ozi-"]`, então não toca no CSS do app.
         $reset = $this->availableStyles['reset'];
@@ -358,7 +358,7 @@ class OziAssets
      *
      * Expande grupos, completa as dependências declaradas ($scriptDeps) e emite
      * na ORDEM CANÔNICA de $available — que espelha o `_allPlugins` do ozi-conf,
-     * a mesma ordem que o ozi-loader usa no boot. A ordem em que o dev escreveu
+     * a mesma ordem que o ozi-assets.js usa no boot. A ordem em que o dev escreveu
      * as chaves não define mais a ordem das tags: `['editor', 'editor-sanitize']`
      * e `['editor-sanitize', 'editor']` emitem o mesmo HTML, com o módulo antes
      * do componente nos dois casos.

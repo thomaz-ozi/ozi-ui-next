@@ -192,10 +192,12 @@
                 _log('info', 'ozi-integrations.js não carregado.');
             }
 
-            // ── loader ──────────────────────────────────
-            if (typeof window.OziLoader !== 'undefined') {
-                OZI.loader = window.OziLoader;
-                _log('info', 'loader: ok');
+            // ── assets (ex-loader, 3.x #35) ─────────────
+            // OZI.loader é apelido só-leitura definido pelo ozi-assets.js: atribuir a ele lança
+            // TypeError em modo estrito. O ozi-core.js inteiro sai na 3.0 (#58).
+            if (typeof window.OziAssets !== 'undefined') {
+                OZI.assets = window.OziAssets;
+                _log('info', 'assets: ok');
             }
 
             // ── [FIX-1] ponte de hooks ──────────────────
