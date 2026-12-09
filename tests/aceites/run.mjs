@@ -145,6 +145,39 @@ const PROBE = `(() => {
     });
 })()`;
 
+// Anel 1 limpo (3.x, decisão #55): nenhum aceite pode pedir arquivo de biblioteca de terceiros
+// (Bootstrap, bootstrap-icons, jQuery, Tailwind) nem terminar com window.jQuery/$ definidos.
+// Os temas bootstrap5/tailwind do ozi-ui são permitidos (a regra olha o arquivo da biblioteca); o
+// dublê window.bootstrap = {…} dos aceites de actions também (é fixture, não biblioteca).
+// Exceções encolhem: os *-shim carregam core/jquery-3.7.1.min.js da rampa v1 até a B2.
+const ANEL_EXCECOES = {
+    'aceite-check-shim.html': 'rampa v1 (shims + core/jquery-3.7.1.min.js) até a B2',
+    'aceite-select-shim.html': 'rampa v1 (shims + core/jquery-3.7.1.min.js) até a B2',
+};
+const ANEL_PROBE = `(() => {
+    const lib = /(bootstrap(\\.bundle)?(\\.min)?\\.(css|js)|bootstrap-icons|jquery[-.0-9]*(\\.min)?\\.js|cdn\\.tailwindcss\\.com|@tailwindcss\\/browser)(\\?|#|$)/i;
+    const urls = [
+        ...performance.getEntriesByType('resource').map((e) => e.name),
+        ...[...document.querySelectorAll('script[src],link[href]')].map((el) => el.src || el.href),
+    ];
+    const pedidos = [...new Set(urls.filter((u) => lib.test(u.split('?')[0].split('#')[0]) || lib.test(u)))];
+    // $ só conta se for o jQuery (\$.fn.jquery): vários aceites têm o atalho próprio function $(id) {…}
+    const globais = [];
+    if (typeof window.jQuery !== 'undefined') globais.push('jQuery');
+    if (window.$ && window.$.fn && window.$.fn.jquery) globais.push('$ (jQuery)');
+    return JSON.stringify({ pedidos, globais });
+})()`;
+
+async function anelLimpo(page, sessionId) {
+    if (page in ANEL_EXCECOES) return [];
+    const r = await cdp('Runtime.evaluate', { expression: ANEL_PROBE, returnByValue: true }, sessionId);
+    const { pedidos, globais } = JSON.parse(r.result.value);
+    return [
+        ...pedidos.map((u) => `anel limpo (#55): pediu biblioteca de terceiros ${u}`),
+        ...globais.map((g) => `anel limpo (#55): window.${g} definido no fim da página`),
+    ];
+}
+
 // Uma página num contexto isolado (como uma aba anônima: nada de storage compartilhado).
 async function runPage(page) {
     const { browserContextId } = await cdp('Target.createBrowserContext');
@@ -162,7 +195,12 @@ async function runPage(page) {
                 const r = await cdp('Runtime.evaluate', { expression: PROBE, returnByValue: true }, sessionId);
                 last = JSON.parse(r.result.value);
             } catch { /* página ainda navegando */ }
-            if (/PASSOU|FALHOU/.test(last.verdict)) return last;
+            if (/PASSOU|FALHOU/.test(last.verdict)) {
+                const sujo = await anelLimpo(page, sessionId);
+                // o veredito da página vai para a lista: se ficasse no texto, o "PASSOU" dela contaria como aprovado
+                if (sujo.length) return { verdict: '✗ FALHOU — anel limpo (#55)', fails: [`veredito da página: ${last.verdict}`, ...last.fails, ...sujo] };
+                return last;
+            }
         }
         return { verdict: last.verdict ? `${last.verdict} (timeout ${TIMEOUT / 1000}s)` : 'sem veredito (timeout)', fails: last.fails };
     } finally {
