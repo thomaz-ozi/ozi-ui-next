@@ -16,7 +16,16 @@
  *   - cabeçalho só X-OZI-Load: true (L19); campo ozi_json[i] (L20; legacyNames: true manda zldJson[i]).
  *   - collector pelo deps do manifesto (L13): saiu a injeção que procurava o próprio <script>.
  *   - manifesto formato 2 embutido (fatia abaixo); padrões dos atributos pela config do core.
- *   Camada 2 (próxima sessão): eventos ozi:load-*, sempre Promise, GET com query string, timeout…
+ *
+ * 3.x (2026-12-09) — porte, camada 2: comportamento (#35 itens 7/11/13, #45 L5/L6/L8/L10–L12):
+ *   - eventos ozi:load-start (cancelável; e.detail.data alterável; e.detail.wait(promessa)),
+ *     ozi:load-done, ozi:load-error (reason http|network|parse|timeout, status, html),
+ *     ozi:load-cancel (reason start|abort|replaced). Todo start termina em exatamente um.
+ *   - send() sempre devolve Promise (L6); cancelado resolve { ok: false, canceled: true, reason };
+ *     cancelReject: true rejeita com AbortError. signal (AbortController do app) → cancel 'abort'.
+ *   - data-ozi-load-cancel-message: mensagem no destino ao cancelar (padrão: nada).
+ *   - GET no modo fetch manda os campos na query string (L8); timeout 30 s (L12, 0 desliga).
+ *   - sem #logErrorLaravelOzi (L10); debounce por campo e barra com contador (L11).
  *
  * Responsabilidade:
  *   - Orquestra fetch, UI, progress bar, busy state, actions
@@ -128,11 +137,13 @@
             {"name": "data-ozi-load-url", "type": "url"},
             {"name": "data-ozi-load-mode", "type": "enum", "default": "fetch", "values": ["fetch", "window", "page"]},
             {"name": "data-ozi-load-mode-method", "type": "string", "default": "POST"},
+            {"name": "data-ozi-load-timeout", "type": "int", "default": "30000", "min": 0},
             {"name": "data-ozi-load-mode-page-target", "type": "string", "default": "_self"},
             {"name": "data-ozi-load-catch-group-id", "type": "list"},
             {"name": "data-ozi-load-catch-item-name", "type": "list"},
             {"name": "data-ozi-load-json", "type": "string"},
             {"name": "data-ozi-load-destiny-id", "type": "string"},
+            {"name": "data-ozi-load-cancel-message", "type": "string"},
             {"name": "data-ozi-load-destiny-append", "type": "flag"},
             {"name": "data-ozi-load-destiny-before", "type": "flag"},
             {"name": "data-ozi-load-expect-json", "type": "flag"},
@@ -141,7 +152,12 @@
             {"name": "data-ozi-load-form-clear", "type": "flag"},
             {"name": "data-ozi-load-log", "type": "flag"}
         ],
-        "events": [],
+        "events": [
+            {"name": "ozi:load-start", "detail": {"component": "'ozi-load'", "name": "string", "value": "null", "source": "'user' | 'api'", "url": "string", "method": "string", "mode": "'fetch' | 'window' | 'page'", "trigger": "Element | null", "data": "FormData", "wait": "(promise: Promise) => void"}},
+            {"name": "ozi:load-done", "detail": {"component": "'ozi-load'", "name": "string", "value": "null", "source": "'user' | 'api'", "url": "string", "method": "string", "mode": "'fetch' | 'window' | 'page'", "trigger": "Element | null", "status": "number", "data": "any", "html": "string | null", "isJson": "boolean", "result": "object"}},
+            {"name": "ozi:load-error", "detail": {"component": "'ozi-load'", "name": "string", "value": "null", "source": "'user' | 'api'", "url": "string", "method": "string", "mode": "'fetch'", "trigger": "Element | null", "reason": "'http' | 'network' | 'parse' | 'timeout'", "status": "number", "html": "string | null", "data": "any", "error": "any", "result": "object"}},
+            {"name": "ozi:load-cancel", "detail": {"component": "'ozi-load'", "name": "string", "value": "null", "source": "'user' | 'api'", "url": "string", "method": "string", "mode": "'fetch' | 'window' | 'page'", "trigger": "Element | null", "reason": "'start' | 'abort' | 'replaced'", "result": "object"}}
+        ],
         "api": ["send", "inspect", "applyTriggerState", "syncRelatedTriggers", "initInteractiveValidation", "evalAllTriggers", "renderDependencies"],
         "slots": [],
         "value": null
@@ -237,7 +253,10 @@
         ['data-ozi-load-json',             'json',           0, 'data-zld-json',             null],
         ['data-ozi-load-expect-json',      'expectJson',     1, 'data-zld-expect-json',      'data-ld-expect-json'],
         ['data-ozi-load-api',              'api',            1, 'data-zld-api',              'data-ld-api'],
-        ['data-ozi-load-log',              'log',            1, 'data-zld-log',              'data-ld-log']
+        ['data-ozi-load-log',              'log',            1, 'data-zld-log',              'data-ld-log'],
+        // [3.x camada 2] sem nome antigo
+        ['data-ozi-load-timeout',          'timeout',        0, null,                        null],
+        ['data-ozi-load-cancel-message',   'cancelMessage',  0, null,                        null]
     ];
 
     var SEL_TRIGGER = '[data-ozi-load-url], [data-zld-url]';
@@ -260,8 +279,12 @@
         var out = {};
         ATTR_MAP.forEach(function (m) {
             var name = m[0], key = m[1], flag = !!m[2];
+            // a config do core usa a chave do atributo ('mode-method'), não o camelCase: antes da
+            // camada 2 o pluginConf só valia para as chaves de uma palavra (url, mode, json…)
+            var ck = key.replace(/[A-Z]/g, function (c) { return '-' + c.toLowerCase(); });   // modeMethod → mode-method
+            var has = !!core && Object.prototype.hasOwnProperty.call(core, ck);
             if (el.hasAttribute(name)) {
-                out[key] = core && key in core ? core[key] : (flag ? true : el.getAttribute(name));
+                out[key] = has ? core[ck] : (flag ? true : el.getAttribute(name));
                 return;
             }
             var olds = [m[3], m[4]];
@@ -273,7 +296,7 @@
                     return;
                 }
             }
-            out[key] = core && key in core ? core[key] : (flag ? false : undefined);
+            out[key] = has ? core[ck] : (flag ? false : undefined);
         });
         return out;
     }
@@ -286,7 +309,9 @@
         mode: ['zldMode', 'ldWay'], modeMethod: ['zldModeMethod', 'ldWayPageMethod'],
         modePageTarget: ['zldModePageTarget', 'ldWayPageTarget'], formClear: ['zldFormClear', 'ldFormClear'],
         formBusy: ['zldFormBusy', 'ldBusy'], expectJson: ['zldExpectJson', 'ldExpectJson'], api: ['zldApi', 'ldApi'],
-        json: ['zldJson'], files: ['zldFiles'], log: ['zldLog', 'ldLog']
+        json: ['zldJson'], files: ['zldFiles'], log: ['zldLog', 'ldLog'],
+        // [3.x camada 2] sem nome antigo
+        timeout: [], cancelMessage: [], cancelReject: [], signal: []
     };
 
     function _normalize(data) {
@@ -471,7 +496,8 @@
         catch (e) { return false; }
     }
 
-    // [5.0.1] envio em andamento por destino (modo de substituicao): o novo aborta o anterior
+    // [5.0.1] envio em andamento por destino (modo de substituicao): o novo para o anterior
+    // ({ stop(reason) }; o anterior termina em ozi:load-cancel com reason 'replaced')
     var _inflight = {};
 
     // [5.0.1] devolve o botao ao estado coerente com a validade atual dele: classe,
@@ -517,22 +543,30 @@
         return bar;
     }
 
+    // [3.x L11] barra única com contador: só fecha quando o último envio em andamento termina
+    var _progressCount = 0;
+
     function _progressStart() {
         if (!opt('progressBarGlobalOption')) return;
+        _progressCount++;
         var bar = _progressBar();
         _classListOp(bar, opt('progressSuccessClass'), 'remove');
         _classListOp(bar, opt('progressErrorClass'),   'remove');
         _classListOp(bar, opt('progressLoadingClass'), 'add');
     }
 
-    function _progressFinish(success) {
+    /** outcome: 'success' | 'error' | 'cancel' (cancelado não pinta sucesso nem erro). */
+    function _progressFinish(outcome) {
         if (!opt('progressBarGlobalOption')) return;
-        var bar         = _progressBar();
-        var finishClass = success !== false
-            ? opt('progressSuccessClass')
-            : opt('progressErrorClass');
-
+        if (_progressCount > 0) _progressCount--;
+        if (_progressCount > 0) return;
+        var bar = _progressBar();
         _classListOp(bar, opt('progressLoadingClass'), 'remove');
+        if (outcome === 'cancel') return;
+        var finishClass = outcome === 'error'
+            ? opt('progressErrorClass')
+            : opt('progressSuccessClass');
+
         _classListOp(bar, finishClass, 'add');
 
         setTimeout(function () {
@@ -715,7 +749,94 @@
 
     // ---------------------------------------------
     // [9] send — funcao principal (ex-oziLoadData)
+    // 3.x camada 2 (#35 itens 7/11/13, #45 L5/L6/L8/L10–L12):
+    //   - sempre Promise (L6). Barrado antes de começar (ocupado, inválido, modo inválido): resolve
+    //     { ok: false, … } na hora e não emite evento.
+    //   - ozi:load-start cancelável: preventDefault() ou e.detail.wait(promessa) → false/rejeição.
+    //   - todo start termina em exatamente um: ozi:load-done | ozi:load-error | ozi:load-cancel.
+    //   - cancel.reason: 'start' | 'abort' (signal do app) | 'replaced' (envio novo ao mesmo destino).
+    //   - error.reason:  'http' | 'network' | 'parse' | 'timeout' (L12).
+    //   - cancelado resolve { ok: false, canceled: true, reason }; com cancelReject, rejeita AbortError.
     // ---------------------------------------------
+
+    function _emit(el, name, detail, cancelable) {
+        var h = (window.OZI && window.OZI.helpers) || window.OziHelpers;
+        if (h && typeof h.emit === 'function') return h.emit(el, name, detail, { cancelable: !!cancelable });
+        return el.dispatchEvent(new CustomEvent(name, { bubbles: true, cancelable: !!cancelable, detail: detail }));
+    }
+
+    function _assign(target) {
+        for (var i = 1; i < arguments.length; i++) {
+            var src = arguments[i];
+            if (src) for (var k in src) if (Object.prototype.hasOwnProperty.call(src, k)) target[k] = src[k];
+        }
+        return target;
+    }
+
+    /** Padrão do manifesto (D6: o JS não repete o valor). */
+    function _manifestDefault(attr) {
+        for (var i = 0; i < MANIFEST.attributes.length; i++) {
+            if (MANIFEST.attributes[i].name === attr) return MANIFEST.attributes[i]['default'];
+        }
+        return undefined;
+    }
+
+    /** pluginConf.load pela chave do atributo (#41 B27): 'timeout', 'cancel-message', 'cancel-reject'. */
+    function _pc(key) {
+        var pc = (window.OZI && window.OZI.conf && window.OZI.conf.pluginConf && window.OZI.conf.pluginConf.load) || {};
+        return Object.prototype.hasOwnProperty.call(pc, key) ? pc[key] : undefined;
+    }
+
+    function _timeoutOf(v) {
+        if (v === undefined || v === null || v === '') v = _pc('timeout');
+        if (v === undefined || v === null || v === '') v = _manifestDefault('data-ozi-load-timeout');
+        var n = parseInt(v, 10);
+        return isNaN(n) || n < 0 ? parseInt(_manifestDefault('data-ozi-load-timeout'), 10) : n;
+    }
+
+    /** cancel-message: ausente/false/null = não mostra; true ou '' = texto padrão; texto = o texto. */
+    function _cancelText(v) {
+        if (v === undefined || v === null || v === false) return null;
+        if (v === true || String(v).trim() === '') return _t('load.canceled', 'Envio cancelado.');
+        return String(v);
+    }
+
+    function _cancelError(reason, result) {
+        var msg = '[OZI:load] envio cancelado (' + reason + ')';
+        var err;
+        try { err = new DOMException(msg, 'AbortError'); } catch (e) { err = new Error(msg); err.name = 'AbortError'; }
+        try { err.reason = reason; err.result = result; } catch (e2) {}
+        return err;
+    }
+
+    /** [L8] campos coletados na query string do GET. Arquivo não cabe (avisa); o _token nunca vai na URL. */
+    function _withQuery(url, formData) {
+        var parts = [];
+        formData.forEach(function (value, key) {
+            if (key === '_token') return;
+            if (_isFile(value)) { _warnFileDropped(key, "GET no mode 'fetch'"); return; }
+            parts.push(encodeURIComponent(key) + '=' + encodeURIComponent(value));
+        });
+        if (!parts.length) return url;
+        url = String(url || '');
+        var hash = '', i = url.indexOf('#');
+        if (i > -1) { hash = url.slice(i); url = url.slice(0, i); }
+        var sep = url.indexOf('?') === -1 ? '?' : (/[?&]$/.test(url) ? '' : '&');
+        return url + sep + parts.join('&') + hash;
+    }
+
+    // gatilho segurado pelo wait() do start: um 2º clique é ignorado
+    var _waiting = typeof WeakSet === 'function' ? new WeakSet() : null;
+
+    function _setBusy(button) {
+        var disabledClass = opt('buttonDisabledClass') || '';
+        if (disabledClass)              _classListOp(button, disabledClass, 'add');
+        if (opt('buttonEnabledClass')) _classListOp(button, opt('buttonEnabledClass'), 'remove');
+        if (opt('ariaDisabled'))       button.setAttribute('aria-disabled', 'true');
+        button.setAttribute('data-ozi-load-busy', 'true');
+    }
+
+    var MODES = ['fetch', 'window', 'page'];
 
     function send(data, loadAttribute, clickedEl) {
         var o = _normalize(data);
@@ -724,7 +845,8 @@
 
         var dataResponse = {
             perm: 0, isJson: false, ok: false,
-            status: 0, data: null, html: null, error: null, aborted: false
+            status: 0, data: null, html: null, error: null,
+            aborted: false, canceled: false, reason: null, mode: null
         };
 
         var loadData = {
@@ -748,8 +870,17 @@
             api:        _bool(o.api),
 
             json:  o.json,
-            files: Array.isArray(o.files) ? o.files : []
+            files: Array.isArray(o.files) ? o.files : [],
+
+            // [L12] 30 s pelo manifesto; 0 desliga
+            timeout:       _timeoutOf(o.timeout),
+            // [L5] opções do dev (padrão neutro: não mostra nada e resolve)
+            cancelMessage: o.cancelMessage !== undefined && o.cancelMessage !== null ? o.cancelMessage : _pc('cancel-message'),
+            cancelReject:  _bool(o.cancelReject !== undefined ? o.cancelReject : _pc('cancel-reject')),
+            signal:        o.signal || null
         };
+
+        dataResponse.mode = loadData.mode;
 
         if (loadData.log) console.log('[OZI:load] loadData:', loadData);
 
@@ -766,15 +897,27 @@
 
         var button = elementData ? _byId(loadData.id, loadData.log) : null;
 
-        // ── busy state ────────────────────────────────────────────
+        // ── barrado antes de começar: resolve na hora, sem evento ──
+        if (MODES.indexOf(loadData.mode) === -1) {
+            console.warn('[OZI:load] mode invalido: "' + loadData.mode + '" (use ' + MODES.join(', ') + '). Nada enviado.');
+            dataResponse.error = 'mode';
+            return Promise.resolve(dataResponse);
+        }
+
+        if (button && _waiting && _waiting.has(button)) {
+            dataResponse.perm = 1;
+            dataResponse.busy = true;
+            return Promise.resolve(dataResponse);
+        }
+
         if (loadData.formBusy === true && button) {
             var disabledClass = opt('buttonDisabledClass') || '';
-            if (disabledClass && button.classList.contains(disabledClass)) return { perm: 1 };
-
-            if (disabledClass)              _classListOp(button, disabledClass, 'add');
-            if (opt('buttonEnabledClass')) _classListOp(button, opt('buttonEnabledClass'), 'remove');
-            if (opt('ariaDisabled'))       button.setAttribute('aria-disabled', 'true');
-            button.setAttribute('data-ozi-load-busy', 'true');
+            if (button.getAttribute('data-ozi-load-busy') === 'true' ||
+                (disabledClass && button.classList.contains(disabledClass))) {
+                dataResponse.perm = 1;
+                dataResponse.busy = true;
+                return Promise.resolve(dataResponse);
+            }
         }
 
         // ── coleta via collector ──────────────────────────────────
@@ -788,6 +931,12 @@
 
         formData = collected.formData;
         loadData.invalidNames = collected.zldValidateName;
+
+        if (!collected.isValid) {
+            dataResponse.perm    = collected.ldValidate;
+            dataResponse.invalid = true;
+            return Promise.resolve(dataResponse);
+        }
 
         // ── json (L20: campo ozi_json[i]; legacyNames: true manda zldJson[i]) ──
         if (loadData.json) {
@@ -806,8 +955,8 @@
 
         // ── CSRF ──────────────────────────────────────────────────
         // [5.0.1][SEGURANCA] o _token so viaja no CORPO de um envio nao-GET. Em 'window'
-        // (sempre query string) e em 'page' com GET ele ia para a URL: historico, logs do
-        // servidor e Referer. Remove tambem o _token coletado de um @csrf dentro do grupo.
+        // (sempre query string), em 'page' com GET e no GET do 'fetch' (L8) ele iria para a URL:
+        // historico, logs do servidor e Referer. Remove tambem o _token coletado de um @csrf.
         var csrfMeta    = document.querySelector('meta[name="csrf-token"]');
         var token       = csrfMeta ? csrfMeta.getAttribute('content') : null;
         var sendMethod  = (loadData.modeMethod || 'POST').toUpperCase();
@@ -835,246 +984,332 @@
             });
         }
 
-        // ── bloqueio de validacao ─────────────────────────────────
-        if (!collected.isValid) {
-            // [5.0.1] antes so tirava a classe: aria-disabled e data-ozi-load-busy ficavam "true"
-            // e o leitor de tela seguia anunciando o botao como desabilitado.
-            if (button && button.getAttribute('data-ozi-load-busy') === 'true') _releaseButton(button);
-            dataResponse.perm = collected.ldValidate;
-            return dataResponse;
-        }
-
-        var v_url = loadData.url;
-
-        // [5.0.1] resposta antiga nao sobrescreve a nova: so no modo de SUBSTITUICAO do
-        // destino. Com append/before cada resposta acrescenta conteudo (ex.: "carregar
-        // mais") e abortar a anterior perderia dados.
-        var destKey    = loadData.destinyId || '';
-        var replaces   = !!destKey && !loadData.destinyAppend && !loadData.destinyBefore;
-        var controller = (replaces && loadData.mode === 'fetch' && typeof AbortController === 'function')
-            ? new AbortController()
-            : null;
-
-        if (controller) {
-            if (_inflight[destKey]) _inflight[destKey].abort();
-            _inflight[destKey] = controller;
-        }
-
-        var isAborted = function () { return !!(controller && controller.signal.aborted); };
-
-        _progressStart();
-
-        var finishUi = function (success) {
-            // abortado: a barra de progresso pertence ao envio mais novo, nao mexe nela
-            if (!isAborted()) _progressFinish(success !== false);
-
-            if (button) {
-                setTimeout(function () { _releaseButton(button); }, 400);
-            }
+        // ── eventos (L5) ──────────────────────────────────────────
+        var target = button || document.documentElement;
+        var base = {
+            component: 'ozi-load',
+            name:      button ? (button.getAttribute('name') || '') : '',
+            value:     null,
+            source:    button ? 'user' : 'api',
+            url:       loadData.url,
+            method:    sendMethod,
+            mode:      loadData.mode,
+            trigger:   button
         };
 
-        var renderToDestiny = function (html) {
-            if (isAborted()) return;
+        var waits = [];
+        var dispatching = true;
+        var startDetail = _assign({}, base, {
+            data: formData,
+            // como o waitUntil do navegador: só dentro do listener (síncrono)
+            wait: function (promise) {
+                if (!dispatching) {
+                    throw new Error('[OZI:load] e.detail.wait() só vale dentro do listener do ozi:load-start.');
+                }
+                waits.push(promise);
+            }
+        });
+        var proceed = _emit(target, 'ozi:load-start', startDetail, true);
+        dispatching = false;
+        // o app pode mexer no FormData ou trocar por outro
+        if (typeof FormData === 'function' && startDetail.data instanceof FormData) formData = startDetail.data;
 
-            var ld_destiny = loadData.destinyId;
-            if (!ld_destiny) return;
+        var destKey = loadData.destinyId || '';
 
-            var destiny = document.getElementById(ld_destiny);
+        var renderNow = function (html) {
+            if (!destKey) return;
+            var destiny = document.getElementById(destKey);
             if (!destiny) {
-                if (loadData.log) console.warn('[OZI:load] destino nao encontrado:', ld_destiny);
+                if (loadData.log) console.warn('[OZI:load] destino nao encontrado:', destKey);
                 return;
             }
-
-            var root = destiny;
-
-            _renderDependencies(root, loadData, 'before');
-
+            _renderDependencies(destiny, loadData, 'before');
             if (loadData.destinyAppend)      destiny.insertAdjacentHTML('beforeend', html);
             else if (loadData.destinyBefore) destiny.insertAdjacentHTML('beforebegin', html);
             else                             destiny.innerHTML = html;
-
-            _renderDependencies(root, loadData, 'after');
+            _renderDependencies(destiny, loadData, 'after');
         };
 
-        var handleHttpErrorHtml = function (status, html) {
-            if (isAborted()) return;
-            renderToDestiny(_alertHtml('warning', _t('load.error', 'Erro ao carregar.'), _tStatus(status)));
-
-            var titleEl = document.getElementById('logErrorLaravelOziTitle');
-            if (titleEl) titleEl.textContent = String(status);
-
-            /* [5.0.2, SEGURANCA] a pagina de erro do servidor (ex.: debug do Laravel) pode
-               repetir o que o usuario enviou. Antes ia para o body de um iframe de MESMA
-               origem via innerHTML: um <img onerror> ali executava com acesso a pagina.
-               Agora o iframe recebe `sandbox` (sem allow-scripts) e o HTML por srcdoc. */
-            var iframe = document.getElementById('logErrorLaravelOzi');
-            if (iframe) {
-                iframe.setAttribute('sandbox', '');
-                iframe.setAttribute('srcdoc', String(html == null ? '' : html));
-            }
-        };
-
-        // ── modos de envio ────────────────────────────────────────
-
-        if (loadData.mode === 'fetch') {
-            var method    = (loadData.modeMethod || 'POST').toUpperCase();
-            var wantsJson = loadData.api === true || loadData.expectJson === true || method !== 'GET';
-
-            // [3.x L19] só X-OZI-Load (o X-ZLD saiu sem transição; o ozi:upgrade acha no PHP do app)
-            var headers = {
-                'X-Requested-With': 'XMLHttpRequest',
-                'X-OZI-Load':       'true',
-                'Accept':           wantsJson ? 'application/json' : 'text/html, */*;q=0.8'
+        return new Promise(function (resolve, reject) {
+            var settled = false;
+            var settle = function () {
+                if (settled) return;
+                settled = true;
+                if (dataResponse.canceled && loadData.cancelReject) reject(_cancelError(dataResponse.reason, dataResponse));
+                else resolve(dataResponse);
             };
 
-            var csrf = document.querySelector('meta[name="csrf-token"]');
-            if (csrf && _sameOrigin(v_url)) headers['X-CSRF-TOKEN'] = csrf.getAttribute('content');
+            var emitEnd = function (name, extra) {
+                _emit(target, name, _assign({}, base, extra, { result: dataResponse }), false);
+            };
 
-            var fetchOptions = method === 'GET'
-                ? { method: method, headers: headers }
-                : { method: method, headers: headers, body: formData };
+            var endCancel = function (reason) {
+                dataResponse.ok       = false;
+                dataResponse.canceled = true;
+                dataResponse.reason   = reason;
+                if (reason !== 'start') dataResponse.aborted = true;
+                // 'replaced': o envio novo já está no destino; nada de mensagem
+                var text = reason === 'replaced' ? null : _cancelText(loadData.cancelMessage);
+                if (text) renderNow(_alertHtml('warning', text));
+                emitEnd('ozi:load-cancel', { reason: reason });
+                settle();
+            };
 
-            if (controller) fetchOptions.signal = controller.signal;
+            var go = function () {
+                if (loadData.signal && loadData.signal.aborted) {
+                    if (button && loadData.formBusy) _releaseButton(button);
+                    return endCancel('abort');
+                }
+                if (button && loadData.formBusy) _setBusy(button);
+                if (loadData.mode === 'fetch')       sendFetch();
+                else if (loadData.mode === 'window') sendWindow();
+                else                                 sendPage();
+            };
 
-            return fetch(v_url, fetchOptions)
-                .then(function (response) {
-                    dataResponse.ok     = response.ok;
-                    dataResponse.status = response.status;
+            var finishButton = function () {
+                if (button) setTimeout(function () { _releaseButton(button); }, 400);
+            };
 
-                    // superado por um envio mais novo enquanto o servidor respondia
-                    if (isAborted()) { dataResponse.aborted = true; return dataResponse; }
+            // ── fetch ──────────────────────────────────────────────
+            var sendFetch = function () {
+                var method    = sendMethod;
+                var wantsJson = loadData.api === true || loadData.expectJson === true || method !== 'GET';
+                var v_url     = method === 'GET' ? _withQuery(loadData.url, formData) : loadData.url;   // [L8]
 
-                    var ct = String(response.headers.get('content-type') || '').toLowerCase();
-                    dataResponse.isJson = ct.indexOf('application/json') !== -1;
+                // [3.x L19] só X-OZI-Load (o X-ZLD saiu sem transição; o ozi:upgrade acha no PHP do app)
+                var headers = {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-OZI-Load':       'true',
+                    'Accept':           wantsJson ? 'application/json' : 'text/html, */*;q=0.8'
+                };
+                if (token && _sameOrigin(v_url)) headers['X-CSRF-TOKEN'] = token;
 
-                    if (dataResponse.isJson) {
-                        return response.json().then(function (json) {
-                            dataResponse.data = json;
+                var fetchOptions = method === 'GET'
+                    ? { method: method, headers: headers }
+                    : { method: method, headers: headers, body: formData };
 
-                            if (isAborted()) { dataResponse.aborted = true; return dataResponse; }
+                // um controlador para os três motivos de parar: envio novo, signal do app, tempo esgotado
+                var controller  = typeof AbortController === 'function' ? new AbortController() : null;
+                var abortReason = null;
+                var stop = function (reason) {
+                    if (abortReason || !controller) return;
+                    abortReason = reason;
+                    controller.abort();
+                };
+                if (controller) fetchOptions.signal = controller.signal;
 
-                            if (loadData.log) {
-                                console.log('[OZI:load] JSON response:', { status: response.status, ok: response.ok, json: json });
-                            }
+                // [5.0.1] resposta antiga nao sobrescreve a nova: so no modo de SUBSTITUICAO do
+                // destino. Com append/before cada resposta acrescenta conteudo (ex.: "carregar mais").
+                var replaces = !!destKey && !loadData.destinyAppend && !loadData.destinyBefore;
+                var slot = { stop: stop };
+                if (replaces && controller) {
+                    if (_inflight[destKey]) _inflight[destKey].stop('replaced');
+                    _inflight[destKey] = slot;
+                }
 
-                            if (json && Array.isArray(json.actions)) {
-                                _runActions(json.actions, { loadData: loadData, response: response, json: json });
-                            }
+                var onAppAbort = function () { stop('abort'); };
+                if (loadData.signal && typeof loadData.signal.addEventListener === 'function') {
+                    loadData.signal.addEventListener('abort', onAppAbort);
+                }
 
-                            if (!response.ok && !(json && json.actions && json.actions.length)) {
-                                renderToDestiny(_alertHtml(
-                                    'warning',
-                                    (json && json.message) || _t('load.processError', 'Erro ao processar.'),
-                                    _tStatus(response.status)
-                                ));
-                            }
+                var timer = loadData.timeout > 0 ? setTimeout(function () { stop('timeout'); }, loadData.timeout) : null;
 
-                            return dataResponse;
-                        }).catch(function (err) {
-                            dataResponse.error = err;
-                            if (isAborted()) { dataResponse.aborted = true; return dataResponse; }
-                            renderToDestiny(_alertHtml('danger', _t('load.invalidJson', 'Resposta JSON inválida.'),
-                                _t('load.invalidJsonHint', 'Verifique o retorno da rota.')));
-                            return dataResponse;
-                        });
-                    }
+                var failed = false;
+                var fail = function (reason) {
+                    failed = true;
+                    dataResponse.ok     = false;
+                    dataResponse.reason = reason;
+                };
 
-                    return response.text().then(function (html) {
-                        dataResponse.html = html;
-                        if (isAborted()) { dataResponse.aborted = true; return dataResponse; }
-                        if (!response.ok) { handleHttpErrorHtml(response.status, html); return dataResponse; }
-                        renderToDestiny(html);
-                        return dataResponse;
-                    });
-                })
-                .catch(function (err) {
-                    dataResponse.error = err;
-                    if (isAborted()) { dataResponse.aborted = true; return dataResponse; }
-                    if (loadData.log) console.error('[OZI:load] fetch falhou:', err);
-                    renderToDestiny(_alertHtml('danger', _t('load.network', 'Não foi possível carregar.'),
-                        _t('load.networkHint', 'Verifique sua conexão.')));
-                    return dataResponse;
-                })
-                .finally(function () {
-                    if (controller && _inflight[destKey] === controller) delete _inflight[destKey];
+                _progressStart();
 
-                    finishUi(dataResponse.ok);
+                fetch(v_url, fetchOptions)
+                    .then(function (response) {
+                        dataResponse.ok     = response.ok;
+                        dataResponse.status = response.status;
+                        if (abortReason) return;
 
-                    // [5.0.1] so limpa com resposta ok: antes limpava no erro de rede e no 422,
-                    // e o usuario perdia o que tinha digitado.
-                    if (loadData.formClear && dataResponse.ok && !dataResponse.aborted) {
-                        (loadData.catchGroupId || []).forEach(function (groupId) {
-                            if (!groupId) return;
-                            var group = document.getElementById(groupId);
-                            if (!group) return;
+                        var ct = String(response.headers.get('content-type') || '').toLowerCase();
+                        dataResponse.isJson = ct.indexOf('application/json') !== -1;
 
-                            formData.forEach(function (value, key) {
-                                var inputs = group.querySelectorAll('[name="' + key + '"]');
-                                inputs.forEach(function (input) {
-                                    if (input.type !== 'hidden') {
-                                        // [FIX-CSS] usa _classMapOf para respeitar o tema ativo
-                                        _classListOp(input, _classMapOf('valid',   opt('responseValidClass')),   'remove');
-                                        _classListOp(input, _classMapOf('invalid', opt('responseInvalidClass')), 'remove');
-                                        input.value = '';
+                        if (dataResponse.isJson) {
+                            return response.json().then(function (json) {
+                                dataResponse.data = json;
+                                if (abortReason) return;
+
+                                if (loadData.log) {
+                                    console.log('[OZI:load] JSON response:', { status: response.status, ok: response.ok, json: json });
+                                }
+
+                                if (json && Array.isArray(json.actions)) {
+                                    _runActions(json.actions, { loadData: loadData, response: response, json: json });
+                                }
+
+                                if (!response.ok) {
+                                    if (!(json && json.actions && json.actions.length)) {
+                                        renderNow(_alertHtml(
+                                            'warning',
+                                            (json && json.message) || _t('load.processError', 'Erro ao processar.'),
+                                            _tStatus(response.status)
+                                        ));
                                     }
+                                    fail('http');
+                                }
+                            }, function (err) {
+                                dataResponse.error = err;
+                                if (abortReason) return;
+                                renderNow(_alertHtml('danger', _t('load.invalidJson', 'Resposta JSON inválida.'),
+                                    _t('load.invalidJsonHint', 'Verifique o retorno da rota.')));
+                                fail('parse');
+                            });
+                        }
+
+                        return response.text().then(function (html) {
+                            dataResponse.html = html;
+                            if (abortReason) return;
+                            if (!response.ok) {
+                                // [L10] sem #logErrorLaravelOzi: a página de erro vai no detail do ozi:load-error
+                                renderNow(_alertHtml('warning', _t('load.error', 'Erro ao carregar.'), _tStatus(response.status)));
+                                fail('http');
+                                return;
+                            }
+                            renderNow(html);
+                        });
+                    })
+                    .catch(function (err) {
+                        dataResponse.error = err;
+                        if (abortReason) return;
+                        if (loadData.log) console.error('[OZI:load] fetch falhou:', err);
+                        renderNow(_alertHtml('danger', _t('load.network', 'Não foi possível carregar.'),
+                            _t('load.networkHint', 'Verifique sua conexão.')));
+                        fail('network');
+                    })
+                    .then(function () {
+                        if (timer) clearTimeout(timer);
+                        if (loadData.signal && typeof loadData.signal.removeEventListener === 'function') {
+                            loadData.signal.removeEventListener('abort', onAppAbort);
+                        }
+                        if (_inflight[destKey] === slot) delete _inflight[destKey];
+
+                        finishButton();
+
+                        if (abortReason === 'timeout') {
+                            // [L12] tempo esgotado é erro, não cancelamento
+                            dataResponse.status = 0;
+                            renderNow(_alertHtml('danger', _t('load.timeout', 'O servidor demorou demais para responder.'),
+                                _t('load.timeoutHint', 'Tente de novo em instantes.')));
+                            fail('timeout');
+                        } else if (abortReason) {
+                            _progressFinish('cancel');
+                            return endCancel(abortReason);
+                        }
+
+                        _progressFinish(failed ? 'error' : 'success');
+
+                        // [5.0.1] so limpa com resposta ok: com erro o usuario nao perde o que digitou
+                        if (loadData.formClear && !failed && dataResponse.ok) {
+                            (loadData.catchGroupId || []).forEach(function (groupId) {
+                                if (!groupId) return;
+                                var group = document.getElementById(groupId);
+                                if (!group) return;
+
+                                formData.forEach(function (value, key) {
+                                    var inputs = group.querySelectorAll('[name="' + key + '"]');
+                                    inputs.forEach(function (input) {
+                                        if (input.type !== 'hidden') {
+                                            // [FIX-CSS] usa _classMapOf para respeitar o tema ativo
+                                            _classListOp(input, _classMapOf('valid',   opt('responseValidClass')),   'remove');
+                                            _classListOp(input, _classMapOf('invalid', opt('responseInvalidClass')), 'remove');
+                                            input.value = '';
+                                        }
+                                    });
                                 });
                             });
-                        });
+                        }
+
+                        if (failed) {
+                            emitEnd('ozi:load-error', { reason: dataResponse.reason, status: dataResponse.status,
+                                                        html: dataResponse.html, data: dataResponse.data, error: dataResponse.error });
+                        } else {
+                            emitEnd('ozi:load-done', { status: dataResponse.status, data: dataResponse.data,
+                                                       html: dataResponse.html, isJson: dataResponse.isJson });
+                        }
+                        settle();
+                    });
+            };
+
+            // ── window / page: sem resposta para ler; resolve ok: false (#45 L6) e emite done ──
+            var sendWindow = function () {
+                _progressStart();
+                var qs = '';
+                formData.forEach(function (value, key) {
+                    // [5.0.1] arquivo nao cabe numa query string: avisa em vez de enviar "[object File]"
+                    if (_isFile(value)) { _warnFileDropped(key, "mode 'window'"); return; }
+                    qs += encodeURIComponent(key) + '=' + encodeURIComponent(value) + '&';
+                });
+                window.open(loadData.url + '?' + qs, '_blank', 'noopener,noreferrer');
+                _progressFinish('success');
+                finishButton();
+                emitEnd('ozi:load-done', { status: 0, data: null, html: null, isJson: false });
+                settle();
+            };
+
+            var sendPage = function () {
+                _progressStart();
+                var form = document.createElement('form');
+                form.method = sendMethod;
+                form.target = loadData.modePageTarget || '_self';
+                form.action = loadData.url;
+
+                formData.forEach(function (value, key) {
+                    var input = document.createElement('input');
+                    input.name = key;
+
+                    if (_isFile(value)) {
+                        // [5.0.1] com POST vai num <input type=file> de verdade (DataTransfer); com GET nao ha como enviar.
+                        if (sendMethod === 'GET' || typeof DataTransfer !== 'function') {
+                            _warnFileDropped(key, "mode 'page' com GET");
+                            return;
+                        }
+                        var dt = new DataTransfer();
+                        dt.items.add(value);
+                        input.type  = 'file';
+                        input.files = dt.files;
+                        form.enctype = 'multipart/form-data';
+                    } else {
+                        input.type  = 'hidden';
+                        input.value = value;
                     }
+                    form.appendChild(input);
                 });
 
-        } else if (loadData.mode === 'window') {
-            var qs = '';
-            formData.forEach(function (value, key) {
-                // [5.0.1] arquivo nao cabe numa query string: avisa em vez de enviar "[object File]"
-                if (_isFile(value)) { _warnFileDropped(key, "mode 'window'"); return; }
-                qs += encodeURIComponent(key) + '=' + encodeURIComponent(value) + '&';
+                document.body.appendChild(form);
+                form.submit();
+                // com target _self a pagina navega; com _blank o <form> ficava no DOM para sempre
+                setTimeout(function () { if (form.parentNode) form.parentNode.removeChild(form); }, 0);
+                _progressFinish('success');
+                finishButton();
+                emitEnd('ozi:load-done', { status: 0, data: null, html: null, isJson: false });
+                settle();
+            };
+
+            // ── decisão do start ──────────────────────────────────
+            if (!proceed) return endCancel('start');
+            if (!waits.length) return go();
+
+            // segurando pelo wait(): ocupado (form-busy) e 2º clique ignorado, sem barra
+            if (button && _waiting) _waiting.add(button);
+            if (button && loadData.formBusy) _setBusy(button);
+
+            Promise.all(waits.map(function (p) {
+                return Promise.resolve(p).then(function (v) { return v !== false; }, function () { return false; });
+            })).then(function (oks) {
+                if (button && _waiting) _waiting['delete'](button);
+                if (oks.every(Boolean)) return go();
+                if (button && loadData.formBusy) _releaseButton(button);
+                endCancel('start');
             });
-            window.open(loadData.url + '?' + qs, '_blank', 'noopener,noreferrer');
-            finishUi();
-
-        } else if (loadData.mode === 'page') {
-            var form = document.createElement('form');
-            form.method = sendMethod;
-            form.target = loadData.modePageTarget || '_self';
-            form.action = loadData.url;
-
-            formData.forEach(function (value, key) {
-                var input = document.createElement('input');
-                input.name = key;
-
-                if (_isFile(value)) {
-                    // [5.0.1] antes virava um hidden com "[object File]". Com POST vai num
-                    // <input type=file> de verdade (DataTransfer); com GET nao ha como enviar.
-                    if (sendMethod === 'GET' || typeof DataTransfer !== 'function') {
-                        _warnFileDropped(key, "mode 'page' com GET");
-                        return;
-                    }
-                    var dt = new DataTransfer();
-                    dt.items.add(value);
-                    input.type  = 'file';
-                    input.files = dt.files;
-                    form.enctype = 'multipart/form-data';
-                } else {
-                    input.type  = 'hidden';
-                    input.value = value;
-                }
-                form.appendChild(input);
-            });
-
-            document.body.appendChild(form);
-            form.submit();
-            // com target _self a pagina navega; com _blank o <form> ficava no DOM para sempre
-            setTimeout(function () { if (form.parentNode) form.parentNode.removeChild(form); }, 0);
-            finishUi();
-
-        } else {
-            if (loadData.log) console.warn('[OZI:load] mode invalido:', loadData.mode);
-            finishUi();
-        }
-
-        dataResponse.perm = collected.ldValidate;
-        return dataResponse;
+        });
     }
 
 
@@ -1127,17 +1362,21 @@
     // [11] BIND INTERATIVO DE CAMPOS
     // ---------------------------------------------
 
-    var _syncDebounceTimer = null;
+    // [3.x L11] debounce POR CAMPO: com um temporizador global, digitar no campo B dentro de
+    // 150 ms apagava a revalidação pendente do campo A (que nunca acontecia)
+    var _debounce = typeof WeakMap === 'function' ? new WeakMap() : null;
 
     function _onInteractiveFieldEvent(e) {
         if (opt('interactiveValidation') !== true) return;
         var field = e.target;
-        if (!field.matches('input, select, textarea')) return;
+        if (!field || field.nodeType !== 1 || !field.matches('input, select, textarea')) return;
+        if (!_debounce) { syncRelatedTriggers(field); return; }
 
-        clearTimeout(_syncDebounceTimer);
-        _syncDebounceTimer = setTimeout(function () {
+        clearTimeout(_debounce.get(field));
+        _debounce.set(field, setTimeout(function () {
+            _debounce['delete'](field);
             syncRelatedTriggers(field);
-        }, 150);
+        }, 150));
     }
 
     // 'focusout' no lugar de 'blur' — blur nao faz bubble, delegacao precisa de bubble

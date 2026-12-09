@@ -187,12 +187,13 @@ que é enviado (o runner bloqueia rede externa).</p>
             // ── 5. botão coerente quando a validação barra o envio ──────
             _step = 'botao';
             var btn = document.getElementById('btn-busy');
-            var r5 = OZI.modules.load.send({ url: '/ok', catchGroupId: 'grupo-invalido', formBusy: true }, null, btn);
-            todos = check('[botão] validação barrou o envio (perm > 0)', r5 && r5.perm > 0) && todos;
-            todos = check('[botão] data-ozi-load-busy volta a "false"', btn.getAttribute('data-ozi-load-busy') === 'false',
+            // [3.x L6] sempre Promise; barrado pela validação o botão nem chega a ficar ocupado
+            var r5 = await OZI.modules.load.send({ url: '/ok', catchGroupId: 'grupo-invalido', formBusy: true }, null, btn);
+            todos = check('[botão] validação barrou o envio (perm > 0, invalid)', r5 && r5.perm > 0 && r5.invalid === true) && todos;
+            todos = check('[botão] data-ozi-load-busy não fica "true"', btn.getAttribute('data-ozi-load-busy') !== 'true',
                 'data-ozi-load-busy=' + btn.getAttribute('data-ozi-load-busy')) && todos;
-            todos = check('[botão] aria-disabled acompanha a classe (sem classe → "false")',
-                !btn.classList.contains('ozi-disabled') && btn.getAttribute('aria-disabled') === 'false',
+            todos = check('[botão] aria-disabled acompanha a classe (sem classe → não "true")',
+                !btn.classList.contains('ozi-disabled') && btn.getAttribute('aria-disabled') !== 'true',
                 'classe=' + btn.classList.contains('ozi-disabled') + ' aria=' + btn.getAttribute('aria-disabled')) && todos;
 
             // ── 6. arquivos nos modos page/window ───────────────────────

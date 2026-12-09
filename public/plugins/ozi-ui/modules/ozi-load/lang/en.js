@@ -16,7 +16,10 @@
             invalidJsonHint: 'Check what the route returns.',
             network:         'Could not load.',
             networkHint:     'Check your connection.',
-            status:          'Status {status}'
+            status:          'Status {status}',
+            timeout:         'The server took too long to respond.',
+            timeoutHint:     'Try again in a moment.',
+            canceled:        'Sending canceled.'
         }
     });
 })(window);

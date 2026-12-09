@@ -129,12 +129,18 @@ de sucesso no destino continua HTML (é o contrato do plugin: o servidor manda H
             await wait(200);
             todos = check('4 redirect para javascript: é recusado', window.__hits.indexOf('REDIR') === -1) && todos;
 
-            // ---- 5. página de erro do servidor no iframe de debug ----
+            // ---- 5. página de erro do servidor (3.x L10: vai no detail do ozi:load-error, não num iframe do host) ----
+            var erroDetail = null;
+            var onErro = function (e) { erroDetail = e.detail; };
+            document.addEventListener('ozi:load-error', onErro);
             await OZI.modules.load.send({ url: '/erro500', destinyId: 'destino' });
             await wait(800);
+            document.removeEventListener('ozi:load-error', onErro);
             var ifr = document.getElementById('logErrorLaravelOzi');
-            var mostrou = (ifr.getAttribute('srcdoc') || '') + ((ifr.contentDocument && ifr.contentDocument.body) ? ifr.contentDocument.body.innerHTML : '');
-            todos = check('5a erro 500: o HTML do servidor ainda aparece no iframe de debug', mostrou.indexOf('Exception') > -1, mostrou.slice(0, 80)) && todos;
+            var noIframe = (ifr.getAttribute('srcdoc') || '') + ((ifr.contentDocument && ifr.contentDocument.body) ? ifr.contentDocument.body.innerHTML : '');
+            todos = check('5a erro 500: o HTML do servidor vem no detail (status 500) e o ozi-load não mexe no #logErrorLaravelOzi',
+                !!erroDetail && erroDetail.status === 500 && String(erroDetail.html).indexOf('Exception') > -1 && noIframe === '',
+                (erroDetail ? erroDetail.status : 'sem evento') + ' | iframe: ' + noIframe.slice(0, 40)) && todos;
             todos = check('5b erro 500: nada do HTML de erro executa', window.__hits.indexOf('IFRAME') === -1) && todos;
 
             // ---- 6. nada executou ----

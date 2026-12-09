@@ -2,6 +2,28 @@
 
 ---
 
+## [3.x] — 2026-12-09 · porte, camada 2: comportamento (#35 itens 7/11/13, #45 L5/L6/L8/L10–L12)
+
+- **Eventos (L5):** `ozi:load-start` (cancelável, depois da coleta e da validação; `e.detail.data` alterável ou
+  trocável; `e.detail.wait(promessa)` segura o envio, `false`/rejeição cancela, sem limite de tempo),
+  `ozi:load-done`, `ozi:load-error` (`reason`: `http`, `network`, `parse`, `timeout`; `status`, `html`, `data`) e
+  `ozi:load-cancel` (`reason`: `start`, `abort`, `replaced`). Todo start termina em exatamente um. Detail com
+  `component`, `name` (o `name` do gatilho), `value: null`, `source`, `url`, `method`, `mode`, `trigger`, `result`.
+- **Sempre `Promise` (L6):** barrado antes de começar (validação → `invalid: true`; ocupado → `busy: true`; modo
+  inválido → `error: 'mode'`) resolve `ok: false` sem evento. Cancelado resolve `{ ok: false, canceled: true, reason }`;
+  com `cancelReject: true` (ou `oziConf({ modules: { load: { 'cancel-reject': true } } })`) rejeita com `AbortError`.
+- **`signal`:** a chamada JS aceita um `AbortSignal` do app; abortou, termina em `ozi:load-cancel` com `reason: 'abort'`.
+- **`data-ozi-load-cancel-message`:** mensagem no destino ao cancelar (`start`/`abort`, nunca `replaced`). Sem valor:
+  `load.canceled`. Padrão: não mostra nada.
+- **GET com os campos na query string (L8)** no modo `fetch`; arquivo avisa; `_token` nunca vai na URL.
+- **Timeout (L12):** `data-ozi-load-timeout` (ms; padrão 30000 pelo manifesto; `0` desliga; `oziConf` `timeout`).
+  Estourou: `ozi:load-error` com `reason: 'timeout'` e alerta no destino (`load.timeout`).
+- **Sem `#logErrorLaravelOzi` (L10):** a página de erro vai no `detail.html` do `ozi:load-error`.
+- **Estado por gatilho (L11):** debounce da validação interativa por campo; barra única com contador de envios.
+- **Correção:** a configuração do core (`pluginConf.load`) agora vale também para as chaves de mais de uma palavra
+  (`mode-method`, `destiny-id`, `form-busy`…); antes só `url`, `mode`, `json`, `api`, `log`.
+- Mudança visível: o resultado de um envio substituído traz `canceled: true, reason: 'replaced'` além do `aborted: true`.
+
 ## [3.x] — 2026-12-08 · porte, camada 1: nome e vocabulário (#35, #45) · versão = a do pacote (#57)
 
 - `ozi-loaddata` → `ozi-load` (`modules/ozi-load/`, `OZI.modules.load`, chave `'load'`; `'loaddata'` avisa).
@@ -11,7 +33,6 @@
 - `X-OZI-Load` (sai o `X-ZLD`); `ozi_json[i]` (com `legacyNames`); ação `'load'` (`'zld-load'` avisa).
 - Collector pelo `deps` do manifesto; `data-zld-reload-script` e `data-zld-checkbox` saíram.
 - Manifesto formato 2 embutido; `window.oziLoadData` e os `window.zld*` viram apelidos com aviso.
-- Camada 2 (próxima): eventos `ozi:load-*`, sempre `Promise`, GET com query string, timeout de 30 s.
 
 As entradas abaixo são da linha 2.x, como `ozi-loaddata.js`.
 

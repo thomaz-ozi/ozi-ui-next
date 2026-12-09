@@ -15,7 +15,10 @@
             invalidJsonHint: 'Verifique lo que devuelve la ruta.',
             network:         'No se pudo cargar.',
             networkHint:     'Verifique su conexión.',
-            status:          'Estado {status}'
+            status:          'Estado {status}',
+            timeout:         'El servidor tardó demasiado en responder.',
+            timeoutHint:     'Inténtelo de nuevo en unos instantes.',
+            canceled:        'Envío cancelado.'
         }
     });
 })(window);

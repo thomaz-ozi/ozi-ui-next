@@ -20,6 +20,11 @@
 > | Dicionário `loadData.*` | `load.*` |
 > | `data-zld-reload-script`, `data-zld-checkbox` | Saíram (nunca tiveram efeito) |
 > | Collector injetado pelo próprio script | `deps` do manifesto (`load-collector`) |
+> | Sem eventos próprios | `ozi:load-start` (cancelável, `e.detail.wait()`), `ozi:load-done`, `ozi:load-error`, `ozi:load-cancel` |
+> | `send()` às vezes objeto, às vezes Promise | Sempre `Promise`; cancelado resolve `canceled: true` (`cancelReject` rejeita) |
+> | GET no `fetch` descartava os campos | Campos na query string |
+> | Sem timeout | `data-ozi-load-timeout` (30 s; `0` desliga) |
+> | `#logErrorLaravelOzi` (iframe do host) | `detail.html` do `ozi:load-error` |
 
 Transport central do OZI-UI — toda comunicação front → back passa por aqui, com feedback de UI
 (busy, clear, destino de render).

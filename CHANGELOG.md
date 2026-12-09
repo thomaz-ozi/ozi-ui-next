@@ -46,6 +46,28 @@ listed where they changed.
   - `data-zld-reload-script` and `data-zld-checkbox` are gone (they never had an effect).
   - `php artisan ozi:check --lint` points each `data-zld-*` in your views to its new name.
 
+- **ozi-load behavior** (3.x, second part of its port):
+  - **Events.** `ozi:load-start` fires before sending, after collection and validation. It is cancelable:
+    `e.preventDefault()` stops the send. `e.detail.data` (the `FormData`) can be changed or replaced.
+    `e.detail.wait(promise)` holds the send until the promise settles (`false` or a rejection cancels; no time limit),
+    e.g. for an "Are you sure?" dialog. Every start ends in exactly one of `ozi:load-done`, `ozi:load-error`
+    (`reason`: `http`, `network`, `parse`, `timeout`; with `status` and the server's `html`) or `ozi:load-cancel`
+    (`reason`: `start`, `abort`, `replaced`).
+  - **`OZI.modules.load.send()` always returns a Promise.** A canceled send resolves `{ ok: false, canceled: true, reason }`;
+    pass `cancelReject: true` (or set `oziConf({ modules: { load: { 'cancel-reject': true } } })`) to reject with an
+    `AbortError` instead. A send stopped before it starts (validation, busy button) resolves `ok: false` with no event.
+  - **`signal`:** pass your own `AbortController`'s signal to cancel a send (`reason: 'abort'`).
+  - **`data-ozi-load-cancel-message`** shows a message in the target when a send is canceled (default: nothing).
+  - **`GET` sends the collected fields in the query string** (in 2.x they were dropped). Files cannot go in a URL
+    and warn; the CSRF token never goes in a URL.
+  - **Timeout:** 30 s by default (`data-ozi-load-timeout="ms"`, `0` turns it off, site default
+    `oziConf({ modules: { load: { timeout } } })`). A timeout ends in `ozi:load-error` with `reason: 'timeout'`.
+  - **The `#logErrorLaravelOzi` iframe is no longer filled.** Listen to `ozi:load-error` and show `e.detail.html` in
+    an `<iframe sandbox>` through `srcdoc` (never `innerHTML`).
+  - Interactive validation debounces per field, and the progress bar stays on until the last running send ends.
+  - Site-wide settings for multi-word attributes (`mode-method`, `form-busy`…) now apply; before, only one-word
+    keys did.
+
 ### Core
 - **Hooks registered late now run:** `OZI.hooks.afterRender.register()` called after the page's first render pass
   runs the hook right away, with `{ source: 'replay' }`. A plugin loaded after boot no longer needs its own sync.

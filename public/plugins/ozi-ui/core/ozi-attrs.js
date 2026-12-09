@@ -173,9 +173,9 @@
         // <<< manifest:toggle
         // >>> manifest:load — gerado de modules/ozi-load/ozi-load.manifest.json por tools/build-manifest.mjs; não editar à mão
         load: {
-            author: ['api', 'catch-group-id', 'catch-item-name', 'destiny-append', 'destiny-before',
-                'destiny-id', 'expect-json', 'form-busy', 'form-clear', 'json', 'log', 'mode',
-                'mode-method', 'mode-page-target', 'url'],
+            author: ['api', 'cancel-message', 'catch-group-id', 'catch-item-name', 'destiny-append',
+                'destiny-before', 'destiny-id', 'expect-json', 'form-busy', 'form-clear', 'json',
+                'log', 'mode', 'mode-method', 'mode-page-target', 'timeout', 'url'],
             internal: ['busy', 'disabled', 'show-errors', 'valid']
         },
         // <<< manifest:load

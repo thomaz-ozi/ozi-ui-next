@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="csrf-token" content="TOK-SECRETO">
+<title>OZI-UI 3.x — Aceite ozi-load: comportamento (camada 2)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    .fixtures { display: none; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-load</code> — comportamento <small>(3.x, #35 itens 7/11/13 · #45 L5/L6/L8/L10–L12, camada 2)</small></h1>
+<p>Critério: <code>ozi:load-start</code> cancelável (<code>preventDefault</code>, <code>e.detail.wait()</code>, dados alteráveis);
+todo start termina em exatamente um de <code>done</code>/<code>error</code>/<code>cancel</code>; <code>send()</code> sempre
+devolve Promise (cancelado resolve, ou rejeita com <code>cancelReject</code>); <code>signal</code> do app; GET com os campos
+na query string; timeout; erro HTTP no <code>detail</code>; debounce por campo; barra com contador.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div class="fixtures">
+    <div id="grupo"><input name="nome" value="Ana"><input name="cidade" value="São Paulo"></div>
+
+    <button type="button" id="bStart" data-ozi-load-url="/srv/ok" data-ozi-load-destiny-id="dStart" data-ozi-load-catch-group-id="grupo">start</button>
+    <div id="dStart"></div>
+
+    <button type="button" id="bWait" data-ozi-load-url="/srv/ok" data-ozi-load-destiny-id="dWait" data-ozi-load-form-busy>wait</button>
+    <div id="dWait"></div>
+
+    <button type="button" id="bMsgPadrao" data-ozi-load-url="/srv/ok" data-ozi-load-destiny-id="dMsgPadrao" data-ozi-load-cancel-message>msg padrão</button>
+    <div id="dMsgPadrao"></div>
+    <button type="button" id="bMsgTexto" data-ozi-load-url="/srv/ok" data-ozi-load-destiny-id="dMsgTexto" data-ozi-load-cancel-message="Sem conexão: nada enviado.">msg texto</button>
+    <div id="dMsgTexto"></div>
+    <button type="button" id="bMsgSem" data-ozi-load-url="/srv/ok" data-ozi-load-destiny-id="dMsgSem">sem msg</button>
+    <div id="dMsgSem"></div>
+
+    <div id="grupoGet"><input name="q" value="a b&c"><input name="_token" value="TOK-DO-FORM"></div>
+    <button type="button" id="bGet" data-ozi-load-url="/srv/ok?pagina=2#topo" data-ozi-load-mode-method="GET"
+            data-ozi-load-catch-group-id="grupoGet" data-ozi-load-destiny-id="dGet">get</button>
+    <div id="dGet"></div>
+
+    <button type="button" id="bLento" data-ozi-load-url="/srv/lento" data-ozi-load-timeout="60" data-ozi-load-destiny-id="dLento">lento</button>
+    <div id="dLento"></div>
+    <button type="button" id="bLentoSem" data-ozi-load-url="/srv/lento" data-ozi-load-timeout="0" data-ozi-load-destiny-id="dLentoSem">lento sem timeout</button>
+    <div id="dLentoSem"></div>
+
+    <div id="grupoDeb" data-ozi-validate><input id="fA" name="a" required><input id="fB" name="b" required></div>
+    <button type="button" id="bDeb" data-ozi-load-url="/srv/ok" data-ozi-load-catch-group-id="grupoDeb">debounce</button>
+
+    <div id="dErro"></div><div id="dRede"></div><div id="dJson"></div><div id="dAbort"></div><div id="dTroca"></div>
+    <div id="dP1"></div><div id="dP2"></div><div id="dRej"></div>
+</div>
+
+<script>
+    // dublê do servidor: registra cada envio, respeita o signal, responde sem rede
+    var envios = [];
+    window.fetch = function (url, opts) {
+        opts = opts || {};
+        envios.push({ url: String(url), method: opts.method, headers: opts.headers || {}, body: opts.body });
+        var u = String(url);
+        var atraso = /lento/.test(u) ? 300 : 30;
+        return new Promise(function (ok, falha) {
+            var abortar = function () {
+                var e; try { e = new DOMException('The operation was aborted.', 'AbortError'); } catch (x) { e = new Error('aborted'); e.name = 'AbortError'; }
+                falha(e);
+            };
+            if (opts.signal && opts.signal.aborted) return abortar();
+            if (opts.signal) opts.signal.addEventListener('abort', abortar);
+            setTimeout(function () {
+                if (/rede/.test(u)) return falha(new TypeError('Failed to fetch'));
+                if (/erro/.test(u)) return ok(new Response('<h1>Whoops</h1><p>Exception: boom</p>', { status: 500, headers: { 'content-type': 'text/html' } }));
+                if (/json-ruim/.test(u)) return ok(new Response('nao-e-json', { status: 200, headers: { 'content-type': 'application/json' } }));
+                ok(new Response('<p class="resp">resposta ' + u + '</p>', { status: 200, headers: { 'content-type': 'text/html' } }));
+            }, atraso);
+        });
+    };
+    var abriu = [];
+    window.open = function (u) { abriu.push(String(u)); return null; };
+
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).join(' ')); return _warn.apply(console, arguments); };
+</script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['load'], lang: 'pt-BR' });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $id = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var campos = function (fd) { var o = {}; if (fd && fd.forEach) fd.forEach(function (v, k) { o[k] = v; }); return o; };
+
+    // registro de todos os eventos do ozi-load, para conferir "um fim por start"
+    var evs = [];
+    ['ozi:load-start', 'ozi:load-done', 'ozi:load-error', 'ozi:load-cancel'].forEach(function (n) {
+        document.addEventListener(n, function (e) { evs.push({ type: e.type, d: e.detail, cancelable: e.cancelable }); });
+    });
+    var ultimo = function (tipo) { for (var i = evs.length - 1; i >= 0; i--) if (evs[i].type === tipo) return evs[i]; return null; };
+    var conta = function (tipo) { return evs.filter(function (e) { return e.type === tipo; }).length; };
+
+    // um listener de start que o teste troca a cada caso
+    var noStart = null;
+    document.addEventListener('ozi:load-start', function (e) { if (noStart) noStart(e); });
+
+    var vered = $id('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 15s'; vered.className = 'fail'; }, 15000);
+
+    OZI.ready(async function () {
+        var todos = true;
+        try {
+            var load = OZI.modules.load;
+
+            // ── 1. ozi:load-start e ozi:load-done (L5)
+            envios.length = 0; evs.length = 0;
+            $id('bStart').click(); await wait(150);
+            var st = ultimo('ozi:load-start'), dn = ultimo('ozi:load-done');
+            todos = check('1a ozi:load-start cancelável, no gatilho, com o detail do contrato',
+                !!st && st.cancelable === true && st.d.component === 'ozi-load' && st.d.trigger === $id('bStart') &&
+                st.d.source === 'user' && st.d.url === '/srv/ok' && st.d.method === 'POST' && st.d.mode === 'fetch' &&
+                st.d.value === null && st.d.data instanceof FormData && typeof st.d.wait === 'function') && todos;
+            todos = check('1b detail.data já tem os campos coletados', !!st && campos(st.d.data).nome === 'Ana') && todos;
+            todos = check('1c ozi:load-done depois da resposta no destino (status, html, result.ok)',
+                !!dn && dn.d.status === 200 && /resposta/.test(dn.d.html) && dn.d.result && dn.d.result.ok === true &&
+                !!$id('dStart').querySelector('.resp') && !dn.cancelable) && todos;
+
+            // ── 2. preventDefault: nada enviado, nada ocupado
+            noStart = function (e) { e.preventDefault(); };
+            envios.length = 0; evs.length = 0;
+            var r2 = await load.send({ url: '/srv/ok', destinyId: 'dStart', formBusy: true }, null, $id('bWait'));
+            noStart = null;
+            var c2 = ultimo('ozi:load-cancel');
+            todos = check('2a preventDefault() no start: nenhum envio, ozi:load-cancel com reason "start"',
+                envios.length === 0 && !!c2 && c2.d.reason === 'start' && conta('ozi:load-done') === 0) && todos;
+            todos = check('2b a Promise resolve { ok: false, canceled: true, reason: "start" } (padrão neutro)',
+                r2 && r2.ok === false && r2.canceled === true && r2.reason === 'start' && r2.aborted === false) && todos;
+            todos = check('2c cancelado no start não liga busy nem a barra',
+                $id('bWait').getAttribute('data-ozi-load-busy') !== 'true' &&
+                !document.querySelector('.ozi-load-progress.ozi-load-progress-loading')) && todos;
+
+            // ── 3. dados alteráveis no start
+            noStart = function (e) { e.detail.data.append('extra', 'do-app'); e.detail.data.delete('cidade'); };
+            envios.length = 0;
+            await load.send({ url: '/srv/ok', catchGroupId: 'grupo' });
+            noStart = null;
+            var f3 = campos((envios[0] || {}).body);
+            todos = check('3a o servidor recebe o FormData alterado no start', f3.extra === 'do-app' && !('cidade' in f3) && f3.nome === 'Ana', JSON.stringify(f3)) && todos;
+            noStart = function (e) { var fd = new FormData(); fd.append('so', 'isso'); e.detail.data = fd; };
+            envios.length = 0;
+            await load.send({ url: '/srv/ok', catchGroupId: 'grupo' });
+            noStart = null;
+            var f3b = campos((envios[0] || {}).body);
+            todos = check('3b trocar o e.detail.data por outro FormData também vale', f3b.so === 'isso' && !('nome' in f3b), JSON.stringify(f3b)) && todos;
+
+            // ── 4. wait(): segura até a promessa
+            var libera;
+            noStart = function (e) { e.detail.wait(new Promise(function (r) { libera = r; })); };
+            envios.length = 0; evs.length = 0;
+            $id('bWait').click(); await wait(30);
+            noStart = null;
+            todos = check('4a wait() segura o envio (nada enviado ainda) e o gatilho fica ocupado (form-busy)',
+                envios.length === 0 && $id('bWait').getAttribute('data-ozi-load-busy') === 'true' &&
+                !document.querySelector('.ozi-load-progress.ozi-load-progress-loading')) && todos;
+            var r4b = await load.send({ url: '/srv/ok' }, null, $id('bWait'));
+            todos = check('4b 2º disparo durante a espera é ignorado (resolve busy, sem novo start)',
+                r4b.busy === true && r4b.ok === false && conta('ozi:load-start') === 1) && todos;
+            libera(true); await wait(150);
+            todos = check('4c promessa resolvida (true): envia uma vez e termina em done',
+                envios.length === 1 && conta('ozi:load-done') === 1 && !!$id('dWait').querySelector('.resp')) && todos;
+            await wait(450);
+            todos = check('4d o gatilho volta a livre', $id('bWait').getAttribute('data-ozi-load-busy') === 'false') && todos;
+
+            noStart = function (e) { e.detail.wait(wait(20).then(function () { return false; })); };
+            envios.length = 0; evs.length = 0;
+            var r4e = await load.send({ url: '/srv/ok', formBusy: true }, null, $id('bWait'));
+            noStart = null;
+            todos = check('4e promessa com false: cancel "start", nada enviado, gatilho liberado',
+                envios.length === 0 && r4e.canceled === true && r4e.reason === 'start' && ultimo('ozi:load-cancel').d.reason === 'start' &&
+                $id('bWait').getAttribute('data-ozi-load-busy') === 'false') && todos;
+
+            noStart = function (e) { e.detail.wait(Promise.reject(new Error('não'))); };
+            envios.length = 0;
+            var r4f = await load.send({ url: '/srv/ok' });
+            noStart = null;
+            todos = check('4f promessa rejeitada: também cancela (start)', envios.length === 0 && r4f.reason === 'start') && todos;
+
+            var guardado = null;
+            noStart = function (e) { guardado = e.detail.wait; };
+            await load.send({ url: '/srv/ok' });
+            noStart = null;
+            var lancou = false;
+            try { guardado(Promise.resolve()); } catch (x) { lancou = /ozi:load-start/.test(x.message); }
+            todos = check('4g wait() fora do listener lança erro (como o waitUntil)', lancou) && todos;
+
+            // ── 5. mensagem ao cancelar (data-ozi-load-cancel-message)
+            noStart = function (e) { e.preventDefault(); };
+            $id('bMsgPadrao').click(); $id('bMsgTexto').click(); $id('bMsgSem').click();
+            await wait(50);
+            noStart = null;
+            var a1 = $id('dMsgPadrao').querySelector('.ozi-load-alert'), a2 = $id('dMsgTexto').querySelector('.ozi-load-alert');
+            todos = check('5a presença sem valor: texto padrão no destino ("Envio cancelado.")', !!a1 && a1.textContent.indexOf('Envio cancelado.') > -1) && todos;
+            todos = check('5b com texto: o texto do atributo (escapado)', !!a2 && a2.textContent.indexOf('Sem conexão: nada enviado.') > -1) && todos;
+            todos = check('5c sem o atributo: o destino fica como estava (padrão: nada)', $id('dMsgSem').innerHTML === '') && todos;
+
+            // ── 6. cancelReject
+            noStart = function (e) { e.preventDefault(); };
+            var rej = null;
+            try { await load.send({ url: '/srv/ok', cancelReject: true }); } catch (x) { rej = x; }
+            todos = check('6a cancelReject: true rejeita com AbortError (reason e result juntos)',
+                !!rej && rej.name === 'AbortError' && rej.reason === 'start' && rej.result && rej.result.canceled === true) && todos;
+            oziConf({ modules: { load: { 'cancel-reject': true } } });
+            var rej2 = null;
+            try { await load.send({ url: '/srv/ok' }); } catch (x) { rej2 = x; }
+            oziConf({ modules: { load: { 'cancel-reject': false } } });
+            var r6c = await load.send({ url: '/srv/ok' });
+            noStart = null;
+            todos = check("6b padrão do site oziConf({ modules: { load: { 'cancel-reject': true } } }) também rejeita",
+                !!rej2 && rej2.name === 'AbortError') && todos;
+            todos = check('6c de volta ao padrão: resolve', r6c && r6c.canceled === true) && todos;
+
+            // ── 7. signal do app (reason 'abort')
+            envios.length = 0; evs.length = 0;
+            var ac = new AbortController();
+            var p7 = load.send({ url: '/srv/lento', destinyId: 'dAbort', signal: ac.signal, cancelMessage: true });
+            await wait(40); ac.abort();
+            var r7 = await p7;
+            todos = check('7a abortar pelo signal: ozi:load-cancel reason "abort", resolve aborted + canceled',
+                envios.length === 1 && r7.canceled === true && r7.aborted === true && r7.reason === 'abort' &&
+                ultimo('ozi:load-cancel').d.reason === 'abort' && conta('ozi:load-error') === 0) && todos;
+            todos = check('7b cancelMessage (opção JS) mostra a mensagem também no abort', !!$id('dAbort').querySelector('.ozi-load-alert')) && todos;
+            var ac2 = new AbortController(); ac2.abort();
+            envios.length = 0;
+            var r7c = await load.send({ url: '/srv/ok', signal: ac2.signal });
+            todos = check('7c signal já abortado: nem envia, cancel "abort"', envios.length === 0 && r7c.reason === 'abort') && todos;
+
+            // ── 8. envio novo ao mesmo destino (reason 'replaced')
+            evs.length = 0;
+            var p8a = load.send({ url: '/srv/lento?v=1', destinyId: 'dTroca', cancelMessage: true });
+            await wait(20);
+            var p8b = load.send({ url: '/srv/ok?v=2', destinyId: 'dTroca', cancelMessage: true });
+            var r8a = await p8a, r8b = await p8b;
+            todos = check('8a o anterior termina em cancel "replaced"; o novo em done',
+                r8a.reason === 'replaced' && r8a.aborted === true && r8b.ok === true && conta('ozi:load-cancel') === 1 && conta('ozi:load-done') === 1) && todos;
+            todos = check('8b replaced nunca mostra a mensagem de cancelado (o novo está no destino)',
+                !$id('dTroca').querySelector('.ozi-load-alert') && /v=2/.test($id('dTroca').textContent)) && todos;
+
+            // ── 9. erros (L10, L12)
+            evs.length = 0;
+            var r9 = await load.send({ url: '/srv/erro', destinyId: 'dErro' });
+            var e9 = ultimo('ozi:load-error');
+            todos = check('9a HTTP 500: ozi:load-error reason "http" com status e a página de erro no html (L10)',
+                !!e9 && e9.d.reason === 'http' && e9.d.status === 500 && /Exception/.test(e9.d.html) && r9.ok === false && r9.reason === 'http') && todos;
+            todos = check('9b o destino mostra só o alerta (a página de erro não entra no DOM)',
+                !!$id('dErro').querySelector('.ozi-load-alert') && !/Exception/.test($id('dErro').innerHTML)) && todos;
+            var r9c = await load.send({ url: '/srv/rede', destinyId: 'dRede' });
+            todos = check('9c rede: reason "network"', r9c.reason === 'network' && ultimo('ozi:load-error').d.reason === 'network') && todos;
+            var r9d = await load.send({ url: '/srv/json-ruim', destinyId: 'dJson', api: true });
+            todos = check('9d JSON inválido: reason "parse" e ok false', r9d.reason === 'parse' && r9d.ok === false) && todos;
+
+            evs.length = 0;
+            $id('bLento').click(); await wait(400);
+            var e9e = ultimo('ozi:load-error');
+            todos = check('9e data-ozi-load-timeout="60": aborta e termina em error reason "timeout" (não cancel), com alerta',
+                !!e9e && e9e.d.reason === 'timeout' && conta('ozi:load-cancel') === 0 && conta('ozi:load-done') === 0 &&
+                /demorou/.test($id('dLento').textContent)) && todos;
+            evs.length = 0;
+            $id('bLentoSem').click(); await wait(450);
+            todos = check('9f timeout 0 desliga: o lento termina em done', conta('ozi:load-done') === 1 && conta('ozi:load-error') === 0) && todos;
+            oziConf({ modules: { load: { timeout: 50 } } });
+            var r9g = await load.send({ url: '/srv/lento' });
+            oziConf({ modules: { load: { timeout: 30000 } } });
+            todos = check('9g padrão do site oziConf({ modules: { load: { timeout } } }) vale na chamada JS', r9g.reason === 'timeout') && todos;
+            todos = check('9h padrão sem nada configurado = 30000 (do manifesto)',
+                (OZI.attrs.config($id('bStart'), 'load') || {}).timeout === 30000) && todos;
+
+            // ── 10. GET com os campos na query string (L8)
+            envios.length = 0;
+            $id('bGet').click(); await wait(150);
+            var g = envios[0] || {};
+            todos = check('10a GET manda os campos na URL, junta com a query existente e mantém o #',
+                g.method === 'GET' && g.url === '/srv/ok?pagina=2&q=a%20b%26c#topo' && g.body === undefined, g.url) && todos;
+            todos = check('10b o _token (do meta e do @csrf no grupo) nunca vai na URL', g.url.indexOf('TOK') === -1) && todos;
+            var avAntes = avisos.length;
+            envios.length = 0;
+            await load.send({ url: '/srv/ok', modeMethod: 'GET', files: [{ name: 'doc', file: new File(['x'], 'a.txt') }] });
+            todos = check('10c arquivo no GET: não vai e avisa', (envios[0] || {}).url === '/srv/ok' &&
+                avisos.slice(avAntes).some(function (a) { return /doc/.test(a) && /NAO foi enviado/.test(a); })) && todos;
+
+            // ── 11. sempre Promise (L6)
+            var r11a = load.send({ url: '/srv/ok', mode: 'window', catchGroupId: 'grupo' });
+            var r11b = load.send({ url: '/srv/ok', catchGroupId: 'grupoDeb' });   // inválido (obrigatórios vazios)
+            var r11c = load.send({ url: '/srv/ok', mode: 'xyz' });
+            todos = check('11a window, inválido e modo inválido devolvem Promise',
+                [r11a, r11b, r11c].every(function (r) { return r && typeof r.then === 'function'; })) && todos;
+            r11a = await r11a; r11b = await r11b; r11c = await r11c;
+            todos = check('11b window: abriu a aba, resolve ok false e emitiu done', abriu.length === 1 && /nome=Ana/.test(abriu[0]) && r11a.ok === false && r11a.mode === 'window') && todos;
+            todos = check('11c inválido: resolve invalid, sem evento; modo inválido: resolve error "mode"',
+                r11b.invalid === true && r11c.error === 'mode') && todos;
+
+            // ── 12. um fim por start (sobre tudo o que rodou desde o 9)
+            var inicio = conta('ozi:load-start');
+            todos = check('12 cada start terminou em exatamente um de done/error/cancel (contagem do trecho final)',
+                inicio === conta('ozi:load-done') + conta('ozi:load-error') + conta('ozi:load-cancel'),
+                inicio + ' start · ' + conta('ozi:load-done') + ' done · ' + conta('ozi:load-error') + ' error · ' + conta('ozi:load-cancel') + ' cancel') && todos;
+
+            // ── 13. barra com contador (L11)
+            var bar = function () { return document.querySelector('.ozi-load-progress'); };
+            var p13a = load.send({ url: '/srv/ok', destinyId: 'dP1' });
+            var p13b = load.send({ url: '/srv/lento', destinyId: 'dP2' });
+            await p13a; await wait(10);
+            var aindaCarregando = bar().classList.contains('ozi-load-progress-loading');
+            await p13b;
+            todos = check('13 a barra só fecha quando o último envio termina',
+                aindaCarregando && !bar().classList.contains('ozi-load-progress-loading')) && todos;
+
+            // ── 14. debounce por campo (L11)
+            // o ozi-validate também revalida no input por conta própria: por isso conta as chamadas
+            // que o ozi-load faz (syncRelatedTriggers → validate.field), não a classe do campo
+            var fA = $id('fA'), fB = $id('fB');
+            var vmod = OZI.modules.validate, origField = vmod.field, revalidou = [];
+            await wait(250);
+            vmod.field = function (el) { revalidou.push(el && el.id); return origField.apply(this, arguments); };
+            fA.value = 'x'; fA.dispatchEvent(new Event('input', { bubbles: true }));
+            fB.value = 'y'; fB.dispatchEvent(new Event('input', { bubbles: true }));
+            await wait(300);
+            vmod.field = origField;
+            todos = check('14 digitar no B logo depois do A não apaga a revalidação do A (o load revalida os dois)',
+                revalidou.indexOf('fA') > -1 && revalidou.indexOf('fB') > -1, revalidou.join(', ') || 'nenhuma') && todos;
+
+            // ── 15. histórico do OZI.inspect (eventos da fatia do manifesto)
+            var ri = await OZI.inspect($id('bStart'));
+            var nomes = (ri.events || []).map(function (x) { return x.name; });
+            todos = check('15 OZI.inspect do gatilho registra ozi:load-start e ozi:load-done',
+                nomes.indexOf('ozi:load-start') > -1 && nomes.indexOf('ozi:load-done') > -1, nomes.join(', ')) && todos;
+
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            todos = false;
+        }
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE ozi-load comportamento: PASSOU' : '✗ ACEITE ozi-load comportamento: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>
