@@ -1,7 +1,10 @@
 # ozi-ui
 
+> **Development repository (alpha/beta). Do not use in production.** This is the 3.x development line of
+> ozi-ui. For production use, install `ozi-ui/core` from Packagist (stable 2.x line).
+
 [![Latest Version](https://img.shields.io/packagist/v/ozi-ui/core.svg?label=packagist)](https://packagist.org/packages/ozi-ui/core)
-[![Tests](https://github.com/thomaz-ozi/ozi-ui/actions/workflows/ci.yml/badge.svg?branch=2.x)](https://github.com/thomaz-ozi/ozi-ui/actions/workflows/ci.yml)
+[![Tests](https://github.com/thomaz-ozi/ozi-ui-next/actions/workflows/ci.yml/badge.svg?branch=3.x)](https://github.com/thomaz-ozi/ozi-ui-next/actions/workflows/ci.yml)
 [![Downloads](https://img.shields.io/packagist/dt/ozi-ui/core.svg)](https://packagist.org/packages/ozi-ui/core)
 [![PHP](https://img.shields.io/packagist/php-v/ozi-ui/core.svg)](https://packagist.org/packages/ozi-ui/core)
 [![License](https://img.shields.io/packagist/l/ozi-ui/core.svg)](LICENSE)

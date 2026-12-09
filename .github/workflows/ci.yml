@@ -1,9 +1,9 @@
 name: CI
 
-# Linha 2.x (corte da v3 em 2026-12-08: master -> 2.x). O 3.x roda no ozi-ui-next.
+# Linha 3.x (repositório de desenvolvimento ozi-ui-next; decisões #32 e #38).
 on:
   push:
-    branches: [2.x]
+    branches: [3.x]
   pull_request:
 
 jobs:
