@@ -5,11 +5,13 @@ namespace OziUI\Core\Commands;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
 use OziUI\Core\OziAssets;
+use OziUI\Core\OziVersion;
 
 /**
  * `php artisan ozi:upgrade` (2.12.0) — o passo depois do `composer update ozi-ui/core`.
  *
- *   1. Mostra a versão instalada.
+ *   1. Mostra a versão instalada (3.x: pela tag, via OziVersion/InstalledVersions, #56; num branch de
+ *      desenvolvimento, branch + commit, sem marca e sem lista de versões).
  *   2. Se o app tem a cópia publicada dos assets (public/plugins/ozi-ui, via vendor:publish), atualiza
  *      os arquivos que mudaram no pacote. É o passo que fica esquecido: o webserver serve a cópia, não
  *      o vendor/, e o visitante continua recebendo o JS antigo. Arquivo da cópia que não existe mais no
@@ -44,7 +46,11 @@ class OziUpgradeCommand extends Command
     {
         $root    = realpath(__DIR__ . '/../..') ?: (__DIR__ . '/../..');
         $pkg     = $root . '/public/plugins/ozi-ui';
-        $version = $this->installedVersion($root);
+        // 3.x (#56): versão pela tag, lida pelo InstalledVersions. Num branch de desenvolvimento
+        // (3.x-dev) não há versão ordenável: mostra o branch + commit, sem marca e sem lista.
+        $release = OziVersion::release();
+        $version = $release ?? '?';
+        $isDev   = OziVersion::isDev();
         $dry     = (bool) $this->option('dry-run');
         $marker  = storage_path('app/ozi-ui.version');
         $prev    = is_file($marker) ? trim((string) file_get_contents($marker)) : null;
@@ -52,7 +58,7 @@ class OziUpgradeCommand extends Command
         $this->newLine();
         $this->line('  <fg=red>ozi</><fg=#e67e22>-ui</> ' . $this->t('upgrade.title') . ($dry ? ' <fg=gray>' . $this->t('upgrade.dry_note') . '</>' : ''));
         $this->newLine();
-        $this->line('  ' . $this->t('upgrade.installed', ['v' => $version])
+        $this->line('  ' . $this->t('upgrade.installed', ['v' => OziVersion::label()])
             . ($prev !== null && $prev !== '' && $prev !== $version ? ' <fg=gray>' . $this->t('upgrade.before', ['v' => $prev]) . '</>' : ''));
         $this->newLine();
 
@@ -69,9 +75,13 @@ class OziUpgradeCommand extends Command
         $this->newLine();
 
         // ── 2. o que mudou desde a última vez ────────────────────────────
-        $this->listChanges($root . '/CHANGELOG.md', $prev, $version);
+        if ($isDev) {
+            $this->line('  <fg=gray>' . $this->t('upgrade.dev_branch') . '</>');
+        } else {
+            $this->listChanges($root . '/CHANGELOG.md', $prev, $version);
+        }
 
-        if (!$dry && $version !== '?') {
+        if (!$dry && $release !== null) {
             File::ensureDirectoryExists(dirname($marker));
             file_put_contents($marker, $version . "\n");
         }
@@ -160,14 +170,9 @@ class OziUpgradeCommand extends Command
             return;
         }
 
-        $src = str_replace("\r\n", "\n", (string) file_get_contents($changelog));
-        preg_match_all('/^## \[(\d+\.\d+\.\d+)\][^\n]*\n(.*?)(?=^## \[|\z)/ms', $src, $sec, PREG_SET_ORDER);
-
         $rows = [];
-        foreach ($sec as $s) {
-            $v = $s[1];
+        foreach (self::changelogSections((string) file_get_contents($changelog)) as $v => $body) {
             if (version_compare($v, $prev, '<=') || version_compare($v, $version, '>')) continue;
-            $body = $s[2];
             $count = fn (string $h) => preg_match('/^### ' . $h . '\n(.*?)(?=^### |\z)/ms', $body, $m) ? preg_match_all('/^- /m', $m[1]) : 0;
             $security = [];
             if (preg_match('/^### Security\n(.*?)(?=^### |\z)/ms', $body, $m)) {
@@ -199,20 +204,17 @@ class OziUpgradeCommand extends Command
     }
 
     /**
-     * O `version` do composer.json do próprio pacote vem primeiro: é o que está no disco (no
-     * vendor/ de um app é o da versão instalada). O InstalledVersions pode estar velho fora de um
-     * `composer update` (no repositório do pacote ele guarda a do último install da raiz).
+     * Seções `## [versão] …` do CHANGELOG.md, na ordem do arquivo: versão => corpo. Aceita
+     * pré-release (`## [3.0.0-alpha.1]`, 3.x); `[Unreleased]` fica de fora.
+     *
+     * @return array<string,string>
      */
-    protected function installedVersion(string $root): string
+    public static function changelogSections(string $src): array
     {
-        $json = json_decode((string) @file_get_contents($root . '/composer.json'), true);
-        $v    = is_array($json) ? ltrim((string) ($json['version'] ?? ''), 'v') : '';
-        if (preg_match('/^\d+\.\d+\.\d+$/', $v)) return $v;
-
-        if (class_exists(\Composer\InstalledVersions::class) && \Composer\InstalledVersions::isInstalled('ozi-ui/core')) {
-            $v = ltrim((string) \Composer\InstalledVersions::getPrettyVersion('ozi-ui/core'), 'v');
-            if (preg_match('/^\d+\.\d+\.\d+$/', $v)) return $v;
-        }
-        return '?';
+        $src = str_replace("\r\n", "\n", $src);
+        preg_match_all('/^## \[(\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?)\][^\n]*\n(.*?)(?=^## \[|\z)/ms', $src, $sec, PREG_SET_ORDER);
+        $out = [];
+        foreach ($sec as $s) $out[$s[1]] = $s[2];
+        return $out;
     }
 }

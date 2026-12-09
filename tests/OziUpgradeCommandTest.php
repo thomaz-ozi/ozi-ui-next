@@ -4,6 +4,8 @@ namespace OziUI\Core\Tests;
 
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
+use OziUI\Core\Commands\OziUpgradeCommand;
+use OziUI\Core\OziVersion;
 
 /**
  * `php artisan ozi:upgrade` (2.12.0): atualiza a cópia publicada, lista o que mudou desde a última
@@ -22,6 +24,7 @@ class OziUpgradeCommandTest extends TestCase
         $this->published = public_path('plugins/ozi-ui');
         $this->marker    = storage_path('app/ozi-ui.version');
         $this->views     = resource_path('views/ozi-upgrade-fixture');
+        OziVersion::fake('v' . $this->pkgVersion(), 'b18d7ba397584bf0b905a30254bea2363da503ee');
         File::deleteDirectory(public_path('plugins'));
         File::deleteDirectory($this->views);
         @unlink($this->marker);
@@ -35,9 +38,10 @@ class OziUpgradeCommandTest extends TestCase
         parent::tearDown();
     }
 
+    /** 3.x (#56): a versão vem da tag instalada; aqui, uma pré-release simulada. */
     private function pkgVersion(): string
     {
-        return json_decode(file_get_contents(__DIR__ . '/../composer.json'), true)['version'];
+        return '3.0.0-alpha.1';
     }
 
     /** @return array{0:int,1:string} */
@@ -108,6 +112,31 @@ class OziUpgradeCommandTest extends TestCase
         $this->assertStringContainsString('ozi-search: highlighted item text is no longer parsed as HTML.', $out);
         $this->assertDoesNotMatchRegularExpression('/^\s+2\.11\.4\s/m', $out, 'a versão anterior não entra');
         $this->assertSame($this->pkgVersion(), trim(file_get_contents($this->marker)));
+    }
+
+    /** 3.x: num branch de desenvolvimento mostra branch + commit, não grava marca nem lista versões. */
+    public function test_development_branch_shows_the_commit_without_marker_or_list(): void
+    {
+        OziVersion::fake('3.x-dev', 'b18d7ba397584bf0b905a30254bea2363da503ee');
+        File::ensureDirectoryExists(dirname($this->marker));
+        file_put_contents($this->marker, "2.11.4\n");
+
+        [$exit, $out] = $this->upgrade(['--no-lint' => true]);
+
+        $this->assertSame(0, $exit, $out);
+        $this->assertStringContainsString('Versão instalada: 3.x-dev (b18d7ba)', $out);
+        $this->assertStringContainsString('Branch de desenvolvimento', $out);
+        $this->assertStringNotContainsString('Desde a', $out);
+        $this->assertSame('2.11.4', trim(file_get_contents($this->marker)), 'a marca não muda num branch');
+    }
+
+    /** 3.x: títulos de pré-release no CHANGELOG entram na lista; [Unreleased] não. */
+    public function test_changelog_sections_accept_prerelease_titles(): void
+    {
+        $src = "# Changelog\n\n## [Unreleased]\n\n## [3.0.0-beta.1] — 2027-02-01\n\n### Fixed\n- a\n\n"
+             . "## [3.0.0-alpha.2] — 2027-01-15\n\n### Added\n- b\n\n## [2.14.0] — 2026-12-02\n\n### Added\n- c\n";
+
+        $this->assertSame(['3.0.0-beta.1', '3.0.0-alpha.2', '2.14.0'], array_keys(OziUpgradeCommand::changelogSections($src)));
     }
 
     public function test_returns_the_lint_exit_code(): void

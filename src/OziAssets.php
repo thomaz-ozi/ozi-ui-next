@@ -452,16 +452,10 @@ class OziAssets
         return $this->base . $file . '?v=' . $this->version;
     }
 
+    /** ?v= dos assets: versão da tag ou, num branch, branch + hash do commit (3.x, #56; OziVersion). */
     protected function resolveVersion(): string
     {
-        $composerFile = __DIR__ . '/../composer.json';
-
-        if (file_exists($composerFile)) {
-            $json = json_decode(file_get_contents($composerFile), true);
-            return $json['version'] ?? 'dev';
-        }
-
-        return 'dev';
+        return OziVersion::cacheKey();
     }
 
     /** Toda chave aceita por @oziScripts ou @oziStyles (arquivo ou grupo). */

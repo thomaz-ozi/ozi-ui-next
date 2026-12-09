@@ -6,6 +6,12 @@ listed where they changed.
 
 ## [Unreleased]
 
+### Changed
+- **The package version comes from the git tag only** (3.x). `composer.json` no longer has a `"version"`
+  field. Asset URLs (`?v=`) and `php artisan ozi:upgrade` read the installed version from Composer
+  (`InstalledVersions`). Pre-releases (`3.0.0-alpha.1`, `-beta.N`, `-rc.N`) are understood, and a
+  development branch shows the branch and commit (`3.x-dev.b18d7ba` in `?v=`).
+
 ## [2.14.0] — 2026-12-02
 
 ### Added

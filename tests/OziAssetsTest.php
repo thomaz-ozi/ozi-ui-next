@@ -3,6 +3,7 @@
 namespace OziUI\Core\Tests;
 
 use OziUI\Core\OziAssets;
+use OziUI\Core\OziVersion;
 
 class OziAssetsTest extends TestCase
 {
@@ -139,14 +140,37 @@ class OziAssetsTest extends TestCase
 
     // ── versão e base ────────────────────────────────────────────────
 
-    public function test_cache_busting_uses_the_package_version(): void
+    /** 3.x (#56): sem "version" no composer.json, o ?v= vem da tag instalada (InstalledVersions). */
+    public function test_cache_busting_uses_the_installed_release(): void
     {
-        $composer = json_decode(file_get_contents(__DIR__ . '/../composer.json'), true);
+        OziVersion::fake('v3.0.0-alpha.1', 'b18d7ba397584bf0b905a30254bea2363da503ee');
 
+        $this->assertStringContainsString('ozi-select.js?v=3.0.0-alpha.1', (new OziAssets())->scripts(['select']));
+    }
+
+    /** Num branch (3.x-dev) o ?v= leva o commit: muda a cada commit instalado, não fica preso em "dev". */
+    public function test_cache_busting_on_a_development_branch_carries_the_commit(): void
+    {
+        OziVersion::fake('3.x-dev', 'b18d7ba397584bf0b905a30254bea2363da503ee');
+
+        $this->assertStringContainsString('ozi-select.js?v=3.x-dev.b18d7ba', (new OziAssets())->scripts(['select']));
+    }
+
+    public function test_cache_busting_without_installed_versions_falls_back_to_dev(): void
+    {
+        OziVersion::fake(null);
+
+        $this->assertStringContainsString('ozi-select.js?v=dev', (new OziAssets())->scripts(['select']));
+    }
+
+    /** Sem fake: o pacote no próprio repositório é a raiz do Composer, num branch; nunca "dev" fixo. */
+    public function test_cache_busting_reads_the_real_installed_versions(): void
+    {
         $this->assertStringContainsString(
-            'ozi-select.js?v=' . $composer['version'],
+            'ozi-select.js?v=' . OziVersion::cacheKey(),
             (new OziAssets())->scripts(['select'])
         );
+        $this->assertNotSame('dev', OziVersion::cacheKey());
     }
 
     public function test_base_follows_config(): void

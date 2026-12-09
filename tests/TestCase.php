@@ -5,12 +5,19 @@ namespace OziUI\Core\Tests;
 use Orchestra\Testbench\TestCase as Orchestra;
 use OziUI\Core\OziAssets;
 use OziUI\Core\OziCoreServiceProvider;
+use OziUI\Core\OziVersion;
 
 abstract class TestCase extends Orchestra
 {
     protected function getPackageProviders($app): array
     {
         return [OziCoreServiceProvider::class];
+    }
+
+    protected function tearDown(): void
+    {
+        OziVersion::reset(); // nenhum OziVersion::fake() vaza para o teste seguinte
+        parent::tearDown();
     }
 
     /** OziAssets com base e versão fixas, para asserções sobre o HTML emitido. */

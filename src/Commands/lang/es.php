@@ -69,6 +69,7 @@ return [
     'upgrade.first_run'    => 'Primera vez de ozi:upgrade en esta app: la próxima actualización listará lo que cambió desde esta.',
     'upgrade.history'      => 'Historial completo: vendor/ozi-ui/core/CHANGELOG.md',
     'upgrade.same'         => 'Ya estaba en la {v}: nada nuevo en el changelog.',
+    'upgrade.dev_branch'   => 'Rama de desarrollo: sin lista de versiones y sin marca (ozi:upgrade solo compara versiones de lanzamiento).',
     'upgrade.no_changelog' => 'No se encontró el CHANGELOG.md del paquete.',
     'upgrade.none_between' => 'Ninguna versión entre {prev} y {v} en el changelog.',
     'upgrade.since'        => 'Desde la {prev}: {n} versión(es)',

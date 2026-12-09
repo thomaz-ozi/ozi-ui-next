@@ -69,6 +69,7 @@ return [
     'upgrade.first_run'    => 'First ozi:upgrade in this app: the next upgrade will list what changed since this one.',
     'upgrade.history'      => 'Full history: vendor/ozi-ui/core/CHANGELOG.md',
     'upgrade.same'         => 'Already on {v}: nothing new in the changelog.',
+    'upgrade.dev_branch'   => 'Development branch: no version list and no marker (ozi:upgrade only compares release versions).',
     'upgrade.no_changelog' => 'The package CHANGELOG.md was not found.',
     'upgrade.none_between' => 'No version between {prev} and {v} in the changelog.',
     'upgrade.since'        => 'Since {prev}: {n} version(s)',
