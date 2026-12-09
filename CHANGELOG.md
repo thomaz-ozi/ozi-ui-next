@@ -103,7 +103,8 @@ listed where they changed.
   - **Accessibility:** `aria-invalid` and `aria-describedby` on invalid fields. If a field has no feedback element
     next to it, the validate creates one, so the message always reaches the screen and screen readers.
   - **Server errors:** print `data-ozi-error="{{ $message }}"` (e.g. inside `@error`) and the field shows as invalid
-    with that message until the user changes it. It does not block resubmitting.
+    with that message until the user changes it, on any field (inside a `data-ozi-validate` container or not). It
+    does not block resubmitting. With Livewire, the error comes back after each morph.
   - Validation while typing also listens to components (`ozi:change`).
   - **`data-ozi-match="password"`** (or `#id`): the value must equal the other field. It is where Laravel's
     `confirmed` rule maps.

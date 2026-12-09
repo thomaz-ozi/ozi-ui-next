@@ -732,17 +732,19 @@
         var t = e.target;
         if (!t || t.nodeType !== 1) return;
 
+        // [3.x V6] o erro do servidor fica até a pessoa mexer no campo, em QUALQUER campo (não só dentro de
+        // um container data-ozi-validate: achado da demo do anel 1); sair do campo sem mexer não o apaga
+        if (t.hasAttribute('data-ozi-error')) {
+            if (e.type === 'focusout') return;
+            t.removeAttribute('data-ozi-error');
+            _call(_getAdapter(t), 'setState', t, 'reset');
+        }
+
         // [3.x V7] o ozi:change sai da raiz do componente (select, autocomplete, editor…), que não é input
         var el = e.type === 'ozi:change'
             ? (t.closest('[data-ozi-validate]') ? t : null)
             : t.closest(_interactiveSelector);
         if (!el) return;
-
-        // [3.x V6] o erro do servidor fica até a pessoa mexer no campo; sair do campo sem mexer não o apaga
-        if (el.hasAttribute('data-ozi-error')) {
-            if (e.type === 'focusout') return;
-            el.removeAttribute('data-ozi-error');
-        }
 
         _validateNow(el);
         _revalidateMatches(el);

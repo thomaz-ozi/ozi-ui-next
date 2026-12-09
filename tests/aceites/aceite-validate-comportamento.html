@@ -66,6 +66,7 @@ modo interativo; <code>data-ozi-match</code>; <code>reset(escopo)</code> e o <co
 </div>
 
 <div id="gLoad"><input id="l1" name="l1" required value="Ana"></div>
+<div id="fora"><input id="srvFora" name="srvFora" value="x@y.z" data-ozi-error="Erro fora do container."></div>
 </div>
 
 <script>
@@ -161,6 +162,12 @@ modo interativo; <code>data-ozi-match</code>; <code>reset(escopo)</code> e o <co
             digita('srv', 'novo@email.com');
             todos = check('V6d o afterRender reaplica; mexer no campo tira o erro e valida normal',
                 voltou && !$id('srv').hasAttribute('data-ozi-error') && !inv('srv')) && todos;
+
+            // V6e: fora de qualquer container data-ozi-validate o erro também sai ao mexer (achado da demo, 09/12)
+            var foraAntes = inv('srvFora');
+            digita('srvFora', 'outro@y.z');
+            todos = check('V6e fora de container: o erro do servidor aparece e sai ao mexer',
+                foraAntes && !$id('srvFora').hasAttribute('data-ozi-error') && !inv('srvFora') && !$id('srvFora').hasAttribute('aria-invalid')) && todos;
 
             // ── V7: ozi:change de um componente no modo interativo
             var estados = [];

@@ -2,6 +2,12 @@
 
 ---
 
+## [3.x] — 2026-12-09 · porte, camada 3: demo e bancadas
+
+- **Correção (achado da demo do anel 1):** o `data-ozi-error` só saía ao mexer se o campo estivesse dentro de um
+  container `data-ozi-validate`; fora dele ficava para sempre. Agora sai em qualquer campo.
+- Demo do `-hard` (`ozi-validate.php`, 6 cenários) e `/tools/validate` nas bancadas (Livewire + regras do Laravel).
+
 ## [3.x] — 2026-12-09 · porte, camada 2: comportamento (#46 V3, V5, V6, V7, V9, V10, V12)
 
 - **Formato conferido sempre que o campo está preenchido, também no opcional** (V3), pelo `el.validity` do
