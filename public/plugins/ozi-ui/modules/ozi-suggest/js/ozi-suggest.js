@@ -10,8 +10,15 @@
  *     origem, timeout, X-OZI-Load, `actions` da resposta e os eventos ozi:load-* saindo do `config.trigger`.
  *     Sem a barra global (`progress: false`, autor). Saiu o fetch/CSRF próprio.
  *   - `fetch(termo)` devolve { options, hasMore, page } (autor); `null` = descartada (outra busca a substituiu).
- *     A paginação e o cache entram na camada 2.
  *   - B37: `window.OziSuggest` vira apelido com aviso (sai na 4.0).
+ *
+ * 3.x (2026-12-10) — camada 2: paginação e cache (#48 S6 e S16; escolhas do autor):
+ *   - S6: campo `page` em todo pedido (`config.pageParam` troca o nome); a resposta pode ser `{ options, hasMore }`,
+ *     o `->paginate()`/`->simplePaginate()` do Laravel (`data` + `next_page_url`) ou o API Resource (`links.next`);
+ *     array puro = sem paginação. `more()` pede a página seguinte do último termo e devolve só a página nova; a
+ *     repetição recebe a mesma promessa; busca nova no meio vence (more resolve null).
+ *   - S16: cache por termo e página (memória, por buscador, 50 termos mais recentes): termo guardado sai na hora,
+ *     sem debounce nem pedido; erro não entra; `clear()` esvazia; `config.cache: false` desliga.
  *
  * Responsabilidade:
  *   - Lógica de busca local e remota compartilhada pelo ozi-select e pelo ozi-autocomplete
@@ -188,33 +195,66 @@
         return null;
     }
 
+    // S16: termos guardados por buscador (os mais recentes ficam; o mais antigo sai)
+    var CACHE_MAX_TERMS = 50;
+
+    /**
+     * Lê uma resposta de busca: lista + "tem mais" (S6, autor 10/12).
+     *   - array puro: sem paginação;
+     *   - `{ options, hasMore }` (o formato do ozi-ui); `itemName` e `items` continuam;
+     *   - `->paginate()` / `->simplePaginate()` do Laravel: lista em `data`, tem mais se houver `next_page_url`;
+     *   - o mesmo paginado dentro de um API Resource (`JsonResource::collection`): tem mais se houver `links.next`.
+     * `hasMore` booleano na resposta sempre vence.
+     */
+    function _parseResponse(data, itemName) {
+        if (!data) return { list: [], hasMore: false };
+        if (Array.isArray(data)) return { list: data, hasMore: false };
+        if (typeof data !== 'object') return { list: [], hasMore: false };
+        var list = [];
+        if (itemName && Array.isArray(data[itemName])) list = data[itemName];
+        else if (Array.isArray(data.options)) list = data.options;
+        else if (Array.isArray(data.items))   list = data.items;
+        else if (Array.isArray(data.data))    list = data.data;
+        var more;
+        if (typeof data.hasMore === 'boolean') more = data.hasMore;
+        else if (data.next_page_url) more = true;
+        else if (data.links && !Array.isArray(data.links) && data.links.next) more = true;
+        else more = false;
+        return { list: list, hasMore: more };
+    }
+
     /**
      * createRemoteSearcher(config)
      * @param {object}  config
-     * @param {string}  config.url        — endpoint
-     * @param {string}  [config.method]   — 'POST' | 'GET' (padrão POST)
-     * @param {string}  [config.param]    — nome do campo do termo (padrão 'search')
-     * @param {string}  [config.itemName] — chave do array no JSON da resposta
-     * @param {number}  [config.min]      — mínimo de caracteres (padrão 1)
-     * @param {number}  [config.delay]    — debounce em ms (padrão 300)
-     * @param {object}  [config.aliasMap] — aliasMap para a resposta
-     * @param {Element} [config.trigger]  — elemento do componente: os ozi:load-* saem dele
+     * @param {string}  config.url         — endpoint
+     * @param {string}  [config.method]    — 'POST' | 'GET' (padrão POST)
+     * @param {string}  [config.param]     — nome do campo do termo (padrão 'search')
+     * @param {string}  [config.pageParam] — nome do campo da página (padrão 'page'; vai em todo pedido, S6)
+     * @param {string}  [config.itemName]  — chave do array no JSON da resposta
+     * @param {number}  [config.min]       — mínimo de caracteres (padrão 1)
+     * @param {number}  [config.delay]     — debounce em ms (padrão 300)
+     * @param {object}  [config.aliasMap]  — aliasMap para a resposta
+     * @param {boolean} [config.cache]     — cache por termo (padrão true; false desliga, S16)
+     * @param {Element} [config.trigger]   — elemento do componente: os ozi:load-* saem dele
      * @param {boolean} [config.log]
-     * @returns {{ fetch, abort, setLoading, onLoadingChange, isLoading }}
+     * @returns {{ fetch, more, clear, abort, setLoading, onLoadingChange, isLoading }}
      *   fetch(termo) → Promise<{ options, hasMore, page } | null>  (null = descartada: outra busca a substituiu)
+     *   more()       → Promise<{ options, hasMore, page } | null>  (só a página nova; null = descartada)
      */
     function createRemoteSearcher(config) {
         config = config || {};
 
-        var _url      = config.url      || '';
-        var _method   = String(config.method || 'POST').toUpperCase() === 'GET' ? 'GET' : 'POST';
-        var _param    = config.param    || 'search';
-        var _itemName = config.itemName || '';
-        var _min      = parseInt(config.min   == null ? '1'   : config.min,   10);
-        var _delay    = parseInt(config.delay == null ? '300' : config.delay, 10);
-        var _aliasMap = config.aliasMap || {};
-        var _trigger  = config.trigger && config.trigger.nodeType === 1 ? config.trigger : null;
-        var _doLog    = config.log || false;
+        var _url       = config.url       || '';
+        var _method    = String(config.method || 'POST').toUpperCase() === 'GET' ? 'GET' : 'POST';
+        var _param     = config.param     || 'search';
+        var _pageParam = config.pageParam || 'page';
+        var _itemName  = config.itemName  || '';
+        var _min       = parseInt(config.min   == null ? '1'   : config.min,   10);
+        var _delay     = parseInt(config.delay == null ? '300' : config.delay, 10);
+        var _aliasMap  = config.aliasMap  || {};
+        var _cacheOn   = config.cache !== false;
+        var _trigger   = config.trigger && config.trigger.nodeType === 1 ? config.trigger : null;
+        var _doLog     = config.log || false;
         if (isNaN(_min))   _min = 1;
         if (isNaN(_delay)) _delay = 300;
 
@@ -224,6 +264,9 @@
         var _pending     = null;   // resolve da promessa em debounce (substituída = null)
         var _isLoading   = false;
         var _onLoadingCb = null;
+        var _last        = null;   // { query, page, hasMore } do último termo que respondeu (base do more())
+        var _moreP       = null;   // more() em andamento (a repetição recebe a mesma promessa)
+        var _cache       = typeof Map !== 'undefined' ? new Map() : null;   // termo → { página: resultado }
 
         function _setLoading(state) {
             _isLoading = !!state;
@@ -232,27 +275,44 @@
             }
         }
 
+        // cancela tudo o que está no ar (busca, página seguinte e debounce); as promessas resolvem null
         function _abort() {
+            _seq++;
             if (_controller) {
                 try { _controller.abort(); } catch (e) {}
                 _controller = null;
             }
             if (_timer) { clearTimeout(_timer); _timer = null; }
             if (_pending) { var p = _pending; _pending = null; p(null); }
+            _moreP = null;
         }
 
-        function _parseResponse(data) {
-            if (!data) return [];
-            if (Array.isArray(data)) return data;
-            if (_itemName && Array.isArray(data[_itemName])) return data[_itemName];
-            if (Array.isArray(data.options)) return data.options;
-            if (Array.isArray(data.items))   return data.items;
-            return [];
+        // resultado devolvido ao componente: cópia, para ninguém mexer no que está guardado
+        function _out(res) {
+            var o = { options: res.options.slice(), hasMore: res.hasMore, page: res.page };
+            if (res.error) o.error = res.error;
+            return o;
         }
 
-        function _doFetch(query) {
+        function _cacheGet(query, page) {
+            if (!_cacheOn || !_cache || !_cache.has(query)) return null;
+            var pages = _cache.get(query);
+            _cache.delete(query); _cache.set(query, pages);   // usado agora: vai para o fim (mais recente)
+            return pages[page] || null;
+        }
+
+        function _cachePut(query, page, res) {
+            if (!_cacheOn || !_cache) return;
+            var pages = _cache.get(query) || {};
+            pages[page] = { options: res.options.slice(), hasMore: res.hasMore, page: page };
+            _cache.delete(query); _cache.set(query, pages);
+            while (_cache.size > CACHE_MAX_TERMS) _cache.delete(_cache.keys().next().value);
+        }
+
+        // um pedido (termo + página) pelo ozi-load → { options, hasMore, page } | { …, error } | null
+        function _doFetch(query, page) {
             var load = _load();
-            if (!load) return Promise.resolve({ options: [], hasMore: false, page: 1 });
+            if (!load) return Promise.resolve({ options: [], hasMore: false, page: page, error: 'load' });
 
             var seq = ++_seq;
             _controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -260,8 +320,9 @@
 
             var fields = {};
             fields[_param] = query;
+            fields[_pageParam] = page;
 
-            if (_doLog) console.log('[OZI:suggest] busca seq=' + seq, _url, query);
+            if (_doLog) console.log('[OZI:suggest] busca seq=' + seq, _url, query, 'página', page);
 
             return load.send({
                 url:        _url,
@@ -274,28 +335,40 @@
                 if (seq !== _seq || (r && r.canceled)) return null;   // substituída ou cancelada
                 _controller = null;
                 _setLoading(false);
-                if (!r || !r.ok) return { options: [], hasMore: false, page: 1, error: r ? (r.reason || r.status || true) : true };
+                if (!r || !r.ok) return { options: [], hasMore: false, page: page, error: r ? (r.reason || r.status || true) : true };
                 var data = r.data;
                 if (typeof data === 'string') { try { data = JSON.parse(data); } catch (e) { data = null; } }
-                var raw  = _parseResponse(data);
-                var opts = Object.keys(_aliasMap).length ? normalizeOptions(raw, _aliasMap) : raw;
-                if (_doLog) console.log('[OZI:suggest] resultado seq=' + seq + ':', opts.length, 'opções');
-                return { options: opts, hasMore: false, page: 1 };
+                var parsed = _parseResponse(data, _itemName);
+                var opts = Object.keys(_aliasMap).length ? normalizeOptions(parsed.list, _aliasMap) : parsed.list;
+                if (_doLog) console.log('[OZI:suggest] resultado seq=' + seq + ':', opts.length, 'opções; tem mais:', parsed.hasMore);
+                return { options: opts, hasMore: parsed.hasMore, page: page };
             }, function () {
                 if (seq !== _seq) return null;
+                _controller = null;
                 _setLoading(false);
-                return { options: [], hasMore: false, page: 1, error: true };
+                return { options: [], hasMore: false, page: page, error: true };
             });
         }
 
         return {
-            /** Busca com debounce; respeita o mínimo. → Promise<{ options, hasMore, page } | null> */
+            /**
+             * Busca a 1ª página com debounce; respeita o mínimo. Termo guardado sai na hora, sem pedido (S16).
+             * → Promise<{ options, hasMore, page } | null>
+             */
             fetch: function (query) {
                 query = String(query == null ? '' : query).trim();
                 _abort();
+                _last = null;
                 if (query.length < _min) {
                     _setLoading(false);
                     return Promise.resolve({ options: [], hasMore: false, page: 1 });
+                }
+                var hit = _cacheGet(query, 1);
+                if (hit) {
+                    _setLoading(false);
+                    _last = { query: query, page: 1, hasMore: hit.hasMore };
+                    if (_doLog) console.log('[OZI:suggest] cache:', query, 'página 1');
+                    return Promise.resolve(_out(hit));
                 }
                 return new Promise(function (resolve) {
                     _pending = resolve;
@@ -303,11 +376,52 @@
                         _timer = null;
                         if (_pending !== resolve) return;
                         _pending = null;
-                        _doFetch(query).then(resolve);
+                        _doFetch(query, 1).then(function (res) {
+                            if (res && !res.error) {
+                                _cachePut(query, 1, res);
+                                _last = { query: query, page: 1, hasMore: res.hasMore };
+                            }
+                            resolve(res ? _out(res) : null);
+                        });
                     }, _delay);
                 });
             },
-            /** Cancela a busca em andamento e o debounce (a promessa pendente resolve null). */
+
+            /**
+             * Próxima página do último termo que respondeu, sem debounce (S6). Devolve só a página nova.
+             * Sem termo anterior ou sem mais páginas: { options: [], hasMore: false } na hora, sem pedido.
+             * Repetida antes da resposta: a mesma promessa. Busca nova no meio: resolve null (o fetch vence).
+             * Falha: a página não avança e `hasMore` fica true (a próxima rolagem tenta de novo).
+             */
+            more: function () {
+                if (_moreP) return _moreP;
+                if (_timer || _pending || _controller) return Promise.resolve(null);   // busca nova a caminho
+                if (!_last || !_last.hasMore) {
+                    return Promise.resolve({ options: [], hasMore: false, page: _last ? _last.page : 0 });
+                }
+                var base = _last, next = base.page + 1;
+                var hit = _cacheGet(base.query, next);
+                if (hit) {
+                    base.page = next; base.hasMore = hit.hasMore;
+                    if (_doLog) console.log('[OZI:suggest] cache:', base.query, 'página', next);
+                    return Promise.resolve(_out(hit));
+                }
+                var p = _doFetch(base.query, next).then(function (res) {
+                    if (_moreP === p) _moreP = null;
+                    if (!res || _last !== base) return null;   // descartada: outro termo assumiu
+                    if (res.error) return { options: [], hasMore: true, page: base.page, error: res.error };
+                    _cachePut(base.query, next, res);
+                    base.page = next; base.hasMore = res.hasMore;
+                    return _out(res);
+                });
+                _moreP = p;
+                return p;
+            },
+
+            /** Esvazia o cache deste buscador (setOptions/reload e cascata do componente, #48 S16). */
+            clear: function () { if (_cache) _cache.clear(); },
+
+            /** Cancela a busca e a página em andamento e o debounce (as promessas pendentes resolvem null). */
             abort: function () { _abort(); _setLoading(false); },
             setLoading: _setLoading,
             onLoadingChange: function (callback) { _onLoadingCb = callback; },

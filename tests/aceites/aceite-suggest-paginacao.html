@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="csrf-token" content="TOKEN-DA-SESSAO">
+<title>OZI-UI 3.x — Aceite ozi-suggest: paginação e cache (camada 2)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-suggest</code> — paginação e cache <small>(3.x, #48 S6 e S16, camada 2)</small></h1>
+<p>Critério (escolhas do autor, 10/12): <code>page</code> em todo pedido (<code>pageParam</code> troca o nome);
+resposta <code>{ options, hasMore }</code>, <code>-&gt;paginate()</code>/<code>-&gt;simplePaginate()</code> do Laravel ou API
+Resource; <code>more()</code> devolve só a página nova, repetição = mesma promessa, busca nova vence, falha não avança;
+cache por termo e página (sai na hora, erro não entra, 50 termos, <code>clear()</code>, <code>cache: false</code>).</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div id="comp"></div>
+
+<script>
+    // servidor simulado: guarda cada pedido; `servidor.responder(termo, pagina, pedido)` devolve o corpo
+    // (ou { __status: 500 } para erro)
+    var pedidos = [];
+    var servidor = { atraso: 0, responder: null };
+    function _campo(p, nome) {
+        if (p.body && typeof p.body.get === 'function') return p.body.get(nome);
+        var m = new RegExp('[?&]' + nome + '=([^&]*)').exec(p.url);
+        return m ? decodeURIComponent(m[1].replace(/\+/g, ' ')) : null;
+    }
+    // padrão: 3 páginas de 2 itens, no formato do ozi-ui
+    function paginado(termo, pagina) {
+        pagina = Number(pagina) || 1;
+        return { options: [{ value: termo + '-' + pagina + 'a', label: termo + ' ' + pagina + 'a' },
+                            { value: termo + '-' + pagina + 'b', label: termo + ' ' + pagina + 'b' }],
+                 hasMore: pagina < 3 };
+    }
+    servidor.responder = function (termo, pagina) { return paginado(termo, pagina); };
+    var _fetch = window.fetch;
+    window.fetch = function (url, init) {
+        init = init || {};
+        var p = { url: String(url), method: init.method, body: init.body || null };
+        p.termo = _campo(p, 'search'); p.pagina = _campo(p, 'page');
+        pedidos.push(p);
+        return new Promise(function (resolve, reject) {
+            var sinal = init.signal;
+            var t = setTimeout(function () {
+                var body = servidor.responder(p.termo, p.pagina, p);
+                var status = body && body.__status ? body.__status : 200;
+                resolve(new Response(JSON.stringify(body), { status: status, headers: { 'Content-Type': 'application/json' } }));
+            }, servidor.atraso);
+            if (sinal) sinal.addEventListener('abort', function () {
+                clearTimeout(t);
+                var e; try { e = new DOMException('abortado', 'AbortError'); } catch (x) { e = new Error('abortado'); e.name = 'AbortError'; }
+                reject(e);
+            });
+        });
+    };
+</script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['suggest'], lang: 'pt-BR' });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $id = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var js = function (o) { return JSON.stringify(o); };
+    var vals = function (r) { return r && r.options ? r.options.map(function (o) { return o.value; }).join(',') : String(r); };
+    var vered = $id('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 15s'; vered.className = 'fail'; }, 15000);
+
+    var inicios = 0;
+    document.addEventListener('ozi:load-start', function () { inicios++; });
+
+    OZI.ready(async function () {
+        var todos = true;
+        try {
+            var sg = OZI.modules.suggest;
+            var novo = function (extra) {
+                var c = { url: '/busca', delay: 0, trigger: $id('comp') };
+                for (var k in (extra || {})) c[k] = extra[k];
+                return sg.createRemoteSearcher(c);
+            };
+
+            // 1. page em todo pedido; pageParam troca o nome (GET, na query string)
+            var b = novo();
+            pedidos.length = 0;
+            var r1 = await b.fetch('rio');
+            todos = check('1a POST: termo e page=1 no 1º pedido', pedidos.length === 1 && pedidos[0].termo === 'rio' && pedidos[0].pagina === '1',
+                js(pedidos.map(function (p) { return [p.termo, p.pagina]; }))) && todos;
+            todos = check('1b { options, hasMore: true } → page 1, hasMore true', vals(r1) === 'rio-1a,rio-1b' && r1.hasMore === true && r1.page === 1, js(r1)) && todos;
+            var g = novo({ method: 'GET', pageParam: 'pagina' });
+            pedidos.length = 0;
+            await g.fetch('sp');
+            todos = check('1c GET com pageParam: ?pagina=1 na query string (sem page)', /[?&]pagina=1(&|$)/.test(pedidos[0].url) && !/[?&]page=/.test(pedidos[0].url), pedidos[0].url) && todos;
+
+            // 2. more(): só a página nova, do mesmo termo; no fim, sem pedido
+            pedidos.length = 0;
+            var r2 = await b.more();
+            todos = check('2a more() pede page=2 do mesmo termo e devolve só a página nova',
+                pedidos.length === 1 && pedidos[0].termo === 'rio' && pedidos[0].pagina === '2' && vals(r2) === 'rio-2a,rio-2b' && r2.page === 2 && r2.hasMore === true, js(r2)) && todos;
+            var r3 = await b.more();
+            todos = check('2b page=3 com hasMore false', vals(r3) === 'rio-3a,rio-3b' && r3.page === 3 && r3.hasMore === false, js(r3)) && todos;
+            pedidos.length = 0;
+            var r4 = await b.more();
+            todos = check('2c sem mais páginas: { options: [], hasMore: false } sem pedido', pedidos.length === 0 && r4 && r4.options.length === 0 && r4.hasMore === false, js(r4)) && todos;
+
+            // 3. formatos do Laravel
+            var fmt = function (corpo) { servidor.responder = function () { return corpo; }; var s = novo(); return s.fetch('x'); };
+            var lp = await fmt({ current_page: 1, data: [{ value: 1, label: 'A' }], next_page_url: 'http://app/busca?page=2', last_page: 2,
+                                 links: [{ url: null, label: '« Anterior', active: false }] });
+            todos = check('3a ->paginate(): lista em data, next_page_url = tem mais', vals(lp) === '1' && lp.hasMore === true, js(lp)) && todos;
+            var lf = await fmt({ current_page: 2, data: [{ value: 2 }], next_page_url: null, last_page: 2, links: [{ url: 'x', label: 'Próxima »' }] });
+            todos = check('3b ->paginate() na última: next_page_url null = acabou (links em array não conta)', vals(lf) === '2' && lf.hasMore === false, js(lf)) && todos;
+            var ls = await fmt({ current_page: 1, data: [{ value: 3 }], next_page_url: 'http://app/busca?page=2', prev_page_url: null, per_page: 15 });
+            todos = check('3c ->simplePaginate(): next_page_url = tem mais', vals(ls) === '3' && ls.hasMore === true, js(ls)) && todos;
+            var lr = await fmt({ data: [{ value: 4 }], links: { first: 'a', last: 'b', prev: null, next: 'http://app/busca?page=2' }, meta: { current_page: 1 } });
+            todos = check('3d API Resource paginado: links.next = tem mais', vals(lr) === '4' && lr.hasMore === true, js(lr)) && todos;
+            var lv = await fmt({ data: [{ value: 5 }], next_page_url: 'x', hasMore: false });
+            todos = check('3e hasMore booleano vence o next_page_url', lv.hasMore === false, js(lv)) && todos;
+            var la = await fmt([{ value: 6 }, { value: 7 }]);
+            todos = check('3f array puro: sem paginação', vals(la) === '6,7' && la.hasMore === false && la.page === 1, js(la)) && todos;
+            servidor.responder = function (t, p) { return paginado(t, p); };
+
+            // 4. more() repetido = mesma promessa, um pedido só
+            var c = novo();
+            await c.fetch('bh');
+            servidor.atraso = 40; pedidos.length = 0;
+            var m1 = c.more(), m2 = c.more();
+            var rm = await Promise.all([m1, m2]);
+            servidor.atraso = 0;
+            todos = check('4 more() repetido antes da resposta: mesma promessa, um pedido', m1 === m2 && pedidos.length === 1 && vals(rm[0]) === 'bh-2a,bh-2b', js({ n: pedidos.length })) && todos;
+
+            // 5. fetch() no meio do more(): o fetch vence, o more resolve null
+            var d = novo();
+            await d.fetch('poa');
+            servidor.atraso = 60;
+            var mm = d.more();
+            await wait(10);
+            var ff = d.fetch('recife');
+            var rr = await Promise.all([mm, ff]);
+            servidor.atraso = 0;
+            todos = check('5a busca nova no meio do more(): o more resolve null', rr[0] === null, vals(rr[0])) && todos;
+            todos = check('5b a busca nova chega limpa (página 1 de recife)', vals(rr[1]) === 'recife-1a,recife-1b' && rr[1].page === 1, js(rr[1])) && todos;
+            pedidos.length = 0;
+            var r5 = await d.more();
+            todos = check('5c o more() seguinte é do termo novo (recife, page=2)', pedidos.length === 1 && pedidos[0].termo === 'recife' && pedidos[0].pagina === '2' && vals(r5) === 'recife-2a,recife-2b', js(r5)) && todos;
+
+            // 6. sem busca anterior; durante o debounce
+            var e = novo();
+            pedidos.length = 0;
+            var r6 = await e.more();
+            todos = check('6a more() sem busca anterior: vazio, hasMore false, sem pedido', pedidos.length === 0 && r6 && r6.options.length === 0 && r6.hasMore === false, js(r6)) && todos;
+            var e2 = novo({ delay: 30 });
+            await e2.fetch('natal');
+            var fd = e2.fetch('natal2');   // ainda no debounce
+            var r6b = await e2.more();
+            await fd;
+            todos = check('6b more() com busca nova no debounce: null', r6b === null, js(r6b)) && todos;
+
+            // 7. falha no more(): página não avança, hasMore true, a próxima tenta a mesma página
+            var f = novo();
+            await f.fetch('bsb');
+            servidor.responder = function () { return { __status: 500 }; };
+            var r7 = await f.more();
+            servidor.responder = function (t, p) { return paginado(t, p); };
+            todos = check('7a falha: page continua 1, hasMore true, error', r7 && r7.page === 1 && r7.hasMore === true && !!r7.error && r7.options.length === 0, js(r7)) && todos;
+            pedidos.length = 0;
+            var r7b = await f.more();
+            todos = check('7b a próxima tenta page=2 de novo', pedidos.length === 1 && pedidos[0].pagina === '2' && vals(r7b) === 'bsb-2a,bsb-2b', js(r7b)) && todos;
+
+            // 8. cache: termo guardado sai na hora, sem pedido nem ozi:load-*
+            var h = novo({ delay: 200 });
+            var t0 = performance.now();
+            await h.fetch('cwb');
+            var t1 = performance.now();
+            await h.more();
+            pedidos.length = 0; inicios = 0;
+            var t2 = performance.now();
+            var r8 = await h.fetch('cwb');
+            var dt = performance.now() - t2;
+            todos = check('8a termo guardado: sem pedido, sem ozi:load-start, sem esperar o debounce',
+                pedidos.length === 0 && inicios === 0 && dt < 100 && (t1 - t0) >= 190 && vals(r8) === 'cwb-1a,cwb-1b' && r8.hasMore === true,
+                js({ pedidos: pedidos.length, inicios: inicios, ms: Math.round(dt), primeira: Math.round(t1 - t0) })) && todos;
+            var r8b = await h.more();
+            todos = check('8b a página 2 também vem do cache', pedidos.length === 0 && vals(r8b) === 'cwb-2a,cwb-2b' && r8b.page === 2, js(r8b)) && todos;
+            var r8c = await h.more();
+            todos = check('8c a página 3 (nunca pedida) vai ao servidor', pedidos.length === 1 && pedidos[0].pagina === '3' && r8c.page === 3, js(r8c)) && todos;
+            r8.options.push({ value: 'intruso' });
+            var r8d = await h.fetch('cwb');
+            todos = check('8d mexer no resultado devolvido não muda o que está guardado', vals(r8d) === 'cwb-1a,cwb-1b', vals(r8d)) && todos;
+
+            // 9. erro não entra no cache
+            var k = novo();
+            servidor.responder = function () { return { __status: 500 }; };
+            var r9 = await k.fetch('fln');
+            servidor.responder = function (t, p) { return paginado(t, p); };
+            pedidos.length = 0;
+            var r9b = await k.fetch('fln');
+            todos = check('9 erro não fica guardado: a mesma busca vai ao servidor de novo', !!r9.error && pedidos.length === 1 && vals(r9b) === 'fln-1a,fln-1b', js(r9)) && todos;
+
+            // 10. clear() e cache: false
+            k.clear();
+            pedidos.length = 0;
+            await k.fetch('fln');
+            todos = check('10a clear(): o termo guardado vai ao servidor de novo', pedidos.length === 1) && todos;
+            var n = novo({ cache: false });
+            pedidos.length = 0;
+            await n.fetch('ssa'); await n.fetch('ssa');
+            todos = check('10b cache: false: cada busca vai ao servidor', pedidos.length === 2) && todos;
+
+            // 11. 50 termos mais recentes
+            var l = novo();
+            for (var i = 0; i < 50; i++) await l.fetch('t' + i);
+            await l.fetch('t0');                 // usado agora: vai para o fim
+            pedidos.length = 0;
+            await l.fetch('t50');                // 51º termo: sai o mais antigo (t1, não o t0)
+            await l.fetch('t0');
+            var achouT0 = pedidos.length === 1;  // só o t50 foi ao servidor
+            await l.fetch('t1');
+            todos = check('11 cache com 50 termos: sai o menos usado (t1), o recém-usado (t0) fica',
+                achouT0 && pedidos.length === 2 && pedidos[1].termo === 't1', js(pedidos.map(function (p) { return p.termo; }))) && todos;
+
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            todos = false;
+        }
+        clearTimeout(watchdog);
+        window.fetch = _fetch;
+        vered.textContent = todos ? '✓ ACEITE ozi-suggest paginação e cache: PASSOU' : '✗ ACEITE ozi-suggest paginação e cache: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

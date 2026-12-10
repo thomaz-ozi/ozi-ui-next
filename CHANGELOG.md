@@ -163,6 +163,15 @@ listed where they changed.
   - **`createRemoteSearcher(config).fetch(term)` returns `{ options, hasMore, page }`** (it returned the array), or
     `null` when a newer search replaced it. `abort()` resolves the pending search with `null`.
   - `window.OziSuggest` still works with a warning.
+  - **Pagination:** every request sends `page` (rename it with `config.pageParam`). The response may be
+    `{ options, hasMore }`, Laravel's `->paginate()` / `->simplePaginate()` (list in `data`, more pages while
+    `next_page_url` is set) or the same inside a paginated API Resource (`links.next`); a boolean `hasMore` always
+    wins, and a plain array means no pagination. **`more()`** fetches the next page of the last term and returns only
+    that page; calling it again before the answer returns the same promise; a new search wins (`more()` resolves
+    `null`); a failed page does not advance and keeps `hasMore: true`.
+  - **Per-term cache** (memory, per searcher, the 50 most recent terms, with their pages): a stored term answers at
+    once, without the debounce or a request. Errors are not stored. `clear()` empties it; `config.cache: false` turns
+    it off.
 - **`OZI.modules.load.send()`** takes `fields` (plain `{ name: value }` fields, in the body or in the `GET` query
   string) and `progress: false` (no global bar; events still fire).
 - **Fix: `OZI.helpers.normalize()`** removed the characters `0`, `3`, `6` and `f` and kept the accents (a broken
