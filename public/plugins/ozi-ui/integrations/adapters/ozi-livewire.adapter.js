@@ -44,6 +44,12 @@
  *     adapter NÃO instala hooks de render próprios.
  *
  * Changelog:
+ *   - 3.x (2026-12-10, porte do ozi-select, camada 3; #29 B5/B6): plugin portado não tem ficha: o core liga o
+ *     controle de formulário (`el.value` + `input`/`change`) e o `wire:model` direto funciona por ele. Aqui entra
+ *     `control(el, ns)`: `data-ozi-livewire-options="prop"` (`$wire.$watch` → setOptions, e o valor do modelo
+ *     reaplicado depois de cada lista, §3.4 da A9), modo C (`-call`) e aviso para os modos A/B
+ *     (`-model`, `-native`, `-value`, `-options-event`, `-text-model`, `-defer`), que saem plugin a plugin
+ *     no porte (autor 10/12): os ainda não portados seguem pelo caminho antigo abaixo até o porte deles.
  *   - v2.3.1: achados do manifesto (2.11.9):
  *     - [FIX] data-ozi-livewire-options-event: o Livewire.on era registrado uma vez por
  *       nome de evento, preso ao 1o elemento. Dois elementos com o mesmo evento: so o 1o
@@ -464,6 +470,83 @@
 
 
     // ─────────────────────────────────────────────
+    // [6c] CONTROLE DE FORMULÁRIO (3.x, #29 B5/B6) — o core liga `el.value` + `input`/`change` na raiz
+    // (OZI.integrations.control); o `wire:model` direto já funciona sozinho por ele. Aqui fica só o que é
+    // do Livewire: a lista de opções da propriedade (`data-ozi-livewire-options="prop"`, `$wire.$watch`),
+    // a regra de ordem valor × lista (§3.4 da A9: depois de cada lista nova, o valor do modelo é reaplicado)
+    // e o modo C (`data-ozi-livewire-call`). Os modos A/B da 2.x não valem num plugin portado: avisam.
+    // ─────────────────────────────────────────────
+
+    var ATTR_OPTIONS = 'data-ozi-livewire-options';
+    var OLD_MODES = [ATTR.model, ATTR.textModel, ATTR.native, ATTR.value, ATTR.optionsEvent, ATTR.defer];
+
+    function _devWarn(key, text) {
+        var h = (window.OZI && window.OZI.helpers && window.OZI.helpers._devWarn) ? window.OZI.helpers : window.OziHelpers;
+        if (h && typeof h._devWarn === 'function') h._devWarn('livewire:' + key, text, 'livewire');
+    }
+
+    /** $wire do componente Livewire ancestral (LW4: o find já devolve o $wire; LW3: componente.$wire). */
+    function _wire(el) {
+        var comp = null;
+        try { comp = _getComponent(el); } catch (e) { comp = null; }   // antes do Livewire iniciar, o find pode falhar
+        if (!comp) return null;
+        if (typeof comp.$watch === 'function') return comp;
+        return comp.$wire && typeof comp.$wire.$watch === 'function' ? comp.$wire : null;
+    }
+
+    function _control(el, ns) {
+        if (!el || el.__oziLwControl) return;
+        el.__oziLwControl = true;
+
+        var old = OLD_MODES.filter(function (a) { return el.hasAttribute(a); });
+        if (old.length) {
+            _devWarn('old-modes:' + ns, {
+                'pt-BR': old.join(', ') + ' saiu na 3.0 no ozi-' + ns + ': ponha wire:model direto no elemento (e data-ozi-livewire-options="propriedade" para a lista).',
+                en:      old.join(', ') + ' was removed in 3.0 for ozi-' + ns + ': put wire:model directly on the element (and data-ozi-livewire-options="property" for the list).',
+                es:      old.join(', ') + ' se eliminó en la 3.0 en ozi-' + ns + ': ponga wire:model directamente en el elemento (y data-ozi-livewire-options="propiedad" para la lista).'
+            });
+        }
+
+        // modo C: ação no ozi:change do usuário (lido no evento: o morph pode trocar)
+        el.addEventListener('ozi:change', function (e) {
+            if (e.target !== el || !e.detail || e.detail.source === 'api') return;
+            if (el.hasAttribute(ATTR.call)) _callMethod(el, e.detail.value);
+        });
+
+        var prop = String(el.getAttribute(ATTR_OPTIONS) || '').trim();
+        if (!prop) return;
+        var attached = false;
+        function attach() {
+            if (attached) return true;
+            var w = _wire(el);
+            if (!w) return false;
+            attached = true;
+            w.$watch(prop, function (lista) {
+                var api = window.OZI && window.OZI.integrations && window.OZI.integrations.pluginApi(ns);
+                if (!api || typeof api.setOptions !== 'function' || !document.documentElement.contains(el)) return;
+                api.setOptions(el, Array.isArray(lista) ? lista : []);
+                // §3.4: o modelo é a verdade; o valor pode ter chegado antes da lista nova (Livewire 3)
+                if (el._x_model && typeof el._x_model.get === 'function') {
+                    var m = el._x_model.get();
+                    el.value = (m === undefined ? null : m);
+                }
+            });
+            return true;
+        }
+        if (!attach()) {
+            // o Livewire ainda não iniciou (o ozi-ui montou antes): liga quando ele terminar
+            document.addEventListener('livewire:initialized', function () {
+                if (!attach()) _devWarn('options-no-wire:' + prop, {
+                    'pt-BR': 'data-ozi-livewire-options="' + prop + '": componente Livewire não encontrado (falta um ancestral [wire:id]?).',
+                    en:      'data-ozi-livewire-options="' + prop + '": Livewire component not found (missing a [wire:id] ancestor?).',
+                    es:      'data-ozi-livewire-options="' + prop + '": componente Livewire no encontrado (¿falta un ancestro [wire:id]?).'
+                });
+            }, { once: true });
+        }
+    }
+
+
+    // ─────────────────────────────────────────────
     // [7] REGISTRO NO OZI.integrations
     // ─────────────────────────────────────────────
 
@@ -477,7 +560,8 @@
         integrations.registerAdapter({
             name:       'livewire',
             attrPrefix: 'data-ozi-livewire-',
-            scan:       _scan
+            scan:       _scan,
+            control:    _control    // [3.x] plugins portados: controle de formulário do core
         });
     }
 

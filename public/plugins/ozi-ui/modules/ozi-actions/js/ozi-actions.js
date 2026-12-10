@@ -21,6 +21,10 @@
  * Expoe: OZI.modules.actions, window.OziActions, window.zldActions (compat)
  *
  * Changelog:
+ *   - 3.x (2026-12-10, porte do ozi-select, camada 3; autor): `set-value`/`set-options` num plugin portado agem
+ *     direto pelo controle de formulário do core (`el.value = valor`, `setOptions`), sem o evento ozi:set-* e sem
+ *     depender do adapter Livewire (na 2.x, página sem Livewire não fazia nada). A chave é procurada primeiro no
+ *     catch-group e no form de quem enviou, depois na página. Plugin não portado: o evento antigo, até o porte.
  *   - v2.0.2: [FIX] Tema bootstrap5 sem toastr: `level: 'error'` virava a classe `text-bg-error`, que
  *       não existe no Bootstrap (o vermelho é `danger`), e o toast de erro saía sem cor. Agora
  *       `error` → `text-bg-danger`. Achado no brainstorm do K3 (01/12), pacote 2.13.3.
@@ -297,6 +301,31 @@
     // Independentes de tema — sempre iguais.
     // ---------------------------------------------
 
+    /**
+     * [3.x] Raiz de um plugin portado (controle de formulário do core) pela chave: `[data-ozi-{plugin}="chave"]`,
+     * primeiro no grupo do catch-group e no form do botão que enviou (ctx do ozi-load), depois na página.
+     * Plugin sem controle (ainda não portado) → null (vale o evento antigo).
+     */
+    function _controlByKey(plugin, key, ctx) {
+        var ns = String(plugin || '').trim().replace(/^ozi-/, '');
+        if (!ns || !/^[a-z]+$/.test(ns)) return null;
+        var k = String(key);
+        k = (window.CSS && typeof window.CSS.escape === 'function') ? window.CSS.escape(k) : k.replace(/["\\]/g, '\\$&');
+        var sel = '[data-ozi-' + ns + '="' + k + '"]';
+        var ld = ctx && ctx.loadData, scopes = [];
+        if (ld && ld.catchGroupId) scopes.push(document.getElementById(ld.catchGroupId));
+        if (ld && ld.id) { var b = document.getElementById(ld.id); if (b) scopes.push(b.form || (b.closest && b.closest('form'))); }
+        scopes.push(document);
+        for (var i = 0; i < scopes.length; i++) {
+            var s = scopes[i];
+            if (!s || !s.querySelector) continue;
+            var el = null;
+            try { el = s.querySelector(sel); } catch (e) { el = null; }
+            if (el && el.__oziControl === ns) return el;
+        }
+        return null;
+    }
+
     var _universalHandlers = {
 
         'redirect': function (action) {
@@ -350,22 +379,31 @@
             }
         },
 
-        'set-value': function (action) {
+        // [3.x, porte do ozi-select (autor 10/12)] num plugin portado (controle de formulário do core), as ações
+        // agem direto: `el.value = valor` / `setOptions`, sem evento DOM e sem depender do Livewire (na 2.x só o
+        // adapter Livewire atendia o ozi:set-*). A chave é procurada primeiro onde o envio nasceu (grupo do
+        // catch-group, form do botão), depois na página. Plugin ainda não portado: o evento antigo, até o porte.
+        'set-value': function (action, ctx) {
             var p   = action.payload || action;
             var key = p.key || '';
             var val = p.value;
             if (!key) return;
+            var el = _controlByKey(p.plugin, key, ctx);
+            if (el) { el.value = val; return; }
             document.dispatchEvent(new CustomEvent('ozi:set-value', {
                 bubbles: true,
                 detail:  { plugin: p.plugin || '', key: key, value: val }
             }));
         },
 
-        'set-options': function (action) {
+        'set-options': function (action, ctx) {
             var p       = action.payload || action;
             var key     = p.key || '';
             var options = p.options || [];
             if (!key) return;
+            var el  = _controlByKey(p.plugin, key, ctx);
+            var api = el && window.OZI && window.OZI.integrations && window.OZI.integrations.pluginApi(el.__oziControl);
+            if (api && typeof api.setOptions === 'function') { api.setOptions(el, options); return; }
             document.dispatchEvent(new CustomEvent('ozi:set-options', {
                 bubbles: true,
                 detail:  { plugin: p.plugin || '', key: key, options: options }

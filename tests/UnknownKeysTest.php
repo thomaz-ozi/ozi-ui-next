@@ -113,6 +113,22 @@ class UnknownKeysTest extends TestCase
         $this->assertStringContainsString('ozi-search.plugin.js', $lw);   // a do search fica (tem valor)
     }
 
+    /** 3.x (#48, camada 3): a ficha do select saiu (o core liga o controle de formulário); quem a pede é avisado. */
+    public function test_select_plugin_was_removed_in_3_0(): void
+    {
+        config(['app.debug' => true]);
+        $this->app->setLocale('en');
+
+        $html = $this->assets()->scripts(['select', 'select-plugin']);
+
+        $this->assertStringContainsString("OZI-W002 unknown key &#039;select-plugin&#039; in @oziScripts. It was removed in 3.0.", $html);
+        $this->assertStringContainsString('components/ozi-select/js/ozi-select.js', $html);
+        $this->assertStringNotContainsString('ozi-select.plugin.js', $html);
+        $lw = $this->assets()->scripts(['livewire']);
+        $this->assertStringNotContainsString('ozi-select.plugin.js', $lw);
+        $this->assertStringContainsString('ozi-livewire.adapter.js', $lw);
+    }
+
     public function test_styles_warn_too(): void
     {
         config(['app.debug' => true]);

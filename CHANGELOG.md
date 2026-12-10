@@ -227,6 +227,21 @@ listed where they changed.
   - **`setOptions()` removes from the selection what left the list** and fires `ozi:change` with `source: 'api'` when
     the value changed (a cascade no longer keeps a city of the previous state). It also empties the search cache. A
     search result still never changes the selection.
+- **ozi-select** (3.x, third part: form control and Livewire):
+  - **The select root behaves like a form field:** `el.value` reads and writes the value (single: a string or
+    `null`; multiple: an array), and a user's choice fires `input` and `change` on the root with the value in
+    `detail`. So **`wire:model` goes directly on `<div data-ozi-select>`** (Livewire 3 and 4); Alpine's `x-model` and
+    plain JS work the same way. A value written before the select mounts becomes its initial value.
+  - **`data-ozi-livewire-options="property"`** replaces the list whenever that Livewire property changes, then
+    applies the `wire:model` value again (what left the list is cleared), whichever arrives first.
+  - **Removed for the select:** the `select-plugin` integration file (asking for it in `@oziScripts` warns, OZI-W002)
+    and the 2.x Livewire modes `data-ozi-livewire-model`, `-native`, `-value`, `-options-event`, `-text-model` and
+    `-defer`, which now warn. `data-ozi-livewire-call` and `data-ozi-select-footer-call` stay. Other components keep
+    the old modes until their own port.
+  - `@oziScripts(['livewire'])` still loads the select.
+- **Server actions `set-value` / `set-options`** (in an `ozi-load` response) now act directly on a ported component
+  such as the select, also on pages without Livewire (in 2.x only the Livewire adapter handled them).
+- **Core:** `OZI.integrations.control(root, name)`, the generic form control built from the manifest.
 - **ozi-suggest:** `createRemoteSearcher({ fields })` sends extra fields with the term (an object, or a function read
   on every search); their values are part of the cache key.
 - **`OZI.inspect()`**, for plugins with the new manifest: a `lang:` default shows the text with origin `i18n`, and an

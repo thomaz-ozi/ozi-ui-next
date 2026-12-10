@@ -70,7 +70,8 @@
 
 <script src="../plugins/ozi-ui/ozi.js"></script>
 <script>
-    oziConf({ plugins: ['select', 'select-plugin', 'livewire'], lang: 'pt-BR' });
+    // [3.x] sem 'select-plugin': a ficha saiu (o core liga o controle e o adapter, o modo C)
+    oziConf({ plugins: ['select', 'livewire'], lang: 'pt-BR' });
 
     var erros = [];
     window.addEventListener('error', function (ev) {
@@ -143,17 +144,16 @@
             todos = check('3. nó novo (re-render) continua ligado ao método',
                 r.length === 1 && JSON.stringify(r[0].args) === '["definirPerfis","card:funil",["9"]]', r[0] ? JSON.stringify(r[0].args) : r.length + ' chamada(s)') && todos;
 
-            // ── 4. -defer: set(prop, valor, false) ──
+            // ── 4. [3.x, porte do select, camada 3] o modo B (-model, -defer) saiu no ozi-select (#29 B6): no lugar,
+            // wire:model direto (aceite-select-controle). Ele não faz set e avisa; nos plugins ainda não portados o
+            // modo B continua até o porte deles (autor 10/12). ──
             n = window.__lw.length;
             escolher('status', 'f');
-            r = desde(n, 'set');
-            todos = check('4. livewire-defer: set("status", "f", false) — sem ida ao servidor',
-                r.length === 1 && r[0].prop === 'status' && r[0].value === 'f' && r[0].live === false, JSON.stringify(r[0] || {})) && todos;
-            n = window.__lw.length;
             escolher('uf', 'RJ');
             r = desde(n, 'set');
-            todos = check('4. sem -defer: set("uf", "RJ", true) (comportamento de antes)',
-                r.length === 1 && r[0].prop === 'uf' && r[0].live === true, JSON.stringify(r[0] || {})) && todos;
+            var avisoB = window.__avisos.filter(function (a) { return a.indexOf('data-ozi-livewire-model') > -1 && a.indexOf('wire:model') > -1; });
+            todos = check('4. (3.x) select com -model/-defer: nenhum set, e o aviso "use wire:model direto"',
+                r.length === 0 && avisoB.length >= 1, JSON.stringify({ sets: r, avisos: avisoB })) && todos;
 
             // ── args escalar e avisos ──
             n = window.__lw.length;

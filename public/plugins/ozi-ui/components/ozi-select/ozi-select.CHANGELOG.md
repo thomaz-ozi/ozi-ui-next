@@ -4,6 +4,19 @@ A partir da 3.x o plugin não tem número próprio: a versão é a do pacote (ta
 
 ---
 
+## [3.x] — 2026-12-10 · porte, camada 3: controle de formulário e Livewire (#48 S2; #29 B5, B6, B7; #41 B34b)
+
+- **A raiz é um campo (S2/B5):** `el.value` lê e escreve o valor (simples: texto ou `null`; múltiplo: lista), e a
+  escolha do usuário dispara `input` e `change` na própria raiz, com o valor no `detail`. Por isso o `wire:model` vai
+  direto no `<div data-ozi-select>` (Livewire 3 e 4), e o `x-model` do Alpine e o JS puro também servem. Vem do core
+  (`OZI.integrations.control`), genérico pelo manifesto; valor gravado antes de montar vira o inicial.
+- **Lista pelo Livewire:** `data-ozi-livewire-options="propriedade"`; a cada lista nova, o valor do `wire:model` é
+  aplicado de novo (o que saiu da lista é limpo), nas duas ordens em que o servidor manda valor e lista.
+- **Saiu a ficha `ozi-select.plugin.js`** (`select-plugin` avisa no `@oziScripts`, W002). Os modos A/B da 2.x
+  (`data-ozi-livewire-model`, `-native`, `-value`, `-options-event`, `-text-model`, `-defer`) não valem mais no
+  select e avisam; o modo C (`data-ozi-livewire-call`) e o `data-ozi-select-footer-call` ficam.
+- As ações `set-value`/`set-options` da resposta do servidor agem direto no select, também sem Livewire.
+
 ## [3.x] — 2026-12-10 · porte, camada 2: busca pelo ozi-suggest (#48 S3, S6, S16, S17)
 
 - **Busca remota pelo `ozi-suggest`** (sobre o `ozi-load`): saem o `fetch`, o CSRF e as `actions` próprios. Os

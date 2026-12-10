@@ -182,8 +182,8 @@
         // <<< manifest:load
         // >>> manifest:livewire — gerado de integrations/adapters/ozi-livewire.manifest.json por tools/build-manifest.mjs; não editar à mão
         livewire: {
-            author: ['args', 'call', 'defer', 'model', 'native', 'options-event', 'text-model',
-                'value'],
+            author: ['args', 'call', 'defer', 'model', 'native', 'options', 'options-event',
+                'text-model', 'value'],
             internal: ['bound', 'last-value']
         },
         // <<< manifest:livewire

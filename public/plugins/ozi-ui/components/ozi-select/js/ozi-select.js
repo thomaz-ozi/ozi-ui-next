@@ -22,6 +22,12 @@
  *   - `pluginConf.select.imageDimension` (2.x) avisa e vale; o nome novo é `image-dimension` (o do atributo).
  *   - avisos pelo core (`_devWarn`/`_renamed`), em pt-BR/en/es, só em desenvolvimento.
  *
+ * 3.x (2026-12-10) — porte, camada 3: controle de formulário e Livewire (#48 S2; #29 B5/B6/B7; #41 B34b; autor):
+ *   - a raiz vira campo pelo core (`OZI.integrations.control(raiz, 'select')`, chamado depois que a instância entra
+ *     no registro): `el.value` get/set e `input`/`change` com `detail` na mudança do usuário. `wire:model` direto.
+ *   - sai a ficha integrations/plugins/ozi-select.plugin.js; a lista pelo Livewire, o modo C e o aviso dos modos A/B
+ *     ficam no adapter (`control`).
+ *
  * 3.x (2026-12-10) — porte, camada 2: busca pelo ozi-suggest (#48 S3/S6/S16/S17; escolhas do autor):
  *   - S17: a busca remota vai pelo `OZI.modules.suggest` (sobre o ozi-load): saem o fetch, o CSRF e as `actions`
  *     próprios. Os ozi:load-* saem da raiz do select; erro do servidor deixa a lista como estava.
@@ -675,6 +681,14 @@
         this.bindEvents();
         this.bindFormEvents();
     };
+
+    // [3.x S2/B5] a raiz vira controle de formulário (el.value + input/change) pelo core, genérico (#29, #41
+    // B34b): é o que liga o wire:model direto no <div>, sem ficha ozi-select.plugin.js. Chamado depois que a
+    // instância entra no registro (o valor gravado antes de montar é aplicado pela API, que a procura lá).
+    function _control(root) {
+        var integ = window.OZI && window.OZI.integrations;
+        if (integ && typeof integ.control === 'function') integ.control(root, 'select');
+    }
 
     OziSelect.prototype.parseImageDimension = function () {
         if (!this.imageDimension) return;
@@ -1948,6 +1962,7 @@
         var root = this.root;
         this.destroy();
         instances[this.key] = new OziSelect(root);
+        _control(root);
         return instances[this.key];
     };
 
@@ -1992,6 +2007,7 @@
 
                 try {
                     instances[key] = new OziSelect(el);
+                    _control(el);
                 } catch (e) {
                     _devWarn('init:' + key, {
                         'pt-BR': 'o select "' + key + '" não iniciou: ' + e.message,

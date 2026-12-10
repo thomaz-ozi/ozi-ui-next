@@ -222,9 +222,9 @@ envio padrão <code>value</code>, <code>legacy</code>/<code>submit-fields</code>
             var r9 = S.observe();
             todos = check('9c observe() avisa que saiu e não quebra', r9 === S && avisos.some(function (a) { return a.indexOf('observe()') > -1; })) && todos;
 
-            // 10. ficha select-plugin continua (tem valor: espera a integração genérica, camada 3)
+            // 10. [camada 3] a ficha select-plugin saiu: o core liga o controle de formulário (aceite-select-controle)
             var map = (window.OziConf && OziConf.getPluginMap) ? OziConf.getPluginMap() : {};
-            todos = check('10 "select-plugin" continua no _pluginMap', 'select-plugin' in map) && todos;
+            todos = check('10 "select-plugin" saiu do _pluginMap (camada 3)', !('select-plugin' in map)) && todos;
 
             todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
         } catch (err) {

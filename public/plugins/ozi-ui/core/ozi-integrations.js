@@ -18,6 +18,11 @@
  * Consumido por: ozi-core.js (window.OziIntegrations)
  *
  * Changelog:
+ *   - 3.x (2026-12-10, porte do ozi-select, camada 3; #29 B5, #41 B34b; autor: aqui, não no integrations-core):
+ *     `control(raiz, ns)` liga o controle de formulário genérico pelo manifesto ("value" não nulo + API
+ *     value()/setOptions()): `el.value` get/set e `input`/`change` com `detail` na raiz; valor gravado antes
+ *     de montar vira o inicial; anti-laço por igualdade + source 'api'. `adapter.control(el, ns)` avisa os
+ *     adapters (também os que chegam depois). `controls()` e `pluginApi(ns)` para os adapters e o ozi-actions.
  *   - v1.0.2: [FIX] guarda de singleton (`if (window.OziIntegrations) return`). No `wire:navigate`
  *     o Livewire reexecuta os scripts do <body>, e este arquivo criava um registro NOVO e vazio:
  *     depois da 1ª navegação o adapter `livewire` sumia de `OZI.integrations` (os adapters têm
@@ -45,6 +50,89 @@
 
     var _pluginRegistry  = {};
     var _adapterRegistry = {};
+
+
+    // ─────────────────────────────────────────────
+    // [1b] CONTROLE DE FORMULÁRIO (3.x, #29 B5 + #41 B34b) — genérico, pelo manifesto
+    //
+    // A raiz de um plugin com valor (manifesto com "value" não nulo e API pública value()/setOptions())
+    // se comporta como um campo: `el.value` (get/set) e `input`/`change` na própria raiz, com o valor no
+    // `detail`. É o contrato do DOM: serve o `wire:model` do Livewire (o `x-model` do Alpine), o Alpine e o
+    // JS puro, sem ficha por plugin. O plugin chama `control(raiz, ns)` ao montar. Anti-laço: o setter só
+    // aplica valor diferente, e a mudança que vem dele (source 'api') não vira `input`.
+    // Os adapters de framework recebem cada controle em `adapter.control(el, ns)` (lista de opções, ações).
+    // ─────────────────────────────────────────────
+
+    var _controls = [];   // { el, ns }
+
+    function _attrsApi() { return window.OziAttrs || (window.OZI && window.OZI.attrs) || null; }
+
+    /** API pública do plugin (OZI.components|modules|behaviors[ns]). */
+    function _pluginApi(ns) {
+        var O = window.OZI || {};
+        return (O.components && O.components[ns]) || (O.modules && O.modules[ns]) || (O.behaviors && O.behaviors[ns]) || null;
+    }
+
+    function _same(a, b) {
+        var norm = function (v) {
+            if (v === undefined || v === '') v = null;
+            if (Array.isArray(v)) return JSON.stringify(v.map(function (x) { return x == null ? null : String(x); }));
+            return JSON.stringify(v == null ? null : String(v));
+        };
+        return norm(a) === norm(b);
+    }
+
+    function _bindControl(el, ns) {
+        if (!el || el.nodeType !== 1 || el.__oziControl) return false;
+        var a  = _attrsApi();
+        var rt = a && typeof a.runtime === 'function' ? a.runtime(ns) : null;
+        if (!rt || rt.value === null || rt.value === undefined) return false;
+        var api = _pluginApi(ns);
+        if (!api || typeof api.value !== 'function') return false;
+        el.__oziControl = ns;
+
+        // o Alpine/Livewire pode ter gravado `value` antes do plugin montar: vira o valor inicial
+        var own = Object.prototype.hasOwnProperty.call(el, 'value');
+        var pending = own ? el.value : undefined;
+        if (own) delete el.value;
+
+        Object.defineProperty(el, 'value', {
+            configurable: true,
+            enumerable:   false,
+            get: function () { var v = api.value(el); return v === undefined ? null : v; },
+            set: function (v) {
+                var cur = api.value(el);
+                // '' (o Alpine escreve '' para null/undefined) vira o vazio do tipo certo
+                if (v === '' || v === undefined) v = Array.isArray(cur) ? [] : null;
+                if (_same(cur, v)) return;
+                api.value(el, v);   // o plugin emite ozi:change com source 'api': não volta como input
+            }
+        });
+        if (pending !== undefined && pending !== '') el.value = pending;
+
+        // mudança do usuário → input + change na própria raiz (o wire:model usa .self e lê o detail)
+        el.addEventListener('ozi:change', function (e) {
+            if (e.target !== el || !e.detail || e.detail.source === 'api') return;
+            var val = e.detail.value === undefined ? null : e.detail.value;
+            el.dispatchEvent(new CustomEvent('input',  { bubbles: true, detail: val }));
+            el.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: val }));
+        });
+
+        _controls.push({ el: el, ns: ns });
+        Object.keys(_adapterRegistry).forEach(function (name) {
+            var ad = _adapterRegistry[name];
+            if (ad && typeof ad.control === 'function') {
+                _safeCall(function () { ad.control(el, ns); }, 'adapter "' + name + '" no controle "' + ns + '"');
+            }
+        });
+        return true;
+    }
+
+    /** Controles ligados que ainda estão na página (os que saíram são descartados). */
+    function _liveControls() {
+        _controls = _controls.filter(function (c) { return document.documentElement.contains(c.el); });
+        return _controls.slice();
+    }
 
 
     // ─────────────────────────────────────────────
@@ -91,6 +179,13 @@
 
         _adapterRegistry[adapter.name] = adapter;
         _log('info', 'adapter registrado: "' + adapter.name + '"');
+
+        // [3.x] controles de formulário já ligados antes do adapter chegar
+        if (typeof adapter.control === 'function') {
+            _liveControls().forEach(function (c) {
+                _safeCall(function () { adapter.control(c.el, c.ns); }, 'adapter "' + adapter.name + '" no controle "' + c.ns + '"');
+            });
+        }
 
         if (typeof adapter.scan === 'function') {
             Object.keys(_pluginRegistry).forEach(function (pluginName) {
@@ -247,6 +342,11 @@
         registerPlugin:  _registerPlugin,
         registerAdapter: _registerAdapter,
         rescan:          _rescan,
+
+        // [3.x] controle de formulário genérico (#29, #41 B34b)
+        control:     _bindControl,
+        controls:    _liveControls,
+        pluginApi:   _pluginApi,
 
         getPlugin:   function (name) { return _pluginRegistry[name]  || null; },
         getAdapter:  function (name) { return _adapterRegistry[name] || null; },

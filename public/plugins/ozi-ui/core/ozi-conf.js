@@ -15,6 +15,8 @@
  *      próprio ozi-load.js (saiu o pluginConf.loaddata daqui).
  *    - (2026-12-10, porte do ozi-select) saiu o pluginConf.select (imageDimension: '24px', autoObserve): o
  *      padrão mora no manifesto do select; `pluginConf.select.imageDimension` do app avisa e vale.
+ *    - (2026-12-10, camada 3 do select) saiu a entrada 'select-plugin' (a ficha): o controle de formulário é
+ *      genérico no core (OZI.integrations.control) e o adapter Livewire liga o resto.
  *
  *  v3.2.1 — [FIX] guarda de singleton (`if (window.OziConf) return`), como os demais arquivos do
  *    core. No `wire:navigate` o Livewire reexecuta os scripts do <body>, e a ordem de execução
@@ -286,12 +288,8 @@
 
         // ── integrations ───────────────────────────
 
-        'select-plugin': {
-            deps: ['select'],
-            js:   'integrations/plugins/ozi-select.plugin.js',
-            css:  null,
-            lang: null
-        },
+        // 'select-plugin' saiu na 3.x (#48, camada 3 do porte): o core liga o controle de formulário pelo
+        // manifesto (OZI.integrations.control) e o adapter Livewire faz o resto, sem ficha
 
         'autocomplete-plugin': {
             deps: ['autocomplete'],
@@ -363,7 +361,6 @@
         'audio-plugin',
         'auth-plugin',
         'search-plugin',
-        'select-plugin',
         'livewire'
     ];
 

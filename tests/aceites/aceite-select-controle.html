@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-select: controle de formulário e Livewire (camada 3)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    .palco { position: absolute; left: -9999px; top: 0; width: 400px; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-select</code> — controle de formulário e Livewire <small>(3.x, #48 S2 · #29 B5/B6/B7 · #41 B34b, camada 3)</small></h1>
+<p>Critério: a raiz vira campo pelo core (<code>el.value</code> get/set, <code>input</code>/<code>change</code> com
+<code>detail</code> só na mudança do usuário; igualdade e <code>source: 'api'</code> sem laço; valor gravado antes de
+montar vira o inicial); <code>wire:model</code> direto (um <code>x-model</code> de mentira, como o do Livewire 3/4) nos
+dois sentidos; <code>data-ozi-livewire-options</code> com a regra de ordem nas duas ordens; modo C; os modos A/B avisam;
+as ações <code>set-value</code>/<code>set-options</code> agem direto sem Livewire; a ficha <code>select-plugin</code> saiu.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div class="palco">
+<form id="f" onsubmit="return false">
+    <div id="sUm" data-ozi-select="um"></div>
+    <script type="application/json" data-ozi-select-options="um">[{"value":"1","label":"Um"},{"value":"2","label":"Dois"}]</script>
+    <div id="sMulti" data-ozi-select="multi" data-ozi-select-multiple></div>
+    <script type="application/json" data-ozi-select-options="multi">[{"value":"a","label":"A"},{"value":"b","label":"B"}]</script>
+</form>
+
+<!-- componente Livewire de mentira: wire:id + "wire:model" emulado (x-model) -->
+<div wire:id="comp1">
+    <div id="sUf" data-ozi-select="uf" wire:model="uf"></div>
+    <script type="application/json" data-ozi-select-options="uf">[{"value":"PR","label":"Paraná"},{"value":"SP","label":"São Paulo"}]</script>
+    <div id="sCid" data-ozi-select="cid" wire:model="cid" data-ozi-livewire-options="cidades"></div>
+    <script type="application/json" data-ozi-select-options="cid">[{"value":"CWB","label":"Curitiba"}]</script>
+    <div id="sCall" data-ozi-select="acao" data-ozi-livewire-call="escolheu" data-ozi-livewire-args='["linha:7"]'></div>
+    <script type="application/json" data-ozi-select-options="acao">[{"value":"x","label":"X"}]</script>
+    <div id="sVelho" data-ozi-select="velho" data-ozi-livewire-model="velho"></div>
+    <script type="application/json" data-ozi-select-options="velho">[{"value":"x","label":"X"}]</script>
+</div>
+</div>
+
+<script>
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).join(' ')); return _warn.apply(console, arguments); };
+
+    // ── Livewire de mentira: $wire com propriedades, $watch e call; find(id) devolve o $wire (como no LW4) ──
+    var chamadas = [];
+    var watchers = {};
+    var wire = {
+        props: { uf: 'SP', cid: null, cidades: [] },
+        $watch: function (prop, cb) { (watchers[prop] = watchers[prop] || []).push(cb); },
+        call: function () { chamadas.push(Array.prototype.slice.call(arguments)); },
+        // servidor muda uma propriedade: avisa os $watch
+        servidor: function (prop, v) { this.props[prop] = v; (watchers[prop] || []).forEach(function (cb) { cb(v); }); }
+    };
+    window.Livewire = { find: function (id) { return id === 'comp1' ? wire : null; } };
+
+    // x-model do Alpine/Livewire (bindInputValue + getInputValue): elemento → servidor no `input` da PRÓPRIA raiz
+    // (.self), com o detail; servidor → elemento: el.value = valor. _x_model.get() lê o modelo.
+    var requisicoes = 0;
+    function xModel(el, prop) {
+        el._x_model = { get: function () { return wire.props[prop]; }, set: function (v) { wire.props[prop] = v; } };
+        el.addEventListener('input', function (e) {
+            if (e.target !== el) return;
+            requisicoes++;
+            wire.props[prop] = (e instanceof CustomEvent && e.detail !== undefined && e.detail !== null) ? e.detail : el.value;
+        });
+        el.value = wire.props[prop] == null ? '' : wire.props[prop];   // carga: o Alpine grava antes do plugin montar
+    }
+    xModel(document.getElementById('sUf'), 'uf');
+    xModel(document.getElementById('sCid'), 'cid');
+</script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['select', 'validate', 'actions', 'livewire'], lang: 'pt-BR' });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $id = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var js = function (o) { return JSON.stringify(o); };
+    function clicar(root, valor) {
+        var S = OZI.components.select;
+        S.open(root);
+        var op = root.querySelector('.ozi-select-option[data-value="' + valor + '"]');
+        if (op) op.click();
+    }
+    var vered = $id('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 10s'; vered.className = 'fail'; }, 10000);
+
+    // eventos na raiz
+    var log = [];
+    ['input', 'change', 'ozi:change'].forEach(function (t) {
+        document.addEventListener(t, function (e) {
+            if (!e.target || !e.target.getAttribute || !e.target.hasAttribute('data-ozi-select')) return;
+            log.push({ t: t, id: e.target.id, detail: t === 'ozi:change' ? e.detail.source : e.detail, custom: e instanceof CustomEvent });
+        }, true);
+    });
+
+    OZI.ready(async function () {
+        var todos = true;
+        try {
+            var S = OZI.components.select;
+            // o adapter Livewire se registra no OZI.ready, depois deste callback: os controles já ligados o recebem ali
+            await wait(50);
+            document.dispatchEvent(new Event('livewire:initialized'));
+
+            // 1. el.value: leitura
+            todos = check('1a el.value lê o valor (simples: null; múltiplo: [])', $id('sUm').value === null && js($id('sMulti').value) === '[]',
+                js([$id('sUm').value, $id('sMulti').value])) && todos;
+
+            // 2. el.value = … (API/servidor): seleciona, ozi:change api, sem input
+            log.length = 0;
+            $id('sUm').value = '2';
+            todos = check('2a el.value = "2" escolhe, ozi:change com source api e nenhum input/change',
+                S.value('um') === '2' && js(log.map(function (l) { return l.t + ':' + l.detail; })) === '["ozi:change:api"]', js(log)) && todos;
+            log.length = 0;
+            $id('sUm').value = '2';
+            $id('sMulti').value = [];
+            todos = check('2b mesmo valor: nada acontece (sem evento)', log.length === 0, js(log)) && todos;
+            $id('sMulti').value = ['b', 'a'];
+            todos = check('2c múltiplo recebe array', js(S.value('multi')) === '["b","a"]', js(S.value('multi'))) && todos;
+            $id('sUm').value = '';
+            $id('sMulti').value = '';
+            todos = check('2d "" (o Alpine grava "" para null) limpa: null no simples, [] no múltiplo',
+                $id('sUm').value === null && js($id('sMulti').value) === '[]', js([$id('sUm').value, $id('sMulti').value])) && todos;
+
+            // 3. mudança do usuário → input + change na raiz, com detail
+            log.length = 0;
+            clicar($id('sUm'), '1');
+            var raiz = log.filter(function (l) { return l.id === 'sUm'; }).map(function (l) { return l.t + ':' + js(l.detail); });
+            todos = check('3a clique do usuário: ozi:change user, depois input e change na própria raiz com detail "1"',
+                js(raiz) === js(['ozi:change:"user"', 'input:"1"', 'change:"1"']) && log.every(function (l) { return l.t === 'ozi:change' || l.custom; }), js(raiz)) && todos;
+            log.length = 0;
+            clicar($id('sMulti'), 'a');
+            var rm = log.filter(function (l) { return l.t === 'input'; }).map(function (l) { return js(l.detail); });
+            todos = check('3b múltiplo: input com o array inteiro', js(rm) === js(['["a"]']), js(rm)) && todos;
+
+            // 4. wire:model (x-model de mentira): carga, usuário → servidor, servidor → select
+            todos = check('4a valor inicial vem da propriedade (uf = SP, gravado antes de montar)', S.value('uf') === 'SP', S.value('uf')) && todos;
+            requisicoes = 0;
+            clicar($id('sUf'), 'PR');
+            todos = check('4b clique → propriedade no servidor, uma ida só', wire.props.uf === 'PR' && requisicoes === 1, js({ uf: wire.props.uf, req: requisicoes })) && todos;
+            requisicoes = 0;
+            $id('sUf').value = 'SP';   // o Livewire aplica o que veio do servidor
+            todos = check('4c servidor → select sem eco (nenhuma ida de volta)', S.value('uf') === 'SP' && requisicoes === 0, js({ v: S.value('uf'), req: requisicoes })) && todos;
+
+            // 5. data-ozi-livewire-options + regra de ordem (§3.4), nas duas ordens
+            wire.servidor('cidades', [{ value: 'LDN', label: 'Londrina' }, { value: 'MGA', label: 'Maringá' }]);
+            todos = check('5a $watch(cidades) troca a lista', js(S.get('cid').options.map(function (o) { return o.value; })) === '["LDN","MGA"]',
+                js(S.get('cid').options.map(function (o) { return o.value; }))) && todos;
+            // ordem do Livewire 3: o valor chega ANTES da lista que o contém
+            wire.props.cid = 'SJP';
+            $id('sCid').value = 'SJP';
+            var antes = S.value('cid');
+            wire.servidor('cidades', [{ value: 'CWB', label: 'Curitiba' }, { value: 'SJP', label: 'São José' }]);
+            todos = check('5b valor antes da lista: a lista nova chega e o valor do modelo é reaplicado (SJP)',
+                antes === null && S.value('cid') === 'SJP', js({ antes: antes, depois: S.value('cid') })) && todos;
+            // ordem do Livewire 4: a lista chega antes do valor
+            wire.servidor('cidades', [{ value: 'FOZ', label: 'Foz' }]);
+            todos = check('5c lista sem o valor do modelo: a seleção é limpa', S.value('cid') === null, S.value('cid')) && todos;
+            wire.props.cid = 'FOZ';
+            $id('sCid').value = 'FOZ';
+            todos = check('5d ... e o valor que vem depois entra', S.value('cid') === 'FOZ', S.value('cid')) && todos;
+
+            // 6. modo C fica
+            clicar($id('sCall'), 'x');
+            todos = check('6 data-ozi-livewire-call: call(metodo, ...args, valor)', js(chamadas[chamadas.length - 1]) === js(['escolheu', 'linha:7', 'x']), js(chamadas)) && todos;
+
+            // 7. modos A/B da 2.x não valem num plugin portado: avisam
+            var aviso = avisos.filter(function (a) { return a.indexOf('data-ozi-livewire-model') > -1 && a.indexOf('wire:model') > -1; });
+            todos = check('7 data-ozi-livewire-model no select avisa ("use wire:model direto")', aviso.length === 1, avisos.join(' | ')) && todos;
+
+            // 8. ações do servidor, sem Livewire no caminho
+            OZI.modules.actions.run([{ type: 'set-value', payload: { plugin: 'select', key: 'um', value: '2' } }]);
+            todos = check('8a ação set-value age direto no select (sem evento ozi:set-value)', S.value('um') === '2', S.value('um')) && todos;
+            OZI.modules.actions.run([{ type: 'set-options', payload: { plugin: 'select', key: 'um', options: [{ value: '9', label: 'Nove' }] } }]);
+            todos = check('8b ação set-options troca a lista (e o que saiu da lista sai da seleção)',
+                js(S.get('um').options.map(function (o) { return o.value; })) === '["9"]' && S.value('um') === null) && todos;
+            var evAntigo = null;
+            document.addEventListener('ozi:set-value', function (e) { evAntigo = e.detail; }, { once: true });
+            OZI.modules.actions.run([{ type: 'set-value', payload: { plugin: 'autocomplete', key: 'cliente', value: '5' } }]);
+            todos = check('8c plugin ainda não portado: segue o evento antigo (até o porte dele)', !!evAntigo && evAntigo.plugin === 'autocomplete', js(evAntigo)) && todos;
+
+            // 9. ficha saiu
+            var map = (window.OziConf && OziConf.getPluginMap) ? OziConf.getPluginMap() : {};
+            todos = check('9 "select-plugin" saiu do _pluginMap e do registro de plugins',
+                !('select-plugin' in map) && !OZI.integrations.getPlugin('select'), js(OZI.integrations.getPlugins())) && todos;
+
+            // 10. formulário comum continua: campos ocultos
+            var ocultos = Array.prototype.map.call(document.querySelectorAll('[data-ozi-select-generated-hidden="multi"] input'), function (i) { return i.name + '=' + i.value; });
+            todos = check('10 form comum: o múltiplo ainda envia pelos campos ocultos', js(ocultos) === '["multi[]=a"]', js(ocultos)) && todos;
+
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            todos = false;
+        }
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE ozi-select controle: PASSOU' : '✗ ACEITE ozi-select controle: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>
