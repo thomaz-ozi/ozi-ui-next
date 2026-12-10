@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="csrf-token" content="TOKEN-DA-SESSAO">
+<title>OZI-UI 3.x — Aceite ozi-select: busca pelo suggest (camada 2)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    .palco { position: absolute; left: -9999px; top: 0; width: 400px; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-select</code> — busca pelo suggest <small>(3.x, #48 S3/S6/S16/S17, camada 2)</small></h1>
+<p>Critério: a busca remota vai pelo <code>ozi-suggest</code>/<code>ozi-load</code> (um <code>fetch</code> só,
+<code>X-OZI-Load</code>, <code>ozi:load-*</code> da raiz); o resultado do servidor aparece sem refiltro; rolar até o fim
+traz a página seguinte (e página curta pede sozinha); <code>-load-page-param</code>, <code>-load-cache</code>;
+<code>-load-item-name</code> manda campos do form e <code>chave:valor</code>, com os valores na chave do cache;
+<code>setOptions</code> tira da seleção o que saiu (com <code>ozi:change</code> <code>api</code>) e esvazia o cache;
+o resultado de uma busca não mexe na seleção; erro deixa a lista.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div class="palco">
+<form id="f" onsubmit="return false">
+    <input name="estado" id="estado" value="SP">
+    <div id="sUf" data-ozi-select="uf"></div>
+    <script type="application/json" data-ozi-select-options="uf">[{"value":"MG","label":"Minas","selected":true}]</script>
+
+    <!-- busca simples: termo + página -->
+    <div id="sBusca" data-ozi-select="busca" data-ozi-select-load-url="/busca" data-ozi-select-load-delay="0" data-ozi-select-load-min="2"></div>
+    <!-- rolagem: lista baixa, 3 por página -->
+    <div id="sRola" data-ozi-select="rola" data-ozi-select-load-url="/rola" data-ozi-select-load-delay="0" data-ozi-select-list="70px"></div>
+    <!-- página curta numa lista alta: a seguinte vem sozinha -->
+    <div id="sCurta" data-ozi-select="curta" data-ozi-select-load-url="/curta" data-ozi-select-load-delay="0" data-ozi-select-list="2000px"></div>
+    <!-- sem cache e com outro nome de página -->
+    <div id="sSemCache" data-ozi-select="semcache" data-ozi-select-load-url="/busca" data-ozi-select-load-delay="0" data-ozi-select-load-cache="false" data-ozi-select-load-page-param="pagina"></div>
+    <!-- campos extras: campo do form, outro select e chave:valor -->
+    <div id="sExtra" data-ozi-select="extra" data-ozi-select-load-url="/cidades" data-ozi-select-load-delay="0" data-ozi-select-load-item-name="estado, uf, tipo:ativo"></div>
+    <!-- erro do servidor -->
+    <div id="sErro" data-ozi-select="erro" data-ozi-select-load-url="/erro" data-ozi-select-load-delay="0"></div>
+    <script type="application/json" data-ozi-select-options="erro">[{"value":"x","label":"Inicial"}]</script>
+    <!-- seleção x busca -->
+    <div id="sSel" data-ozi-select="sel" data-ozi-select-load-url="/busca" data-ozi-select-load-delay="0"></div>
+    <script type="application/json" data-ozi-select-options="sel">[{"value":"guardado","label":"Guardado","selected":true}]</script>
+</form>
+
+<!-- S3: trocar a lista -->
+<div id="sCasc" data-ozi-select="casc"></div>
+<script type="application/json" data-ozi-select-options="casc">[{"value":"1","label":"Um"},{"value":"2","label":"Dois","selected":true}]</script>
+<div id="sFica" data-ozi-select="fica"></div>
+<script type="application/json" data-ozi-select-options="fica">[{"value":"1","label":"Um","selected":true},{"value":"2","label":"Dois"}]</script>
+<div id="sCacheSet" data-ozi-select="cacheset" data-ozi-select-load-url="/busca" data-ozi-select-load-delay="0"></div>
+</div>
+
+<script>
+    var pedidos = [];
+    function _campo(p, nome) {
+        if (p.body && typeof p.body.get === 'function') return p.body.get(nome);
+        var m = new RegExp('[?&]' + nome + '=([^&]*)').exec(p.url);
+        return m ? decodeURIComponent(m[1].replace(/\+/g, ' ')) : null;
+    }
+    function itens(prefixo, pagina, n) {
+        var out = [];
+        for (var i = 1; i <= n; i++) out.push({ value: prefixo + '-' + pagina + '-' + i, label: 'Pessoa ' + pagina + '.' + i });
+        return out;
+    }
+    function responder(p) {
+        var pag = Number(_campo(p, 'page') || _campo(p, 'pagina') || 1);
+        if (/\/erro/.test(p.url)) return { __status: 500, message: 'falhou' };
+        if (/\/rola/.test(p.url))  return { options: itens('r', pag, 3), hasMore: pag < 3 };
+        if (/\/curta/.test(p.url)) return { options: itens('c', pag, 1), hasMore: pag < 2 };
+        if (/\/cidades/.test(p.url)) return [{ value: 'cid-' + _campo(p, 'estado'), label: 'Cidade de ' + _campo(p, 'estado') }];
+        // o servidor acha pelo CPF: o rótulo não contém o termo digitado
+        return [{ value: 'joao', label: 'João da Silva' }];
+    }
+    window.fetch = function (url, init) {
+        init = init || {};
+        var hdr = {};
+        if (init.headers) {
+            if (typeof init.headers.forEach === 'function') init.headers.forEach(function (v, k) { hdr[k.toLowerCase()] = v; });
+            else Object.keys(init.headers).forEach(function (k) { hdr[k.toLowerCase()] = init.headers[k]; });
+        }
+        var p = { url: String(url), method: init.method, body: init.body || null, headers: hdr };
+        p.termo = _campo(p, 'search');
+        pedidos.push(p);
+        return new Promise(function (resolve, reject) {
+            var t = setTimeout(function () {
+                var body = responder(p);
+                var status = body && body.__status ? body.__status : 200;
+                resolve(new Response(JSON.stringify(body), { status: status, headers: { 'Content-Type': 'application/json' } }));
+            }, 20);
+            if (init.signal) init.signal.addEventListener('abort', function () {
+                clearTimeout(t);
+                var e; try { e = new DOMException('abortado', 'AbortError'); } catch (x) { e = new Error('abortado'); e.name = 'AbortError'; }
+                reject(e);
+            });
+        });
+    };
+</script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['select', 'validate'], lang: 'pt-BR' });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $id = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var js = function (o) { return JSON.stringify(o); };
+    function digitar(root, texto) {
+        var s = root.querySelector('.ozi-select-search');
+        s.value = texto;
+        s.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    var mostradas = function (root) {
+        return Array.prototype.map.call(root.querySelectorAll('.ozi-select-list .ozi-select-option'), function (o) { return o.getAttribute('data-value'); });
+    };
+    function rolarAteOFim(root) {
+        var l = root.querySelector('.ozi-select-list');
+        l.scrollTop = l.scrollHeight;
+        l.dispatchEvent(new Event('scroll'));
+    }
+    var vered = $id('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 15s'; vered.className = 'fail'; }, 15000);
+
+    var eventosLoad = [], mudancas = [];
+    document.addEventListener('ozi:load-start', function (e) { eventosLoad.push(e.target.id); });
+    document.addEventListener('ozi:change', function (e) { mudancas.push({ name: e.detail.name, value: e.detail.value, source: e.detail.source }); });
+
+    OZI.ready(async function () {
+        var todos = true;
+        try {
+            var S = OZI.components.select;
+
+            // 1. S17: pelo suggest/load
+            digitar($id('sBusca'), 'a');
+            await wait(60);
+            todos = check('1a abaixo do mínimo (2): nenhum pedido', pedidos.length === 0, js(pedidos)) && todos;
+            digitar($id('sBusca'), '123');
+            await wait(80);
+            var p1 = pedidos[0] || {};
+            todos = check('1b um pedido pelo ozi-load: POST, search=123, page=1, cabeçalho X-OZI-Load, _token',
+                pedidos.length === 1 && p1.method === 'POST' && p1.termo === '123' && _campo(p1, 'page') === '1' &&
+                !!p1.headers['x-ozi-load'] && _campo(p1, '_token') === 'TOKEN-DA-SESSAO', js({ n: pedidos.length, h: p1.headers, page: _campo(p1, 'page') })) && todos;
+            todos = check('1c ozi:load-start sai da raiz do select', eventosLoad.indexOf('sBusca') > -1, js(eventosLoad)) && todos;
+
+            // 2. o servidor manda: "João da Silva" achado pelo CPF aparece sem refiltro
+            todos = check('2 resultado remoto aparece como veio (o rótulo não tem "123")', js(mostradas($id('sBusca'))) === '["joao"]', js(mostradas($id('sBusca')))) && todos;
+
+            // 3. cache: repetir o termo não pede de novo; sem cache pede
+            digitar($id('sBusca'), '12'); await wait(60);
+            var n0 = pedidos.length;
+            digitar($id('sBusca'), '123'); await wait(60);
+            todos = check('3a termo repetido sai do cache (sem pedido) e aparece', pedidos.length === n0 && js(mostradas($id('sBusca'))) === '["joao"]', 'pedidos ' + n0 + '→' + pedidos.length) && todos;
+            digitar($id('sSemCache'), 'abc'); await wait(60);
+            digitar($id('sSemCache'), 'ab');  await wait(60);
+            var n1 = pedidos.length;
+            digitar($id('sSemCache'), 'abc'); await wait(60);
+            var ult = pedidos[pedidos.length - 1];
+            todos = check('3b -load-cache="false": repetir pede de novo; -load-page-param="pagina" no lugar de page',
+                pedidos.length === n1 + 1 && _campo(ult, 'pagina') === '1' && _campo(ult, 'page') === null, js({ n: pedidos.length - n1, pagina: _campo(ult, 'pagina') })) && todos;
+
+            // 4. S6: rolagem
+            S.open('rola');
+            pedidos.length = 0;
+            digitar($id('sRola'), 'x'); await wait(80);
+            todos = check('4a 1ª página (3 itens)', js(mostradas($id('sRola'))) === js(['r-1-1', 'r-1-2', 'r-1-3']), js(mostradas($id('sRola')))) && todos;
+            rolarAteOFim($id('sRola'));
+            var indicador = !!$id('sRola').querySelector('.ozi-select-more');
+            var txt = indicador ? $id('sRola').querySelector('.ozi-select-more').textContent : '';
+            await wait(80);
+            todos = check('4b fim da lista: "Carregando mais..." e a página 2 é acrescentada',
+                indicador && txt === 'Carregando mais...' && mostradas($id('sRola')).length === 6 && mostradas($id('sRola'))[3] === 'r-2-1' &&
+                _campo(pedidos[pedidos.length - 1], 'page') === '2' && !$id('sRola').querySelector('.ozi-select-more'),
+                js({ indicador: indicador, txt: txt, n: mostradas($id('sRola')).length })) && todos;
+            rolarAteOFim($id('sRola')); await wait(80);
+            var n2 = pedidos.length;
+            rolarAteOFim($id('sRola')); await wait(80);
+            todos = check('4c página 3 é a última (hasMore false): rolar de novo não pede nada',
+                mostradas($id('sRola')).length === 9 && pedidos.length === n2, js({ n: mostradas($id('sRola')).length, pedidos: pedidos.length - n2 })) && todos;
+            S.close('rola');
+
+            S.open('curta');
+            pedidos.length = 0;
+            digitar($id('sCurta'), 'x'); await wait(150);
+            todos = check('4d página curta sem barra de rolagem: a seguinte vem sozinha',
+                js(mostradas($id('sCurta'))) === js(['c-1-1', 'c-2-1']) && pedidos.length === 2, js({ m: mostradas($id('sCurta')), n: pedidos.length })) && todos;
+            S.close('curta');
+
+            // 5. campos extras (-load-item-name): campo do form, outro select, chave:valor; valor na chave do cache
+            pedidos.length = 0;
+            digitar($id('sExtra'), 'cam'); await wait(80);
+            var pe = pedidos[0] || {};
+            todos = check('5a envia estado=SP (campo), uf=MG (outro select) e tipo=ativo, junto do termo',
+                _campo(pe, 'estado') === 'SP' && _campo(pe, 'uf') === 'MG' && _campo(pe, 'tipo') === 'ativo' && pe.termo === 'cam',
+                js({ estado: _campo(pe, 'estado'), uf: _campo(pe, 'uf'), tipo: _campo(pe, 'tipo') })) && todos;
+            $id('estado').value = 'RJ';
+            digitar($id('sExtra'), 'ca');  await wait(60);
+            pedidos.length = 0;
+            digitar($id('sExtra'), 'cam'); await wait(80);
+            todos = check('5b estado trocado, mesmo termo: busca nova (não o cache de SP)',
+                pedidos.length === 1 && _campo(pedidos[0], 'estado') === 'RJ' && js(mostradas($id('sExtra'))) === '["cid-RJ"]',
+                js({ n: pedidos.length, m: mostradas($id('sExtra')) })) && todos;
+
+            // 6. erro do servidor: a lista fica
+            digitar($id('sErro'), 'zz'); await wait(80);
+            todos = check('6 erro 500: nenhuma opção some nem aparece de fora (a lista inicial fica)', js(S.get('erro').options.map(function (o) { return o.value; })) === '["x"]',
+                js(S.get('erro').options.map(function (o) { return o.value; }))) && todos;
+
+            // 7. a busca não mexe na seleção
+            digitar($id('sSel'), 'qq'); await wait(80);
+            todos = check('7 resultado sem o item escolhido: a seleção fica', js(S.value('sel')) === '"guardado"', js(S.value('sel'))) && todos;
+
+            // 8. S3: trocar a lista
+            mudancas.length = 0;
+            S.setOptions('casc', [{ value: '1', label: 'Um' }, { value: '3', label: 'Três' }]);
+            var mc = mudancas.filter(function (m) { return m.name === 'casc'; });
+            todos = check('8a setOptions sem o item escolhido: sai da seleção, com ozi:change source api',
+                S.value('casc') === null && mc.length === 1 && mc[0].source === 'api' && mc[0].value === null, js(mc)) && todos;
+            mudancas.length = 0;
+            S.setOptions('fica', [{ value: '1', label: 'Um (novo)' }, { value: '9', label: 'Nove' }]);
+            todos = check('8b item que continua na lista nova fica escolhido, com o objeto novo, sem evento',
+                S.value('fica') === '1' && S.items('fica')[0].label === 'Um (novo)' && mudancas.length === 0, js({ v: S.value('fica'), m: mudancas })) && todos;
+            todos = check('8c o que vai no formulário acompanha (campo oculto de casc vazio)',
+                document.querySelectorAll('[data-ozi-select-generated-hidden="casc"] input').length === 0) && todos;
+
+            // 9. S16: setOptions esvazia o cache da busca
+            digitar($id('sCacheSet'), 'abc'); await wait(60);
+            digitar($id('sCacheSet'), 'ab');  await wait(60);
+            S.setOptions('cacheset', []);
+            pedidos.length = 0;
+            digitar($id('sCacheSet'), 'abc'); await wait(60);
+            todos = check('9 depois do setOptions, o mesmo termo pede de novo (cache vazio)', pedidos.length === 1, 'pedidos=' + pedidos.length) && todos;
+
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            todos = false;
+        }
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE ozi-select busca: PASSOU' : '✗ ACEITE ozi-select busca: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

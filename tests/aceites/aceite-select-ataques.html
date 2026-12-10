@@ -92,7 +92,8 @@ E o token CSRF da sessão, na busca remota, só vai para a <b>mesma origem</b> (
             window.__pedidos.push({ url: u, header: (cfg && cfg.headers && cfg.headers['X-CSRF-TOKEN']) || null,
                 corpo: corpo ? corpo.get('_token') : null });
             var opts = u.indexOf('/fake/remoto') > -1 ? MAL : [];
-            return Promise.resolve({ ok: true, json: function () { return Promise.resolve({ options: opts }); } });
+            // [3.x] uma Response de verdade: a busca do select passou a ir pelo ozi-load (#48 S17), que a lê como o navegador entrega
+            return Promise.resolve(new Response(JSON.stringify({ options: opts }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
         }
         return _origFetch.apply(window, arguments);
     };
@@ -190,7 +191,7 @@ E o token CSRF da sessão, na busca remota, só vai para a <b>mesma origem</b> (
             }
 
             // ---- 5. busca remota com resposta maliciosa ----
-            /* "v" casa com o value das 3 opções (a lista remota também é filtrada pelo texto) */
+            /* [3.x] o resultado remoto aparece como veio (sem refiltro pelo texto, autor 10/12) */
             digita('remoto', 'v'); await wait(400);
             var rem = root('remoto');
             todos = check('5 busca remota: resposta maliciosa vira texto',

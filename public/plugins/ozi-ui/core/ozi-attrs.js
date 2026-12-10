@@ -105,12 +105,12 @@
         select: {
             author: ['', 'as', 'check', 'creatable', 'creatable-label', 'creatable-sublabel',
                 'disabled', 'footer', 'footer-call', 'footer-icon', 'footer-label',
-                'image-dimension', 'list', 'load-delay', 'load-item-name', 'load-method',
-                'load-min', 'load-param', 'load-url', 'log', 'multiple', 'multiple-count',
-                'multiple-group', 'multiple-label', 'options', 'required', 'required-message',
-                'search-icon', 'search-placeholder', 'submit-extra', 'submit-mode', 'submit-name',
-                'value-icon', 'value-placeholder', 'zld-delay', 'zld-item-name', 'zld-log',
-                'zld-method', 'zld-min', 'zld-param', 'zld-url'],
+                'image-dimension', 'list', 'load-cache', 'load-delay', 'load-item-name',
+                'load-method', 'load-min', 'load-page-param', 'load-param', 'load-url', 'log',
+                'multiple', 'multiple-count', 'multiple-group', 'multiple-label', 'options',
+                'required', 'required-message', 'search-icon', 'search-placeholder', 'submit-extra',
+                'submit-mode', 'submit-name', 'value-icon', 'value-placeholder', 'zld-delay',
+                'zld-item-name', 'zld-log', 'zld-method', 'zld-min', 'zld-param', 'zld-url'],
             internal: ['action', 'creatable-option', 'generated-hidden']
         },
         // <<< manifest:select

@@ -4,6 +4,12 @@ A partir da 3.x o módulo não tem número próprio: a versão é a do pacote (t
 
 ---
 
+## [3.x] — 2026-12-10 · para o ozi-select, camada 2: campos extras
+
+- **`config.fields`** (objeto, ou função lida a cada busca): campos enviados junto do termo, para a busca remota em
+  cascata (o `data-ozi-select-load-item-name`). Os valores entram na chave do cache: trocar o estado faz outra busca, e
+  não devolve as cidades guardadas do estado anterior. O `more()` usa os extras da busca que ele continua.
+
 ## [3.x] — 2026-12-10 · porte, camada 2: paginação e cache (#48 S6 e S16)
 
 - **Paginação (S6):** todo pedido leva `page` (`config.pageParam` troca o nome). A resposta pode ser

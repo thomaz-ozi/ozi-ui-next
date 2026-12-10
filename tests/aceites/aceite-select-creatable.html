@@ -151,15 +151,14 @@ escapado no template; busca remota vazia não fica travada em "Carregando...".</
             todos = check('multi: dropdown continua aberto após criar (fluxo multiple)',
                 multiRoot.querySelector('.ozi-select-ui').classList.contains('is-open')) && todos;
 
-            // item criado ainda está SELECIONADO mas some de `this.options` (setOptions troca a
-            // lista) — reconcileSelectedItems mantém o item antigo em selectedItems; buscar o
-            // mesmo texto não deve reoferecer "Adicionar" pra algo que já está selecionado.
+            // [3.x S3] o setOptions sem o item criado o tira da seleção (na 2.x ele ficava escolhido fora da
+            // lista e esta checagem provava que não era reoferecido). Agora o mesmo texto volta a ser oferecido.
             OZI.components.select.setOptions('multi-c', [{ value: 'a', label: 'A' }]);
             mInput.value = 'novo-item';
             mInput.dispatchEvent(new Event('input', { bubbles: true }));
-            todos = check('multi: texto de item já selecionado (removido das opções) NÃO reoferece creatable',
-                multiRoot.querySelector('.ozi-select-option-creatable') === null &&
-                multiRoot.querySelector('.ozi-select-empty') !== null) && todos;
+            todos = check('multi (3.x S3): setOptions sem o item criado o tira da seleção, e o texto volta a ser oferecido',
+                multiRoot.querySelectorAll('.ozi-select-tag').length === 0 &&
+                multiRoot.querySelector('.ozi-select-option-creatable') !== null) && todos;
 
             // ── Escaping do texto digitado no template ──
             var singleRoot2 = document.querySelector('[data-ozi-select="single-c"]');

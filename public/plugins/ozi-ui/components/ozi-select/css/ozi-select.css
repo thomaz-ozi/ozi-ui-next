@@ -433,7 +433,8 @@
     margin-top: 2px; font-size: 0.875rem; line-height: 1.25;
     color: var(--ozi-select-placeholder-color);
 }
-.ozi-select-empty {
+.ozi-select-empty,
+.ozi-select-more {   /* 3.x S6: "Carregando mais..." no fim da lista, durante a página seguinte */
     padding: 0.75rem; text-align: center;
     color: var(--ozi-select-placeholder-color); font-style: italic;
 }

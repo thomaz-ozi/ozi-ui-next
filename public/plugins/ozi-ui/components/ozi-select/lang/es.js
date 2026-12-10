@@ -20,7 +20,8 @@
             allSelected:       'Todos seleccionados',
             clearSelection: 'Limpiar selección',
             openOptions:    'Abrir opciones',
-            removeItem:     'Quitar {label}'
+            removeItem:     'Quitar {label}',
+            loadingMore:    'Cargando más...'
         }
     });
 })(window);

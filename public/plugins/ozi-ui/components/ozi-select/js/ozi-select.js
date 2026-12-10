@@ -22,6 +22,18 @@
  *   - `pluginConf.select.imageDimension` (2.x) avisa e vale; o nome novo é `image-dimension` (o do atributo).
  *   - avisos pelo core (`_devWarn`/`_renamed`), em pt-BR/en/es, só em desenvolvimento.
  *
+ * 3.x (2026-12-10) — porte, camada 2: busca pelo ozi-suggest (#48 S3/S6/S16/S17; escolhas do autor):
+ *   - S17: a busca remota vai pelo `OZI.modules.suggest` (sobre o ozi-load): saem o fetch, o CSRF e as `actions`
+ *     próprios. Os ozi:load-* saem da raiz do select; erro do servidor deixa a lista como estava.
+ *   - S6: rolar até o fim da lista com mais páginas pede a próxima (`more()`), com "Carregando mais..."
+ *     (`select.loadingMore`); página curta (sem barra de rolagem) pede a seguinte sozinha.
+ *     `data-ozi-select-load-page-param` (padrão `page`) e `data-ozi-select-load-cache` (`="false"` desliga).
+ *   - o servidor manda: o resultado do termo aparece como veio, sem o filtro de texto local (só no debounce).
+ *   - `data-ozi-select-load-item-name` passa a funcionar (nunca teve efeito): `name` de campo do form ou
+ *     `chave:valor`, lidos a cada busca e enviados com o termo; os valores entram na chave do cache do suggest.
+ *   - S3/S16: setOptions tira da seleção o que saiu da lista nova (ozi:change com source 'api' se mudou) e
+ *     esvazia o cache da busca. O resultado de uma busca continua sem mexer na seleção.
+ *
  * Changelog (linha 2.x):
  *   - v6.7.1: [FIX] `pluginConf.select.imageDimension` (oziConf({ pluginConf: { select: { imageDimension } } }))
  *       passa a valer quando o select não tem `data-ozi-select-image-dimension`. O padrão existia no
@@ -258,9 +270,11 @@
             {"name": "data-ozi-select-load-url", "type": "url"},
             {"name": "data-ozi-select-load-method", "type": "enum", "default": "POST", "values": ["GET", "POST"]},
             {"name": "data-ozi-select-load-param", "type": "string", "default": "search"},
-            {"name": "data-ozi-select-load-item-name", "type": "string"},
+            {"name": "data-ozi-select-load-item-name", "type": "list"},
             {"name": "data-ozi-select-load-min", "type": "int", "default": 1, "min": 0},
             {"name": "data-ozi-select-load-delay", "type": "int", "default": 300, "min": 0},
+            {"name": "data-ozi-select-load-page-param", "type": "string", "default": "page"},
+            {"name": "data-ozi-select-load-cache", "type": "bool", "default": true},
             {"name": "data-ozi-select-zld-url", "type": "url"},
             {"name": "data-ozi-select-zld-method", "type": "enum", "values": ["GET", "POST"]},
             {"name": "data-ozi-select-zld-param", "type": "string"},
@@ -471,12 +485,7 @@
         return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) { return _htmlEscapeMap[c]; });
     }
 
-    // [6.6.4, SEGURANCA] mesma origem da pagina? (relativa, absoluta ou `//host`). URL
-    // invalida = outra origem: sem token.
-    function _sameOrigin(url) {
-        try { return new URL(String(url || ''), window.location.href).origin === window.location.origin; }
-        catch (e) { return false; }
-    }
+    // [3.x] o _sameOrigin (CSRF só na mesma origem, 6.6.4) saiu: a busca vai pelo ozi-load, que tem a mesma regra
 
     /* ─── construtor ───────────────────────────────────────────────── */
 
@@ -543,6 +552,8 @@
         this.loadItemName = str(c['load-item-name']);
         this.loadMin      = typeof c['load-min'] === 'number' ? c['load-min'] : 1;
         this.loadDelay    = typeof c['load-delay'] === 'number' ? c['load-delay'] : 300;
+        this.loadPageParam = str(c['load-page-param']) || 'page';
+        this.loadCache     = c['load-cache'] !== false;
 
         this.submitMode        = c['submit-mode'] === 'value-label' ? 'value-label' : 'value';
         this.submitExtraFields = this.parseSubmitExtraFields(c['submit-extra'] || '');
@@ -556,9 +567,10 @@
         this.isOpen         = false;
         this.lastSearchQuery = '';
 
-        this.remoteRequestTimer    = null;
-        this.remoteAbortController = null;
-        this.remoteRequestSeq      = 0;
+        this._searcher       = null;    // buscador do ozi-suggest (3.x), criado na 1ª busca
+        this.remoteResultFor = null;    // termo cujo resultado remoto está na lista (aparece sem refiltro)
+        this.remoteHasMore   = false;   // o servidor tem mais páginas para esse termo
+        this.loadingMore     = false;
 
         this.form            = null;
         this.ui              = null;
@@ -931,6 +943,9 @@
             self.handleSearchInput(self.search.value || '');
         });
 
+        // [3.x S6] fim da lista com mais páginas no servidor: a próxima
+        this.list.addEventListener('scroll', function () { self.onListScroll(); });
+
         function onKeydown(e) {
             if (self.isDisabled()) return;
             self.handleKeydown(e);
@@ -1112,6 +1127,7 @@
 
     OziSelect.prototype.resetToInitial = function () {
         this.abortRemoteRequest(); this.lastSearchQuery = '';
+        this.remoteResultFor = null; this.remoteHasMore = false;
         this.options = this.cloneOptions(this.initialOptions);
         this.writeOptionsScript(this.options);
         this.loadInitialSelection();
@@ -1259,8 +1275,11 @@
         var self = this; var rawQuery = String(query || '').trim(); var normalizedQuery = this.normalize(query || '');
         this.list.innerHTML = '';
         this.setActiveDescendant(null);   // as opções antigas (e os ids delas) acabaram de sair
+        // [3.x] resultado remoto deste termo: o servidor já filtrou (CPF, código…), aparece como veio (autor 10/12).
+        // No debounce de um termo novo, filtra a lista que está na tela, como antes.
+        var fromServer = this.remoteResultFor !== null && rawQuery === this.remoteResultFor;
         var filtered = this.options.filter(function (item) {
-            if (!normalizedQuery) return true;
+            if (!normalizedQuery || fromServer) return true;
             return self.normalize(self.flattenSearchText(item)).indexOf(normalizedQuery) !== -1;
         });
         if (!filtered.length) {
@@ -1691,13 +1710,88 @@
         this.validate(false);
     };
 
-    /* ─── busca remota ─────────────────────────────────────────────── */
+    /* ─── busca remota (3.x: pelo ozi-suggest, #48 S17) ─────────────── */
+    // Um fetch só na biblioteca: o suggest busca pelo ozi-load (CSRF só na mesma origem, timeout, X-OZI-Load,
+    // `actions` da resposta, ozi:load-* saindo da raiz do select). O select cuida só da tela: lista, rolagem
+    // (S6, `more()`), carregando. Cache por termo no suggest (S16), esvaziado no setOptions.
 
-    OziSelect.prototype.abortRemoteRequest = function () {
-        if (this.remoteRequestTimer) { clearTimeout(this.remoteRequestTimer); this.remoteRequestTimer = null; }
-        if (this.remoteAbortController) { this.remoteAbortController.abort(); this.remoteAbortController = null; }
+    /** Buscador do suggest, criado na 1ª busca (o suggest é dependência: carrega antes). */
+    OziSelect.prototype.searcher = function () {
+        if (this._searcher) return this._searcher;
+        var sg = window.OZI && window.OZI.modules && window.OZI.modules.suggest;
+        if (!sg || typeof sg.createRemoteSearcher !== 'function') {
+            _devWarn('no-suggest', {
+                'pt-BR': 'busca remota sem o ozi-suggest carregado: a busca não roda (o select depende dele).',
+                en:      'remote search without ozi-suggest loaded: the search does not run (the select depends on it).',
+                es:      'búsqueda remota sin ozi-suggest cargado: la búsqueda no se ejecuta (el select depende de él).'
+            });
+            return null;
+        }
+        var self = this;
+        this._searcher = sg.createRemoteSearcher({
+            url:       this.loadUrl,
+            method:    this.loadMethod,
+            param:     this.loadParam,
+            pageParam: this.loadPageParam,
+            min:       this.loadMin,
+            delay:     this.loadDelay,
+            cache:     this.loadCache,
+            trigger:   this.root,
+            fields:    function () { return self.extraFields(); }
+        });
+        this._searcher.onLoadingChange(function (state) { self.setRemoteLoading(state); });
+        return this._searcher;
     };
 
+    /**
+     * Campos extras da busca (`data-ozi-select-load-item-name`, autor 10/12): `chave:valor` fixo, ou o `name` de um
+     * campo do form (o valor dele agora; outro select também serve, pelos campos ocultos dele). Lido a cada busca.
+     */
+    OziSelect.prototype.extraFields = function () {
+        var out = {}, self = this;
+        this.parseListString(this.loadItemName).forEach(function (entry) {
+            var i = entry.indexOf(':');
+            if (i > 0) { out[entry.slice(0, i).trim()] = entry.slice(i + 1).trim(); return; }
+            var v = self.fieldValue(entry);
+            if (v !== null) out[entry] = v;
+        });
+        return out;
+    };
+
+    /** Valor atual de um campo pelo `name` (no form do select, senão na página); lista para `name[]` e múltiplos. */
+    OziSelect.prototype.fieldValue = function (name) {
+        var scope = this.form || document;
+        var sel = function (n) { return scope.querySelectorAll('[name="' + String(n).replace(/"/g, '\\"') + '"]'); };
+        var els = Array.prototype.slice.call(sel(name));
+        var list = !els.length;
+        if (list) els = Array.prototype.slice.call(sel(name + '[]'));
+        if (!els.length) return null;
+        var vals = [];
+        els.forEach(function (el) {
+            if (el.disabled) return;
+            var t = (el.type || '').toLowerCase();
+            if ((t === 'checkbox' || t === 'radio') && !el.checked) return;
+            if (el.tagName === 'SELECT' && el.multiple) {
+                Array.prototype.forEach.call(el.selectedOptions, function (o) { vals.push(o.value); });
+                list = true;
+                return;
+            }
+            vals.push(el.value);
+        });
+        if (list || vals.length > 1) return vals;
+        return vals.length ? vals[0] : '';
+    };
+
+    OziSelect.prototype.abortRemoteRequest = function () {
+        if (this._searcher) this._searcher.abort();
+        this.loadingMore = false;
+        this.setMoreIndicator(false);
+    };
+
+    /**
+     * Resultado remoto (ou volta à lista inicial): o item escolhido que não veio fica escolhido (a busca não
+     * mexe na seleção). Só o setOptions limpa o que saiu (S3, applyNewList).
+     */
     OziSelect.prototype.reconcileSelectedItems = function () {
         var self = this; var next = [];
         this.selectedItems.forEach(function (old) { var fresh = self.findOptionInList(self.options, old.value); next.push(fresh ? fresh : old); });
@@ -1707,13 +1801,33 @@
         this.applySelectedDefaultsFromOptions();
     };
 
-    OziSelect.prototype.extractOptionsFromRemoteResponse = function (json) {
-        if (Array.isArray(json)) return json;
-        if (json && Array.isArray(json.options)) return json.options;
-        return [];
+    /**
+     * [3.x S3/B7] Lista nova (setOptions, cascata): o item que continua fica escolhido, com o objeto novo; o que
+     * saiu é tirado da seleção. Mudou o valor → ozi:change com source 'api' (autor 10/12). O cache da busca esvazia.
+     */
+    OziSelect.prototype.applyNewList = function (options) {
+        var before = JSON.stringify(this.getValue());
+        this.abortRemoteRequest();
+        if (this._searcher) this._searcher.clear();
+        this.remoteResultFor = null;
+        this.remoteHasMore   = false;
+        this.options        = this.normalizeOptions(Array.isArray(options) ? options : []);
+        this.initialOptions = this.cloneOptions(this.options);
+        this.writeOptionsScript(this.options);
+        var self = this, kept = [];
+        this.selectedItems.forEach(function (old) {
+            var fresh = self.findOptionInList(self.options, old.value);
+            if (fresh && kept.indexOf(fresh) === -1) kept.push(fresh);
+        });
+        this.selectedItems = kept;
+        this.applySelectedDefaultsFromOptions();
+        this.syncHiddenInputs(); this.updateUI(); this.renderOptions(this.search ? (this.search.value || '') : '');
+        if (JSON.stringify(this.getValue()) !== before) { this.validate(false); this.emitChange('api'); }
     };
 
     OziSelect.prototype.resetRemoteOptionsToInitial = function () {
+        this.remoteResultFor = null;
+        this.remoteHasMore   = false;
         this.options = this.cloneOptions(this.initialOptions);
         this.writeOptionsScript(this.options); this.reconcileSelectedItems(); this.updateUI();
         this.renderOptions(this.lastSearchQuery || ''); this.syncHighlightAfterRender(false);
@@ -1721,6 +1835,8 @@
 
     OziSelect.prototype.applyRemoteOptions = function (options, query) {
         this.options = this.cloneOptions(this.normalizeOptions(options));
+        // [3.x] o servidor manda (autor 10/12): o resultado deste termo aparece como veio, sem o filtro de texto
+        this.remoteResultFor = String(query || '').trim();
         this.writeOptionsScript(this.options); this.reconcileSelectedItems(); this.updateUI();
         this.renderOptions(query || ''); this.syncHighlightAfterRender(false);
     };
@@ -1732,78 +1848,75 @@
         this.lastSearchQuery = text;
         this.renderOptions(text); this.syncHighlightAfterRender(false);
         if (!this.isRemoteSearchEnabled()) return;
-        if (this.remoteRequestTimer) { clearTimeout(this.remoteRequestTimer); this.remoteRequestTimer = null; }
         if (!text.length || text.length < this.loadMin) { this.abortRemoteRequest(); this.resetRemoteOptionsToInitial(); return; }
-        this.remoteRequestTimer = setTimeout(function () { self.fetchRemoteOptions(text); }, this.loadDelay);
+        var sr = this.searcher();
+        if (!sr) return;
+        this.loadingMore = false;
+        this.setMoreIndicator(false);
+        this._log('select:search', { query: text, method: this.loadMethod });
+        sr.fetch(text).then(function (res) {
+            if (!res || !self.ui) return;                                 // substituída por outra busca, ou desmontado
+            if (res.error) { self._log('select:search-error', { query: text, error: String(res.error) }); return; }
+            self.remoteHasMore = !!res.hasMore;
+            var live = self.search ? (self.search.value || '') : text;
+            self.applyRemoteOptions(res.options, live);
+            self._log('select:search-done', { query: text, options: res.options.length, hasMore: !!res.hasMore });
+            self.fillIfShort();
+        });
     };
 
-    OziSelect.prototype.appendRemoteParamsToUrl = function (url, query) {
-        var finalUrl = String(url || '');
-        var joiner   = finalUrl.indexOf('?') >= 0 ? '&' : '?';
-        if (this.loadParam) finalUrl += joiner + encodeURIComponent(this.loadParam) + '=' + encodeURIComponent(query);
-        return finalUrl;
+    /* ─── rolagem: página seguinte (S6) ─────────────────────────────── */
+
+    /** Perto do fim da lista (ou lista sem barra de rolagem) e com mais páginas: pede a próxima. */
+    OziSelect.prototype.onListScroll = function () {
+        if (!this.remoteHasMore || this.loadingMore || !this.remoteResultFor) return;
+        var l = this.list;
+        if (l.scrollTop + l.clientHeight >= l.scrollHeight - 24) this.loadMore();
     };
 
-    OziSelect.prototype.fetchRemoteOptions = function (query) {
-        var self = this;
-        if (!this.isRemoteSearchEnabled()) return;
-        this.abortRemoteRequest();
-        this.remoteRequestSeq += 1;
-        var requestId = this.remoteRequestSeq;
-        this.remoteAbortController = typeof AbortController !== 'undefined' ? new AbortController() : null;
-        this.setRemoteLoading(true);
+    /** A página chegou e a lista ainda não rola: sem rolagem não haveria como pedir a próxima. */
+    OziSelect.prototype.fillIfShort = function () {
+        if (!this.isOpen || !this.remoteHasMore || this.loadingMore) return;
+        if (this.list.scrollHeight <= this.list.clientHeight) this.loadMore();
+    };
 
-        // [6.6.4, SEGURANCA] o token CSRF da sessao so vai para a MESMA ORIGEM (mesmo
-        // criterio do ozi-loaddata 5.0.2). Antes ia para qualquer zld-url.
-        // [3.x] camada 2 do porte troca este fetch pelo ozi-suggest (#48 S17)
-        var url      = this.loadUrl;
-        var csrfMeta = _sameOrigin(url) ? document.querySelector('meta[name="csrf-token"]') : null;
-        var csrf     = csrfMeta ? csrfMeta.getAttribute('content') : null;
-        var method   = this.loadMethod;
-        this._log('select:search', { query: query, method: method });
-        var headers  = { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' };
-        if (csrf) headers['X-CSRF-TOKEN'] = csrf;
+    OziSelect.prototype.setMoreIndicator = function (on) {
+        if (!this.list) return;
+        var old = this.list.querySelector('.ozi-select-more');
+        if (old) old.remove();
+        if (!on) return;
+        var el = _make('div', { class: 'ozi-select-more', role: 'status' });
+        el.textContent = _t('select.loadingMore', 'Carregando mais...');
+        this.list.appendChild(el);
+    };
 
-        var fetchConfig = { method: method, headers: headers };
-        if (this.remoteAbortController) fetchConfig.signal = this.remoteAbortController.signal;
-
-        if (method === 'GET') {
-            url = this.appendRemoteParamsToUrl(url, query);
-        } else {
-            var formData = new FormData();
-            if (this.loadParam) formData.append(this.loadParam, query);
-            if (csrf && !formData.has('_token')) formData.append('_token', csrf);
-            fetchConfig.body = formData;
-        }
-
-        return fetch(url, fetchConfig)
-            .then(function (response) {
-                if (requestId !== self.remoteRequestSeq) return null;
-                return response.json().then(function (json) {
-                    if (requestId !== self.remoteRequestSeq) return null;
-                    if (json && Array.isArray(json.actions)) {
-                        var actionsModule = window.OZI && window.OZI.modules && window.OZI.modules.actions;
-                        if (actionsModule && typeof actionsModule.run === 'function') { actionsModule.run(json.actions); }
-                        /* 3.x: sem o window.zldActions (apelido da 2.x); o OZI.modules.actions vem pelo deps */
-                    }
-                    if (!response.ok) return null;
-                    var options   = self.extractOptionsFromRemoteResponse(json);
-                    var liveQuery = self.search ? (self.search.value || '') : query;
-                    // [FIX v6.3.0] desliga is-loading ANTES do render — senão um resultado
-                    // remoto genuinamente vazio renderiza "Carregando..." em vez de "vazio"/
-                    // creatable (a classe só seria removida DEPOIS, no .finally() abaixo).
-                    self.setRemoteLoading(false);
-                    self.applyRemoteOptions(options, liveQuery);
-                    self._log('select:search-done', { query: query, options: options.length });
-                    return options;
-                });
-            })
-            .catch(function (err) { if (err && err.name === 'AbortError') return null; return null; })
-            .finally(function () {
-                if (requestId !== self.remoteRequestSeq) return;
-                self.setRemoteLoading(false);
-                self.remoteAbortController = null;
+    OziSelect.prototype.loadMore = function () {
+        var self = this, sr = this._searcher, query = this.remoteResultFor;
+        if (!sr || this.loadingMore) return;
+        this.loadingMore = true;
+        this.setMoreIndicator(true);
+        this._log('select:more', { query: query });
+        sr.more().then(function (res) {
+            self.loadingMore = false;
+            self.setMoreIndicator(false);
+            if (!res || !self.ui || self.remoteResultFor !== query) return;   // outro termo assumiu
+            if (res.error) { self._log('select:more-error', { query: query, error: String(res.error) }); return; }
+            var seen = {};
+            self.options.forEach(function (o) { seen[String(o.value)] = true; });
+            var add = self.cloneOptions(self.normalizeOptions(res.options)).filter(function (o) {
+                if (!o || seen[String(o.value)]) return false;
+                seen[String(o.value)] = true;
+                return true;
             });
+            self.remoteHasMore = !!res.hasMore;
+            var top = self.list.scrollTop;
+            self.options = self.options.concat(add);
+            self.writeOptionsScript(self.options);
+            self.renderOptions(self.search ? (self.search.value || '') : '');
+            self.list.scrollTop = top;
+            self._log('select:more-done', { query: query, options: add.length, hasMore: self.remoteHasMore });
+            self.fillIfShort();
+        });
     };
 
     /* ─── destroy / reload ─────────────────────────────────────────── */
@@ -1955,13 +2068,10 @@
         disable: function (s) { var i = this.get(s); if (i) i.setDisabled(true); },
         enable:  function (s) { var i = this.get(s); if (i) i.setDisabled(false); },
         required: function (s, state) { var i = this.get(s); if (!i) return; if (state === undefined) return i.isRequired(); i.setRequired(!!state); },
+        // [3.x S3/S16] o que saiu da lista sai da seleção (ozi:change 'api' se mudou); o cache da busca esvazia
         setOptions: function (s, options) {
             var i = this.get(s); if (!i) return;
-            i.options = i.normalizeOptions(options);
-            i.initialOptions = i.cloneOptions(i.options);
-            i.writeOptionsScript(i.options);
-            i.reconcileSelectedItems();
-            i.updateUI(); i.renderOptions('');
+            i.applyNewList(options);
         }
     };
 

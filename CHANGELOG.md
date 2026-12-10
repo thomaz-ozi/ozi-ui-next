@@ -213,6 +213,22 @@ listed where they changed.
     `OZI.inspect()` history instead of the console; `data-ozi-select-zld-log` turns on the same.
   - `window.OziSelect` still works with a warning. `OZI.components.select.observe()` does nothing and warns: new
     content is mounted by `OZI.hooks.afterRender`.
+- **ozi-select** (3.x, second part: remote search):
+  - **Remote search goes through `ozi-suggest`/`ozi-load`:** CSRF only to the same origin, timeout, `X-OZI-Load`,
+    the response `actions` and `ozi:load-*` events from the select's root.
+  - **The server's result is shown as it came**, without filtering it again by the option text: a person found by a
+    document number now appears.
+  - **Pages:** scrolling to the end of the list loads the next page ("Loading more..."); a short page loads the next
+    one on its own. The response may be `{ options, hasMore }`, Laravel's `->paginate()`/`->simplePaginate()` or a
+    paginated API Resource. New `data-ozi-select-load-page-param` (default `page`) and `data-ozi-select-load-cache`
+    (on by default; `="false"` turns the per-term cache off).
+  - **`data-ozi-select-load-item-name` now works** (in 2.x it was read and did nothing): a form field `name` (another
+    select works too) or a fixed `key:value`, sent with the term. Changing the value makes a new search.
+  - **`setOptions()` removes from the selection what left the list** and fires `ozi:change` with `source: 'api'` when
+    the value changed (a cascade no longer keeps a city of the previous state). It also empties the search cache. A
+    search result still never changes the selection.
+- **ozi-suggest:** `createRemoteSearcher({ fields })` sends extra fields with the term (an object, or a function read
+  on every search); their values are part of the cache key.
 - **`OZI.inspect()`**, for plugins with the new manifest: a `lang:` default shows the text with origin `i18n`, and an
   attribute that lives on another element with the same key (`<script data-ozi-select-options>`) is listed in
   `parts`.

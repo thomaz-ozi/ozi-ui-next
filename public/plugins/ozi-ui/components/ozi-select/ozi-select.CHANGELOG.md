@@ -4,6 +4,21 @@ A partir da 3.x o plugin não tem número próprio: a versão é a do pacote (ta
 
 ---
 
+## [3.x] — 2026-12-10 · porte, camada 2: busca pelo ozi-suggest (#48 S3, S6, S16, S17)
+
+- **Busca remota pelo `ozi-suggest`** (sobre o `ozi-load`): saem o `fetch`, o CSRF e as `actions` próprios. Os
+  `ozi:load-*` saem da raiz do select; erro do servidor deixa a lista como estava.
+- **O servidor manda** (autor 10/12): o resultado do termo aparece como veio, sem o filtro de texto local (achado pelo
+  CPF aparece). No debounce de um termo novo, a lista da tela continua filtrada.
+- **Páginas (S6):** rolar até o fim traz a próxima, com "Carregando mais..." (`select.loadingMore`); página curta
+  pede a seguinte sozinha. `data-ozi-select-load-page-param` (padrão `page`) e `data-ozi-select-load-cache`
+  (`="false"` desliga), autor 10/12.
+- **`data-ozi-select-load-item-name` passa a funcionar** (autor 10/12; na 2.x era lido e não fazia nada): `name` de
+  campo do form (outro select também) ou `chave:valor`, enviados com o termo; trocar o valor faz outra busca.
+- **Trocar a lista (S3):** `setOptions` tira da seleção o que saiu da lista nova e emite `ozi:change` com
+  `source: 'api'` quando o valor mudou (autor 10/12); o que continua fica escolhido com o objeto novo. Esvazia o cache
+  da busca (S16). O resultado de uma busca continua sem mexer na seleção.
+
 ## [3.x] — 2026-12-10 · porte, camada 1: estrutura e nomes (#48 S1, S4, S5; #40 B25, B26, B37; #41)
 
 - **Envio padrão só com o valor (S4):** sem `submit-mode`, vai só `cliente`. Na 2.x o padrão era `value-label`

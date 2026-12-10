@@ -20,6 +20,11 @@
  *   - S16: cache por termo e página (memória, por buscador, 50 termos mais recentes): termo guardado sai na hora,
  *     sem debounce nem pedido; erro não entra; `clear()` esvazia; `config.cache: false` desliga.
  *
+ * 3.x (2026-12-10) — para o porte do ozi-select, camada 2 (autor: o `-load-item-name` passa a funcionar):
+ *   - `config.fields` (objeto ou função lida a cada busca): campos extras enviados com o termo (cascata remota). Os
+ *     valores entram na chave do cache (estado trocado = outra busca), e o `more()` usa os da busca que ele continua.
+ *     O termo e a página nunca são trocados por um extra com o mesmo nome.
+ *
  * Responsabilidade:
  *   - Lógica de busca local e remota compartilhada pelo ozi-select e pelo ozi-autocomplete
  *   - Normalizar opções via aliasMap (value=id, label=nome)
@@ -236,6 +241,9 @@
      * @param {object}  [config.aliasMap]  — aliasMap para a resposta
      * @param {boolean} [config.cache]     — cache por termo (padrão true; false desliga, S16)
      * @param {Element} [config.trigger]   — elemento do componente: os ozi:load-* saem dele
+     * @param {object|function} [config.fields] — campos extras enviados com o termo (objeto, ou função lida a
+     *                                        cada busca: a cascata remota, #48 camada 2 do select). Os valores
+     *                                        entram na chave do cache; a página seguinte usa os da sua busca.
      * @param {boolean} [config.log]
      * @returns {{ fetch, more, clear, abort, setLoading, onLoadingChange, isLoading }}
      *   fetch(termo) → Promise<{ options, hasMore, page } | null>  (null = descartada: outra busca a substituiu)
@@ -255,7 +263,23 @@
         var _cacheOn   = config.cache !== false;
         var _trigger   = config.trigger && config.trigger.nodeType === 1 ? config.trigger : null;
         var _doLog     = config.log || false;
+        var _fieldsCfg = config.fields || null;
         if (isNaN(_min))   _min = 1;
+
+        /** Campos extras desta busca (cópia rasa, só valores simples). */
+        function _extra() {
+            var src = typeof _fieldsCfg === 'function' ? _fieldsCfg() : _fieldsCfg;
+            var out = {};
+            if (src && typeof src === 'object') Object.keys(src).forEach(function (k) {
+                var v = src[k];
+                if (v == null) return;
+                out[k] = Array.isArray(v) ? v.map(String) : String(v);
+            });
+            return out;
+        }
+
+        /** Chave do cache: o termo e os campos extras (estado trocado = outra busca). */
+        function _key(query, extra) { return JSON.stringify([query, extra]); }
         if (isNaN(_delay)) _delay = 300;
 
         var _controller  = null;
@@ -310,7 +334,7 @@
         }
 
         // um pedido (termo + página) pelo ozi-load → { options, hasMore, page } | { …, error } | null
-        function _doFetch(query, page) {
+        function _doFetch(query, page, extra) {
             var load = _load();
             if (!load) return Promise.resolve({ options: [], hasMore: false, page: page, error: 'load' });
 
@@ -318,7 +342,9 @@
             _controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
             _setLoading(true);
 
+            // os extras primeiro: o termo e a página nunca são trocados por eles
             var fields = {};
+            Object.keys(extra || {}).forEach(function (k) { fields[k] = extra[k]; });
             fields[_param] = query;
             fields[_pageParam] = page;
 
@@ -363,10 +389,11 @@
                     _setLoading(false);
                     return Promise.resolve({ options: [], hasMore: false, page: 1 });
                 }
-                var hit = _cacheGet(query, 1);
+                var extra = _extra(), key = _key(query, extra);
+                var hit = _cacheGet(key, 1);
                 if (hit) {
                     _setLoading(false);
-                    _last = { query: query, page: 1, hasMore: hit.hasMore };
+                    _last = { query: query, extra: extra, key: key, page: 1, hasMore: hit.hasMore };
                     if (_doLog) console.log('[OZI:suggest] cache:', query, 'página 1');
                     return Promise.resolve(_out(hit));
                 }
@@ -376,10 +403,10 @@
                         _timer = null;
                         if (_pending !== resolve) return;
                         _pending = null;
-                        _doFetch(query, 1).then(function (res) {
+                        _doFetch(query, 1, extra).then(function (res) {
                             if (res && !res.error) {
-                                _cachePut(query, 1, res);
-                                _last = { query: query, page: 1, hasMore: res.hasMore };
+                                _cachePut(key, 1, res);
+                                _last = { query: query, extra: extra, key: key, page: 1, hasMore: res.hasMore };
                             }
                             resolve(res ? _out(res) : null);
                         });
@@ -400,17 +427,17 @@
                     return Promise.resolve({ options: [], hasMore: false, page: _last ? _last.page : 0 });
                 }
                 var base = _last, next = base.page + 1;
-                var hit = _cacheGet(base.query, next);
+                var hit = _cacheGet(base.key, next);
                 if (hit) {
                     base.page = next; base.hasMore = hit.hasMore;
                     if (_doLog) console.log('[OZI:suggest] cache:', base.query, 'página', next);
                     return Promise.resolve(_out(hit));
                 }
-                var p = _doFetch(base.query, next).then(function (res) {
+                var p = _doFetch(base.query, next, base.extra).then(function (res) {
                     if (_moreP === p) _moreP = null;
                     if (!res || _last !== base) return null;   // descartada: outro termo assumiu
                     if (res.error) return { options: [], hasMore: true, page: base.page, error: res.error };
-                    _cachePut(base.query, next, res);
+                    _cachePut(base.key, next, res);
                     base.page = next; base.hasMore = res.hasMore;
                     return _out(res);
                 });

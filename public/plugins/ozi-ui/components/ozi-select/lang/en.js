@@ -21,7 +21,8 @@
             allSelected:       'All selected',
             clearSelection: 'Clear selection',
             openOptions:    'Open options',
-            removeItem:     'Remove {label}'
+            removeItem:     'Remove {label}',
+            loadingMore:    'Loading more...'
         }
     });
 })(window);
