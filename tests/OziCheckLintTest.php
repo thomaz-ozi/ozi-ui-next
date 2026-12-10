@@ -69,7 +69,33 @@ class OziCheckLintTest extends TestCase
         [$exit, $out] = $this->lint();
 
         $this->assertSame(0, $exit, $out);
-        $this->assertStringContainsString('--lint: código do app sem nomes da 2.x do ozi-load', $out);
+        $this->assertStringContainsString('--lint: código do app sem nomes da 2.x (', $out);
+    }
+
+    /** 3.x (#47 C9 e autor 09/12, OZI-W005): ozi:check-change e o detail.query do ozi:search-filtered. */
+    public function test_app_code_with_old_check_search_names(): void
+    {
+        File::ensureDirectoryExists(resource_path('js'));
+        file_put_contents(resource_path('js/ozi-lint-fixture.js'), implode("\n", [
+            "document.addEventListener('ozi:check-change', e => salvar(e.detail.name));",   // 1
+            "busca.addEventListener('ozi:search-filtered', e => contar(e.detail.query));",  // 2
+            "// não são: e.detail.queryText, ozi:check-changed-ish, ozi:change",
+        ]) . "\n");
+        // detail.query sem o ozi:search-filtered no arquivo é outra coisa (não aponta)
+        File::ensureDirectoryExists(app_path('OziLintFixture'));
+        file_put_contents(app_path('OziLintFixture/Outro.js'), "const q = evt.detail.query;\n");
+        $this->writeView('layout', "@oziScripts(['check', 'search'])\n"
+            . "<div x-on:ozi:check-change=\"\$wire.set('ok', true)\"></div>\n");
+
+        [$exit, $out] = $this->lint();
+
+        $this->assertSame(1, $exit, $out);
+        $this->assertStringContainsString('resources/js/ozi-lint-fixture.js:1 ozi:check-change mudou para ozi:change na 3.0 — o ozi-check não emite mais o nome antigo', $out);
+        $this->assertStringContainsString('resources/js/ozi-lint-fixture.js:2 detail.query mudou para detail.value na 3.0 — o ozi:search-filtered não traz mais o query', $out);
+        $this->assertStringContainsString('ozi-lint-fixture/layout.blade.php:2 ozi:check-change mudou para ozi:change', $out);
+        $this->assertStringNotContainsString('ozi-lint-fixture.js:3', $out);
+        $this->assertStringNotContainsString('Outro.js', $out);
+        $this->assertSame(3, substr_count($out, 'OZI-W005'), $out);
     }
 
     private function writeView(string $name, string $src): void

@@ -58,7 +58,6 @@ class OziAssets
         'autocomplete-plugin' => 'integrations/plugins/ozi-autocomplete.plugin.js',
         'audio-plugin'        => 'integrations/plugins/ozi-audio.plugin.js',
         'auth-plugin'         => 'integrations/plugins/ozi-auth.plugin.js',
-        'check-plugin'        => 'integrations/plugins/ozi-check.plugin.js',
         'editor-plugin'       => 'integrations/plugins/ozi-editor.plugin.js',
         'search-plugin'       => 'integrations/plugins/ozi-search.plugin.js',
         'livewire-adapter'    => 'integrations/adapters/ozi-livewire.adapter.js',
@@ -122,14 +121,13 @@ class OziAssets
         'editor-plugin'       => ['editor'],
         'audio-plugin'        => ['audio'],
         'auth-plugin'         => ['auth'],
-        'check-plugin'        => ['check'],
         'search-plugin'       => ['search'],
     ];
 
     protected array $groups = [
         'auth'     => ['validate', 'password', 'auth', 'check', 'toggle'],
         'forms'    => ['validate', 'actions', 'load', 'select', 'autocomplete'],
-        'livewire' => ['select-plugin', 'autocomplete-plugin', 'audio-plugin', 'auth-plugin', 'check-plugin', 'editor-plugin', 'search-plugin', 'livewire-adapter'],
+        'livewire' => ['select-plugin', 'autocomplete-plugin', 'audio-plugin', 'auth-plugin', 'editor-plugin', 'search-plugin', 'livewire-adapter'],
         'shims-v1' => ['change-v1-shim', 'check-v1-shim'], // transição v1→v2; removível no corte
         'full'     => [], // array vazio = todos
     ];
@@ -157,13 +155,14 @@ class OziAssets
 
     /** Plugins que saíram, com a versão. */
     // 3.x: 'toggle-plugin' saiu (o toggle não tem valor de formulário; #44, piloto etapa 2)
+    // 3.x: 'check-plugin' saiu (nunca funcionou; o Livewire liga pelos itens, #47 C1; camada 1)
     // 3.x: chave antiga que continua valendo (carrega a nova) e avisa, como o W002 (#35 L14)
     protected array $renamedKeys = ['loaddata' => 'load'];
 
     /** @var array<string,string> renomeadas usadas na última chamada: antiga => nova */
     protected array $renamedUsed = [];
 
-    protected array $removedKeys = ['copy' => '2.0', 'paste' => '2.0', 'toggle-plugin' => '3.0'];
+    protected array $removedKeys = ['copy' => '2.0', 'paste' => '2.0', 'toggle-plugin' => '3.0', 'check-plugin' => '3.0'];
 
     protected const W002_TEXT = [
         'pt-BR' => ['unknown' => "OZI-W002 chave desconhecida '%s' em %s.", 'suggest' => "Você quis dizer '%s'?",

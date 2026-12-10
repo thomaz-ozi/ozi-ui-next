@@ -2,8 +2,22 @@
  * ------------------------------------------
  * ozi-check
  * ------------------------------------------
- * Ver: 3.1.0
- * 2026-11-30
+ * Pacote ozi-ui/core 3.x — sem número próprio: a versão é a do pacote (tag, #56/#57).
+ *
+ * 3.x (2026-12-09) — porte, camada 1: estrutura (#47 C4/C9/C10, #40 B37, #41 B34):
+ *   - manifesto formato 2 embutido (fatia abaixo): W001, OZI.manifest() e o histórico do OZI.inspect.
+ *   - C9: o evento é o `ozi:change` do contrato comum; o `ozi:check-change` saiu (o `ozi:check --lint`
+ *     aponta o nome antigo no código do app).
+ *   - C10: sai o `detail.group` (repetia o `name`).
+ *   - C4: lista com vírgula só no `-switch`; em `-group`/`-item` avisa (desenvolvimento) e o elemento fica
+ *     fora de todos os grupos.
+ *   - B37: `window.OziCheck` vira apelido com aviso (sai na 4.0); saem o `window.oziCheckInitFetched`
+ *     (#45) e a ficha `integrations/plugins/ozi-check.plugin.js` (nunca funcionou; chave `check-plugin`
+ *     avisa no @oziScripts).
+ *   - Fica para a camada 2: `value` = lista marcada (C2), evento do elemento que mudou (C3), escopo (C8),
+ *     `-min`/`-max` com o adapter do validate e o `isRequired` (C5/C6, autor 09/12).
+ *
+ * Changelog (linha 2.x):
  *
  * Responsabilidade:
  *   - Gerenciar checkboxes hierárquicos em 3 níveis por grupo
@@ -18,8 +32,8 @@
  *   data-ozi-check-item="grupo"              ← checkbox individual
  *
  * Dependências: ozi.js (OZI.hooks, OZI.helpers) — zero jQuery (contrato de camadas v2).
- * Expõe: OZI.components.check, window.OziCheck (compat)
- * Eventos: ozi:check-change
+ * Expõe: OZI.components.check (window.OziCheck: apelido com aviso na 3.x)
+ * Eventos: ozi:change (3.x; na 2.x, ozi:check-change)
  *
  * Changelog:
  *   - v3.1.0: `inspect(el)` (gancho do OZI.inspect, N8, 2.13.0): papel (switch/group/item),
@@ -90,7 +104,8 @@
     // [1] GUARD — Singleton
     // ─────────────────────────────────────────────
 
-    if (window.OziCheck) return;
+    // [3.x] hasOwnProperty, não window.OziCheck: o apelido é getter e avisaria
+    if (Object.prototype.hasOwnProperty.call(window, 'OziCheck')) return;
 
 
     // ─────────────────────────────────────────────
@@ -101,6 +116,52 @@
     var SEL_GROUP    = '[data-ozi-check-group]';
     var SEL_ITEM     = '[data-ozi-check-item]';
     var CSS_DISABLED = 'ozi-check-disabled';
+
+    // >>> manifest:runtime — fatia de execução de components/ozi-check/ozi-check.manifest.json, gerada por tools/build-manifest.mjs; não editar à mão
+    var MANIFEST = {
+        "format": 2,
+        "plugin": "ozi-check",
+        "namespace": "check",
+        "attributes": [
+            {"name": "data-ozi-check-switch", "type": "list"},
+            {"name": "data-ozi-check-group", "type": "string"},
+            {"name": "data-ozi-check-item", "type": "string"}
+        ],
+        "events": [
+            {"name": "ozi:change", "detail": {"component": "'ozi-check'", "name": "string", "value": "boolean | string", "source": "'user' | 'api'", "level": "'switch' | 'group' | 'item'", "enabled": "boolean", "checked": "boolean"}}
+        ],
+        "api": ["init", "refresh", "getGroups", "getGroupElements", "isGroupEnabled", "setGroupEnabledState", "setAllItems", "syncGroup", "syncAllGroups", "inspect"],
+        "slots": [],
+        "value": null
+    };
+    // <<< manifest:runtime
+
+    // registra a fatia no core: W001, inspect e OZI.manifest
+    (function () {
+        var a = window.OziAttrs || (window.OZI && window.OZI.attrs);
+        if (MANIFEST && a && typeof a._registerManifest === 'function') a._registerManifest(MANIFEST);
+    })();
+
+    function _helpers() {
+        var h = (window.OZI && window.OZI.helpers && window.OZI.helpers._devWarn) ? window.OZI.helpers : window.OziHelpers;
+        return h && typeof h._devWarn === 'function' ? h : null;
+    }
+
+    /**
+     * [3.x C4] Nome do grupo de um `-group`/`-item`: um só, sem vírgula. Com vírgula avisa (uma vez por
+     * valor, só em desenvolvimento) e devolve '' (o elemento fica fora de todos os grupos).
+     */
+    function _singleGroup(el, attr) {
+        var raw = String(el.getAttribute(attr) || '').trim();
+        if (raw.indexOf(',') === -1) return raw;
+        var h = _helpers();
+        if (h) h._devWarn('check-list:' + attr + '=' + raw, {
+            'pt-BR': attr + '="' + raw + '": um grupo só, sem vírgula (a lista vale só no data-ozi-check-switch). O elemento fica fora dos grupos.',
+            'en':    attr + '="' + raw + '": one group only, no comma (a list is only valid on data-ozi-check-switch). The element is left out of the groups.',
+            'es':    attr + '="' + raw + '": un solo grupo, sin coma (la lista solo vale en data-ozi-check-switch). El elemento queda fuera de los grupos.'
+        }, 'check');
+        return '';
+    }
 
     // [3.0.1] escape de valor de atributo no seletor (CSS.escape; fallback para aspas e barra)
     function _cssEscape(value) {
@@ -170,13 +231,13 @@
         var all = root.querySelectorAll(SEL_SWITCH + ', ' + SEL_GROUP + ', ' + SEL_ITEM);
 
         Array.prototype.forEach.call(all, function (el) {
-            var raw = el.getAttribute('data-ozi-check-switch')
-                || el.getAttribute('data-ozi-check-group')
-                || el.getAttribute('data-ozi-check-item')
-                || '';
+            // [3.x C4] lista só no switch; group/item com vírgula ficam fora (e avisam)
+            var names = el.hasAttribute('data-ozi-check-switch')
+                ? _parseGroupList(el.getAttribute('data-ozi-check-switch'))
+                : [_singleGroup(el, el.hasAttribute('data-ozi-check-group') ? 'data-ozi-check-group' : 'data-ozi-check-item')];
 
-            _parseGroupList(raw).forEach(function (g) {
-                if (groups.indexOf(g) === -1) groups.push(g);
+            names.forEach(function (g) {
+                if (g && groups.indexOf(g) === -1) groups.push(g);
             });
         });
 
@@ -226,12 +287,12 @@
         if (!enabled) {
             _applyDisabledVisual(els.groupEls, true);
             _applyDisabledVisual(els.itemEls, true);
-            _emit(group, { group: group, enabled: false, source: 'switch' }, scope, origin);
+            _emit(group, { enabled: false, source: 'switch' }, scope, origin);
         } else {
             _applyDisabledVisual(els.groupEls, false);
             _applyDisabledVisual(els.itemEls, false);
             syncGroup(group, scope);
-            _emit(group, { group: group, enabled: true, source: 'switch' }, scope, origin);
+            _emit(group, { enabled: true, source: 'switch' }, scope, origin);
         }
     }
 
@@ -247,7 +308,7 @@
         var els = getGroupElements(group, scope);
         els.itemEls.forEach(function (el) { if (!el.disabled) el.checked = !!checked; });
         syncGroup(group, scope);
-        _emit(group, { group: group, checked: checked, source: 'group' }, scope, origin);
+        _emit(group, { checked: checked, source: 'group' }, scope, origin);
     }
 
     /**
@@ -326,7 +387,7 @@
             var el = e.target.closest(SEL_GROUP);
             if (!el) return;
 
-            var group = (el.getAttribute('data-ozi-check-group') || '').trim();
+            var group = _singleGroup(el, 'data-ozi-check-group');   // [3.x C4]
             if (!group) return;
 
             if (!isGroupEnabled(group)) return;
@@ -340,14 +401,13 @@
             var el = e.target.closest(SEL_ITEM);
             if (!el) return;
 
-            var group = (el.getAttribute('data-ozi-check-item') || '').trim();
+            var group = _singleGroup(el, 'data-ozi-check-item');    // [3.x C4]
             if (!group) return;
 
             if (!isGroupEnabled(group)) return;
 
             syncGroup(group);
             _emit(group, {
-                group:   group,
                 source:  'item',
                 checked: el.checked,
                 value:   el.value
@@ -376,14 +436,15 @@
         };
         Object.keys(payload).forEach(function (k) {
             if (k === 'source') { detail.level = payload.source; return; }
-            detail[k] = payload[k]; // [3.0.1] `group` fica (a doc o promete), alem do `name`
+            detail[k] = payload[k];   // [3.x C10] sem `group`: o grupo é o `name`
         });
 
+        // [3.x C9] o evento do contrato comum; o ozi:check-change saiu
         var helpers = window.OZI && window.OZI.helpers;
         if (helpers && typeof helpers.emit === 'function') {
-            helpers.emit(target, 'ozi:check-change', detail);
+            helpers.emit(target, 'ozi:change', detail);
         } else if (typeof CustomEvent === 'function') {
-            target.dispatchEvent(new CustomEvent('ozi:check-change', { bubbles: true, detail: detail }));
+            target.dispatchEvent(new CustomEvent('ozi:change', { bubbles: true, detail: detail }));
         }
     }
 
@@ -428,7 +489,8 @@
                      : el.hasAttribute('data-ozi-check-item')   ? 'item' : null;
             if (!role) return { mounted: false };
             var attr   = { 'switch': 'data-ozi-check-switch', group: 'data-ozi-check-group', item: 'data-ozi-check-item' }[role];
-            var groups = _parseGroupList(el.getAttribute(attr));
+            var groups = role === 'switch' ? _parseGroupList(el.getAttribute(attr))
+                       : [_singleGroup(el, attr)].filter(Boolean);   // [3.x C4]
             return {
                 mounted: _initDone,
                 state: {
@@ -452,37 +514,26 @@
         window.OZI.components.check = check;
     }
 
-    window.OziCheck = check;
-
-    window.oziCheckInitFetched = function (root) {
-        console.warn('[OZI] oziCheckInitFetched depreciado. Use OZI.components.check.refresh().');
-        var isJq = root && typeof window.jQuery !== 'undefined' && root instanceof window.jQuery; // guard-ok: compat v1, sem dependência
-        var target = isJq ? root[0] : root;
-        refresh(target || document);
-    };
-
-
-    // ─────────────────────────────────────────────
-    // [10] COMPAT ZLD — zldConf.zldHooks.afterRender
-    // Nota: o listener do evento jQuery customizado 'oziCheck:initFetched'
-    // saiu daqui (contrato de camadas v2 §2 — jQuery só em integrations/).
-    // Disponivel como shim opcional em
-    // integrations/adapters/ozi-check-v1-events.shim.js.
-    // ─────────────────────────────────────────────
-
-    function _bindZldCompat() {
-        /* 3.x (#35): saiu a compat com o zldConf.zldHooks. O HTML que o ozi-load injeta já passa
-           pelo OZI.hooks.afterRender (com replay no core), onde este plugin está registrado. */
-    }
+    // [3.x B37] apelido com aviso (uma vez, só em desenvolvimento); sai na 4.0. Saíram o
+    // window.oziCheckInitFetched (#45; use OZI.components.check.refresh()) e a compat zldConf.zldHooks
+    // (o HTML do ozi-load passa pelo OZI.hooks.afterRender, com replay no core).
+    (function () {
+        var h = _helpers();
+        var get = function () { return check; };
+        if (h && typeof h._aliasProp === 'function') {
+            h._aliasProp(window, 'OziCheck', 'window.OziCheck', 'OZI.components.check', get, 'check');
+        } else if (!Object.prototype.hasOwnProperty.call(window, 'OziCheck')) {
+            Object.defineProperty(window, 'OziCheck', { get: get, enumerable: false, configurable: true });
+        }
+    })();
 
 
     // ─────────────────────────────────────────────
-    // [11] AUTO-INIT E HOOKS
+    // [10] AUTO-INIT E HOOKS
     // ─────────────────────────────────────────────
 
     function _boot() {
         init();
-        _bindZldCompat();
 
         if (window.OZI && window.OZI.hooks) {
             window.OZI.hooks.afterRender.register('component:check', function () {

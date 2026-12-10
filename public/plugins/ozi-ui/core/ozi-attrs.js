@@ -160,8 +160,8 @@
         // <<< manifest:check
         // >>> manifest:search — gerado de components/ozi-search/ozi-search.manifest.json por tools/build-manifest.mjs; não editar à mão
         search: {
-            author: ['', 'group', 'highlight', 'min', 'multi', 'no-filter', 'pagination',
-                'pagination-id', 'words'],
+            author: ['', 'group', 'highlight', 'min', 'no-filter', 'pagination', 'pagination-id',
+                'words'],
             internal: []
         },
         // <<< manifest:search
@@ -207,6 +207,8 @@
         'data-ozi-check-enabled': { suggest: ['data-ozi-check-switch'] },
         'data-ozi-check-all': { suggest: ['data-ozi-check-group'] },
         'data-ozi-search-menu': { gone: '2.0' },
+        // [3.x #47 S-b] outro nome do -words na 2.x; saiu (autor 09/12)
+        'data-ozi-search-multi': { suggest: ['data-ozi-search-words'] },
         // [1.1.5] saiu no ozi-audio 4.2.0 (pacote 2.2.0); o registro manual ainda o aceitava
         'data-ozi-audio-preview': { gone: '2.2' }
     };

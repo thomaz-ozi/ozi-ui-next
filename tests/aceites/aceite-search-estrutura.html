@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-search: estrutura (camada 1)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-search</code> — estrutura <small>(3.x, #47 S-b · #40 B25/B37 · #41, camada 1)</small></h1>
+<p>Critério: manifesto formato 2 com a configuração resolvida pelo core (<code>-min</code>, <code>-pagination</code>:
+atributo → <code>pluginConf</code> → padrão, inválido avisa); <code>-words</code>/<code>-no-filter</code> pela presença;
+<code>-multi</code> saiu (W001 sugere <code>-words</code>); <code>ozi:search-filtered</code> sem <code>query</code>;
+<code>window.OziSearch</code> vira apelido com aviso; a API não aceita objeto jQuery.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<!-- itens comuns -->
+<div class="cid">Rio de Janeiro</div>
+<div class="cid">Rio Grande do Sul</div>
+<div class="cid">São Paulo</div>
+<div class="cid">Bahia</div>
+
+<input id="qw"  data-ozi-search=".cid" data-ozi-search-min="0" data-ozi-search-words>
+<input id="qwf" data-ozi-search=".cid" data-ozi-search-min="0" data-ozi-search-words="false">
+<input id="qm"  data-ozi-search=".cid" data-ozi-search-min="0" data-ozi-search-multi="true">
+<input id="qnf" data-ozi-search=".cid" data-ozi-search-min="0" data-ozi-search-no-filter data-ozi-search-highlight>
+<input id="qmi" data-ozi-search=".cid" data-ozi-search-min="abc">
+<input id="qpc" data-ozi-search=".cid">
+
+<!-- paginação: sem valor = 10; valor inválido avisa e usa 10 -->
+<div id="lp1"><div class="r1">1</div><div class="r1">2</div><div class="r1">3</div><div class="r1">4</div><div class="r1">5</div><div class="r1">6</div><div class="r1">7</div><div class="r1">8</div><div class="r1">9</div><div class="r1">10</div><div class="r1">11</div><div class="r1">12</div></div>
+<input id="qp1" data-ozi-search=".r1" data-ozi-search-min="0" data-ozi-search-pagination data-ozi-search-pagination-id="lp1">
+<div id="lp2"><div class="r2">1</div><div class="r2">2</div><div class="r2">3</div><div class="r2">4</div><div class="r2">5</div><div class="r2">6</div><div class="r2">7</div><div class="r2">8</div><div class="r2">9</div><div class="r2">10</div><div class="r2">11</div><div class="r2">12</div></div>
+<input id="qp2" data-ozi-search=".r2" data-ozi-search-min="0" data-ozi-search-pagination="0" data-ozi-search-pagination-id="lp2">
+
+<script>
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).join(' ')); return _warn.apply(console, arguments); };
+</script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['search'], lang: 'pt-BR', components: { search: { min: 2 } } });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $id = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var renomeados = function (trecho) { return avisos.filter(function (a) { return a.indexOf(trecho) > -1 && /renomead|renamed/.test(a); }); };
+    var shown = function (el) { return el.style.display !== 'none'; };
+    var cids = function () { return Array.prototype.map.call(document.querySelectorAll('.cid'), shown); };
+    var vistos = function () { return cids().filter(Boolean).length; };
+    function type(input, text) { input.value = text; input.dispatchEvent(new Event('input', { bubbles: true })); }
+    var vered = $id('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 10s'; vered.className = 'fail'; }, 10000);
+
+    var ultimo = null;
+    document.addEventListener('ozi:search-filtered', function (e) { ultimo = e.detail; });
+
+    OZI.ready(async function () {
+        var todos = true;
+        try {
+            var s = OZI.components.search;
+
+            // 1. manifesto formato 2
+            var rt = OZI.attrs.runtime && OZI.attrs.runtime('search');
+            var attr = function (n) { return (rt && rt.attributes || []).filter(function (a) { return a.name === n; })[0] || {}; };
+            todos = check('1a fatia formato 2 (min int 0; pagination int vazio 10; words/no-filter bool; evento sem query)',
+                !!rt && rt.format === 2 && attr('data-ozi-search-min').default === 0 && attr('data-ozi-search-pagination').empty === 10 &&
+                attr('data-ozi-search-words').type === 'bool' && attr('data-ozi-search-no-filter').type === 'bool' &&
+                rt.events[0].name === 'ozi:search-filtered' && !('query' in rt.events[0].detail)) && todos;
+            todos = check('1b -multi saiu: W001 não o conhece e sugere -words',
+                !OZI.attrs.isKnown('data-ozi-search-multi') && OZI.attrs.isKnown('data-ozi-search-words') &&
+                JSON.stringify(OZI.attrs.suggest('data-ozi-search-multi')) === '["data-ozi-search-words"]',
+                JSON.stringify(OZI.attrs.suggest('data-ozi-search-multi'))) && todos;
+
+            // 2. B25: -words e -no-filter pela presença
+            type($id('qw'), 'rio sul');
+            todos = check('2a -words sem valor separa as palavras (rio OU sul: 2 itens)', vistos() === 2, cids().join(',')) && todos;
+            type($id('qwf'), 'rio sul');
+            todos = check('2b -words="false" não separa (frase "rio sul": nenhum item)', vistos() === 0, cids().join(',')) && todos;
+            type($id('qnf'), 'bahia');
+            todos = check('2c -no-filter sem valor não esconde nada (e destaca)', vistos() === 4 && !!document.querySelector('.ozi-search-highlight'), cids().join(',')) && todos;
+            type($id('qnf'), '');
+
+            // 3. -multi não liga mais nada
+            type($id('qm'), 'rio sul');
+            todos = check('3 -multi="true" não separa mais as palavras (frase: nenhum item)', vistos() === 0, cids().join(',')) && todos;
+
+            // 4. detail sem query
+            type($id('qw'), 'bahia');
+            todos = check('4 ozi:search-filtered: value = termo, sem query',
+                !!ultimo && ultimo.value === 'bahia' && !('query' in ultimo) && ultimo.matched === 1 && ultimo.total === 4 && ultimo.name === 'qw',
+                JSON.stringify(ultimo)) && todos;
+            type($id('qw'), '');
+
+            // 5. configuração resolvida pelo core
+            type($id('qmi'), 'b');
+            todos = check('5a -min="abc": avisa e usa o padrão (0 → filtra com 1 letra)',
+                vistos() === 1 && avisos.some(function (a) { return a.indexOf('data-ozi-search-min="abc"') > -1; }), cids().join(',')) && todos;
+            type($id('qmi'), '');
+            type($id('qpc'), 'b');
+            todos = check('5b sem -min, vale o pluginConf (components.search.min = 2): 1 letra não filtra', vistos() === 4, cids().join(',')) && todos;
+            type($id('qpc'), 'ba');
+            todos = check('5c ... e 2 letras filtram', vistos() === 1, cids().join(',')) && todos;
+            type($id('qpc'), '');
+            var vis1 = Array.prototype.filter.call(document.querySelectorAll('.r1'), shown).length;
+            var st2  = s.getState($id('qp2'));
+            todos = check('5d -pagination sem valor = 10 por página', vis1 === 10 && s.getState($id('qp1')).pageSize === 10, 'visíveis=' + vis1) && todos;
+            todos = check('5e -pagination="0": avisa e usa 10', !!st2 && st2.pageSize === 10 &&
+                avisos.some(function (a) { return a.indexOf('data-ozi-search-pagination="0"') > -1; }), JSON.stringify(st2 && st2.pageSize)) && todos;
+
+            // 6. B37: apelido com aviso; API sem objeto jQuery
+            var semEnum = Object.keys(window).indexOf('OziSearch') === -1;
+            var a1 = window.OziSearch, a2 = window.OziSearch;
+            todos = check('6a window.OziSearch === OZI.components.search, avisa uma vez e não é enumerável',
+                a1 === s && a2 === s && semEnum && renomeados('window.OziSearch').length === 1) && todos;
+            var falsoJq = { jquery: '3.7.1', 0: $id('qw'), length: 1 };
+            s.trigger(falsoJq, 'bahia');
+            todos = check('6b trigger() com objeto jQuery não faz nada (só Element ou seletor)', $id('qw').value === '' && vistos() === 4) && todos;
+            s.trigger('#qw', 'bahia');
+            todos = check('6c trigger() com seletor continua valendo', $id('qw').value === 'bahia' && vistos() === 1) && todos;
+            s.reset($id('qw'));
+
+            // 7. ficha search-plugin continua, sem cair no apelido
+            var map = (window.OziConf && OziConf.getPluginMap) ? OziConf.getPluginMap() : {};
+            todos = check('7 "search-plugin" continua no _pluginMap (tem valor, espera a integração genérica)', 'search-plugin' in map) && todos;
+
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            todos = false;
+        }
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE ozi-search estrutura: PASSOU' : '✗ ACEITE ozi-search estrutura: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

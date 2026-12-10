@@ -111,6 +111,27 @@ listed where they changed.
   - **`OZI.modules.validate.reset(scope)`** clears the validation state of a whole form or container;
     `data-ozi-load-form-clear` calls it.
 
+- **ozi-check** (3.x, first part of its port):
+  - **The event is now `ozi:change`**, the same as the other components. `ozi:check-change` is no longer fired:
+    a listener on the old name goes silent, and `php artisan ozi:check --lint` points it out in your views and
+    `resources/js`.
+  - `detail.group` is gone: the group is `detail.name`.
+  - A comma list only on `data-ozi-check-switch`. `data-ozi-check-group="a,b"` or `data-ozi-check-item="a,b"` warns
+    in development and the element is left out of every group (in 2.x it silently matched nothing).
+  - `window.OziCheck` still works with a warning; `window.oziCheckInitFetched` is gone (use
+    `OZI.components.check.refresh()`).
+- **ozi-search** (3.x, first part of its port):
+  - `data-ozi-search-words` and `data-ozi-search-no-filter` turn on by **presence**; `="false"` turns them off
+    (`="true"` still works).
+  - `data-ozi-search-multi` is gone: use `data-ozi-search-words` (the OZI-W001 warning suggests it).
+  - `data-ozi-search-min` and `data-ozi-search-pagination` come from the manifest: an invalid value warns in
+    development and uses the default (0 and 10), and a site-wide default works
+    (`oziConf({ components: { search: { min: 2 } } })`).
+  - `ozi:search-filtered` no longer carries `detail.query`: the term is `detail.value`. `ozi:check --lint` points
+    out `detail.query` in files that listen to the event.
+  - `window.OziSearch` still works with a warning. The API takes an element or a selector, no longer a jQuery
+    object.
+
 ### Core
 - **Hooks registered late now run:** `OZI.hooks.afterRender.register()` called after the page's first render pass
   runs the hook right away, with `{ source: 'replay' }`. A plugin loaded after boot no longer needs its own sync.
@@ -132,6 +153,9 @@ listed where they changed.
 - **`toggle-plugin`** (the toggle's Livewire integration file). The toggle has no form value: to send its state to
   the server, listen to `ozi:toggle-change`. Asking for `toggle-plugin` in `@oziScripts` warns that it was removed
   in 3.0, and the rest still loads.
+- **`check-plugin`** (the check's Livewire integration file, which never worked). In 3.0 Livewire binds through
+  `wire:model` on the checkboxes themselves (next part of the port). Asking for `check-plugin` in `@oziScripts` warns
+  that it was removed in 3.0.
 
 ## [2.14.0] — 2026-12-02
 

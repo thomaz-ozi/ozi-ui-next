@@ -2,8 +2,18 @@
  * ------------------------------------------
  * ozi-search
  * ------------------------------------------
- * Ver: 4.1.0
- * 2026-11-30
+ * Pacote ozi-ui/core 3.x — sem número próprio: a versão é a do pacote (tag, #56/#57).
+ *
+ * 3.x (2026-12-09) — porte, camada 1: estrutura (#47 S-b, #40 B25/B37, #41):
+ *   - manifesto formato 2 embutido (fatia abaixo); `-min` e `-pagination` lidos pela configuração
+ *     resolvida do core (atributo → pluginConf.search → padrão; valor inválido avisa e usa o padrão).
+ *   - B25: `-words` e `-no-filter` ligam pela presença (`="false"` desliga; `="true"` continua valendo).
+ *   - sai o `data-ozi-search-multi` (o OZI-W001 sugere o `data-ozi-search-words`; autor 09/12).
+ *   - `ozi:search-filtered` sem o `detail.query`: o termo é o `value` (lista de porte, item 7; autor 09/12).
+ *   - B37: `window.OziSearch` vira apelido com aviso (sai na 4.0); a API não aceita mais objeto jQuery;
+ *     sai a compat zldConf.zldHooks (vazia desde a #35).
+ *
+ * Changelog (linha 2.x):
  *
  * Responsabilidade:
  *   - Filtro local de elementos DOM por texto, em tempo real
@@ -19,15 +29,15 @@
  *   data-ozi-search               ← OBRIGATORIO. Seletor CSS ou nome de classe dos items
  *   data-ozi-search-group         ← seletor dos containers pais (grupos)
  *   data-ozi-search-min           ← minimo de caracteres p/ iniciar (default 0)
- *   data-ozi-search-words | -multi ← divide a busca em palavras (espaco)
- *   data-ozi-search-no-filter     ← nao filtra, so aplica highlight
+ *   data-ozi-search-words         ← divide a busca em palavras (espaco); presenca liga (3.x)
+ *   data-ozi-search-no-filter     ← nao filtra, so aplica highlight; presenca liga (3.x)
  *   data-ozi-search-highlight     ← false = sem; true = classe padrao; string = classe custom
  *   data-ozi-search-pagination    ← itens por pagina; habilita paginacao
  *   data-ozi-search-pagination-id ← id do container do nav (obrigatorio c/ paginacao)
  *
  * Dependencias: ozi.js (OZI.hooks, OZI.helpers, OZI.lang) — zero jQuery
  *   (contrato de camadas v2 §2).
- * Expoe: OZI.components.search, window.OziSearch (compat)
+ * Expoe: OZI.components.search (window.OziSearch: apelido com aviso na 3.x)
  * Eventos: ozi:search-filtered
  *
  * Changelog:
@@ -90,7 +100,38 @@
     // [1] GUARD — Singleton
     // ─────────────────────────────────────────────
 
-    if (window.OziSearch) return;
+    // [3.x] hasOwnProperty, não window.OziSearch: o apelido é getter e avisaria
+    if (Object.prototype.hasOwnProperty.call(window, 'OziSearch')) return;
+
+    // >>> manifest:runtime — fatia de execução de components/ozi-search/ozi-search.manifest.json, gerada por tools/build-manifest.mjs; não editar à mão
+    var MANIFEST = {
+        "format": 2,
+        "plugin": "ozi-search",
+        "namespace": "search",
+        "attributes": [
+            {"name": "data-ozi-search", "type": "string"},
+            {"name": "data-ozi-search-group", "type": "string"},
+            {"name": "data-ozi-search-min", "type": "int", "default": 0, "min": 0},
+            {"name": "data-ozi-search-words", "type": "bool", "default": false},
+            {"name": "data-ozi-search-no-filter", "type": "bool", "default": false},
+            {"name": "data-ozi-search-highlight", "type": "string"},
+            {"name": "data-ozi-search-pagination", "type": "int", "empty": 10, "min": 1},
+            {"name": "data-ozi-search-pagination-id", "type": "string"}
+        ],
+        "events": [
+            {"name": "ozi:search-filtered", "detail": {"component": "'ozi-search'", "name": "string | null", "value": "string", "matched": "number", "total": "number", "source": "'user' | 'api'"}}
+        ],
+        "api": ["init", "trigger", "reset", "goToPage", "getState", "setItems", "inspect"],
+        "slots": [],
+        "value": null
+    };
+    // <<< manifest:runtime
+
+    // registra a fatia no core: configuração resolvida, W001, inspect e OZI.manifest
+    (function () {
+        var a = window.OziAttrs || (window.OZI && window.OZI.attrs);
+        if (MANIFEST && a && typeof a._registerManifest === 'function') a._registerManifest(MANIFEST);
+    })();
 
 
     // ─────────────────────────────────────────────
@@ -140,12 +181,24 @@
         return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     }
 
-    function _getFirstAttr(el, attrs) {
-        for (var i = 0; i < attrs.length; i++) {
-            var v = el.getAttribute(attrs[i]);
-            if (v !== null) return v;
-        }
-        return null;
+    /**
+     * [3.x] Configuração do campo pela fatia do manifesto (core: atributo → pluginConf.search → padrão;
+     * valor inválido avisa e usa o padrão). Sem o core (carga avulsa), lê os atributos com os mesmos
+     * padrões. Chaves: min, words, no-filter, pagination (null = sem paginação).
+     */
+    function _conf(input) {
+        var a = window.OziAttrs || (window.OZI && window.OZI.attrs);
+        var c = (a && typeof a.config === 'function') ? a.config(input, 'search') : null;
+        if (c) return c;
+        var flag = function (n) { return input.hasAttribute(n) && !_isFalse(input.getAttribute(n)); };
+        var min  = parseInt(input.getAttribute('data-ozi-search-min'), 10);
+        return {
+            'min':        isNaN(min) || min < 0 ? 0 : min,
+            'words':      flag('data-ozi-search-words'),
+            'no-filter':  flag('data-ozi-search-no-filter'),
+            'pagination': input.hasAttribute('data-ozi-search-pagination')
+                ? _parsePaginationSize(input.getAttribute('data-ozi-search-pagination')) : null
+        };
     }
 
     // heuristica equivalente ao jQuery :visible (mesma do ozi-select/ozi-toggle)
@@ -166,12 +219,11 @@
         return el;
     }
 
-    // normaliza seletor/Element/jQuery para Element (API publica aceita os 3)
+    // normaliza seletor/Element para Element (3.x: objeto jQuery não é mais aceito, B2)
     function _toEl(x) {
         if (!x) return null;
         if (x.nodeType === 1) return x;
         if (typeof x === 'string') return document.querySelector(x);
-        if (x.jquery) return x[0] || null; // objeto jQuery passado pela API — so leitura de propriedade
         return null;
     }
 
@@ -483,10 +535,9 @@
     }
 
     function _initPagination(input, allItems) {
-        var paginationRaw = input.getAttribute('data-ozi-search-pagination');
-        if (paginationRaw === null) return false;
+        if (!input.hasAttribute('data-ozi-search-pagination')) return false;
 
-        var pageSize    = _parsePaginationSize(paginationRaw);
+        var pageSize    = _conf(input).pagination || 10;   // [3.x] padrão e aviso pelo manifesto
         var containerId = String(input.getAttribute('data-ozi-search-pagination-id') || '').trim();
 
         if (!containerId) {
@@ -552,11 +603,11 @@
     // ─────────────────────────────────────────────
 
     function _emit(input, query, matched, total, source) {
+        // [3.x] sem `query`: o termo é o `value` (lista de porte, item 7)
         var detail = {
             component: 'ozi-search',
             name:      input.getAttribute('name') || input.id || null,
             value:     query,
-            query:     query,
             matched:   matched,
             total:     total,
             source:    source || 'user'
@@ -577,11 +628,11 @@
     // ─────────────────────────────────────────────
 
     function _filter(input, source) {
-        var minLengthRaw = input.getAttribute('data-ozi-search-min');
-        var minLength    = isNaN(parseInt(minLengthRaw, 10)) ? 0 : parseInt(minLengthRaw, 10);
-
-        var words    = _isTrue(_getFirstAttr(input, ['data-ozi-search-words', 'data-ozi-search-multi']));
-        var noFilter = _isTrue(input.getAttribute('data-ozi-search-no-filter'));
+        // [3.x] pela configuração resolvida (manifesto); -words/-no-filter pela presença (B25)
+        var conf      = _conf(input);
+        var minLength = conf.min || 0;
+        var words     = conf.words === true;
+        var noFilter  = conf['no-filter'] === true;
 
         var highlightRaw     = input.getAttribute('data-ozi-search-highlight');
         var highlightEnabled = highlightRaw !== null && !_isFalse(highlightRaw);
@@ -767,21 +818,24 @@
 
 
     // ─────────────────────────────────────────────
-    // [12] COMPAT ZLD — zldConf.zldHooks.afterRender
+    // [12] EXPOSICAO + BOOT
     // ─────────────────────────────────────────────
 
-    function _bindZldCompat() {
-        /* 3.x (#35): saiu a compat com o zldConf.zldHooks. O HTML que o ozi-load injeta já passa
-           pelo OZI.hooks.afterRender (com replay no core), onde este plugin está registrado. */
-    }
+    // [3.x] atribuído já no carregamento (a ficha ozi-search.plugin.js registra no OZI.ready e não cai
+    // mais no window.OziSearch); o _boot repete por segurança
+    if (window.OZI && window.OZI.components) window.OZI.components.search = searchAPI;
 
-
-    // ─────────────────────────────────────────────
-    // [13] EXPOSICAO + BOOT
-    // ─────────────────────────────────────────────
-
-    // compat v0.x — atribuido sincronamente (fallback do ozi-search.plugin.js)
-    window.OziSearch = searchAPI;
+    // [3.x B37] apelido com aviso (uma vez, só em desenvolvimento); sai na 4.0. A compat
+    // zldConf.zldHooks saiu (o HTML do ozi-load passa pelo OZI.hooks.afterRender, com replay no core).
+    (function () {
+        var h = (window.OZI && window.OZI.helpers && window.OZI.helpers._aliasProp) ? window.OZI.helpers : window.OziHelpers;
+        var get = function () { return searchAPI; };
+        if (h && typeof h._aliasProp === 'function') {
+            h._aliasProp(window, 'OziSearch', 'window.OziSearch', 'OZI.components.search', get, 'search');
+        } else if (!Object.prototype.hasOwnProperty.call(window, 'OziSearch')) {
+            Object.defineProperty(window, 'OziSearch', { get: get, enumerable: false, configurable: true });
+        }
+    })();
 
     function _boot() {
         _bindInput();
@@ -802,8 +856,6 @@
                 searchAPI.init(root);
             });
         }
-
-        _bindZldCompat();
     }
 
     if (document.readyState === 'loading') {

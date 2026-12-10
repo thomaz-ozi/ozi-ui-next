@@ -108,7 +108,7 @@ visibilidade original preservada, i18n de paginação e contrato do <code>emit()
 
             // ---- infra / camadas ----
             todos = check('OZI.components.search carregado', !!api) && todos;
-            todos = check('window.OziSearch === OZI.components.search', window.OziSearch === api) && todos;
+            todos = check('window.OziSearch === OZI.components.search (3.x: apelido com aviso)', window.OziSearch === api) && todos;
             todos = check('jQuery ausente (window.jQuery === undefined)', typeof window.jQuery === 'undefined') && todos;
             var reqJq = performance.getEntriesByType('resource').filter(function (r) { return /jquery/i.test(r.name); });
             todos = check('zero requests a jQuery', reqJq.length === 0) && todos;
@@ -132,7 +132,7 @@ visibilidade original preservada, i18n de paginação e contrato do <code>emit()
                 !!secA.querySelector('.ozi-search-highlight')) && todos;
             todos = check('emit: contrato completo + source="user" (digitação)',
                 lastFiltered && lastFiltered.component === 'ozi-search' && lastFiltered.name === 'q1' &&
-                lastFiltered.value === 'banana' && lastFiltered.query === 'banana' &&
+                lastFiltered.value === 'banana' && !('query' in lastFiltered) &&   /* 3.x: sem query (= value) */
                 lastFiltered.matched === 1 && lastFiltered.total === 5 && lastFiltered.source === 'user') && todos;
 
             // ---- q1: words (multi-termo) ----

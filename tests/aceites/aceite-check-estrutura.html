@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-check: estrutura (camada 1)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-check</code> — estrutura <small>(3.x, #47 C4/C9/C10 · #40 B37 · #41, camada 1)</small></h1>
+<p>Critério: manifesto formato 2; o evento é o <code>ozi:change</code> (o <code>ozi:check-change</code> não sai mais);
+sem <code>detail.group</code>; lista com vírgula só no <code>-switch</code> (em <code>-group</code>/<code>-item</code> avisa e
+fica fora); <code>window.OziCheck</code> vira apelido com aviso; saem o <code>oziCheckInitFetched</code> e a ficha
+<code>check-plugin</code>.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<!-- grupo "perm": switch + group + 2 itens -->
+<input type="checkbox" id="ps" data-ozi-check-switch="perm" checked>
+<input type="checkbox" id="pg" data-ozi-check-group="perm">
+<input type="checkbox" id="p1" data-ozi-check-item="perm" value="1">
+<input type="checkbox" id="p2" data-ozi-check-item="perm" value="2">
+
+<!-- grupos "a" e "b" e os elementos com vírgula (C4) -->
+<input type="checkbox" id="ga" data-ozi-check-group="a">
+<input type="checkbox" id="ia" data-ozi-check-item="a" value="a1">
+<input type="checkbox" id="gb" data-ozi-check-group="b">
+<input type="checkbox" id="ib" data-ozi-check-item="b" value="b1">
+<input type="checkbox" id="iab" data-ozi-check-item="a,b" value="ab">
+<input type="checkbox" id="gxy" data-ozi-check-group="x, y">
+
+<script>
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).join(' ')); return _warn.apply(console, arguments); };
+</script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['check'], lang: 'pt-BR' });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $id = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var renomeados = function (trecho) { return avisos.filter(function (a) { return a.indexOf(trecho) > -1 && /renomead|renamed/.test(a); }); };
+    var vered = $id('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 10s'; vered.className = 'fail'; }, 10000);
+
+    // o que sai pelo nome antigo (não pode sair nada) e pelo novo
+    var antigos = 0, novos = [];
+    document.addEventListener('ozi:check-change', function () { antigos++; });
+    document.addEventListener('ozi:change', function (e) { if (e.detail && e.detail.component === 'ozi-check') novos.push(e.detail); });
+
+    OZI.ready(async function () {
+        var todos = true;
+        try {
+            var c = OZI.components.check;
+
+            // 1. manifesto formato 2
+            var rt = OZI.attrs.runtime && OZI.attrs.runtime('check');
+            todos = check('1a fatia formato 2 registrada (ozi:change com detail tipado, api)', !!rt && rt.format === 2 &&
+                rt.events.length === 1 && rt.events[0].name === 'ozi:change' && rt.events[0].detail.level &&
+                !('group' in rt.events[0].detail) && rt.api.indexOf('setAllItems') > -1) && todos;
+            todos = check('1b W001 conhece os 3 níveis', ['switch', 'group', 'item'].every(function (n) {
+                return OZI.attrs.isKnown('data-ozi-check-' + n); })) && todos;
+
+            // 2. C9: só ozi:change
+            novos.length = 0; antigos = 0;
+            $id('p1').click();
+            await wait(20);
+            var d = novos[0] || {};
+            todos = check('2a clique no item emite ozi:change (component ozi-check, level item)',
+                novos.length === 1 && d.name === 'perm' && d.level === 'item' && d.checked === true && d.value === '1' && d.source === 'user',
+                JSON.stringify(d)) && todos;
+            $id('pg').click(); $id('ps').click(); $id('ps').click();
+            c.setAllItems('perm', false);
+            await wait(20);
+            todos = check('2b group, switch e API também emitem ozi:change', novos.length === 5 &&
+                novos[1].level === 'group' && novos[2].level === 'switch' && novos[2].enabled === false &&
+                novos[4].level === 'group' && novos[4].source === 'api', novos.map(function (x) { return x.level + '/' + x.source; }).join(',')) && todos;
+            todos = check('2c o ozi:check-change não sai mais (C9)', antigos === 0, 'antigos=' + antigos) && todos;
+
+            // 3. C10: sem detail.group
+            todos = check('3 nenhum detail traz `group` (o grupo é o `name`)', novos.every(function (x) { return !('group' in x) && x.name === 'perm'; })) && todos;
+
+            // 4. C4: vírgula só no switch
+            var grupos = c.getGroups();
+            todos = check('4a getGroups() ignora "a,b" e "x, y" (só a, b, perm)',
+                grupos.indexOf('a,b') === -1 && grupos.indexOf('x, y') === -1 && grupos.indexOf('x') === -1 &&
+                grupos.indexOf('a') > -1 && grupos.indexOf('b') > -1, grupos.join('|')) && todos;
+            todos = check('4b avisa o item com vírgula e o group com vírgula',
+                avisos.some(function (a) { return a.indexOf('data-ozi-check-item="a,b"') > -1; }) &&
+                avisos.some(function (a) { return a.indexOf('data-ozi-check-group="x, y"') > -1; })) && todos;
+            novos.length = 0;
+            $id('iab').click(); $id('gxy').click();
+            await wait(20);
+            todos = check('4c clicar neles não emite nem mexe nos grupos a/b',
+                novos.length === 0 && !$id('ga').checked && !$id('ga').indeterminate && !$id('gb').checked && !$id('ia').checked,
+                'eventos=' + novos.length) && todos;
+            var ri = c.inspect($id('iab'));
+            todos = check('4d inspect do item com vírgula: nenhum grupo', ri.state.groups.length === 0, JSON.stringify(ri.state.groups)) && todos;
+            var nAvisos = avisos.filter(function (a) { return a.indexOf('data-ozi-check-item="a,b"') > -1; }).length;
+            c.refresh(); c.refresh();
+            todos = check('4e o aviso sai uma vez só', avisos.filter(function (a) { return a.indexOf('data-ozi-check-item="a,b"') > -1; }).length === nAvisos && nAvisos === 1, 'n=' + nAvisos) && todos;
+
+            // 5. B37: apelido com aviso; oziCheckInitFetched saiu
+            var semEnum = Object.keys(window).indexOf('OziCheck') === -1;
+            var a1 = window.OziCheck, a2 = window.OziCheck;
+            todos = check('5a window.OziCheck === OZI.components.check, avisa uma vez e não é enumerável',
+                a1 === c && a2 === c && semEnum && renomeados('window.OziCheck').length === 1) && todos;
+            todos = check('5b window.oziCheckInitFetched saiu (#45)', typeof window.oziCheckInitFetched === 'undefined') && todos;
+
+            // 6. ficha check-plugin saiu
+            var map = (window.OziConf && OziConf.getPluginMap) ? OziConf.getPluginMap() : {};
+            todos = check('6a "check-plugin" fora do _pluginMap', !('check-plugin' in map) && ('search-plugin' in map)) && todos;
+            todos = check('6b nenhuma ficha registrada para o check',
+                !(OZI.integrations && OZI.integrations.getPlugin && OZI.integrations.getPlugin('check'))) && todos;
+
+            // 7. histórico do OZI.inspect pela fatia (ozi:change)
+            $id('p2').click();
+            await wait(20);
+            // até a C3 (camada 2) o evento sai do 1º elemento do grupo, o switch
+            var rI = await OZI.inspect($id('ps'));
+            todos = check('7 o ozi:change entrou no histórico do OZI.inspect', (rI.events || []).some(function (e) { return e.name === 'ozi:change'; }),
+                JSON.stringify((rI.events || []).map(function (e) { return e.name; }))) && todos;
+
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            todos = false;
+        }
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE ozi-check estrutura: PASSOU' : '✗ ACEITE ozi-check estrutura: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

@@ -66,7 +66,8 @@ asserção falha no ozi-check 3.0.0 / ozi-attrs 1.1.1.</p>
     OZI.ready(function () {
         (async function () {
             var todos = true, ev = [];
-            document.addEventListener('ozi:check-change', function (e) { ev.push(e.detail); });
+            // 3.x (#47 C9): o evento é o ozi:change do contrato comum
+            document.addEventListener('ozi:change', function (e) { if (e.detail && e.detail.component === 'ozi-check') ev.push(e.detail); });
             var api = OZI.components.check;
             await wait(50);
 
@@ -133,12 +134,12 @@ asserção falha no ozi-check 3.0.0 / ozi-attrs 1.1.1.</p>
             ev.length = 0;
             $('p2').click();
             var d = ev[0] || {};
-            // 3.0.0: `group` era tirado do detail (só `name`)
-            todos = check('[detail] item: group, name, level, checked e value', d.group === 'perm' && d.name === 'perm' &&
+            // 3.x (#47 C10): `group` saiu do detail (repetia o `name`)
+            todos = check('[detail] item: name, level, checked e value (sem group)', !('group' in d) && d.name === 'perm' &&
                 d.level === 'item' && typeof d.checked === 'boolean' && d.value === '2', JSON.stringify(d)) && todos;
             ev.length = 0;
             $('sw').click(); $('sw').click();
-            todos = check('[detail] switch: group e enabled', ev[0] && ev[0].group === 'mod' && ev[0].enabled === false &&
+            todos = check('[detail] switch: name e enabled (sem group)', ev[0] && !('group' in ev[0]) && ev[0].name === 'mod' && ev[0].enabled === false &&
                 ev[0].level === 'switch', JSON.stringify(ev[0])) && todos;
 
             // ── 5. W001: nomes antigos com sugestão ───────────────────────

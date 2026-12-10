@@ -32,8 +32,9 @@
 
     function _register() {
         var integrations = window.OZI && window.OZI.integrations;
-        var search       = (window.OZI && window.OZI.components && window.OZI.components.search)
-                        || window.OziSearch;
+        // 3.x (B37): só o OZI.components.search (o window.OziSearch é apelido com aviso); o ozi-search.js
+        // o atribui já no carregamento
+        var search       = window.OZI && window.OZI.components && window.OZI.components.search;
 
         if (!integrations || !integrations.registerPlugin) return;
         if (!search) {

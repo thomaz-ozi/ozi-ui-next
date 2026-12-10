@@ -64,7 +64,7 @@ dual-dispatch, hierarquia switch→group→item e tristate idênticos.</p>
             var check_ = OZI.components.check;
 
             todos = check('OZI.components.check carregado', !!check_) && todos;
-            todos = check('window.OziCheck === OZI.components.check', window.OziCheck === check_) && todos;
+            todos = check('window.OziCheck === OZI.components.check (3.x: apelido com aviso)', window.OziCheck === check_) && todos;
             todos = check('jQuery ausente (window.jQuery === undefined)', typeof window.jQuery === 'undefined') && todos;
             var reqJq = performance.getEntriesByType('resource').filter(function (r) { return /jquery/i.test(r.name); });
             todos = check('zero requests a jQuery', reqJq.length === 0) && todos;
@@ -79,15 +79,16 @@ dual-dispatch, hierarquia switch→group→item e tristate idênticos.</p>
 
             // --- item marca 1 de 2 -> group fica indeterminate (tristate) ---
             var changeDetail = null;
-            document.addEventListener('ozi:check-change', function handler(e) {
-                if (e.detail.name === 'norte' && e.detail.level === 'item') { changeDetail = e.detail; document.removeEventListener('ozi:check-change', handler); }
+            // 3.x (#47 C9): o evento é o ozi:change do contrato comum
+            document.addEventListener('ozi:change', function handler(e) {
+                if (e.detail.name === 'norte' && e.detail.level === 'item') { changeDetail = e.detail; document.removeEventListener('ozi:change', handler); }
             });
             itemPa.checked = true;
             itemPa.dispatchEvent(new Event('change', { bubbles: true }));
 
             todos = check('item: marcar 1 de 2 deixa group indeterminate',
                 groupNorte.indeterminate === true && groupNorte.checked === false) && todos;
-            todos = check('emit(): ozi:check-change com contrato completo (level="item")',
+            todos = check('emit(): ozi:change com contrato completo (level="item")',
                 changeDetail && changeDetail.component === 'ozi-check' && changeDetail.name === 'norte' &&
                 changeDetail.level === 'item' && changeDetail.checked === true && changeDetail.value === 'pa' &&
                 changeDetail.source === 'user') && todos;

@@ -155,7 +155,6 @@
   "data-ozi-search-group",
   "data-ozi-search-highlight",
   "data-ozi-search-min",
-  "data-ozi-search-multi",
   "data-ozi-search-no-filter",
   "data-ozi-search-pagination",
   "data-ozi-search-pagination-id",
@@ -314,7 +313,6 @@
   "data-ozi-search-group",
   "data-ozi-search-highlight",
   "data-ozi-search-min",
-  "data-ozi-search-multi",
   "data-ozi-search-no-filter",
   "data-ozi-search-pagination",
   "data-ozi-search-pagination-id",
@@ -390,6 +388,11 @@
   },
   "data-ozi-search-menu": {
    "gone": "2.0"
+  },
+  "data-ozi-search-multi": {
+   "suggest": [
+    "data-ozi-search-words"
+   ]
   }
  },
  "gonePrefixes": [

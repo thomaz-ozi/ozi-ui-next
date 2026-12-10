@@ -33,6 +33,7 @@ use OziUI\Core\OziAssets;
  *      3.x (#40 B25): o OZI-W004 (data-ozi-required vazio ambíguo, 2.13.1) saiu: a presença liga em todo campo.
  *      3.x (#45 L16/L19/L20): nomes da 2.x do ozi-load no código do app ('zld-load', X-ZLD,
  *      HTTP_X_ZLD, zldJson) em app/, routes/ e resources/ (OZI-W005). Só aponta; nunca edita.
+ *      3.x (#47): também o ozi:check-change (→ ozi:change) e o detail.query do ozi:search-filtered (→ value).
  *      Achado em 6 ou 7 termina com erro (código 1): serve de verificação no CI e para o agente.
  */
 class OziCheckCommand extends Command
@@ -359,7 +360,15 @@ class OziCheckCommand extends Command
         ['/(?<![\w-])X-ZLD(?![\w-])/i',     'X-ZLD',      'X-OZI-Load',  'check.w005.header'],
         ['/(?<!\w)HTTP_X_ZLD(?!\w)/',       'HTTP_X_ZLD', 'HTTP_X_OZI_LOAD', 'check.w005.header'],
         ['/(?<!\w)zldJson(?!\w)/',          'zldJson',    'ozi_json',    'check.w005.json'],
+        // 3.x (#47 C9): o ozi-check emite o ozi:change; o ouvinte do nome antigo fica mudo
+        ['/ozi:check-change(?![\w-])/',     'ozi:check-change', 'ozi:change', 'check.w005.event'],
+        // 3.x (#47, autor 09/12): o ozi:search-filtered não traz mais o `query` (é o `value`). Só conta
+        // em arquivo que fala do evento (5º item: o arquivo precisa conter o texto)
+        ['/(?<![\w$])detail\.query(?!\w)/', 'detail.query', 'detail.value', 'check.w005.query', 'ozi:search-filtered'],
     ];
+
+    /** Trechos que um arquivo precisa ter para valer a pena olhar linha a linha. */
+    protected array $appRenameNeedles = ['zld', 'X_ZLD', 'ozi:check-change', 'ozi:search-filtered'];
 
     /**
      * --lint (3.x): nomes da 2.x do ozi-load no código do app (app/, routes/, resources/: .php e .js).
@@ -385,10 +394,16 @@ class OziCheckCommand extends Command
         $found = 0;
         foreach ($list as $path) {
             $src = (string) file_get_contents($path);
-            if (stripos($src, 'zld') === false) continue;
+            $look = false;
+            foreach ($this->appRenameNeedles as $needle) {
+                if (stripos($src, $needle) !== false) { $look = true; break; }
+            }
+            if (!$look) continue;
             $rel = ltrim(str_replace([base_path(), '\\'], ['', '/'], $path), '/');
             foreach (preg_split('/\R/', $src) as $i => $line) {
-                foreach ($this->appRenames as [$re, $old, $new, $tip]) {
+                foreach ($this->appRenames as $rule) {
+                    [$re, $old, $new, $tip] = $rule;
+                    if (isset($rule[4]) && strpos($src, $rule[4]) === false) continue;
                     if (!preg_match($re, $line)) continue;
                     $found++;   // um achado por linha impressa (a contagem bate com o que se vê)
                     $this->line('  <fg=yellow>⚠</> ' . $this->t('check.w005', [

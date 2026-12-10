@@ -321,12 +321,7 @@
             lang: null
         },
 
-        'check-plugin': {
-            deps: ['check'],
-            js:   'integrations/plugins/ozi-check.plugin.js',
-            css:  null,
-            lang: null
-        },
+        // 'check-plugin' saiu na 3.x (#47, camada 1): nunca funcionou; o Livewire liga pelos itens (C1)
 
         'search-plugin': {
             deps: ['search'],
@@ -367,7 +362,6 @@
         'autocomplete-plugin',
         'audio-plugin',
         'auth-plugin',
-        'check-plugin',
         'search-plugin',
         'select-plugin',
         'livewire'

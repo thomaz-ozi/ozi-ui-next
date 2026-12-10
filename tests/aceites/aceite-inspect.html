@@ -94,14 +94,18 @@ duplicada, instância presa fora do DOM, seção de tema e CSS faltando.</p>
             await wait(400);
             todos = check('OZI.inspect existe (e window.OziInspect)', typeof OZI.inspect === 'function' && window.OziInspect === OZI.inspect) && todos;
 
-            // manifesto indisponível: o 1º pedido do search falha (cache por plugin)
+            // manifesto indisponível: o 1º pedido do audio falha (cache por plugin). 3.x: era o search, que
+            // agora tem a fatia embutida (formato 2, #47 camada 1) e não busca o manifesto pela rede
             var realFetch = window.fetch;
-            window.fetch = function (u) { if (/ozi-search\.manifest\.json/.test(String(u))) return Promise.reject(new Error('rede')); return realFetch.apply(this, arguments); };
-            var rs = await OZI.inspect('#busca');
+            window.fetch = function (u) { if (/ozi-audio\.manifest\.json/.test(String(u))) return Promise.reject(new Error('rede')); return realFetch.apply(this, arguments); };
+            var rmu = await OZI.inspect('#au');
             window.fetch = realFetch;
             todos = check('manifesto indisponível: não quebra, problema manifest-unavailable, config com o atributo presente',
-                codes(rs).indexOf('manifest-unavailable') > -1 && !!cfg(rs, 'data-ozi-search'), rs) && todos;
-            todos = check('search: gancho com query, 2 itens, 2 visíveis', rs.state && rs.state.items === 2 && rs.state.visible === 2 && rs.mounted === true, rs.state) && todos;
+                codes(rmu).indexOf('manifest-unavailable') > -1 && !!cfg(rmu, 'data-ozi-audio'), rmu) && todos;
+            var rs = await OZI.inspect('#busca');
+            todos = check('search: gancho com query, 2 itens, 2 visíveis; config pela fatia embutida (sem rede)',
+                rs.state && rs.state.items === 2 && rs.state.visible === 2 && rs.mounted === true &&
+                codes(rs).indexOf('manifest-unavailable') === -1 && !!cfg(rs, 'data-ozi-search'), rs) && todos;
 
             // 1. select: origens, A2, W001, gancho, eventos
             var r = await OZI.inspect('#sel');
