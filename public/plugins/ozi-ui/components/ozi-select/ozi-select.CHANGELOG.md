@@ -4,6 +4,13 @@ A partir da 3.x o plugin não tem número próprio: a versão é a do pacote (ta
 
 ---
 
+## [3.x] — 2026-12-10 · porte, camada 5: demo e bancadas
+
+- Demo do `-hard` (`ozi-select.php`, 12 cenários; roteiro `tools/demo-select.mjs`) e `/tools/select` nas bancadas com
+  Livewire 4 (roteiro `tools/anel2-select.mjs`): `wire:model` direto (`.live` e deferido), `reset()` do servidor,
+  cascata pela propriedade, rodapé (slot com `wire:click` e `data-ozi-load-url`, e o `-footer-call`), busca remota com o
+  `paginate()` do Laravel e validação. Sem mudança no plugin.
+
 ## [3.x] — 2026-12-10 · porte, camada 4: interface e acessibilidade (#48 S7, S9, S10, S12, S15; #43 B22, B23, B40; D13)
 
 - **Medidas pelo `--ozi-rem`** (B40): `calc(N * var(--ozi-rem))`; o token mora nos `tokens.css` dos temas (`1rem`).
