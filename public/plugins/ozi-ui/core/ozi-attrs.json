@@ -458,6 +458,7 @@
   "load",
   "search",
   "select",
+  "suggest",
   "toggle",
   "validate"
  ],

@@ -1,0 +1,30 @@
+{
+ "_": "Manifesto do ozi-suggest (formato 2, 3.x, #41). Módulo interno do ozi-select e do ozi-autocomplete: não tem atributo nem evento próprio (os ozi:load-* da busca são do ozi-load). A fatia de execução é embutida no js/ozi-suggest.js pelo tools/build-manifest.mjs.",
+ "format": 2,
+ "plugin": "ozi-suggest",
+ "namespace": "suggest",
+ "type": "module",
+ "deps": ["load"],
+ "groups": [],
+ "attributes": [],
+ "shared": [],
+ "internal": [],
+ "events": [],
+ "lang": [],
+ "api": [
+  { "name": "loadFromScriptTag", "args": ["key: string", "attrName: string"], "returns": "object[]",
+    "desc": { "pt-BR": "Lê as opções de um `<script type=\"application/json\">` com o atributo `attrName=\"key\"` (array, ou `{ options: [...] }`)", "en": "Reads the options from a `<script type=\"application/json\">` with the attribute `attrName=\"key\"` (array, or `{ options: [...] }`)", "es": "Lee las opciones de un `<script type=\"application/json\">` con el atributo `attrName=\"key\"` (array, o `{ options: [...] }`)" } },
+  { "name": "parseAliasMap", "args": ["raw: string"], "returns": "object",
+    "desc": { "pt-BR": "`\"value=id, label=nome\"` → `{ value: 'id', label: 'nome' }`", "en": "`\"value=id, label=name\"` → `{ value: 'id', label: 'name' }`", "es": "`\"value=id, label=nombre\"` → `{ value: 'id', label: 'nombre' }`" } },
+  { "name": "normalizeOptions", "args": ["options: object[]", "aliasMap: object"], "returns": "object[]",
+    "desc": { "pt-BR": "Copia cada campo original para o nome canônico do `aliasMap` (os originais ficam)", "en": "Copies each original field to the `aliasMap` canonical name (the originals stay)", "es": "Copia cada campo original al nombre canónico del `aliasMap` (los originales se quedan)" } },
+  { "name": "normalize", "args": ["text: string"], "returns": "string",
+    "desc": { "pt-BR": "Texto sem acento e em minúsculas", "en": "Text without accents, in lowercase", "es": "Texto sin acentos y en minúsculas" } },
+  { "name": "filterByQuery", "args": ["options: object[]", "query: string", "fields?: string[]"], "returns": "object[]",
+    "desc": { "pt-BR": "Filtra as opções pelo termo, sem acento, nos campos dados (padrão `label`, `value`, `group`)", "en": "Filters the options by the term, accent-insensitive, in the given fields (default `label`, `value`, `group`)", "es": "Filtra las opciones por el término, sin acentos, en los campos dados (por defecto `label`, `value`, `group`)" } },
+  { "name": "createRemoteSearcher", "args": ["config: { url, method?, param?, itemName?, min?, delay?, aliasMap?, trigger?, log? }"], "returns": "{ fetch, abort, setLoading, onLoadingChange, isLoading }",
+    "desc": { "pt-BR": "Buscador remoto pelo `ozi-load` (CSRF só na mesma origem, timeout, `X-OZI-Load`, `actions`, sem a barra global). `fetch(termo)` com debounce devolve `Promise<{ options, hasMore, page }>`, ou `null` quando outra busca a substituiu. Os `ozi:load-*` saem do `trigger`", "en": "Remote searcher over `ozi-load` (CSRF only to the same origin, timeout, `X-OZI-Load`, `actions`, no global bar). `fetch(term)`, debounced, returns `Promise<{ options, hasMore, page }>`, or `null` when another search replaced it. The `ozi:load-*` events come from `trigger`", "es": "Buscador remoto por `ozi-load` (CSRF solo al mismo origen, timeout, `X-OZI-Load`, `actions`, sin la barra global). `fetch(término)`, con debounce, devuelve `Promise<{ options, hasMore, page }>`, o `null` cuando otra búsqueda la reemplazó. Los `ozi:load-*` salen del `trigger`" } }
+ ],
+ "slots": [],
+ "value": null
+}

@@ -156,6 +156,17 @@ listed where they changed.
   - **ozi-search after a Livewire morph** (or new HTML from `ozi-load`): the list came back unfiltered and without the
     highlight. Fields with a typed term now filter again.
   - Each plugin ships its own `CHANGELOG.md` (`components/ozi-check/`, `components/ozi-search/`), with the 2.x history.
+- **ozi-suggest** (3.x, first part of its port), the shared search module of the select and the autocomplete:
+  - **Remote search goes through `ozi-load`:** one `fetch` in the whole library. CSRF only to the same origin,
+    timeout, the `X-OZI-Load` header and the response `actions` come from the load; `ozi:load-*` events fire from the
+    component (`config.trigger`), without the global progress bar.
+  - **`createRemoteSearcher(config).fetch(term)` returns `{ options, hasMore, page }`** (it returned the array), or
+    `null` when a newer search replaced it. `abort()` resolves the pending search with `null`.
+  - `window.OziSuggest` still works with a warning.
+- **`OZI.modules.load.send()`** takes `fields` (plain `{ name: value }` fields, in the body or in the `GET` query
+  string) and `progress: false` (no global bar; events still fire).
+- **Fix: `OZI.helpers.normalize()`** removed the characters `0`, `3`, `6` and `f` and kept the accents (a broken
+  character class since 2.0.0). It now removes only the accents: `'Ação Ufo 2036'` → `'acao ufo 2036'`.
 - **OZI-W001 no longer flags the validate's shared attributes** (`data-ozi-error`, `data-ozi-match`,
   `data-ozi-{rule}-message`): they were missing from the browser's list of known attributes, so every page that used
   them got a false "unknown attribute" warning in development.

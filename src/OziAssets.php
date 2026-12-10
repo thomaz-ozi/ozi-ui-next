@@ -37,7 +37,6 @@ class OziAssets
     protected array $availableScripts = [
         'validate'            => 'modules/ozi-validate/js/ozi-validate.js',
         'actions'             => 'modules/ozi-actions/js/ozi-actions.js',
-        'suggest'             => 'modules/ozi-suggest/js/ozi-suggest.js',
         'password'            => 'modules/ozi-password-rules/js/ozi-password-rules.js',
         // motor puro de sanitização do ozi-editor (extraído em 2026-08-28);
         // o editor declara deps:['validate','editor-sanitize'] no _pluginMap,
@@ -45,6 +44,7 @@ class OziAssets
         'editor-sanitize'     => 'modules/ozi-editor-sanitize/js/ozi-editor-sanitize.js',
         'load-collector'      => 'modules/ozi-load/js/ozi-load-collector.js',   // 3.x L13: pelo deps
         'load'                => 'modules/ozi-load/js/ozi-load.js',
+        'suggest'             => 'modules/ozi-suggest/js/ozi-suggest.js',   // 3.x: depois do load (deps, #48 S17)
         'select'              => 'components/ozi-select/js/ozi-select.js',
         'autocomplete'        => 'components/ozi-autocomplete/js/ozi-autocomplete.js',
         'editor'              => 'components/ozi-editor/js/ozi-editor.js',
@@ -110,6 +110,7 @@ class OziAssets
      */
     protected array $scriptDeps = [
         'load'                => ['validate', 'actions', 'load-collector'],
+        'suggest'             => ['load'],   // 3.x (#48 S17): o transporte da busca é o ozi-load
         'select'              => ['load', 'suggest', 'validate'],
         'autocomplete'        => ['load', 'suggest', 'validate'],
         'editor'              => ['validate', 'editor-sanitize'],

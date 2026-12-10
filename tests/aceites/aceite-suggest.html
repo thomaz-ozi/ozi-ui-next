@@ -80,8 +80,9 @@ lógica de busca/normalização pura e boot zero-jQuery.</p>
                 typeof rs.setLoading === 'function' && typeof rs.onLoadingChange === 'function' &&
                 typeof rs.isLoading === 'function') && todos;
             var below = await rs.fetch('a'); // len 1 < min 2 — não dispara request
-            todos = check('createRemoteSearcher: query abaixo do min resolve [] sem request',
-                Array.isArray(below) && below.length === 0 && rs.isLoading() === false) && todos;
+            // 3.x (#48, autor 10/12): fetch() devolve { options, hasMore, page }
+            todos = check('createRemoteSearcher: query abaixo do min resolve lista vazia sem request',
+                !!below && Array.isArray(below.options) && below.options.length === 0 && below.hasMore === false && rs.isLoading() === false) && todos;
 
             todos = check('zero erros JS reais', erros.length === 0, erros.join(' | ') || null) && todos;
 

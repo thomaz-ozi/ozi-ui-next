@@ -192,6 +192,12 @@
             internal: ['feedback']
         },
         // <<< manifest:validate
+        // >>> manifest:suggest — gerado de modules/ozi-suggest/ozi-suggest.manifest.json por tools/build-manifest.mjs; não editar à mão
+        suggest: {
+            author: [],
+            internal: []
+        },
+        // <<< manifest:suggest
     };
 
     // atributos sem namespace de plugin (lidos por mais de um, ou pelo core)

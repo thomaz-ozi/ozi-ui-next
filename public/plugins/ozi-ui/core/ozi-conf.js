@@ -178,7 +178,7 @@
         },
 
         'suggest': {
-            deps: [],
+            deps: ['load'],   // 3.x (#48 S17): o transporte da busca é o ozi-load
             js:   'modules/ozi-suggest/js/ozi-suggest.js',
             css:  null,
             lang: null
@@ -344,11 +344,11 @@
     var _allPlugins = [
         'validate',
         'actions',
-        'suggest',
         'password-rules',
         'editor-sanitize',
         'load-collector',
         'load',
+        'suggest',   // 3.x: depois do load (deps, #48 S17)
         'select',
         'autocomplete',
         'editor',

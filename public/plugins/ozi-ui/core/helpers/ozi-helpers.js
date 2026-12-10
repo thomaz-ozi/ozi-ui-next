@@ -254,14 +254,16 @@
      * @returns {string}
      *
      * @example
-     * normalize('Sao Paulo') // 'sao paulo'
-     * normalize('Acao')      // 'acao'
+     * normalize('São Paulo') // 'sao paulo'
+     * normalize('Ação 2036')  // 'acao 2036'
      */
     function normalize(str) {
         if (!str) return '';
+        // [3.x, achado do porte do ozi-suggest 10/12] a classe era [0300-036f] (sem o \u, desde a v2-F1):
+        // apagava os caracteres 0, 3, 6 e f e deixava os acentos
         return String(str)
             .normalize('NFD')
-            .replace(/[0300-036f]/g, '')
+            .replace(new RegExp('[' + String.fromCharCode(0x300) + '-' + String.fromCharCode(0x36f) + ']', 'g'), '')
             .toLowerCase();
     }
 

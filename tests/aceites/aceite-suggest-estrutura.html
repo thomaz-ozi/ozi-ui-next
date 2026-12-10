@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="csrf-token" content="TOKEN-DA-SESSAO">
+<title>OZI-UI 3.x — Aceite ozi-suggest: estrutura e transporte (camada 1)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-suggest</code> — estrutura e transporte <small>(3.x, #48 S17 · #40 B37 · #41, camada 1)</small></h1>
+<p>Critério: manifesto formato 2 (só <code>api</code>); a busca remota passa pelo <code>OZI.modules.load.send()</code>
+(<code>X-OZI-Load</code>, CSRF só na mesma origem, eventos <code>ozi:load-*</code> do <code>trigger</code>, sem a barra global);
+<code>fetch(termo)</code> devolve <code>{ options, hasMore, page }</code> ou <code>null</code> quando substituída;
+<code>window.OziSuggest</code> avisa.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div id="comp" class="falso-select"></div>
+
+<script>
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).join(' ')); return _warn.apply(console, arguments); };
+
+    // servidor simulado: guarda cada pedido e responde pelo `servidor.responder(url, init)`
+    var pedidos = [];
+    var servidor = { atraso: 0, responder: function () { return { options: [{ value: 1, label: 'Um' }] }; } };
+    var _fetch = window.fetch;
+    window.fetch = function (url, init) {
+        init = init || {};
+        var p = { url: String(url), method: init.method, headers: init.headers || {}, body: init.body || null };
+        pedidos.push(p);
+        return new Promise(function (resolve, reject) {
+            var sinal = init.signal;
+            var t = setTimeout(function () {
+                var body = servidor.responder(p.url, init);
+                resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+            }, servidor.atraso);
+            if (sinal) sinal.addEventListener('abort', function () {
+                clearTimeout(t);
+                var e; try { e = new DOMException('abortado', 'AbortError'); } catch (x) { e = new Error('abortado'); e.name = 'AbortError'; }
+                reject(e);
+            });
+        });
+    };
+</script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['suggest'], lang: 'pt-BR' });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $id = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var renomeados = function (trecho) { return avisos.filter(function (a) { return a.indexOf(trecho) > -1 && /renomead|renamed/.test(a); }); };
+    var hdr = function (p, n) { var h = p.headers; if (h && typeof h.get === 'function') return h.get(n); for (var k in h) if (k.toLowerCase() === n.toLowerCase()) return h[k]; return null; };
+    var js = function (o) { return JSON.stringify(o); };
+    var vered = $id('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 10s'; vered.className = 'fail'; }, 10000);
+
+    var eventos = [];
+    ['ozi:load-start', 'ozi:load-done', 'ozi:load-cancel', 'ozi:load-error'].forEach(function (n) {
+        document.addEventListener(n, function (e) { eventos.push({ n: n, alvo: e.target && e.target.id, reason: e.detail && e.detail.reason }); });
+    });
+
+    OZI.ready(async function () {
+        var todos = true;
+        try {
+            var sg = OZI.modules.suggest;
+
+            // 1. manifesto formato 2
+            var rt = OZI.attrs.runtime && OZI.attrs.runtime('suggest');
+            todos = check('1 fatia formato 2 registrada (só api)', !!rt && rt.format === 2 && rt.attributes.length === 0 &&
+                rt.api.indexOf('createRemoteSearcher') > -1 && rt.value === null) && todos;
+
+            // 2. transporte pelo load (POST)
+            var b = sg.createRemoteSearcher({ url: '/busca', delay: 0, trigger: $id('comp') });
+            pedidos.length = 0; eventos.length = 0;
+            var r = await b.fetch('rio');
+            var p = pedidos[0] || {};
+            todos = check('2a um pedido, POST, X-OZI-Load e JSON no Accept', pedidos.length === 1 && p.method === 'POST' &&
+                hdr(p, 'X-OZI-Load') === 'true' && /json/.test(hdr(p, 'Accept') || ''), js({ n: pedidos.length, m: p.method, h: p.headers })) && todos;
+            todos = check('2b o termo vai no corpo (search=rio) com o _token da sessão (mesma origem)',
+                p.body instanceof FormData && p.body.get('search') === 'rio' && (p.body.get('_token') === 'TOKEN-DA-SESSAO' || hdr(p, 'X-CSRF-TOKEN') === 'TOKEN-DA-SESSAO')) && todos;
+            todos = check('2c devolve { options, hasMore, page }', !!r && js(r.options) === '[{"value":1,"label":"Um"}]' && r.hasMore === false && r.page === 1, js(r)) && todos;
+
+            // 3. eventos do load saindo do trigger, sem a barra global
+            todos = check('3a ozi:load-start e ozi:load-done saem do elemento do componente',
+                eventos.length === 2 && eventos[0].n === 'ozi:load-start' && eventos[1].n === 'ozi:load-done' &&
+                eventos.every(function (e) { return e.alvo === 'comp'; }), js(eventos)) && todos;
+            todos = check('3b sem a barra global (progress: false)', !document.querySelector('.ozi-load-progress-loading, .ozi-load-progress-success')) && todos;
+
+            // 4. GET: termo na query string; outra origem não leva o token
+            var g = sg.createRemoteSearcher({ url: 'https://outra.example/api', method: 'GET', param: 'q', delay: 0 });
+            pedidos.length = 0;
+            await g.fetch('são');
+            var pg = pedidos[0] || {};
+            todos = check('4 GET: termo na query string (q=s%C3%A3o) e nenhum token para outra origem',
+                pg.method === 'GET' && /[?&]q=s%C3%A3o/.test(pg.url) && !hdr(pg, 'X-CSRF-TOKEN') && !/_token/.test(pg.url), js(pg)) && todos;
+
+            // 5. abaixo do mínimo: sem pedido
+            var m = sg.createRemoteSearcher({ url: '/busca', min: 3, delay: 0 });
+            pedidos.length = 0;
+            var rm = await m.fetch('ab');
+            todos = check('5 abaixo do mínimo: nenhum pedido e lista vazia', pedidos.length === 0 && rm.options.length === 0) && todos;
+
+            // 6. a busca nova substitui a anterior (debounce e em andamento): a velha resolve null
+            var d = sg.createRemoteSearcher({ url: '/busca', delay: 30, trigger: $id('comp') });
+            pedidos.length = 0;
+            var p1 = d.fetch('a1'), p2 = d.fetch('a12');
+            var rs = await Promise.all([p1, p2]);
+            todos = check('6a no debounce: a 1ª resolve null, só um pedido (a12)', rs[0] === null && !!rs[1] && pedidos.length === 1 &&
+                pedidos[0].body.get('search') === 'a12', js(rs)) && todos;
+            servidor.atraso = 80; pedidos.length = 0; eventos.length = 0;
+            var q1 = d.fetch('b1');
+            await wait(50);                       // já saiu (debounce 30), resposta em 80
+            var q2 = d.fetch('b12');
+            var rq = await Promise.all([q1, q2]);
+            servidor.atraso = 0;
+            todos = check('6b em andamento: a 1ª é cancelada (ozi:load-cancel reason abort) e resolve null',
+                rq[0] === null && !!rq[1] && eventos.some(function (e) { return e.n === 'ozi:load-cancel' && e.reason === 'abort'; }), js(eventos)) && todos;
+
+            // 7. abort() explícito
+            var q3 = d.fetch('c1');
+            d.abort();
+            todos = check('7 abort(): a busca pendente resolve null', (await q3) === null) && todos;
+
+            // 8. resposta em formatos diferentes + aliasMap
+            servidor.responder = function () { return { cidades: [{ id: 7, nome: 'Rio' }] }; };
+            var al = sg.createRemoteSearcher({ url: '/busca', delay: 0, itemName: 'cidades', aliasMap: sg.parseAliasMap('value=id, label=nome') });
+            var ra = await al.fetch('rio');
+            todos = check('8 itemName + aliasMap', ra.options.length === 1 && ra.options[0].value === 7 && ra.options[0].label === 'Rio', js(ra)) && todos;
+
+            // 9. B37
+            var semEnum = Object.keys(window).indexOf('OziSuggest') === -1;
+            var a1 = window.OziSuggest, a2 = window.OziSuggest;
+            todos = check('9 window.OziSuggest === OZI.modules.suggest, avisa uma vez e não é enumerável',
+                a1 === sg && a2 === sg && semEnum && renomeados('window.OziSuggest').length === 1) && todos;
+
+            // 10. funções puras continuam
+            todos = check('10 filterByQuery sem acento', js(sg.filterByQuery([{ label: 'São Paulo' }, { label: 'Rio' }], 'sao')) === '[{"label":"São Paulo"}]') && todos;
+            // achado do porte (10/12): a classe da regex era [0300-036f] sem o \u e apagava 0, 3, 6 e f
+            todos = check('10b OZI.helpers.normalize tira só os acentos (dígitos e letras ficam)',
+                OZI.helpers.normalize('Ação Ufo 2036') === 'acao ufo 2036', OZI.helpers.normalize('Ação Ufo 2036')) && todos;
+
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            todos = false;
+        }
+        clearTimeout(watchdog);
+        window.fetch = _fetch;
+        vered.textContent = todos ? '✓ ACEITE ozi-suggest estrutura: PASSOU' : '✗ ACEITE ozi-suggest estrutura: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

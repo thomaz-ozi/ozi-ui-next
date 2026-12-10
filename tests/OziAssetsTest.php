@@ -38,6 +38,16 @@ class OziAssetsTest extends TestCase
         }
     }
 
+    /** 3.x (#48 S17): o transporte da busca do suggest é o ozi-load, que vem antes dele. */
+    public function test_suggest_pulls_load_before_itself(): void
+    {
+        $paths = $this->pluginPaths($this->assets()->scripts(['suggest']));
+
+        $this->assertContains(self::LOADDATA, $paths);
+        $this->assertContains(self::COLLECTOR, $paths);
+        $this->assertLessThan(array_search(self::SUGGEST, $paths), array_search(self::LOADDATA, $paths));
+    }
+
     public function test_key_order_does_not_change_output(): void
     {
         $this->assertSame(

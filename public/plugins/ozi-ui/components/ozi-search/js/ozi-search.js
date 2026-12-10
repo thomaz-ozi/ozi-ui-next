@@ -313,9 +313,12 @@
     function _resolveGroups(input) { return _resolveElements(input.getAttribute('data-ozi-search-group'), _rootOf(input)); }
 
     /** [3.x S-d] texto sem acento e em minúsculas ("São" → "sao"). */
+    // marcas de acento combinantes U+0300..U+036F (por código, sem escape nem caractere invisível no fonte)
+    var DIACRITICS = new RegExp('[' + String.fromCharCode(0x300) + '-' + String.fromCharCode(0x36f) + ']', 'g');
+
     function _fold(s) {
         s = String(s == null ? '' : s);
-        if (typeof s.normalize === 'function') s = s.normalize('NFD').replace(/[̀-ͯ]/g, '');
+        if (typeof s.normalize === 'function') s = s.normalize('NFD').replace(DIACRITICS, '');
         return s.toLowerCase();
     }
 

@@ -17,6 +17,9 @@
  *   - collector pelo deps do manifesto (L13): saiu a injeção que procurava o próprio <script>.
  *   - manifesto formato 2 embutido (fatia abaixo); padrões dos atributos pela config do core.
  *
+ * 3.x (2026-12-10) — para o ozi-suggest (#48 S17, autor): send() ganha `fields` (campos soltos { nome: valor },
+ *   no corpo ou na query string do GET) e `progress: false` (sem a barra global; os eventos continuam).
+ *
  * 3.x (2026-12-09) — porte, camada 2: comportamento (#35 itens 7/11/13, #45 L5/L6/L8/L10–L12):
  *   - eventos ozi:load-start (cancelável; e.detail.data alterável; e.detail.wait(promessa)),
  *     ozi:load-done, ozi:load-error (reason http|network|parse|timeout, status, html),
@@ -311,7 +314,9 @@
         formBusy: ['zldFormBusy', 'ldBusy'], expectJson: ['zldExpectJson', 'ldExpectJson'], api: ['zldApi', 'ldApi'],
         json: ['zldJson'], files: ['zldFiles'], log: ['zldLog', 'ldLog'],
         // [3.x camada 2] sem nome antigo
-        timeout: [], cancelMessage: [], cancelReject: [], signal: []
+        timeout: [], cancelMessage: [], cancelReject: [], signal: [],
+        // [3.x, para o ozi-suggest] campos soltos e sem a barra global
+        fields: [], progress: []
     };
 
     function _normalize(data) {
@@ -880,6 +885,10 @@
 
             json:  o.json,
             files: Array.isArray(o.files) ? o.files : [],
+            // [3.x, para o ozi-suggest (#48 S17)] campos soltos { nome: valor } no corpo (ou na query string no GET)
+            fields: (o.fields && typeof o.fields === 'object') ? o.fields : null,
+            // [3.x, autor 09/12] progress: false = sem a barra global (busca a cada pausa na digitação)
+            progress: o.progress !== false,
 
             // [L12] 30 s pelo manifesto; 0 desliga
             timeout:       _timeoutOf(o.timeout),
@@ -960,6 +969,16 @@
             } catch (e) {
                 if (loadData.log) console.warn('[OZI:load] json invalido:', loadData.json);
             }
+        }
+
+        // ── campos soltos (3.x): { search: 'termo', page: 2 } → FormData (no GET, o _withQuery leva à URL) ──
+        if (loadData.fields) {
+            Object.keys(loadData.fields).forEach(function (k) {
+                var v = loadData.fields[k];
+                if (v === undefined || v === null) return;
+                if (Array.isArray(v)) v.forEach(function (x) { formData.append(k + '[]', String(x)); });
+                else formData.append(k, String(v));
+            });
         }
 
         // ── CSRF ──────────────────────────────────────────────────
@@ -1137,7 +1156,7 @@
                     dataResponse.reason = reason;
                 };
 
-                _progressStart();
+                if (loadData.progress) _progressStart();
 
                 fetch(v_url, fetchOptions)
                     .then(function (response) {
@@ -1216,11 +1235,11 @@
                                 _t('load.timeoutHint', 'Tente de novo em instantes.')));
                             fail('timeout');
                         } else if (abortReason) {
-                            _progressFinish('cancel');
+                            if (loadData.progress) _progressFinish('cancel');
                             return endCancel(abortReason);
                         }
 
-                        _progressFinish(failed ? 'error' : 'success');
+                        if (loadData.progress) _progressFinish(failed ? 'error' : 'success');
 
                         // [5.0.1] so limpa com resposta ok: com erro o usuario nao perde o que digitou
                         if (loadData.formClear && !failed && dataResponse.ok) {
@@ -1262,7 +1281,7 @@
 
             // ── window / page: sem resposta para ler; resolve ok: false (#45 L6) e emite done ──
             var sendWindow = function () {
-                _progressStart();
+                if (loadData.progress) _progressStart();
                 var qs = '';
                 formData.forEach(function (value, key) {
                     // [5.0.1] arquivo nao cabe numa query string: avisa em vez de enviar "[object File]"
@@ -1270,14 +1289,14 @@
                     qs += encodeURIComponent(key) + '=' + encodeURIComponent(value) + '&';
                 });
                 window.open(loadData.url + '?' + qs, '_blank', 'noopener,noreferrer');
-                _progressFinish('success');
+                if (loadData.progress) _progressFinish('success');
                 finishButton();
                 emitEnd('ozi:load-done', { status: 0, data: null, html: null, isJson: false });
                 settle();
             };
 
             var sendPage = function () {
-                _progressStart();
+                if (loadData.progress) _progressStart();
                 var form = document.createElement('form');
                 form.method = sendMethod;
                 form.target = loadData.modePageTarget || '_self';
@@ -1322,7 +1341,7 @@
                 form.submit();
                 // com target _self a pagina navega; com _blank o <form> ficava no DOM para sempre
                 setTimeout(function () { if (form.parentNode) form.parentNode.removeChild(form); }, 0);
-                _progressFinish('success');
+                if (loadData.progress) _progressFinish('success');
                 finishButton();
                 emitEnd('ozi:load-done', { status: 0, data: null, html: null, isJson: false });
                 settle();
