@@ -516,6 +516,14 @@ const sharedAuthor   = jsLiteral('SHARED_AUTHOR')   || [];
 const sharedInternal = jsLiteral('SHARED_INTERNAL') || [];
 sharedAuthor.forEach((n) => { reg.known.add(n); reg.author.add(n); });
 sharedInternal.forEach((n) => reg.known.add(n));
+// [3.x] atributo `"shared": true` de um manifesto tem de estar no SHARED_AUTHOR do ozi-attrs.js. Achado da demo do
+// ozi-check (10/12): os 11 compartilhados da camada 2 do validate (data-ozi-error, data-ozi-match, -{regra}-message)
+// ficaram fora, e o OZI-W001 os acusava como desconhecidos em qualquer página.
+for (const m of manifests) {
+    for (const a of (m.data.attributes || []).filter((x) => x.shared)) {
+        if (!sharedAuthor.includes(a.name)) fail(`${rel(m.file)}: "${a.name}" é shared e falta no SHARED_AUTHOR do core/ozi-attrs.js (o OZI-W001 o acusaria)`);
+    }
+}
 
 const sorted = (s) => [...s].sort();
 const special = jsLiteral('SPECIAL') || {};

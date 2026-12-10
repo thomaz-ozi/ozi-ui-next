@@ -538,6 +538,9 @@
         if (el.hasAttribute('data-ozi-check-switch')) _onSwitch(el, 'user');
         else if (el.hasAttribute('data-ozi-check-group')) _onGroup(el, 'user');
         else _onItem(el, 'user');
+        // [3.x V6] mexeu no grupo: o erro do servidor no container sai
+        var scope = _scopeOf(el);
+        _namesOf(el).forEach(function (g) { _clearServerError({ scope: scope, group: g }); });
     }
 
 
@@ -686,10 +689,21 @@
         setState: function (c, state) {
             var v = window.OZI && window.OZI.modules && window.OZI.modules.validate;
             if (!v || typeof v._paint !== 'function') return;
-            var r = state === 'invalid' ? (_ruleOf(c) || { rule: 'checkMin', params: { min: 1 } }) : null;
-            v._paint(c, state, r ? _messageOf(c, r) : null);
+            // [3.x V6] erro do servidor no container (data-ozi-error="{{ $message }}"): a mensagem dele vence
+            var server = String(c.getAttribute('data-ozi-error') || '').trim();
+            var r = state === 'invalid' && !server ? (_ruleOf(c) || { rule: 'checkMin', params: { min: 1 } }) : null;
+            v._paint(c, state, state === 'invalid' ? (server || _messageOf(c, r)) : null);
         }
     };
+
+    /** [3.x V6] a pessoa mexeu no grupo: o erro do servidor no container sai (como no campo comum). */
+    function _clearServerError(u, els) {
+        var c = _containerOf(u, els);
+        if (!c || !c.hasAttribute('data-ozi-error')) return;
+        c.removeAttribute('data-ozi-error');
+        var v = window.OZI && window.OZI.modules && window.OZI.modules.validate;
+        if (v && typeof v._paint === 'function') v._paint(c, 'reset', null);
+    }
 
     function _registerAdapter() {
         var v = window.OZI && window.OZI.modules && window.OZI.modules.validate;

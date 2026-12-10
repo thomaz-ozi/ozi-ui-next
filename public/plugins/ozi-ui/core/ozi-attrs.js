@@ -160,8 +160,8 @@
         // <<< manifest:check
         // >>> manifest:search — gerado de components/ozi-search/ozi-search.manifest.json por tools/build-manifest.mjs; não editar à mão
         search: {
-            author: ['', 'group', 'highlight', 'min', 'no-filter', 'pagination', 'pagination-id',
-                'words'],
+            author: ['', 'col-class', 'container', 'group', 'highlight', 'match', 'min',
+                'no-filter', 'pagination', 'pagination-id', 'row-class', 'status', 'words'],
             internal: []
         },
         // <<< manifest:search
@@ -196,7 +196,11 @@
 
     // atributos sem namespace de plugin (lidos por mais de um, ou pelo core)
     var SHARED_AUTHOR   = ['data-ozi-required', 'data-ozi-required-message', 'data-ozi-theme',
-        'data-ozi-theme-mode', 'data-ozi-skin'];
+        'data-ozi-theme-mode', 'data-ozi-skin',
+        // [3.x] ozi-validate camada 2 (V6, V9, V10): o build-manifest reprova se um "shared" faltar aqui
+        'data-ozi-error', 'data-ozi-match', 'data-ozi-email-message', 'data-ozi-url-message',
+        'data-ozi-number-message', 'data-ozi-minlength-message', 'data-ozi-maxlength-message',
+        'data-ozi-min-message', 'data-ozi-max-message', 'data-ozi-pattern-message', 'data-ozi-match-message'];
     var SHARED_INTERNAL = ['data-ozi-base', 'data-ozi-locale', 'data-ozi-debug', 'data-ozi-component-hidden', 'data-ozi-group',
         'data-ozi-group-toggle', 'data-ozi-heading', 'data-ozi-class', 'data-ozi-img-tmp', 'data-ozi-page'];
 

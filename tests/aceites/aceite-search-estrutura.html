@@ -92,7 +92,8 @@ atributo → <code>pluginConf</code> → padrão, inválido avisa); <code>-words
 
             // 2. B25: -words e -no-filter pela presença
             type($id('qw'), 'rio sul');
-            todos = check('2a -words sem valor separa as palavras (rio OU sul: 2 itens)', vistos() === 2, cids().join(',')) && todos;
+            // camada 2 (S-a): as palavras valem em E — "rio sul" acha só Rio Grande do Sul (a frase inteira não acharia nada)
+            todos = check('2a -words sem valor separa as palavras (rio E sul: 1 item)', vistos() === 1, cids().join(',')) && todos;
             type($id('qwf'), 'rio sul');
             todos = check('2b -words="false" não separa (frase "rio sul": nenhum item)', vistos() === 0, cids().join(',')) && todos;
             type($id('qnf'), 'bahia');

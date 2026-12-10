@@ -13,6 +13,16 @@
  *   - B37: `window.OziSearch` vira apelido com aviso (sai na 4.0); a API não aceita mais objeto jQuery;
  *     sai a compat zldConf.zldHooks (vazia desde a #35).
  *
+ * 3.x (2026-12-09) — porte, camada 2 (parte do search): comportamento (#47 S-a/S-c/S-d/S-e/S-f):
+ *   - S-a: com -words, todas as palavras (E); `data-ozi-search-match="any"` volta ao OU.
+ *   - S-c: `data-ozi-search-container` (seletor) limita filtro, grupos e setItems() (autor); que não existe
+ *     avisa e deixa a busca inerte. setItems() com seletor que não é classe simples avisa.
+ *   - S-d: sem acento e sem caixa ("sao" acha "São Paulo"); o destaque marca o texto original.
+ *   - S-e: `[data-ozi-search-status="nome"]` (nome = name do campo, senão id; autor) recebe "Digite ao menos
+ *     {min} caracteres." e "Nenhum resultado." (search.min/search.empty), com role="status" e aria-live.
+ *   - S-f: setItems() com colunas: item em array (ou { cols }) vira linha com uma <div> por coluna
+ *     (-row-class, -col-class), texto por textContent.
+ *
  * Changelog (linha 2.x):
  *
  * Responsabilidade:
@@ -111,12 +121,17 @@
         "attributes": [
             {"name": "data-ozi-search", "type": "string"},
             {"name": "data-ozi-search-group", "type": "string"},
+            {"name": "data-ozi-search-container", "type": "string"},
             {"name": "data-ozi-search-min", "type": "int", "default": 0, "min": 0},
             {"name": "data-ozi-search-words", "type": "bool", "default": false},
+            {"name": "data-ozi-search-match", "type": "enum", "default": "all", "values": ["all", "any"]},
             {"name": "data-ozi-search-no-filter", "type": "bool", "default": false},
             {"name": "data-ozi-search-highlight", "type": "string"},
             {"name": "data-ozi-search-pagination", "type": "int", "empty": 10, "min": 1},
-            {"name": "data-ozi-search-pagination-id", "type": "string"}
+            {"name": "data-ozi-search-pagination-id", "type": "string"},
+            {"name": "data-ozi-search-status", "type": "string"},
+            {"name": "data-ozi-search-row-class", "type": "string"},
+            {"name": "data-ozi-search-col-class", "type": "string"}
         ],
         "events": [
             {"name": "ozi:search-filtered", "detail": {"component": "'ozi-search'", "name": "string | null", "value": "string", "matched": "number", "total": "number", "source": "'user' | 'api'"}}
@@ -158,13 +173,30 @@
     // [3] HELPERS (puros — sem jQuery)
     // ─────────────────────────────────────────────
 
-    function _t(key, fallback) {
+    function _t(key, fallback, params) {
         var lang = window.OZI && window.OZI.lang;
         if (lang && typeof lang.t === 'function') {
-            var v = lang.t(key);
+            var v = lang.t(key, params);
             if (v && v !== key) return v;
         }
-        return fallback || key;
+        return String(fallback || key).replace(/\{(\w+)\}/g, function (m, k) {
+            return params && params[k] !== undefined ? params[k] : m;
+        });
+    }
+
+    /**
+     * [3.x S-e] Mensagem no elemento `[data-ozi-search-status="nome"]`, nome = `name` do campo, senão `id`
+     * (autor, 09/12). O elemento ganha role="status" e aria-live="polite"; vazio limpa. Sem o elemento, nada.
+     */
+    function _status(input, msg) {
+        var key = input.getAttribute('name') || input.id;
+        if (!key) return;
+        _queryAll('[data-ozi-search-status]').forEach(function (el) {
+            if (String(el.getAttribute('data-ozi-search-status') || '').trim() !== key) return;
+            if (!el.hasAttribute('role'))      el.setAttribute('role', 'status');
+            if (!el.hasAttribute('aria-live')) el.setAttribute('aria-live', 'polite');
+            if (el.textContent !== msg) el.textContent = msg;
+        });
     }
 
     function _isTrue(value) {
@@ -193,6 +225,7 @@
         var flag = function (n) { return input.hasAttribute(n) && !_isFalse(input.getAttribute(n)); };
         var min  = parseInt(input.getAttribute('data-ozi-search-min'), 10);
         return {
+            'match':      String(input.getAttribute('data-ozi-search-match') || '').trim() === 'any' ? 'any' : 'all',
             'min':        isNaN(min) || min < 0 ? 0 : min,
             'words':      flag('data-ozi-search-words'),
             'no-filter':  flag('data-ozi-search-no-filter'),
@@ -227,43 +260,81 @@
         return null;
     }
 
-    function _queryAll(sel) {
+    function _queryAll(sel, root) {
         try {
-            return Array.prototype.slice.call(document.querySelectorAll(sel));
+            return Array.prototype.slice.call((root || document).querySelectorAll(sel));
         } catch (e) {
             return [];
         }
     }
 
+    function _devWarn(key, text) {
+        var h = (window.OZI && window.OZI.helpers && window.OZI.helpers._devWarn) ? window.OZI.helpers : window.OziHelpers;
+        if (h && typeof h._devWarn === 'function') h._devWarn(key, text, 'search');
+    }
+
     /**
-     * Resolve seletor — se nao encontrar elementos diretamente,
+     * [3.x S-c] Onde a busca procura: o `data-ozi-search-container` (seletor) ou a página. Container que
+     * não existe avisa (só em desenvolvimento) e devolve null: a busca fica inerte, sem cair na página toda.
+     */
+    function _rootOf(input) {
+        if (!input.hasAttribute('data-ozi-search-container')) return document;
+        var sel = String(input.getAttribute('data-ozi-search-container') || '').trim();
+        var el  = null;
+        try { el = sel ? document.querySelector(sel) : null; } catch (e) { el = null; }
+        if (!el) {
+            _devWarn('container:' + sel, {
+                'pt-BR': 'data-ozi-search-container="' + sel + '": nada achado. A busca fica sem efeito.',
+                'en':    'data-ozi-search-container="' + sel + '": nothing found. The search has no effect.',
+                'es':    'data-ozi-search-container="' + sel + '": no se encontró nada. La búsqueda no tiene efecto.'
+            });
+        }
+        return el;
+    }
+
+    /**
+     * Resolve seletor dentro de `root` — se nao encontrar elementos diretamente,
      * tenta como nome de classe (sem o ponto). Retorna Array<Element>.
      */
-    function _resolveElements(rawSelector) {
+    function _resolveElements(rawSelector, root) {
         rawSelector = String(rawSelector || '').trim();
-        if (!rawSelector) return [];
+        if (!rawSelector || !root) return [];
 
-        var els = _queryAll(rawSelector);
+        var els = _queryAll(rawSelector, root);
         if (els.length) return els;
 
         var looksSimple = !/[.#\[\]:\s,>+~]/.test(rawSelector);
-        if (looksSimple) els = _queryAll('.' + rawSelector);
+        if (looksSimple) els = _queryAll('.' + rawSelector, root);
 
         return els;
     }
 
-    function _resolveItems(input)  { return _resolveElements(input.getAttribute('data-ozi-search')); }
-    function _resolveGroups(input) { return _resolveElements(input.getAttribute('data-ozi-search-group')); }
+    function _resolveItems(input)  { return _resolveElements(input.getAttribute('data-ozi-search'), _rootOf(input)); }
+    function _resolveGroups(input) { return _resolveElements(input.getAttribute('data-ozi-search-group'), _rootOf(input)); }
 
-    function _buildRegex(pattern, global) {
-        return new RegExp('(' + pattern + ')', global ? 'gi' : 'i');
+    /** [3.x S-d] texto sem acento e em minúsculas ("São" → "sao"). */
+    function _fold(s) {
+        s = String(s == null ? '' : s);
+        if (typeof s.normalize === 'function') s = s.normalize('NFD').replace(/[̀-ͯ]/g, '');
+        return s.toLowerCase();
     }
 
-    function _normalizeTerms(terms) {
-        return terms
-            .map(function (t) { return _escapeRegExp(t); })
-            .sort(function (a, b) { return b.length - a.length; })
-            .join('|');
+    /**
+     * [3.x S-d] Texto dobrado + mapa de posições: map[i] = posição no original do i-ésimo caractere dobrado.
+     * O destaque acha o termo no dobrado e marca o trecho ORIGINAL (com acento).
+     */
+    function _foldMap(text) {
+        var out = '', map = [];
+        for (var i = 0; i < text.length; i++) {
+            var f = _fold(text.charAt(i));
+            for (var k = 0; k < f.length; k++) { out += f.charAt(k); map.push(i); }
+        }
+        return { text: out, map: map };
+    }
+
+    /** Termos já dobrados, sem vazios, do maior para o menor (o destaque prefere o mais longo). */
+    function _foldTerms(terms) {
+        return terms.map(_fold).filter(Boolean).sort(function (a, b) { return b.length - a.length; });
     }
 
 
@@ -326,7 +397,10 @@
     // [5] HIGHLIGHT VIA TREEWALKER (preservado do v2.0.0)
     // ─────────────────────────────────────────────
 
-    function _applyHighlight(element, regex, highlightClass) {
+    // [3.x S-d] recebe os termos já dobrados: acha no texto dobrado e marca o trecho original (com acento)
+    function _applyHighlight(element, terms, highlightClass) {
+        if (!terms.length) return;
+        var regex = new RegExp(terms.map(_escapeRegExp).join('|'), 'g');
         var root = element;
         if (!root) return;
 
@@ -355,21 +429,28 @@
         // innerHTML: o texto do item e texto, mesmo quando parece HTML.
         nodes.forEach(function (textNode) {
             var text = textNode.nodeValue;
+            var fm   = _foldMap(text);
             regex.lastIndex = 0;
-            if (!regex.test(text)) return;
+            if (!regex.test(fm.text)) return;
             regex.lastIndex = 0;
 
             var frag = document.createDocumentFragment();
             var last = 0, m;
-            while ((m = regex.exec(text)) !== null) {
+            while ((m = regex.exec(fm.text)) !== null) {
                 if (!m[0]) { regex.lastIndex++; continue; }
-                if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
+                // posições no original: início do 1º caractere; fim = início do próximo (leva os acentos
+                // combinantes que vêm depois da letra)
+                var s = fm.map[m.index];
+                var endF = m.index + m[0].length;
+                var e = endF < fm.map.length ? fm.map[endF] : text.length;
+                if (s < last) continue;
+                if (s > last) frag.appendChild(document.createTextNode(text.slice(last, s)));
                 var mark = document.createElement('span');
                 mark.setAttribute(MARK_ATTR, '');
                 mark.className   = highlightClass;
-                mark.textContent = m[0];
+                mark.textContent = text.slice(s, e);
                 frag.appendChild(mark);
-                last = m.index + m[0].length;
+                last = e;
             }
             if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
 
@@ -645,7 +726,7 @@
         var items  = _resolveItems(input);
         var groups = _resolveGroups(input);
 
-        if (!items.length) return;
+        if (!items.length) { _status(input, ''); return; }
 
         // init paginacao na primeira execucao
         if (hasPagination && !_getPaginationState(input)) {
@@ -658,28 +739,35 @@
 
         var value = String(input.value || '').trim();
 
-        // busca vazia ou abaixo do minimo — restaura
+        // busca vazia ou abaixo do minimo — restaura ([3.x S-e] abaixo do mínimo avisa no -status)
         if (value === '' || value.length < minLength) {
             _restoreVisibility(items);
             _restoreVisibility(groups);
             if (hasPagination) _updatePagination(input, items);
+            _status(input, value === '' ? '' : _t('search.min', 'Digite ao menos {min} caracteres.', { min: minLength }));
 
             _emit(input, value, items.length, items.length, source);
             return;
         }
 
-        var terms   = words ? value.split(/\s+/).filter(Boolean) : [value];
-        var pattern = _normalizeTerms(terms);
+        // [3.x S-d] tudo comparado sem acento; [S-a] com -words, todas as palavras (E), ou qualquer
+        // uma com data-ozi-search-match="any"
+        var terms = _foldTerms(words ? value.split(/\s+/) : [value]);
+        var any   = conf.match === 'any';
 
-        if (!pattern) {
+        if (!terms.length) {
             _restoreVisibility(items);
             _restoreVisibility(groups);
             if (hasPagination) _updatePagination(input, items);
+            _status(input, '');
             return;
         }
 
-        var regexTest      = _buildRegex(pattern, false);
-        var regexHighlight = _buildRegex(pattern, true);
+        var hits = function (text) {
+            var t = _fold(text);
+            var has = function (w) { return t.indexOf(w) > -1; };
+            return any ? terms.some(has) : terms.every(has);
+        };
 
         // modo sem filtro — so highlight
         if (noFilter) {
@@ -687,9 +775,10 @@
             _restoreVisibility(groups);
             if (highlightEnabled) {
                 items.filter(_isVisible).forEach(function (el) {
-                    _applyHighlight(el, regexHighlight, highlightClass);
+                    _applyHighlight(el, terms, highlightClass);
                 });
             }
+            _status(input, '');
             _emit(input, value, items.length, items.length, source);
             return;
         }
@@ -701,9 +790,9 @@
             var st = _itemState.get(item);
             if (st && st.originalVisible === '0') { _hide(item); return; }
 
-            if (regexTest.test(item.textContent)) {
+            if (hits(item.textContent)) {
                 _show(item);
-                if (highlightEnabled) _applyHighlight(item, regexHighlight, highlightClass);
+                if (highlightEnabled) _applyHighlight(item, terms, highlightClass);
                 matched.push(item);
             } else {
                 _hide(item);
@@ -712,6 +801,7 @@
 
         _updateGroups(groups, items);
         if (hasPagination) _updatePagination(input, matched);
+        _status(input, matched.length ? '' : _t('search.empty', 'Nenhum resultado.'));
 
         _emit(input, value, matched.length, items.length, source);
     }
@@ -720,6 +810,13 @@
     // ─────────────────────────────────────────────
     // [10] DELEGACAO NATIVA — input no document
     // ─────────────────────────────────────────────
+
+    /** [3.x] filtra de novo todo campo com termo digitado (conteúdo novo: morph, ozi-load). */
+    function _refilter() {
+        _queryAll('[data-ozi-search]').forEach(function (input) {
+            if (String(input.value || '').trim() !== '') _filter(input, 'api');
+        });
+    }
 
     function _bindInput() {
         if (_inputBound) return;
@@ -777,7 +874,12 @@
             var pg    = _getPaginationState(el);
             var out   = { mounted: _inputBound, state: { query: String(el.value || ''), items: items.length, visible: shown,
                           pagination: pg ? { page: pg.currentPage, pages: pg.totalPages, pageSize: pg.pageSize } : null } };
-            if (!items.length) out.problems = [{ code: 'no-items', message: 'data-ozi-search="' + el.getAttribute('data-ozi-search') + '" → 0' }];
+            // [3.x S-c] container que não existe: a busca está inerte
+            if (el.hasAttribute('data-ozi-search-container') && !_rootOf(el)) {
+                out.problems = [{ code: 'container-not-found', message: 'data-ozi-search-container="' + el.getAttribute('data-ozi-search-container') + '" → 0' }];
+            } else if (!items.length) {
+                out.problems = [{ code: 'no-items', message: 'data-ozi-search="' + el.getAttribute('data-ozi-search') + '" → 0' }];
+            }
             return out;
         },
 
@@ -785,27 +887,62 @@
             var input = _toEl(selectorOrEl);
             if (!input) return;
 
-            var rawSelector = input.getAttribute('data-ozi-search') || '';
+            var rawSelector = String(input.getAttribute('data-ozi-search') || '').trim();
             if (!rawSelector) return;
 
+            // [3.x S-c] o setItems() cria os itens pela classe: seletor composto avisa (antes, calado)
+            if (!/^\.?[\w-]+$/.test(rawSelector)) {
+                _devWarn('setitems-selector:' + rawSelector, {
+                    'pt-BR': 'setItems(): data-ozi-search="' + rawSelector + '" não é uma classe simples (.item); os itens não são trocados.',
+                    'en':    'setItems(): data-ozi-search="' + rawSelector + '" is not a plain class (.item); the items are not replaced.',
+                    'es':    'setItems(): data-ozi-search="' + rawSelector + '" no es una clase simple (.item); los ítems no se reemplazan.'
+                });
+                return;
+            }
             var itemClass = rawSelector.charAt(0) === '.' ? rawSelector.slice(1) : rawSelector;
-            var existing  = _queryAll('.' + itemClass);
 
-            // [4.0.1] o container fica lembrado por input: depois de uma lista
-            // vazia nao ha item para achar o pai, e o setItems() nao preenchia mais
-            var container = existing.length ? existing[0].parentNode : _itemsHost.get(input);
-            if (!container || !container.isConnected) return;
-            _itemsHost.set(input, container);
+            // [3.x S-c] com data-ozi-search-container, os itens vivem nele; sem ele, como na 2.x: o pai do
+            // 1º item da página (lembrado por input: depois de uma lista vazia não há item para achar o pai)
+            var container, existing;
+            if (input.hasAttribute('data-ozi-search-container')) {
+                container = _rootOf(input);
+                if (!container) return;
+                existing = _queryAll('.' + itemClass, container);
+            } else {
+                existing  = _queryAll('.' + itemClass);
+                container = existing.length ? existing[0].parentNode : _itemsHost.get(input);
+                if (!container || !container.isConnected) return;
+                _itemsHost.set(input, container);
+            }
 
             existing.forEach(function (el) { if (el.parentNode) el.parentNode.removeChild(el); });
+
+            // [3.x S-f] item em array (ou { cols: [...] }) vira linha com uma <div> por coluna; classes por
+            // data-ozi-search-row-class e data-ozi-search-col-class (uma para todas, ou uma por coluna
+            // separadas por vírgula); texto sempre por textContent
+            var rowClass = String(input.getAttribute('data-ozi-search-row-class') || '').trim();
+            var colClass = String(input.getAttribute('data-ozi-search-col-class') || '').split(',').map(function (c) { return c.trim(); });
+            var addClasses = function (el, cls) {
+                String(cls || '').split(/\s+/).forEach(function (c) { if (c) el.classList.add(c); });
+            };
 
             var list = Array.isArray(items) ? items : [];
             for (var i = 0; i < list.length; i++) {
                 var item = list[i];
-                var text = typeof item === 'string' ? item : (item.label || item.text || String(item));
+                var cols = Array.isArray(item) ? item : (item && Array.isArray(item.cols) ? item.cols : null);
                 var div  = document.createElement('div');
-                div.className   = itemClass;
-                div.textContent = text;
+                div.className = itemClass;
+                if (cols) {
+                    addClasses(div, rowClass);
+                    for (var c = 0; c < cols.length; c++) {
+                        var col = document.createElement('div');
+                        addClasses(col, colClass.length > 1 ? colClass[c] : colClass[0]);
+                        col.textContent = cols[c] == null ? '' : String(cols[c]);
+                        div.appendChild(col);
+                    }
+                } else {
+                    div.textContent = typeof item === 'string' ? item : (item && (item.label || item.text)) || String(item);
+                }
                 container.appendChild(div);
             }
 
@@ -850,10 +987,13 @@
         }
 
         // OZI.hooks.afterRender — re-init de paginacao em conteudo dinamico
+        // [3.x, achado do anel 2] e o filtro de novo: o morph do Livewire (ou o HTML novo do ozi-load) traz a lista
+        // sem o display:none e sem o destaque. Todo campo com termo digitado filtra outra vez (source 'api').
         if (OZI && OZI.hooks && OZI.hooks.afterRender &&
             typeof OZI.hooks.afterRender.register === 'function') {
             OZI.hooks.afterRender.register('component:search', function (root) {
                 searchAPI.init(root);
+                _refilter();
             });
         }
     }

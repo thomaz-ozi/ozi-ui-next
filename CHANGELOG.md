@@ -139,6 +139,26 @@ listed where they changed.
     the unchecked items are disabled; "check all" fills up to the limit and, when full, unchecks all.
     `data-ozi-required` on the container means at least 1. A group turned off by its switch never blocks.
   - Without a switch, the check no longer re-enables items your app disabled.
+- **ozi-search behavior** (3.x, second part of its port):
+  - **With `data-ozi-search-words`, every word must be in the item** (any order): `rio sul` shows Rio Grande do Sul,
+    not Rio de Janeiro. `data-ozi-search-match="any"` brings back the 2.x behavior (any word).
+  - **Accents and case are ignored:** `sao` finds "São Paulo"; the highlight marks the text as it is on the page.
+  - **`data-ozi-search-container="#list"`** limits the items, groups and `setItems()` to that container, so two lists
+    with the same class no longer mix. A selector that finds nothing warns and the search does nothing.
+  - **Messages:** an element with `data-ozi-search-status="{field name or id}"` shows "Type at least {min}
+    characters." and "No results.", with `role="status"` and `aria-live="polite"`.
+  - **`setItems()` with columns:** an item as an array (or `{ cols: [...] }`) becomes a row with one `<div>` per
+    column (`data-ozi-search-row-class`, `data-ozi-search-col-class`); text always as text. With a selector that is
+    not a plain class, `setItems()` warns instead of doing nothing silently.
+- **ozi-check / ozi-search, demos and benches** (3.x, third part of their port):
+  - **Server errors on the check group:** put `data-ozi-error="{{ $message }}"` on the group's container (inside
+    `@error`); the server's message shows until the user changes an item of the group.
+  - **ozi-search after a Livewire morph** (or new HTML from `ozi-load`): the list came back unfiltered and without the
+    highlight. Fields with a typed term now filter again.
+  - Each plugin ships its own `CHANGELOG.md` (`components/ozi-check/`, `components/ozi-search/`), with the 2.x history.
+- **OZI-W001 no longer flags the validate's shared attributes** (`data-ozi-error`, `data-ozi-match`,
+  `data-ozi-{rule}-message`): they were missing from the browser's list of known attributes, so every page that used
+  them got a false "unknown attribute" warning in development.
 - **ozi-validate**, for components like the check container (generic, no plugin names inside): an adapter can
   declare `selector` (extra elements to validate) and `key(el)` (the field name in `invalidFields`); while typing, the
   adapter element above a changed field is revalidated too.

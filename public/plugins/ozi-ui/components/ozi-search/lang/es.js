@@ -12,7 +12,9 @@
             pagination:       'Paginación',
             prev:             'Anterior',
             next:             'Siguiente',
-            page:             'Página'
+            page:             'Página',
+            min:              'Escriba al menos {min} caracteres.',
+            empty:            'Sin resultados.'
         }
     });
 })(window);

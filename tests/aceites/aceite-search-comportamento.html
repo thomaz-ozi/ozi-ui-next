@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-search: comportamento (camada 2)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-search</code> — comportamento <small>(3.x, #47 S-a/S-c/S-d/S-e/S-f, camada 2, parte do search)</small></h1>
+<p>Critério: palavras em E (<code>match="any"</code> volta ao OU); <code>-container</code> limita filtro, grupos e
+<code>setItems()</code>; sem acento e sem caixa, destaque no texto original; <code>-status</code> com mínimo e vazio
+(<code>role="status"</code>, <code>aria-live</code>); <code>setItems()</code> com colunas.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<!-- S-a / S-d -->
+<div class="cid">Rio de Janeiro</div>
+<div class="cid">Rio Grande do Sul</div>
+<div class="cid">São Paulo</div>
+<div class="cid" id="jose">Jose&#x301; Bonifácio</div>
+<input id="qe"  data-ozi-search=".cid" data-ozi-search-words data-ozi-search-highlight>
+<input id="qa"  data-ozi-search=".cid" data-ozi-search-words data-ozi-search-match="any">
+
+<!-- S-c -->
+<div id="la"><div class="prod">Banana</div><div class="prod">Maçã</div></div>
+<div id="lb"><div class="prod">Banana prata</div><div class="prod">Uva</div></div>
+<input id="qc"  data-ozi-search=".prod" data-ozi-search-container="#la">
+<input id="qx"  data-ozi-search=".prod" data-ozi-search-container="#nao-existe">
+
+<!-- S-e -->
+<input name="qs" id="qs" data-ozi-search=".prod" data-ozi-search-container="#lb" data-ozi-search-min="3">
+<p id="st" data-ozi-search-status="qs"></p>
+
+<!-- S-f -->
+<div id="lu"><div class="usr">antigo</div></div>
+<input id="qf" data-ozi-search=".usr" data-ozi-search-container="#lu"
+       data-ozi-search-row-class="linha x" data-ozi-search-col-class="c-nome, c-mail, c-papel fim">
+<div id="lz"><div data-item="1">a</div></div>
+<input id="qz" data-ozi-search="[data-item]" data-ozi-search-container="#lz">
+
+<script>
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).join(' ')); return _warn.apply(console, arguments); };
+</script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['search'], lang: 'pt-BR' });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $id = function (id) { return document.getElementById(id); };
+    var shown = function (el) { return el.style.display !== 'none'; };
+    var vis = function (sel, root) { return Array.prototype.filter.call((root || document).querySelectorAll(sel), shown).map(function (e) { return e.textContent; }).join('|'); };
+    function type(input, text) { input.value = text; input.dispatchEvent(new Event('input', { bubbles: true })); }
+    var vered = $id('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 10s'; vered.className = 'fail'; }, 10000);
+
+    OZI.ready(async function () {
+        var todos = true;
+        try {
+            var s = OZI.components.search;
+
+            // S-a
+            type($id('qe'), 'rio sul');
+            todos = check('a1 -words em E: "rio sul" mostra só Rio Grande do Sul', vis('.cid') === 'Rio Grande do Sul', vis('.cid')) && todos;
+            type($id('qe'), 'sul rio');
+            todos = check('a2 em qualquer ordem', vis('.cid') === 'Rio Grande do Sul', vis('.cid')) && todos;
+            type($id('qa'), 'rio sul');
+            todos = check('a3 match="any" volta ao OU (2 itens)', vis('.cid') === 'Rio de Janeiro|Rio Grande do Sul', vis('.cid')) && todos;
+            type($id('qa'), '');
+
+            // S-d
+            type($id('qe'), 'sao');
+            var mk = document.querySelector('.cid .ozi-search-highlight');
+            todos = check('d1 "sao" acha São Paulo e o destaque marca "São" (o original)', vis('.cid') === 'São Paulo' && !!mk && mk.textContent === 'São',
+                vis('.cid') + ' / ' + (mk && mk.textContent)) && todos;
+            type($id('qe'), 'SÃO PAULO');
+            todos = check('d2 com acento e caixa alta também', vis('.cid') === 'São Paulo') && todos;
+            type($id('qe'), 'josé bonifacio');
+            var mk2 = $id('jose').querySelectorAll('.ozi-search-highlight');
+            todos = check('d3 acento combinante (NFD) na página: acha e o destaque leva o acento junto',
+                shown($id('jose')) && mk2.length === 2 && mk2[0].textContent === 'José' && mk2[1].textContent === 'Bonifácio',
+                Array.prototype.map.call(mk2, function (m) { return m.textContent; }).join('|')) && todos;
+            type($id('qe'), '');
+            todos = check('d4 limpar desfaz o destaque e o texto volta igual', !document.querySelector('.cid .ozi-search-highlight') &&
+                $id('jose').textContent === 'José Bonifácio' && $id('jose').childNodes.length === 1) && todos;
+
+            // S-c
+            type($id('qc'), 'banana');
+            todos = check('c1 -container: filtra só dentro de #la (a lista #lb fica intacta)',
+                vis('.prod', $id('la')) === 'Banana' && vis('.prod', $id('lb')) === 'Banana prata|Uva', vis('.prod')) && todos;
+            type($id('qc'), '');
+            var antes = avisos.length;
+            type($id('qx'), 'uva');
+            todos = check('c2 container que não existe: avisa e não mexe em nada (não cai na página toda)',
+                vis('.prod') === 'Banana|Maçã|Banana prata|Uva' && avisos.slice(antes).some(function (a) { return a.indexOf('data-ozi-search-container="#nao-existe"') > -1; }),
+                vis('.prod')) && todos;
+            var ri = s.inspect($id('qx'));
+            todos = check('c3 inspect: container-not-found', (ri.problems || []).some(function (p) { return p.code === 'container-not-found'; })) && todos;
+            s.setItems($id('qc'), ['Kiwi', 'Pera']);
+            todos = check('c4 setItems() com -container troca só a lista de dentro', vis('.prod', $id('la')) === 'Kiwi|Pera' &&
+                vis('.prod', $id('lb')) === 'Banana prata|Uva', vis('.prod')) && todos;
+
+            // camada 3 (achado do anel 2): conteúdo novo (morph do Livewire, ozi-load) traz a lista sem o display:none;
+            // o afterRender filtra de novo o campo que tem termo digitado
+            type($id('qc'), 'pera');
+            $id('la').innerHTML = '<div class="prod">Kiwi</div><div class="prod">Pera</div><div class="prod">Pera d’água</div>';
+            OZI.hooks.afterRender.run($id('la'), { source: 'teste' });
+            todos = check('c5 conteúdo novo: o afterRender filtra de novo pelo termo digitado', vis('.prod', $id('la')) === 'Pera|Pera d’água', vis('.prod', $id('la'))) && todos;
+            type($id('qc'), '');
+
+            // S-e
+            var st = $id('st');
+            type($id('qs'), 'uv');
+            todos = check('e1 abaixo do mínimo: "Digite ao menos 3 caracteres." com role=status e aria-live=polite',
+                st.textContent === 'Digite ao menos 3 caracteres.' && st.getAttribute('role') === 'status' && st.getAttribute('aria-live') === 'polite',
+                st.textContent) && todos;
+            type($id('qs'), 'zzz');
+            todos = check('e2 nada achado: "Nenhum resultado."', st.textContent === 'Nenhum resultado.', st.textContent) && todos;
+            type($id('qs'), 'uva');
+            todos = check('e3 achou: a mensagem some', st.textContent === '' && vis('.prod', $id('lb')) === 'Uva', st.textContent) && todos;
+            type($id('qs'), '');
+            todos = check('e4 campo vazio: sem mensagem', st.textContent === '') && todos;
+
+            // S-f
+            s.setItems($id('qf'), [['Ana', 'ana@x.com', 'Admin'], { cols: ['<b>Bia</b>', 'bia@x.com', 'Leitor'] }, 'só texto']);
+            var rows = $id('lu').querySelectorAll('.usr');
+            var r0 = rows[0];
+            todos = check('f1 linha com item + -row-class, uma <div> por coluna com a classe dela',
+                rows.length === 3 && r0.className === 'usr linha x' && r0.children.length === 3 &&
+                r0.children[0].className === 'c-nome' && r0.children[2].className === 'c-papel fim' && r0.children[1].textContent === 'ana@x.com',
+                rows.length + ' / ' + (r0 && r0.outerHTML)) && todos;
+            todos = check('f2 { cols } também, e o texto entra como texto (sem <b>)', rows[1].children[0].textContent === '<b>Bia</b>' &&
+                !rows[1].querySelector('b')) && todos;
+            todos = check('f3 item de texto continua simples', rows[2].children.length === 0 && rows[2].textContent === 'só texto') && todos;
+            type($id('qf'), 'leitor');
+            todos = check('f4 a busca olha todas as colunas', vis('.usr') === '<b>Bia</b>bia@x.comLeitor', vis('.usr')) && todos;
+            type($id('qf'), '');
+            antes = avisos.length;
+            s.setItems($id('qz'), ['b']);
+            todos = check('f5 setItems() com seletor que não é classe simples: avisa e não troca',
+                $id('lz').textContent === 'a' && avisos.slice(antes).some(function (a) { return a.indexOf('setItems()') > -1; })) && todos;
+
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            todos = false;
+        }
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE ozi-search comportamento: PASSOU' : '✗ ACEITE ozi-search comportamento: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>
