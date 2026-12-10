@@ -15,6 +15,9 @@
  *         (ozi:toggle-* etc.); `OziInspect._record(el, entrada)` para os `data-ozi-{plugin}-log`.
  *       - `data-ozi-required` vazio vale true em todo campo (#40 B25, porte do ozi-validate): saiu a
  *         mensagem `requiredEmpty` e o problema A2 dele (a ambiguidade da 2.x acabou).
+ *       - (2026-12-10, porte do ozi-select) formato 2: o padrão `lang:chave` aparece como o texto, origem
+ *         `i18n` com a chave (aparecia cru); atributo com `on` (script/template, ex. data-ozi-select-options)
+ *         vai para `parts`, como no formato 1 (a fatia passou a levar o `on`).
  *   - v1.0.2: [FIX] `OZI.inspect.version` dizia 1.0.0 desde a 1.0.1; agora acompanha o cabeçalho.
  *   - v1.0.1 (pacote 2.13.1): `data-ozi-required=""` ganha mensagem própria (`requiredEmpty`, problema
  *       A2): diz que ali vale NÃO obrigatório e que no ozi-select/ozi-autocomplete o mesmo vazio torna o
@@ -435,11 +438,23 @@
             var res  = core.config(root, ns, true) || { values: {}, origin: {} };
             var base = 'data-ozi-' + ns;
             (manifest.attributes || []).forEach(function (a) {
+                // [3.x, porte do select] atributo que mora em outro elemento com a mesma chave
+                // (<script data-ozi-select-options="uf">, <template data-ozi-select-footer="uf">): vai para parts
+                if ((a.on === 'script' || a.on === 'template') && key) {
+                    var other = document.querySelector('[' + a.name + '="' + String(key).replace(/"/g, '\\"') + '"]');
+                    if (other) parts.push({ attr: a.name, element: _describe(other) });
+                    return;
+                }
                 var k = a.name === base ? ns : a.name.slice(base.length + 1);
                 if (!(k in res.values)) return;
                 var present = root.hasAttribute(a.name);
                 var v = res.values[k], from = res.origin[k];
                 if (!present && from === 'default' && (v === null || v === false)) return;
+                // [3.x, porte do select] padrão "lang:chave" do manifesto: o texto do dicionário, origem i18n
+                if (!present && from === 'default' && typeof v === 'string' && v.indexOf('lang:') === 0) {
+                    var d18 = _defaultOf(a);
+                    if (d18) { config.push({ attr: a.name, value: d18.value, from: d18.from, key: d18.key }); return; }
+                }
                 var entry = { attr: a.name, value: v, from: from };
                 if (present && from === 'default') {
                     entry.note = _t('badValue', { value: root.getAttribute(a.name), values: a.type });

@@ -193,6 +193,29 @@ listed where they changed.
     out `detail.query` in files that listen to the event.
   - `window.OziSearch` still works with a warning. The API takes an element or a selector, no longer a jQuery
     object.
+- **ozi-select** (3.x, first part of its port: structure and names):
+  - **Without `data-ozi-select-submit-mode`, only the value is sent** (`customer`). In 2.x the default was
+    `value-label` (`customer`, `customer_label`, `customer_subLabel`…): add `data-ozi-select-submit-mode="value-label"`
+    if your server reads those fields.
+  - **The `legacy` submit mode is gone**, with `data-ozi-select-submit-fields` (`customer[0][id]`…). OZI-W001 says
+    it was removed, and `submit-mode="legacy"` warns as an invalid value and sends the value only.
+  - **Remote search attributes:** `data-ozi-select-zld-*` → `data-ozi-select-load-*` (`-url`, `-method`, `-param`,
+    `-item-name`, `-min`, `-delay`). The old names still work and warn once each, in development only.
+  - **Required uses the common attributes** `data-ozi-required` (no value = required, `="false"` = optional) and
+    `data-ozi-required-message`. `data-ozi-select-required` and `data-ozi-select-required-message` still work with a
+    warning. The select no longer copies `data-ozi-required` onto its root: `ozi-validate` asks the select.
+  - On/off attributes (`-multiple`, `-multiple-group`, `-multiple-count`, `-creatable`, `-disabled`, `-log`) turn on
+    by presence; `="false"` turns them off. Settings come from the manifest, so an invalid value warns in development
+    and uses the default, and a site-wide default works (`oziConf({ components: { select: { 'image-dimension': '32px' } } })`).
+    `pluginConf.select.imageDimension` still works with a warning.
+  - The internal search field has no `name`: the typed text is no longer sent with the form (`<key>_select_search`).
+  - **`data-ozi-select-log`** records `init`, `destroy` (with the caller) and each remote search in the
+    `OZI.inspect()` history instead of the console; `data-ozi-select-zld-log` turns on the same.
+  - `window.OziSelect` still works with a warning. `OZI.components.select.observe()` does nothing and warns: new
+    content is mounted by `OZI.hooks.afterRender`.
+- **`OZI.inspect()`**, for plugins with the new manifest: a `lang:` default shows the text with origin `i18n`, and an
+  attribute that lives on another element with the same key (`<script data-ozi-select-options>`) is listed in
+  `parts`.
 
 ### Core
 - **Hooks registered late now run:** `OZI.hooks.afterRender.register()` called after the page's first render pass

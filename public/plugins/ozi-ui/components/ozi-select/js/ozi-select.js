@@ -2,10 +2,27 @@
  * ------------------------------------------
  * ozi-select
  * ------------------------------------------
- * Ver: 6.7.1
- * 2026-11-30
+ * Pacote ozi-ui/core 3.x — sem número próprio: a versão é a do pacote (tag, #56/#57).
  *
- * Changelog:
+ * 3.x (2026-12-10) — porte, camada 1: estrutura e nomes (#48 S1/S4/S5, #40 B25/B26/B37, #41, #35 item 9):
+ *   - manifesto formato 2 embutido (fatia abaixo); a configuração vem do core (atributo → pluginConf.select →
+ *     padrão do manifesto; valor inválido avisa e usa o padrão). Sem o core, os mesmos padrões lidos daqui.
+ *   - B25: os atributos de ligar e desligar valem pela presença (`="false"` desliga).
+ *   - S5: `-zld-*` → `-load-*` (url, method, param, item-name, min, delay). Os antigos avisam e valem.
+ *   - obrigatório pelo vocabulário comum do validate (autor 10/12): `data-ozi-required` e
+ *     `data-ozi-required-message`; `data-ozi-select-required` e `-required-message` avisam e valem. O adapter
+ *     ganha `isRequired` e `selector` (B26) e o select para de copiar o `data-ozi-required` na raiz.
+ *   - S4: sem `submit-mode`, envia só o valor. O modo `legacy` e o `data-ozi-select-submit-fields` saíram
+ *     (autor 10/12): o W001 avisa o atributo, e `submit-mode="legacy"` avisa como valor inválido.
+ *   - S1: o campo de busca interno não tem mais `name` (não vai no envio do formulário).
+ *   - um log só (autor 10/12): `data-ozi-select-log` grava init, destroy (com quem chamou) e a busca no histórico
+ *     do OZI.inspect (sai o console); `-zld-log` avisa e vale.
+ *   - B37: `window.OziSelect` vira apelido com aviso (sai na 4.0); `OZI.components.select` no carregamento.
+ *   - sai o MutationObserver próprio (o OZI.hooks faz o re-init, com replay); `observe()` avisa e não faz nada.
+ *   - `pluginConf.select.imageDimension` (2.x) avisa e vale; o nome novo é `image-dimension` (o do atributo).
+ *   - avisos pelo core (`_devWarn`/`_renamed`), em pt-BR/en/es, só em desenvolvimento.
+ *
+ * Changelog (linha 2.x):
  *   - v6.7.1: [FIX] `pluginConf.select.imageDimension` (oziConf({ pluginConf: { select: { imageDimension } } }))
  *       passa a valer quando o select não tem `data-ozi-select-image-dimension`. O padrão existia no
  *       ozi-conf desde a v1 e nunca era lido (achado 2 do OZI.inspect). O padrão do ozi-conf é `24px`, o
@@ -206,8 +223,205 @@
 (function () {
     'use strict';
 
+    // [3.x] hasOwnProperty, não window.OziSelect: o apelido é getter e avisaria
+    if (Object.prototype.hasOwnProperty.call(window, 'OziSelect')) return;
+
     var instances       = {};
     var instanceCounter = 0;
+
+    // >>> manifest:runtime — fatia de execução de components/ozi-select/ozi-select.manifest.json, gerada por tools/build-manifest.mjs; não editar à mão
+    var MANIFEST = {
+        "format": 2,
+        "plugin": "ozi-select",
+        "namespace": "select",
+        "attributes": [
+            {"name": "data-ozi-select", "type": "string"},
+            {"name": "data-ozi-select-options", "type": "string", "on": "script"},
+            {"name": "data-ozi-select-as", "type": "map"},
+            {"name": "data-ozi-select-multiple", "type": "bool", "default": false},
+            {"name": "data-ozi-select-multiple-group", "type": "bool", "default": false},
+            {"name": "data-ozi-select-multiple-label", "type": "string"},
+            {"name": "data-ozi-select-multiple-count", "type": "bool", "default": false},
+            {"name": "data-ozi-select-check", "type": "flag", "values": ["all"]},
+            {"name": "data-ozi-select-value-placeholder", "type": "string", "default": "lang:select.valuePlaceholder"},
+            {"name": "data-ozi-select-value-icon", "type": "string"},
+            {"name": "data-ozi-select-search-placeholder", "type": "string", "default": "lang:select.searchPlaceholder"},
+            {"name": "data-ozi-select-search-icon", "type": "string"},
+            {"name": "data-ozi-select-list", "type": "string"},
+            {"name": "data-ozi-select-image-dimension", "type": "string", "default": "24px"},
+            {"name": "data-ozi-select-submit-name", "type": "string"},
+            {"name": "data-ozi-select-submit-mode", "type": "enum", "default": "value", "values": ["value", "value-label"]},
+            {"name": "data-ozi-select-submit-extra", "type": "list"},
+            {"name": "data-ozi-select-disabled", "type": "bool", "default": false},
+            {"name": "data-ozi-select-required", "type": "bool"},
+            {"name": "data-ozi-select-required-message", "type": "string"},
+            {"name": "data-ozi-select-load-url", "type": "url"},
+            {"name": "data-ozi-select-load-method", "type": "enum", "default": "POST", "values": ["GET", "POST"]},
+            {"name": "data-ozi-select-load-param", "type": "string", "default": "search"},
+            {"name": "data-ozi-select-load-item-name", "type": "string"},
+            {"name": "data-ozi-select-load-min", "type": "int", "default": 1, "min": 0},
+            {"name": "data-ozi-select-load-delay", "type": "int", "default": 300, "min": 0},
+            {"name": "data-ozi-select-zld-url", "type": "url"},
+            {"name": "data-ozi-select-zld-method", "type": "enum", "values": ["GET", "POST"]},
+            {"name": "data-ozi-select-zld-param", "type": "string"},
+            {"name": "data-ozi-select-zld-item-name", "type": "string"},
+            {"name": "data-ozi-select-zld-min", "type": "int", "min": 0},
+            {"name": "data-ozi-select-zld-delay", "type": "int", "min": 0},
+            {"name": "data-ozi-select-zld-log", "type": "bool"},
+            {"name": "data-ozi-select-creatable", "type": "bool", "default": false},
+            {"name": "data-ozi-select-creatable-label", "type": "string", "default": "lang:select.creatableLabel"},
+            {"name": "data-ozi-select-creatable-sublabel", "type": "string"},
+            {"name": "data-ozi-select-footer", "type": "string", "on": "template"},
+            {"name": "data-ozi-select-footer-label", "type": "string"},
+            {"name": "data-ozi-select-footer-icon", "type": "string"},
+            {"name": "data-ozi-select-footer-call", "type": "string"},
+            {"name": "data-ozi-select-log", "type": "bool", "default": false}
+        ],
+        "events": [
+            {"name": "ozi:change", "detail": {"component": "'ozi-select'", "name": "string", "value": "string | null | string[]", "items": "object[]", "source": "'user' | 'api'"}},
+            {"name": "ozi:open", "detail": {"component": "'ozi-select'", "name": "string", "value": "string | null | string[]", "items": "object[]", "source": "'user' | 'api'"}},
+            {"name": "ozi:close", "detail": {"component": "'ozi-select'", "name": "string", "value": "string | null | string[]", "items": "object[]", "source": "'user' | 'api'"}},
+            {"name": "ozi:select-create", "detail": {"component": "'ozi-select'", "name": "string", "value": "string | null | string[]", "items": "object[]", "source": "'user' | 'api'"}},
+            {"name": "ozi:select-footer", "detail": {"component": "'ozi-select'", "name": "string", "value": "string | null | string[]", "items": "object[]", "source": "'user' | 'api'"}},
+            {"name": "ozi:option-action", "detail": {"component": "'ozi-select'", "name": "string", "value": "string | null | string[]", "items": "object[]", "source": "'user' | 'api'", "action": "string", "item": "object"}}
+        ],
+        "api": ["init", "get", "getAll", "value", "items", "clear", "open", "close", "disable", "enable", "required", "setOptions", "reload", "destroy", "inspect"],
+        "slots": ["footer"],
+        "value": {"single": "string | null", "multiple": "string[]"}
+    };
+    // <<< manifest:runtime
+
+    // registra a fatia no core: config resolvida, W001, inspect e OZI.manifest
+    (function () {
+        var a = window.OziAttrs || (window.OZI && window.OZI.attrs);
+        if (a && typeof a._registerManifest === 'function') a._registerManifest(MANIFEST);
+    })();
+
+    /* ─── avisos pelo core (D8): uma vez por chave, só em desenvolvimento ── */
+
+    function _helpers() {
+        return (window.OZI && window.OZI.helpers && window.OZI.helpers._devWarn) ? window.OZI.helpers
+             : (window.OziHelpers && window.OziHelpers._devWarn ? window.OziHelpers : null);
+    }
+
+    function _devWarn(key, text) {
+        var h = _helpers();
+        if (h) h._devWarn('select:' + key, text, 'select');
+    }
+
+    function _renamed(oldName, newName) {
+        var h = _helpers();
+        if (h) h._renamed(oldName, newName, 'select');
+    }
+
+    /* ─── configuração (lista de porte, item 2) ─────────────────────── */
+
+    var BASE = 'data-ozi-select';
+
+    // [3.x] nomes antigos: [antigo, chave nova na config, nome novo]. Valem quando o novo não está no elemento.
+    var LEGACY = [
+        ['data-ozi-select-zld-url',       'load-url',       'data-ozi-select-load-url'],
+        ['data-ozi-select-zld-method',    'load-method',    'data-ozi-select-load-method'],
+        ['data-ozi-select-zld-param',     'load-param',     'data-ozi-select-load-param'],
+        ['data-ozi-select-zld-item-name', 'load-item-name', 'data-ozi-select-load-item-name'],
+        ['data-ozi-select-zld-min',       'load-min',       'data-ozi-select-load-min'],
+        ['data-ozi-select-zld-delay',     'load-delay',     'data-ozi-select-load-delay'],
+        ['data-ozi-select-zld-log',       'log',            'data-ozi-select-log']
+    ];
+
+    var FALSE_WORDS = { 'false': 1, '0': 1, 'no': 1, 'off': 1 };
+
+    function _attrDef(name) {
+        for (var i = 0; i < MANIFEST.attributes.length; i++) if (MANIFEST.attributes[i].name === name) return MANIFEST.attributes[i];
+        return null;
+    }
+
+    function _keyOf(name) { return name === BASE ? 'select' : name.slice(BASE.length + 1); }
+
+    /** Valor de um atributo pelo tipo do manifesto (sem o core, ou para os nomes antigos). */
+    function _typedLocal(a, raw) {
+        var v = String(raw == null ? '' : raw).trim();
+        var fb = a['default'] === undefined ? null : a['default'];
+        switch (a.type) {
+            case 'bool': return !FALSE_WORDS[v.toLowerCase()];
+            case 'flag': return true;
+            case 'int':
+                if (!/^-?\d+$/.test(v)) return fb;
+                var n = parseInt(v, 10);
+                return (a.min !== undefined && n < a.min) ? fb : n;
+            case 'enum': return (a.values || []).indexOf(v) > -1 ? v : fb;
+            default:     return v;
+        }
+    }
+
+    /**
+     * Configuração do select: core (atributo → pluginConf.select[nome do atributo] → padrão; inválido avisa).
+     * Sem o core (carga avulsa), lê os atributos com os mesmos padrões. Depois, os nomes antigos.
+     * @returns {{ values: object, origin: object }}
+     */
+    function _config(root) {
+        var a = window.OziAttrs || (window.OZI && window.OZI.attrs);
+        var c = (a && typeof a.config === 'function') ? a.config(root, 'select', true) : null;
+        if (!c) {
+            c = { values: {}, origin: {} };
+            MANIFEST.attributes.forEach(function (d) {
+                var key = _keyOf(d.name);
+                if (root.hasAttribute(d.name)) { c.values[key] = _typedLocal(d, root.getAttribute(d.name)); c.origin[key] = 'attribute'; return; }
+                c.values[key] = d['default'] === undefined ? (d.type === 'bool' ? false : null) : d['default'];
+                c.origin[key] = 'default';
+            });
+        }
+        // [3.x] pluginConf.select.imageDimension (nome da 2.x) avisa e vale quando o nome novo não foi dado
+        var pc = window.OZI && window.OZI.conf && window.OZI.conf.pluginConf && window.OZI.conf.pluginConf.select;
+        if (pc && pc.imageDimension != null && pc.imageDimension !== '' && c.origin['image-dimension'] === 'default') {
+            _renamed('pluginConf.select.imageDimension', "components.select['image-dimension']");
+            c.values['image-dimension'] = String(pc.imageDimension);
+            c.origin['image-dimension'] = 'pluginConf';
+            c.path = { 'image-dimension': 'select.imageDimension' };   // o inspect mostra onde o app escreveu
+        }
+        LEGACY.forEach(function (l) {
+            if (!root.hasAttribute(l[0])) return;
+            _renamed(l[0], l[2]);
+            if (root.hasAttribute(l[2])) return;
+            var raw = root.getAttribute(l[0]);
+            if (l[1] === 'load-method') raw = String(raw || '').toUpperCase();   // a 2.x aceitava "get"
+            c.values[l[1]] = _typedLocal(_attrDef(l[2]), raw);
+            c.origin[l[1]] = 'attribute';
+        });
+        return c;
+    }
+
+    /** Padrão "lang:chave" do manifesto → texto do dicionário (a chave vem literal: o build-manifest confere). */
+    function _text(value, key, fallback) {
+        var v = value == null ? '' : String(value);
+        if (!v || v.indexOf('lang:') === 0) return _t(key, fallback);
+        return v;
+    }
+
+    /** Atributo de ligar pela presença (B25): sem valor liga, `="false"` desliga. */
+    function _on(el, name) {
+        if (!el.hasAttribute(name)) return false;
+        return !FALSE_WORDS[String(el.getAttribute(name) || '').trim().toLowerCase()];
+    }
+
+    /** Obrigatório (B26): `data-ozi-required`; o nome antigo `data-ozi-select-required` avisa e vale. */
+    function _requiredOf(el) {
+        if (el.hasAttribute('data-ozi-required')) return _on(el, 'data-ozi-required');
+        if (el.hasAttribute('data-ozi-select-required')) {
+            _renamed('data-ozi-select-required', 'data-ozi-required');
+            return _on(el, 'data-ozi-select-required');
+        }
+        return false;
+    }
+
+    /** Mensagem do obrigatório: `data-ozi-required-message` → nome antigo (avisa) → `select.requiredMessage`. */
+    function _requiredMessageOf(el) {
+        var m = el.getAttribute('data-ozi-required-message');
+        if (m) return m;
+        m = el.getAttribute('data-ozi-select-required-message');
+        if (m) { _renamed('data-ozi-select-required-message', 'data-ozi-required-message'); return m; }
+        return _t('select.requiredMessage', 'Selecione uma opção.');
+    }
 
     /* ─── helpers de lang / classMap com fallback ──────────────────── */
 
@@ -223,13 +437,6 @@
     function _classMap(key, fallback) {
         var conf = window.OZI && window.OZI.conf;
         return (conf && conf.classMap && conf.classMap[key]) || fallback || '';
-    }
-
-    // [6.7.1] padrões do select no ozi-conf (oziConf({ pluginConf: { select: {...} } }))
-    function _pluginConf(key) {
-        var conf = window.OZI && window.OZI.conf;
-        var pc   = conf && conf.pluginConf && conf.pluginConf.select;
-        return pc && pc[key] != null && pc[key] !== '' ? pc[key] : null;
     }
 
     /* ─── helpers de DOM nativo ─────────────────────────────────────── */
@@ -280,62 +487,65 @@
 
         this.uid = 'ozi-select-' + (++instanceCounter);
 
-        this.isMultiple      = this.parseBooleanAttr('data-ozi-select-multiple');
-        this.isMultipleGroup = this.parseBooleanAttr('data-ozi-select-multiple-group');
+        // [3.x] tudo pela configuração resolvida (manifesto); `configOrigin` vai para o inspect
+        var conf = _config(this.root);
+        var c    = conf.values;
+        this.configOrigin = conf.origin;
+        this.configPath   = conf.path || {};
+        var str  = function (v) { return v == null ? '' : String(v).trim(); };
+
+        this.isMultiple      = !!c['multiple'];
+        this.isMultipleGroup = !!c['multiple-group'];
 
         if (this.isMultipleGroup)  { this.mode = 'multiple'; this.groupToggleEnabled = true; }
         else if (this.isMultiple)  { this.mode = 'multiple'; this.groupToggleEnabled = false; }
         else                       { this.mode = 'single';   this.groupToggleEnabled = false; }
 
-        this.submitName        = String(this.root.dataset.oziSelectSubmitName || this.key).trim();
-        this.valuePlaceholder  = String(this.root.dataset.oziSelectValuePlaceholder || _t('select.valuePlaceholder', 'Selecione...'));
-        this.searchPlaceholder = String(this.root.dataset.oziSelectSearchPlaceholder || _t('select.searchPlaceholder', 'Pesquisar...'));
-        this.listHeight        = String(this.root.dataset.oziSelectList || '').trim();
-        // [6.7.1] sem atributo, vale o pluginConf.select.imageDimension do ozi-conf (antes ignorado)
-        this.imageDimension    = String(this.root.dataset.oziSelectImageDimension || _pluginConf('imageDimension') || '').trim();
-        this.valueIcon         = String(this.root.dataset.oziSelectValueIcon || '').trim();
-        this.searchIcon        = String(this.root.dataset.oziSelectSearchIcon || '').trim();
+        this.submitName        = str(c['submit-name']) || this.key;
+        this.valuePlaceholder  = _text(c['value-placeholder'], 'select.valuePlaceholder', 'Selecione...');
+        this.searchPlaceholder = _text(c['search-placeholder'], 'select.searchPlaceholder', 'Pesquisar...');
+        this.listHeight        = str(c['list']);
+        this.imageDimension    = str(c['image-dimension']);
+        this.valueIcon         = str(c['value-icon']);
+        this.searchIcon        = str(c['search-icon']);
 
         // rótulo fixo + contador (v6.5.0) — só no modo multiple; a PRESENÇA do atributo liga
         this.hasMultipleLabel = this.mode === 'multiple' && this.root.hasAttribute('data-ozi-select-multiple-label');
-        this.multipleLabel    = String(this.root.getAttribute('data-ozi-select-multiple-label') || '');
-        this.multipleCount    = this.parseBooleanAttr('data-ozi-select-multiple-count');
+        this.multipleLabel    = c['multiple-label'] == null ? '' : String(c['multiple-label']);
+        this.multipleCount    = !!c['multiple-count'];
 
         // caixinha de marcar (v6.6.0, [OZI-12]) — só no multiple; a PRESENÇA liga a caixinha e
-        // o valor "all" faz nascer tudo marcado (o × passa a "marcar todos")
-        this.hasCheck = this.mode === 'multiple' && this.root.hasAttribute('data-ozi-select-check');
+        // o valor "all" faz nascer tudo marcado (o × passa a "marcar todos"). [3.x B25] `="false"` desliga.
+        this.hasCheck = this.mode === 'multiple' && _on(this.root, 'data-ozi-select-check');
         this.checkAll = this.hasCheck && String(this.root.getAttribute('data-ozi-select-check') || '').trim().toLowerCase() === 'all';
 
         // rodapé de ação (v6.2.0) — slot (<template data-ozi-select-footer="<key>">) ou
         // botão gerado por label. O slot vive FORA do root (o buildUI/destroy limpam o root).
-        this.footerLabel = String(this.root.dataset.oziSelectFooterLabel || '').trim();
-        this.footerIcon  = String(this.root.dataset.oziSelectFooterIcon  || '').trim();
+        this.footerLabel = str(c['footer-label']);
+        this.footerIcon  = str(c['footer-icon']);
         this.footer      = null;   // região do rodapé no dropdown
         this.footerSlot  = null;   // <template> de origem (modo slot)
 
         // modo creatable (v6.3.0) — busca sem resultado oferece "Adicionar «texto»"
-        this.creatable         = this.parseBooleanAttr('data-ozi-select-creatable');
-        this.creatableLabel    = String(this.root.dataset.oziSelectCreatableLabel    || '').trim();
-        this.creatableSubLabel = String(this.root.dataset.oziSelectCreatableSublabel || '').trim();
+        this.creatable         = !!c['creatable'];
+        this.creatableLabel    = _text(c['creatable-label'], 'select.creatableLabel', 'Adicionar "{query}"');
+        this.creatableSubLabel = str(c['creatable-sublabel']);
 
-        this.hasSubmitFieldsConfig = this.root.hasAttribute('data-ozi-select-submit-fields');
-        this.submitFieldsRaw       = String(this.root.getAttribute('data-ozi-select-submit-fields') || '');
+        this.isDisabledConfig = !!c['disabled'];
+        // [3.x B26] obrigatório e mensagem são lidos na hora (_requiredOf/_requiredMessageOf): o atributo
+        // comum `data-ozi-required` é a fonte, e o select não o copia mais na raiz
+        // [3.x] `data-ozi-select-log`: histórico do OZI.inspect (init, destroy, busca)
+        this.debug = !!c['log'];
 
-        this.isDisabledConfig = this.parseBooleanAttr('data-ozi-select-disabled');
-        // [6.5.1] o genérico `data-ozi-required` (o do ozi-validate) também vale
-        this.isRequiredConfig = this.parseBooleanAttr('data-ozi-select-required') || this.parseBooleanAttr('data-ozi-required');
-        if (this.isRequiredConfig) this.root.setAttribute('data-ozi-required', 'true'); // ver syncRequiredMarker
-        // debug local por instância (convenção `data-ozi-{plugin}-log`, espelha o zldLog do ozi-loaddata)
-        this.debug            = this.parseBooleanAttr('data-ozi-select-log');
-        this.requiredMessage  = String(this.root.getAttribute('data-ozi-select-required-message') || _t('select.requiredMessage', 'Selecione uma opção.'));
+        this.loadUrl      = str(c['load-url']);
+        this.loadMethod   = c['load-method'] === 'GET' ? 'GET' : 'POST';
+        this.loadParam    = c['load-param'] == null ? 'search' : str(c['load-param']);
+        this.loadItemName = str(c['load-item-name']);
+        this.loadMin      = typeof c['load-min'] === 'number' ? c['load-min'] : 1;
+        this.loadDelay    = typeof c['load-delay'] === 'number' ? c['load-delay'] : 300;
 
-        this.zldUrl      = String(this.root.dataset.oziSelectZldUrl      || '').trim();
-        this.zldMethod   = String(this.root.dataset.oziSelectZldMethod   || 'POST').trim().toUpperCase();
-        this.zldParam    = String(this.root.dataset.oziSelectZldParam    || 'search').trim();
-        this.zldItemName = String(this.root.dataset.oziSelectZldItemName || '').trim();
-        this.zldMin      = this.parseIntegerAttr('data-ozi-select-zld-min',   1);
-        this.zldDelay    = this.parseIntegerAttr('data-ozi-select-zld-delay', 300);
-        this.zldLog      = this.parseBooleanAttr('data-ozi-select-zld-log');
+        this.submitMode        = c['submit-mode'] === 'value-label' ? 'value-label' : 'value';
+        this.submitExtraFields = this.parseSubmitExtraFields(c['submit-extra'] || '');
 
         this.imageWidth  = '24px';
         this.imageHeight = '24px';
@@ -343,7 +553,6 @@
         this.options        = [];
         this.initialOptions = [];
         this.selectedItems  = [];
-        this.submitFields   = [];
         this.isOpen         = false;
         this.lastSearchQuery = '';
 
@@ -370,30 +579,21 @@
         this.init();
     }
 
-    /* ─── helpers de atributo ──────────────────────────────────────── */
+    /* ─── histórico (lista de porte, item 9) ───────────────────────── */
 
-    OziSelect.prototype.parseBooleanAttr = function (attrName) {
-        if (!this.root.hasAttribute(attrName)) return false;
-        var raw = this.root.getAttribute(attrName);
-        if (raw === null || raw === '') return true;
-        raw = String(raw).trim().toLowerCase();
-        return !(raw === 'false' || raw === '0' || raw === 'no' || raw === 'off');
-    };
-
-    OziSelect.prototype.parseIntegerAttr = function (attrName, fallback) {
-        if (!this.root.hasAttribute(attrName)) return fallback;
-        var parsed = parseInt(String(this.root.getAttribute(attrName) || '').trim(), 10);
-        return isNaN(parsed) ? fallback : parsed;
-    };
-
-    // Log de debug local (só quando `data-ozi-select-log` está ligado neste widget).
-    // `trace:true` usa console.trace p/ capturar QUEM chamou (ex.: destroy vindo do host).
-    OziSelect.prototype._dbg = function (msg, data, trace) {
+    // [3.x] `data-ozi-select-log` grava no histórico único do OZI.inspect (OziInspect._record, só em
+    // desenvolvimento), no lugar do console da 2.x. `withCaller` guarda quem chamou (o destroy vindo do host).
+    OziSelect.prototype._log = function (name, data, withCaller) {
         if (!this.debug) return;
-        var prefix = '[OZI:select#' + this.uid + ']';
-        var fn = trace ? console.trace : console.log;
-        if (data !== undefined) fn.call(console, prefix, msg, data);
-        else                    fn.call(console, prefix, msg);
+        var ins = (window.OZI && window.OZI.inspect) || window.OziInspect;
+        if (!ins || typeof ins._record !== 'function') return;
+        var entry = { name: name };
+        if (data) Object.keys(data).forEach(function (k) { entry[k] = data[k]; });
+        if (withCaller) {
+            var stack = String((new Error()).stack || '').split('\n').slice(2, 5).map(function (l) { return l.trim(); });
+            entry.caller = stack.join(' | ');
+        }
+        ins._record(this.root, entry);
     };
 
     /* ─── alias map ────────────────────────────────────────────────── */
@@ -432,9 +632,10 @@
     /* ─── estado ───────────────────────────────────────────────────── */
 
     OziSelect.prototype.isDisabled            = function () { return !!this.isDisabledConfig; };
-    OziSelect.prototype.isRequired            = function () { return !this.isDisabled() && !!this.isRequiredConfig; };
+    // [3.x B26] lido na hora do atributo comum (o Livewire e a API mudam a raiz; não há cópia para sincronizar)
+    OziSelect.prototype.isRequired            = function () { return !this.isDisabled() && _requiredOf(this.root); };
     OziSelect.prototype.isSelectionValid      = function () { return this.selectedItems.length > 0; };
-    OziSelect.prototype.isRemoteSearchEnabled = function () { return !!this.zldUrl; };
+    OziSelect.prototype.isRemoteSearchEnabled = function () { return !!this.loadUrl; };
 
     /* ─── init ─────────────────────────────────────────────────────── */
 
@@ -442,16 +643,9 @@
         if (this.root.__oziSelectInitialized) return;
         this.root.__oziSelectInitialized = true;
 
-        this._dbg('init() key=' + this.key + ' mode=' + this.mode);
+        this._log('select:init', { key: this.key, mode: this.mode });
         this.parseImageDimension();
 
-        this.submitMode = this.normalizeSubmitMode(
-            this.root.getAttribute('data-ozi-select-submit-mode') ||
-            (this.hasSubmitFieldsConfig ? 'legacy' : 'value-label')
-        );
-
-        this.submitExtraFields = this.parseSubmitExtraFields(this.root.getAttribute('data-ozi-select-submit-extra') || '');
-        this.submitFields      = this.hasSubmitFieldsConfig ? this.parseSubmitFields(this.submitFieldsRaw) : [];
         this.aliasMap          = this.parseAliasMap();
         this.options           = this.normalizeOptions(this.loadOptions());
         this.initialOptions    = this.cloneOptions(this.options);
@@ -477,19 +671,6 @@
         this.imageHeight = (dims[1] || dims[0] || '').trim() || '24px';
     };
 
-    OziSelect.prototype.parseSubmitFields = function (raw) {
-        var fields = [];
-        String(raw || '').split(',').forEach(function (chunk) {
-            var item   = String(chunk || '').trim();
-            if (!item) return;
-            var parts  = item.split(':');
-            var source = String(parts[0] || '').trim();
-            var target = String(parts[1] || parts[0] || '').trim();
-            if (source && target) fields.push({ source: source, target: target });
-        });
-        return fields;
-    };
-
     /* ─── opções ───────────────────────────────────────────────────── */
 
     OziSelect.prototype.loadOptions = function () {
@@ -510,7 +691,11 @@
             var parsed = JSON.parse((script.textContent || '').trim() || '[]');
             return Array.isArray(parsed) ? parsed : [];
         } catch (e) {
-            console.warn('[OZI:select] Erro ao parsear opções do select "' + key + '":', e.message);
+            _devWarn('options-json:' + key, {
+                'pt-BR': 'o JSON de opções do select "' + key + '" é inválido (' + e.message + '): a lista fica vazia.',
+                en:      'the options JSON of select "' + key + '" is invalid (' + e.message + '): the list stays empty.',
+                es:      'el JSON de opciones del select "' + key + '" no es válido (' + e.message + '): la lista queda vacía.'
+            });
             return [];
         }
     };
@@ -583,10 +768,10 @@
 
         this.dropdown = _make('div', { class: 'ozi-select-dropdown' });
         var searchWrap = _make('div', { class: 'ozi-select-search-wrap' });
+        // [3.x S1] sem `name`: o texto da busca não vai no envio do formulário (na 2.x ia como <chave>_select_search)
         this.search = _make('input', {
             type:         'text',
             class:        'ozi-select-search',
-            name:         this.key + '_select_search',
             placeholder:  this.searchPlaceholder,
             autocomplete: 'off',
             // v6.6.5: é aqui que fica o foco ao navegar; aponta para a mesma lista do combobox
@@ -607,7 +792,7 @@
         // [FIX-A] fallback neutro OZI em vez de 'invalid-feedback' (BS5)
         var feedbackClass = _classMap('feedback', 'ozi-feedback');
         this.feedback = _make('div', { class: feedbackClass + ' ozi-select-feedback' });
-        this.feedback.textContent = this.requiredMessage;
+        this.feedback.textContent = _requiredMessageOf(this.root);
 
         this.dropdown.appendChild(searchWrap);
         this.dropdown.appendChild(this.list);
@@ -935,12 +1120,6 @@
 
     /* ─── hidden inputs ────────────────────────────────────────────── */
 
-    OziSelect.prototype.buildInputName = function (base, index, path) {
-        var name = String(base) + '[' + index + ']';
-        String(path || '').split('.').forEach(function (part) { part = String(part || '').trim(); if (part) name += '[' + part + ']'; });
-        return name;
-    };
-
     OziSelect.prototype.appendHiddenInput = function (name, value) {
         var input = _make('input', { type: 'hidden', name: name, value: value == null ? '' : String(value) });
         input.disabled = this.isDisabled();
@@ -953,13 +1132,6 @@
         return ['selected', 'optionHtml', 'optionClass', 'labelHtml'].indexOf(key) !== -1;
     };
 
-    OziSelect.prototype.normalizeSubmitMode = function (raw) {
-        var mode = String(raw || '').trim().toLowerCase();
-        if (!mode) return 'value-label';
-        if (['legacy', 'value', 'value-label'].indexOf(mode) === -1) return 'value-label';
-        return mode;
-    };
-
     OziSelect.prototype.parseSubmitExtraFields = function (raw) {
         return this.parseListString(raw)
             .map(function (i) { return String(i || '').trim().toLowerCase(); })
@@ -967,22 +1139,12 @@
             .filter(function (i, idx, arr) { return arr.indexOf(i) === idx && i !== 'value'; });
     };
 
-    OziSelect.prototype.getValueByPath = function (obj, path) {
-        var current = obj;
-        String(path || '').split('.').forEach(function (key) {
-            if (current == null || typeof current !== 'object' || !(key in current)) { current = undefined; return; }
-            current = current[key];
-        });
-        return current;
-    };
-
     OziSelect.prototype.appendStructuredHiddenInputs = function (item) {
         if (!item || typeof item !== 'object') return;
         var self = this;
-        // v6.6.5: submit-mode="value" envia só o value + os campos do submit-extra (que vêm em
-        // minúsculas do parseSubmitExtraFields: casa sem diferença de maiúscula, `sublabel` →
-        // `subLabel`). Até a 6.6.4 o "value" e o submit-extra eram lidos e ignorados. O padrão
-        // (value-label) segue enviando todo campo escalar, como sempre: apps leem esses campos.
+        // submit-mode="value" envia só o value + os campos do submit-extra (que vêm em minúsculas do
+        // parseSubmitExtraFields: casa sem diferença de maiúscula, `sublabel` → `subLabel`). [3.x S4] é o
+        // padrão; `value-label` envia todo campo escalar da opção (o padrão da 2.x).
         var only = null;
         if (this.submitMode === 'value') {
             only = { value: true };
@@ -1002,16 +1164,8 @@
     OziSelect.prototype.syncHiddenInputs = function () {
         var self = this;
         this.hiddenContainer.innerHTML = '';
-        this.selectedItems.forEach(function (item, index) {
-            if (self.submitMode === 'legacy' && self.hasSubmitFieldsConfig && self.submitFields.length) {
-                self.submitFields.forEach(function (field) {
-                    var value = self.getValueByPath(item, field.source);
-                    if (value !== undefined && value !== null) self.appendHiddenInput(self.buildInputName(self.submitName, index, field.target), value);
-                });
-                return;
-            }
-            self.appendStructuredHiddenInputs(item);
-        });
+        // [3.x] o modo legacy (data-ozi-select-submit-fields → nome[i][campo]) saiu (autor 10/12)
+        this.selectedItems.forEach(function (item) { self.appendStructuredHiddenInputs(item); });
     };
 
     /* ─── render ───────────────────────────────────────────────────── */
@@ -1460,7 +1614,7 @@
         var cls = _classMap('invalid', 'ozi-invalid');
         _classListOp(this.control, cls, 'add');
         this.control.setAttribute('aria-invalid', 'true');
-        this.feedback.textContent = this.requiredMessage;
+        this.feedback.textContent = _requiredMessageOf(this.root);
         this.feedback.classList.add('is-visible');
         if (focusControl !== false) this.focusControl();
     };
@@ -1529,18 +1683,12 @@
         this.applyStateStyles(); this.syncHiddenInputs(); this.updateUI(); this.validate(false);
     };
 
+    // [3.x B26] a API escreve o atributo comum (fonte única); o nome antigo sai junto, para não contradizer
     OziSelect.prototype.setRequired = function (state) {
-        this.isRequiredConfig = !!state;
-        if (this.isRequiredConfig) { this.root.setAttribute('data-ozi-select-required', 'required'); }
-        else                       { this.root.removeAttribute('data-ozi-select-required'); this.root.removeAttribute('data-ozi-required'); }
-        this.syncRequiredMarker();
+        this.root.removeAttribute('data-ozi-select-required');
+        if (state) this.root.setAttribute('data-ozi-required', '');
+        else       this.root.removeAttribute('data-ozi-required');
         this.validate(false);
-    };
-
-    // [6.5.1] o gate do ozi-validate só varre `[data-ozi-required]` (é genérico, não conhece
-    // atributos de componente): um select obrigatório espelha o marcador na raiz.
-    OziSelect.prototype.syncRequiredMarker = function () {
-        if (this.isRequiredConfig) this.root.setAttribute('data-ozi-required', 'true');
     };
 
     /* ─── busca remota ─────────────────────────────────────────────── */
@@ -1585,14 +1733,14 @@
         this.renderOptions(text); this.syncHighlightAfterRender(false);
         if (!this.isRemoteSearchEnabled()) return;
         if (this.remoteRequestTimer) { clearTimeout(this.remoteRequestTimer); this.remoteRequestTimer = null; }
-        if (!text.length || text.length < this.zldMin) { this.abortRemoteRequest(); this.resetRemoteOptionsToInitial(); return; }
-        this.remoteRequestTimer = setTimeout(function () { self.fetchRemoteOptions(text); }, this.zldDelay);
+        if (!text.length || text.length < this.loadMin) { this.abortRemoteRequest(); this.resetRemoteOptionsToInitial(); return; }
+        this.remoteRequestTimer = setTimeout(function () { self.fetchRemoteOptions(text); }, this.loadDelay);
     };
 
     OziSelect.prototype.appendRemoteParamsToUrl = function (url, query) {
         var finalUrl = String(url || '');
         var joiner   = finalUrl.indexOf('?') >= 0 ? '&' : '?';
-        if (this.zldParam) finalUrl += joiner + encodeURIComponent(this.zldParam) + '=' + encodeURIComponent(query);
+        if (this.loadParam) finalUrl += joiner + encodeURIComponent(this.loadParam) + '=' + encodeURIComponent(query);
         return finalUrl;
     };
 
@@ -1607,10 +1755,12 @@
 
         // [6.6.4, SEGURANCA] o token CSRF da sessao so vai para a MESMA ORIGEM (mesmo
         // criterio do ozi-loaddata 5.0.2). Antes ia para qualquer zld-url.
-        var url      = this.zldUrl;
+        // [3.x] camada 2 do porte troca este fetch pelo ozi-suggest (#48 S17)
+        var url      = this.loadUrl;
         var csrfMeta = _sameOrigin(url) ? document.querySelector('meta[name="csrf-token"]') : null;
         var csrf     = csrfMeta ? csrfMeta.getAttribute('content') : null;
-        var method   = this.zldMethod === 'GET' ? 'GET' : 'POST';
+        var method   = this.loadMethod;
+        this._log('select:search', { query: query, method: method });
         var headers  = { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' };
         if (csrf) headers['X-CSRF-TOKEN'] = csrf;
 
@@ -1621,7 +1771,7 @@
             url = this.appendRemoteParamsToUrl(url, query);
         } else {
             var formData = new FormData();
-            if (this.zldParam) formData.append(this.zldParam, query);
+            if (this.loadParam) formData.append(this.loadParam, query);
             if (csrf && !formData.has('_token')) formData.append('_token', csrf);
             fetchConfig.body = formData;
         }
@@ -1644,6 +1794,7 @@
                     // creatable (a classe só seria removida DEPOIS, no .finally() abaixo).
                     self.setRemoteLoading(false);
                     self.applyRemoteOptions(options, liveQuery);
+                    self._log('select:search-done', { query: query, options: options.length });
                     return options;
                 });
             })
@@ -1658,7 +1809,7 @@
     /* ─── destroy / reload ─────────────────────────────────────────── */
 
     OziSelect.prototype.destroy = function () {
-        this._dbg('destroy() chamado — trace de quem chamou:', undefined, true);
+        this._log('select:destroy', { key: this.key }, true);
         this.abortRemoteRequest();
         // capture faz parte da identidade do listener: sem o `true` o remove não casa (v6.5.2)
         if (this._onDocumentClick) document.removeEventListener('click', this._onDocumentClick, true);
@@ -1716,12 +1867,12 @@
                     if (!sameEl && !oldInDom) { existing.destroy(); }
                     else if (!sameEl && oldInDom) {
                         // v6.6.0 ([OZI-14]): era um return SILENCIOSO — o 2º select não iniciava e
-                        // ninguém sabia por quê. Avisa uma vez por elemento (o afterRender re-varre)
-                        if (!el.__oziSelectDupWarned) {
-                            el.__oziSelectDupWarned = true;
-                            console.warn('[OZI:select] a chave "' + key + '" já está em uso por outro elemento ' +
-                                'na página; este select NÃO foi iniciado. Use chaves únicas em data-ozi-select.', el);
-                        }
+                        // ninguém sabia por quê. [3.x] aviso pelo core, uma vez por chave
+                        _devWarn('duplicate-key:' + key, {
+                            'pt-BR': 'a chave "' + key + '" já está em uso por outro elemento na página; este select NÃO foi iniciado. Use chaves únicas em data-ozi-select.',
+                            en:      'the key "' + key + '" is already used by another element on the page; this select was NOT started. Use unique keys in data-ozi-select.',
+                            es:      'la clave "' + key + '" ya la usa otro elemento de la página; este select NO se inició. Use claves únicas en data-ozi-select.'
+                        });
                         return;
                     }
                 }
@@ -1729,15 +1880,24 @@
                 try {
                     instances[key] = new OziSelect(el);
                 } catch (e) {
-                    console.warn('[OZI:select] erro init "' + key + '":', e.message);
+                    _devWarn('init:' + key, {
+                        'pt-BR': 'o select "' + key + '" não iniciou: ' + e.message,
+                        en:      'select "' + key + '" did not start: ' + e.message,
+                        es:      'el select "' + key + '" no se inició: ' + e.message
+                    });
                 }
             });
 
             return this;
         },
 
+        // [3.x] o MutationObserver próprio saiu: o OZI.hooks.afterRender faz o re-init (com replay, #44 T-a)
         observe: function () {
-            _startObserver();
+            _devWarn('observe', {
+                'pt-BR': 'OZI.components.select.observe() saiu na 3.0 e não faz nada: o OZI.hooks.afterRender já monta o conteúdo novo.',
+                en:      'OZI.components.select.observe() was removed in 3.0 and does nothing: OZI.hooks.afterRender already mounts new content.',
+                es:      'OZI.components.select.observe() se eliminó en la 3.0 y no hace nada: OZI.hooks.afterRender ya monta el contenido nuevo.'
+            });
             return this;
         },
 
@@ -1762,13 +1922,12 @@
             }
             if (!i || i.root !== el) return { mounted: !!(el && el.__oziSelectInitialized) && !probs.length, problems: probs };
             var items = i.getSelectedItems();
-            // [6.7.1] origem da dimensão das imagens quando não há atributo (D9: o gancho confirma o pluginConf)
-            var config = null;
-            if (!el.hasAttribute('data-ozi-select-image-dimension')) {
-                var pcDim = _pluginConf('imageDimension');
-                config = { 'image-dimension': pcDim && String(pcDim).trim() !== '24px'
-                    ? { value: String(pcDim), from: 'pluginConf', path: 'select.imageDimension' }
-                    : { value: '24px', from: 'default' } };
+            // origem da dimensão das imagens quando não há atributo (D9: o gancho confirma o pluginConf).
+            // [3.x] a origem vem da configuração resolvida (pluginConf.select['image-dimension'] ou o nome da 2.x)
+            var config = null, dimFrom = i.configOrigin && i.configOrigin['image-dimension'];
+            if (dimFrom && dimFrom !== 'attribute') {
+                config = { 'image-dimension': { value: i.imageDimension, from: dimFrom } };
+                if (dimFrom === 'pluginConf') config['image-dimension'].path = i.configPath['image-dimension'] || 'select.image-dimension';
             }
             return {
                 mounted: true,
@@ -1780,7 +1939,7 @@
                     open:     !!i.isOpen,
                     options:  (i.options || []).length,
                     disabled: !!i.isDisabledConfig,
-                    required: !!(i.isRequired && i.isRequired())
+                    required: i.isRequired()
                 }
             };
         },
@@ -1806,36 +1965,21 @@
         }
     };
 
-    /* ─── MutationObserver (fallback quando OZI.hooks ausente) ─────── */
-
-    function _startObserver() {
-        if (window.__oziSelectObserverInited) return;
-        window.__oziSelectObserverInited = true;
-        if (typeof MutationObserver === 'undefined') return;
-        var observer = new MutationObserver(function (mutations) {
-            mutations.forEach(function (mutation) {
-                Array.prototype.forEach.call(mutation.addedNodes || [], function (node) {
-                    if (!node || node.nodeType !== 1) return;
-                    if (node.matches && node.matches('[data-ozi-select]')) { selectAPI.init(node); return; }
-                    if (node.querySelectorAll && node.querySelectorAll('[data-ozi-select]').length) { selectAPI.init(node); }
-                });
-            });
-        });
-        observer.observe(document.body, { childList: true, subtree: true });
-    }
-
     /* ─── adapter de validação ─────────────────────────────────────── */
 
+    // [3.x B26] `isRequired` (o validate pergunta ao adapter) e `selector` (a raiz entra na coleta do gate sem
+    // precisar do data-ozi-required copiado). O adapter recebe sempre o Element (sem `nativeElement`).
     function _registerAdapter() {
         var validate = window.OZI && window.OZI.modules && window.OZI.modules.validate;
         if (!validate || typeof validate.registerAdapter !== 'function') return;
         validate.registerAdapter({
-            name:          'ozi-select',
-            nativeElement: true, // v2 — recebe Element puro, sem envelopar em jQuery
-            match:    function (el) { return el.hasAttribute('data-ozi-select'); },
-            isValid:  function (el) { var inst = selectAPI.get(el); return inst ? inst.validate(false) : true; },
-            getValue: function (el) { var inst = selectAPI.get(el); return inst ? inst.getValue() : null; },
-            setState: function (el, state) { var inst = selectAPI.get(el); if (!inst) return; if (state === 'invalid') inst.markInvalid(false); else inst.clearInvalid(); }
+            name:       'ozi-select',
+            selector:   '[data-ozi-select]',
+            match:      function (el) { return el.hasAttribute('data-ozi-select'); },
+            isRequired: function (el) { var inst = selectAPI.get(el); return inst ? inst.isRequired() : _requiredOf(el); },
+            isValid:    function (el) { var inst = selectAPI.get(el); return inst ? inst.validate(false) : true; },
+            getValue:   function (el) { var inst = selectAPI.get(el); return inst ? inst.getValue() : null; },
+            setState:   function (el, state) { var inst = selectAPI.get(el); if (!inst) return; if (state === 'invalid') inst.markInvalid(false); else inst.clearInvalid(); }
         });
     }
 
@@ -1852,18 +1996,29 @@
             OZI.components.select = selectAPI;
         }
 
-        // Registra no OZI.hooks.afterRender quando disponível
+        // re-init do conteúdo novo (Livewire, ozi-load): o OZI.hooks, com replay no core (#44 T-a).
+        // [3.x] sem MutationObserver próprio (R5)
         if (OZI && OZI.hooks && OZI.hooks.afterRender && typeof OZI.hooks.afterRender.register === 'function') {
             OZI.hooks.afterRender.register('component:select', function (root) {
                 selectAPI.init(root);
             });
-            // [FIX-B] MutationObserver só como fallback quando OZI.hooks ausente
-        } else {
-            _startObserver();
         }
     }
 
-    window.OziSelect = selectAPI;
+    // [3.x] atribuído já no carregamento (a ficha ozi-select.plugin.js e o OZI.inspect não caem mais no
+    // window.OziSelect); o _boot repete por segurança
+    if (window.OZI && window.OZI.components) window.OZI.components.select = selectAPI;
+
+    // [3.x B37] apelido com aviso (uma vez, só em desenvolvimento); sai na 4.0
+    (function () {
+        var h = _helpers();
+        var get = function () { return selectAPI; };
+        if (h && typeof h._aliasProp === 'function') {
+            h._aliasProp(window, 'OziSelect', 'window.OziSelect', 'OZI.components.select', get, 'select');
+        } else if (!Object.prototype.hasOwnProperty.call(window, 'OziSelect')) {
+            Object.defineProperty(window, 'OziSelect', { get: get, enumerable: false, configurable: true });
+        }
+    })();
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', _boot);

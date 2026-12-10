@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-select: estrutura e nomes (camada 1)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    .palco { position: absolute; left: -9999px; top: 0; width: 400px; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-select</code> — estrutura e nomes <small>(3.x, #48 S1/S4/S5 · #40 B25/B26/B37 · #41, camada 1)</small></h1>
+<p>Critério: manifesto formato 2 com a configuração resolvida pelo core; booleanos pela presença;
+<code>-zld-*</code> → <code>-load-*</code> (antigos avisam e valem); obrigatório pelo vocabulário comum
+(<code>data-ozi-required</code>, <code>-required-message</code>; os nomes do select avisam e valem, sem cópia na raiz);
+envio padrão <code>value</code>, <code>legacy</code>/<code>submit-fields</code> saíram; busca sem <code>name</code>;
+<code>data-ozi-select-log</code> no histórico do <code>OZI.inspect</code>; <code>window.OziSelect</code> com aviso;
+<code>pluginConf.select.imageDimension</code> avisa e vale.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div class="palco">
+<script type="application/json" data-ozi-select-options="opcoes">[{"value":"1","label":"Um","subLabel":"primeiro"},{"value":"2","label":"Dois"}]</script>
+
+<!-- B25 -->
+<div id="sMulti"  data-ozi-select="multi"  data-ozi-select-multiple></div>
+<script type="application/json" data-ozi-select-options="multi">[{"value":"1","label":"Um"}]</script>
+<div id="sMultiF" data-ozi-select="multif" data-ozi-select-multiple="false"></div>
+<script type="application/json" data-ozi-select-options="multif">[{"value":"1","label":"Um"}]</script>
+
+<!-- S5: nomes novos e antigos -->
+<div id="sNovo"  data-ozi-select="novo"  data-ozi-select-load-url="/busca-nova" data-ozi-select-load-min="2" data-ozi-select-load-delay="0" data-ozi-select-load-method="GET"></div>
+<div id="sVelho" data-ozi-select="velho" data-ozi-select-zld-url="/busca-velha" data-ozi-select-zld-min="2" data-ozi-select-zld-delay="0" data-ozi-select-zld-method="get" data-ozi-select-zld-param="q"></div>
+<div id="sAmbos" data-ozi-select="ambos" data-ozi-select-load-url="/vence-o-novo" data-ozi-select-zld-url="/perde-o-velho" data-ozi-select-load-delay="0"></div>
+
+<!-- B26: obrigatório -->
+<form id="fReq" onsubmit="return false">
+    <div id="sReq"    data-ozi-select="req"    data-ozi-required data-ozi-required-message="Escolha o time"></div>
+    <script type="application/json" data-ozi-select-options="req">[{"value":"a","label":"A"}]</script>
+    <div id="sReqOld" data-ozi-select="reqold" data-ozi-select-required data-ozi-select-required-message="Mensagem antiga"></div>
+    <script type="application/json" data-ozi-select-options="reqold">[{"value":"a","label":"A"}]</script>
+    <div id="sReqF"   data-ozi-select="reqf"   data-ozi-required="false"></div>
+    <script type="application/json" data-ozi-select-options="reqf">[{"value":"a","label":"A"}]</script>
+</form>
+
+<!-- S4: envio -->
+<div id="sVal"  data-ozi-select="val"></div>
+<script type="application/json" data-ozi-select-options="val">[{"value":"1","label":"Um","subLabel":"primeiro","selected":true}]</script>
+<div id="sVL"   data-ozi-select="vl" data-ozi-select-submit-mode="value-label"></div>
+<script type="application/json" data-ozi-select-options="vl">[{"value":"1","label":"Um","subLabel":"primeiro","selected":true}]</script>
+<div id="sLeg"  data-ozi-select="leg" data-ozi-select-submit-mode="legacy" data-ozi-select-submit-fields="value:id, label:nome"></div>
+<script type="application/json" data-ozi-select-options="leg">[{"value":"1","label":"Um","selected":true}]</script>
+
+<!-- histórico -->
+<div id="sLog"    data-ozi-select="log" data-ozi-select-log></div>
+<script type="application/json" data-ozi-select-options="log">[{"value":"1","label":"Um"}]</script>
+<div id="sLogOld" data-ozi-select="logold" data-ozi-select-zld-log></div>
+<script type="application/json" data-ozi-select-options="logold">[{"value":"1","label":"Um"}]</script>
+
+<!-- dimensão das imagens -->
+<div id="sDimAttr" data-ozi-select="dimattr" data-ozi-select-image-dimension="32px"></div>
+<script type="application/json" data-ozi-select-options="dimattr">[{"value":"1","label":"Um","image":"data:image/gif;base64,R0lGODlhAQABAAAAACw=","selected":true}]</script>
+<div id="sDimConf" data-ozi-select="dimconf"></div>
+<script type="application/json" data-ozi-select-options="dimconf">[{"value":"1","label":"Um","image":"data:image/gif;base64,R0lGODlhAQABAAAAACw=","selected":true}]</script>
+
+<!-- chave repetida -->
+<div id="sDup1" data-ozi-select="dup"></div>
+<div id="sDup2" data-ozi-select="dup"></div>
+</div>
+
+<script>
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).join(' ')); return _warn.apply(console, arguments); };
+    // servidor simulado: guarda cada pedido da busca remota
+    var pedidos = [];
+    window.fetch = function (url, cfg) {
+        pedidos.push({ url: String(url), method: cfg && cfg.method });
+        return Promise.resolve(new Response('[{"value":"x","label":"X"}]', { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    };
+</script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['select', 'validate'], lang: 'pt-BR', pluginConf: { select: { imageDimension: '40px' } } });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $id = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var renomeados = function (trecho) { return avisos.filter(function (a) { return a.indexOf(trecho) > -1 && /renomead|renamed/.test(a); }); };
+    var nomes = function (key) {
+        var c = document.querySelector('[data-ozi-select-generated-hidden="' + key + '"]');
+        return c ? Array.prototype.map.call(c.querySelectorAll('input'), function (i) { return i.name; }) : null;
+    };
+    function digitar(root, texto) {
+        var s = root.querySelector('.ozi-select-search');
+        s.value = texto;
+        s.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    var vered = $id('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 10s'; vered.className = 'fail'; }, 10000);
+
+    OZI.ready(async function () {
+        var todos = true;
+        try {
+            var S = OZI.components.select;
+
+            // 1. manifesto formato 2
+            var rt = OZI.attrs.runtime && OZI.attrs.runtime('select');
+            var attr = function (n) { return (rt && rt.attributes || []).filter(function (a) { return a.name === n; })[0] || {}; };
+            todos = check('1a fatia formato 2 (multiple bool; load-min int 1; submit-mode enum value|value-label, padrão value; value ≠ null)',
+                !!rt && rt.format === 2 && attr('data-ozi-select-multiple').type === 'bool' && attr('data-ozi-select-load-min')['default'] === 1 &&
+                JSON.stringify(attr('data-ozi-select-submit-mode').values) === '["value","value-label"]' &&
+                attr('data-ozi-select-submit-mode')['default'] === 'value' && rt.value && rt.value.multiple === 'string[]',
+                rt ? JSON.stringify(attr('data-ozi-select-submit-mode')) : 'sem fatia') && todos;
+            var gone = OZI.attrs.gone ? OZI.attrs.gone('data-ozi-select-submit-fields') : null;
+            todos = check('1b submit-fields saiu: W001 não o conhece e diz "saiu na 3.0"',
+                !OZI.attrs.isKnown('data-ozi-select-submit-fields') && !!gone && gone.since === '3.0', JSON.stringify(gone)) && todos;
+
+            // 2. B25: booleanos pela presença
+            todos = check('2a -multiple sem valor = múltiplo', S.get('multi').mode === 'multiple') && todos;
+            todos = check('2b -multiple="false" = simples', S.get('multif').mode === 'single') && todos;
+
+            // 3. S5: -load-* e os nomes antigos
+            digitar($id('sNovo'), 'a');
+            await wait(30);
+            todos = check('3a -load-min="2": 1 letra não busca', pedidos.length === 0, JSON.stringify(pedidos)) && todos;
+            digitar($id('sNovo'), 'ab');
+            await wait(30);
+            todos = check('3b -load-url/-load-method="GET"/-load-param padrão: GET /busca-nova?search=ab',
+                pedidos.length === 1 && pedidos[0].method === 'GET' && pedidos[0].url.indexOf('/busca-nova?search=ab') > -1, JSON.stringify(pedidos)) && todos;
+            pedidos.length = 0;
+            digitar($id('sVelho'), 'ab');
+            await wait(30);
+            todos = check('3c nomes antigos -zld-* valem (método "get" em minúscula, param q)',
+                pedidos.length === 1 && pedidos[0].method === 'GET' && pedidos[0].url.indexOf('/busca-velha?q=ab') > -1, JSON.stringify(pedidos)) && todos;
+            todos = check('3d ... e avisam uma vez cada, com o nome novo',
+                renomeados('data-ozi-select-zld-url').length === 1 && renomeados('data-ozi-select-zld-min').length === 1 &&
+                renomeados('data-ozi-select-zld-method').length === 1 && renomeados('data-ozi-select-zld-param').length === 1 &&
+                renomeados('data-ozi-select-zld-url')[0].indexOf('data-ozi-select-load-url') > -1, renomeados('zld-').join(' | ')) && todos;
+            pedidos.length = 0;
+            digitar($id('sAmbos'), 'ab');
+            await wait(30);
+            todos = check('3e com os dois nomes, vale o novo', pedidos.length === 1 && pedidos[0].url.indexOf('/vence-o-novo') === 0, JSON.stringify(pedidos)) && todos;
+
+            // 4. B26: obrigatório pelo vocabulário comum
+            var V = OZI.modules.validate;
+            todos = check('4a data-ozi-required: isRequired pelo adapter', V.isRequired($id('sReq')) === true) && todos;
+            todos = check('4b data-ozi-required="false": opcional', V.isRequired($id('sReqF')) === false) && todos;
+            todos = check('4c nome antigo data-ozi-select-required: obrigatório, avisa, e a raiz NÃO ganha data-ozi-required',
+                V.isRequired($id('sReqOld')) === true && renomeados('data-ozi-select-required').length >= 1 &&
+                !$id('sReqOld').hasAttribute('data-ozi-required'), avisos.filter(function (a) { return a.indexOf('select-required') > -1; }).join(' | ')) && todos;
+            var r = V.container({ container: $id('fReq'), silent: true });
+            var inval = r.invalidFields.map(function (f) { return f.name; }).sort().join(',');
+            // o nome do campo inválido é o id da raiz (como na 2.x: name → id → chave)
+            todos = check('4d o gate acha os dois obrigatórios vazios pelo selector do adapter (sem a cópia na raiz)',
+                r.isValid === false && inval === 'sReq,sReqOld', inval) && todos;
+            S.get('req').validate(false); S.get('reqold').validate(false);
+            var fb = function (id) { return $id(id).querySelector('.ozi-select-feedback').textContent; };
+            todos = check('4e mensagem: data-ozi-required-message; o nome antigo vale e avisa',
+                fb('sReq') === 'Escolha o time' && fb('sReqOld') === 'Mensagem antiga' &&
+                renomeados('data-ozi-select-required-message').length === 1, fb('sReq') + ' | ' + fb('sReqOld')) && todos;
+            S.required('reqold', false);
+            todos = check('4f required(k, false) tira os dois nomes da raiz', !$id('sReqOld').hasAttribute('data-ozi-select-required') &&
+                !$id('sReqOld').hasAttribute('data-ozi-required') && S.required('reqold') === false) && todos;
+            S.required('reqf', true);
+            todos = check('4g required(k, true) escreve data-ozi-required', $id('sReqF').getAttribute('data-ozi-required') === '' && S.required('reqf') === true) && todos;
+
+            // 5. S4: envio
+            todos = check('5a sem submit-mode: só o valor (val)', JSON.stringify(nomes('val')) === '["val"]', JSON.stringify(nomes('val'))) && todos;
+            todos = check('5b value-label: todo campo simples', JSON.stringify(nomes('vl')) === '["vl","vl_label","vl_subLabel"]', JSON.stringify(nomes('vl'))) && todos;
+            todos = check('5c submit-mode="legacy": avisa como valor inválido e envia só o valor (sem leg[0][id])',
+                JSON.stringify(nomes('leg')) === '["leg"]' && avisos.some(function (a) { return a.indexOf('data-ozi-select-submit-mode="legacy"') > -1; }),
+                JSON.stringify(nomes('leg'))) && todos;
+
+            // 6. S1: a busca não vai no envio
+            var busca = $id('sVal').querySelector('.ozi-select-search');
+            todos = check('6 o campo de busca não tem name', !!busca && !busca.hasAttribute('name')) && todos;
+
+            // 7. histórico do OZI.inspect
+            S.reload('log');
+            var insLog = await OZI.inspect($id('sLog'));
+            var ev = (insLog.events || []).map(function (e) { return e.name; });
+            var dest = (insLog.events || []).filter(function (e) { return e.name === 'select:destroy'; })[0];
+            todos = check('7a -log: init, destroy (com quem chamou) e init de novo no histórico',
+                ev.join(',').indexOf('select:init,select:destroy,select:init') > -1 && !!dest && !!dest.caller, ev.join(',')) && todos;
+            var evOld = ((await OZI.inspect($id('sLogOld'))).events || []).map(function (e) { return e.name; });
+            todos = check('7b -zld-log (nome antigo) liga o mesmo histórico e avisa',
+                evOld.indexOf('select:init') > -1 && renomeados('data-ozi-select-zld-log').length === 1, evOld.join(',')) && todos;
+            var semLog = ((await OZI.inspect($id('sVal'))).events || []).filter(function (e) { return /^select:/.test(e.name); });
+            todos = check('7c sem -log, nada no histórico', semLog.length === 0, JSON.stringify(semLog)) && todos;
+
+            // 8. dimensão das imagens: atributo, e o pluginConf da 2.x avisa e vale
+            var imgW = function (id) { var i = $id(id).querySelector('.ozi-select-value-image'); return i ? i.style.width : null; };
+            var insConf = await OZI.inspect($id('sDimConf'));
+            todos = check('8a atributo -image-dimension="32px"', imgW('sDimAttr') === '32px', imgW('sDimAttr')) && todos;
+            todos = check('8b pluginConf.select.imageDimension (2.x) avisa e vale (40px), com origem pluginConf',
+                imgW('sDimConf') === '40px' && renomeados('pluginConf.select.imageDimension').length === 1 &&
+                JSON.stringify(insConf).indexOf('pluginConf') > -1, imgW('sDimConf') + ' ' + JSON.stringify(insConf.config || insConf.pluginConf || null)) && todos;
+
+            // 9. B37 + avisos pelo core
+            var semEnum = Object.keys(window).indexOf('OziSelect') === -1;
+            var a1 = window.OziSelect, a2 = window.OziSelect;
+            todos = check('9a window.OziSelect === OZI.components.select, avisa uma vez e não é enumerável',
+                a1 === S && a2 === S && semEnum && renomeados('window.OziSelect').length === 1) && todos;
+            todos = check('9b chave repetida avisa pelo core ([OZI:select], uma vez)',
+                avisos.filter(function (a) { return a.indexOf('[OZI:select]') === 0 && a.indexOf('"dup"') > -1; }).length === 1 && !$id('sDup2').__oziSelectInitialized) && todos;
+            var r9 = S.observe();
+            todos = check('9c observe() avisa que saiu e não quebra', r9 === S && avisos.some(function (a) { return a.indexOf('observe()') > -1; })) && todos;
+
+            // 10. ficha select-plugin continua (tem valor: espera a integração genérica, camada 3)
+            var map = (window.OziConf && OziConf.getPluginMap) ? OziConf.getPluginMap() : {};
+            todos = check('10 "select-plugin" continua no _pluginMap', 'select-plugin' in map) && todos;
+
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            todos = false;
+        }
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE ozi-select estrutura: PASSOU' : '✗ ACEITE ozi-select estrutura: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

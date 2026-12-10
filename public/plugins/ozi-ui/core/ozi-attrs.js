@@ -105,9 +105,10 @@
         select: {
             author: ['', 'as', 'check', 'creatable', 'creatable-label', 'creatable-sublabel',
                 'disabled', 'footer', 'footer-call', 'footer-icon', 'footer-label',
-                'image-dimension', 'list', 'log', 'multiple', 'multiple-count', 'multiple-group',
-                'multiple-label', 'options', 'required', 'required-message', 'search-icon',
-                'search-placeholder', 'submit-extra', 'submit-fields', 'submit-mode', 'submit-name',
+                'image-dimension', 'list', 'load-delay', 'load-item-name', 'load-method',
+                'load-min', 'load-param', 'load-url', 'log', 'multiple', 'multiple-count',
+                'multiple-group', 'multiple-label', 'options', 'required', 'required-message',
+                'search-icon', 'search-placeholder', 'submit-extra', 'submit-mode', 'submit-name',
                 'value-icon', 'value-placeholder', 'zld-delay', 'zld-item-name', 'zld-log',
                 'zld-method', 'zld-min', 'zld-param', 'zld-url'],
             internal: ['action', 'creatable-option', 'generated-hidden']
@@ -219,6 +220,8 @@
         'data-ozi-search-menu': { gone: '2.0' },
         // [3.x #47 S-b] outro nome do -words na 2.x; saiu (autor 09/12)
         'data-ozi-search-multi': { suggest: ['data-ozi-search-words'] },
+        // [3.x #48] o modo legacy do envio do select saiu (autor 10/12): ficam value e value-label + submit-extra
+        'data-ozi-select-submit-fields': { gone: '3.0' },
         // [1.1.5] saiu no ozi-audio 4.2.0 (pacote 2.2.0); o registro manual ainda o aceitava
         'data-ozi-audio-preview': { gone: '2.2' }
     };

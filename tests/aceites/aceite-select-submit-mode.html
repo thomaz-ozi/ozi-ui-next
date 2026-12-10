@@ -13,7 +13,8 @@
 </head>
 <body>
 <h1>Aceite <code>ozi-select</code> 6.6.5 <small>(o que vai no formulário: <code>submit-mode</code> e <code>submit-extra</code>)</small></h1>
-<p>Critério: o padrão (<code>value-label</code>) segue enviando todo campo simples da opção, como sempre.
+<p>Critério: <strong>3.x (#48 S4):</strong> sem <code>submit-mode</code>, só o valor (na 2.x o padrão era
+<code>value-label</code>); <code>value-label</code> envia todo campo simples da opção.
 <code>data-ozi-select-submit-mode="value"</code> envia só o valor; com <code>data-ozi-select-submit-extra</code>,
 o valor e os campos pedidos (sem diferença de maiúscula: <code>sublabel</code> casa com <code>subLabel</code>).
 Até a 6.6.4 o <code>value</code> e o <code>submit-extra</code> não tinham efeito nenhum.</p>
@@ -22,6 +23,7 @@ Até a 6.6.4 o <code>value</code> e o <code>submit-extra</code> não tinham efei
 
 <form id="f">
     <div data-ozi-select="padrao"></div>
+    <div data-ozi-select="valueLabel" data-ozi-select-submit-mode="value-label"></div>
     <div data-ozi-select="soValor" data-ozi-select-submit-mode="value"></div>
     <div data-ozi-select="comExtra" data-ozi-select-submit-mode="value" data-ozi-select-submit-extra="sublabel, image, naoExiste"></div>
     <div data-ozi-select="multi" data-ozi-select-multiple data-ozi-select-submit-mode="value" data-ozi-select-submit-extra="cidade"></div>
@@ -31,7 +33,7 @@ Até a 6.6.4 o <code>value</code> e o <code>submit-extra</code> não tinham efei
         { value: '7', label: 'Ana', subLabel: 'Vendas', image: '/a.png', cidade: 'Santos', extra: { nivel: 1 } },
         { value: '9', label: 'Bruno', subLabel: 'Suporte', image: '/b.png', cidade: 'Niterói' }
     ];
-    ['padrao', 'soValor', 'comExtra', 'multi'].forEach(function (k) {
+    ['padrao', 'valueLabel', 'soValor', 'comExtra', 'multi'].forEach(function (k) {
         var s = document.createElement('script');
         s.type = 'application/json'; s.setAttribute('data-ozi-select-options', k);
         s.textContent = JSON.stringify(OPCOES);
@@ -74,14 +76,16 @@ Até a 6.6.4 o <code>value</code> e o <code>submit-extra</code> não tinham efei
         try {
             var todos = true, sel = OZI.components.select;
             await wait(200);
-            ['padrao', 'soValor', 'comExtra'].forEach(function (k) { sel.value(k, '7'); });
+            ['padrao', 'valueLabel', 'soValor', 'comExtra'].forEach(function (k) { sel.value(k, '7'); });
             sel.value('multi', ['7', '9']);
             await wait(100);
 
             var p = enviado('padrao');
-            todos = check('1 padrão (value-label): todo campo simples, como sempre (objeto fica de fora)',
-                igual(p, ['padrao=7', 'padrao_label=Ana', 'padrao_subLabel=Vendas', 'padrao_image=/a.png', 'padrao_cidade=Santos']),
-                JSON.stringify(p)) && todos;
+            todos = check('1a padrão (3.x, S4): só o valor', igual(p, ['padrao=7']), JSON.stringify(p)) && todos;
+            var vl = enviado('valueLabel');
+            todos = check('1b value-label: todo campo simples (objeto fica de fora)',
+                igual(vl, ['valueLabel=7', 'valueLabel_label=Ana', 'valueLabel_subLabel=Vendas', 'valueLabel_image=/a.png', 'valueLabel_cidade=Santos']),
+                JSON.stringify(vl)) && todos;
 
             var v = enviado('soValor');
             todos = check('2 submit-mode="value": só o valor', igual(v, ['soValor=7']), JSON.stringify(v)) && todos;

@@ -13,6 +13,8 @@
  *    - ozi-loaddata → ozi-load (#35 L14): entradas 'load' e 'load-collector' (o collector pelo deps, L13);
  *      'loaddata' na lista de plugins vira apelido de 'load', com aviso. Os padrões do módulo moram no
  *      próprio ozi-load.js (saiu o pluginConf.loaddata daqui).
+ *    - (2026-12-10, porte do ozi-select) saiu o pluginConf.select (imageDimension: '24px', autoObserve): o
+ *      padrão mora no manifesto do select; `pluginConf.select.imageDimension` do app avisa e vale.
  *
  *  v3.2.1 — [FIX] guarda de singleton (`if (window.OziConf) return`), como os demais arquivos do
  *    core. No `wire:navigate` o Livewire reexecuta os scripts do <body>, e a ordem de execução
@@ -87,10 +89,8 @@
 
         // configurações por plugin — sobrescritas via oziConf({ plugins: { select: {} } })
         pluginConf: {
-            select: {
-                imageDimension: '24px',
-                autoObserve:    false
-            },
+            // [3.x] sem select: o padrão das imagens é o do manifesto (data-ozi-select-image-dimension, 24px) e o
+            // autoObserve nunca foi lido (o select não tem mais MutationObserver)
             autocomplete: {
                 autoObserve: false
             },

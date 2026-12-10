@@ -66,7 +66,7 @@ oziConf({
 {{-- SELECT simples com Livewire --}}
 <div wire:ignore>
     <div data-ozi-select="estado"
-         data-ozi-select-required="true"
+         data-ozi-required
          data-ozi-livewire-model="estado"
          data-ozi-livewire-options-event="estados-updated"
          data-ozi-livewire-value="{{ $estado ?? '' }}">
@@ -108,8 +108,8 @@ oziConf({
 {{-- SELECT com busca remota (sem Livewire model — só opções dinâmicas) --}}
 <div wire:ignore>
     <div data-ozi-select="produto"
-         data-ozi-select-zld-url="/api/produtos/busca"
-         data-ozi-select-zld-min="2"
+         data-ozi-select-load-url="/api/produtos/busca"
+         data-ozi-select-load-min="2"
          data-ozi-select-as="value=id, label=nome"
          data-ozi-livewire-model="produto_id">
     </div>

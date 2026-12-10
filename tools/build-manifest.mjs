@@ -427,7 +427,8 @@ for (const m of manifests) {
         else {
             const pick = (a) => {
                 const o = { name: a.name, type: a.type };
-                for (const k of ['default', 'empty', 'min', 'values']) if (a[k] !== undefined) o[k] = a[k];
+                // `on` (script/template): atributo de outro elemento com a mesma chave; o inspect o mostra em parts
+                for (const k of ['default', 'empty', 'min', 'values', 'on']) if (a[k] !== undefined) o[k] = a[k];
                 return o;
             };
             const slice = {

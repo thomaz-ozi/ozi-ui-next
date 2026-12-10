@@ -114,8 +114,12 @@ duplicada, instância presa fora do DOM, seção de tema e CSS faltando.</p>
             todos = check('1b origem "attribute"', vp && vp.value === 'Estado' && vp.from === 'attribute', vp) && todos;
             var sp = cfg(r, 'data-ozi-select-search-placeholder');
             todos = check('1c origem "i18n" com a chave', sp && sp.from === 'i18n' && sp.key && typeof sp.value === 'string', sp) && todos;
+            // [3.x] select no formato 2: a lista é a configuração resolvida pelo core, e um liga/desliga ausente (false
+            // pelo padrão) fica de fora, como no toggle/search; um padrão com valor aparece com origem "default"
             var mu = cfg(r, 'data-ozi-select-multiple');
-            todos = check('1d origem "default" (flag ausente = false)', mu && mu.value === false && mu.from === 'default', mu) && todos;
+            var lm = cfg(r, 'data-ozi-select-load-min');
+            todos = check('1d formato 2: bool ausente fica de fora; padrão com valor (load-min 1) com origem "default"',
+                !mu && lm && lm.value === 1 && lm.from === 'default', { multiple: mu, loadMin: lm }) && todos;
             // no select a presença liga (flag): data-ozi-required="" vale true para ELE
             var rq = cfg(r, 'data-ozi-required');
             todos = check('1e select: data-ozi-required="" vale true (flag do select), origem attribute', rq && rq.value === true && rq.from === 'attribute', rq) && todos;
@@ -127,8 +131,11 @@ duplicada, instância presa fora do DOM, seção de tema e CSS faltando.</p>
             var w = (r.problems || []).filter(function (p) { return p.code === 'OZI-W001'; })[0];
             todos = check('1f W001 com sugestão data-ozi-select-multiple', w && w.attr === 'data-ozi-select-multple' && (w.suggest || []).indexOf('data-ozi-select-multiple') > -1, w) && todos;
             todos = check('1g options em <script> aparece em parts', (r.parts || []).some(function (p) { return p.attr === 'data-ozi-select-options'; }), r.parts) && todos;
-            todos = check('1h D9: imageDimension NÃO é afirmado como pluginConf (o select não lê); pluginConf listado à parte',
-                !(r.config || []).some(function (c) { return c.from === 'pluginConf'; }) && r.pluginConf && r.pluginConf.imageDimension === '24px', r.pluginConf) && todos;
+            // [3.x] o ozi-conf não traz mais padrão do select (o 24px mora no manifesto): nada afirmado como pluginConf
+            var dim = cfg(r, 'data-ozi-select-image-dimension');
+            todos = check('1h D9: sem pluginConf do app, image-dimension vem do padrão do manifesto (24px), nada como pluginConf',
+                !(r.config || []).some(function (c) { return c.from === 'pluginConf'; }) && dim && dim.value === '24px' && dim.from === 'default' &&
+                !(r.pluginConf && Object.keys(r.pluginConf).length), { dim: dim, pluginConf: r.pluginConf }) && todos;
             todos = check('1i gancho: state com options 2, mode, open false', r.state && r.state.options === 2 && r.state.open === false && !!r.state.mode, r.state) && todos;
             todos = check('1j seção theme (nome default, css true)', r.theme && r.theme.name === 'default' && r.theme.css === true, r.theme) && todos;
             todos = check('1k resultado serializável', serial(r)) && todos;

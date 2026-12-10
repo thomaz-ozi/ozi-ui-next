@@ -195,6 +195,12 @@
   "data-ozi-select-generated-hidden",
   "data-ozi-select-image-dimension",
   "data-ozi-select-list",
+  "data-ozi-select-load-delay",
+  "data-ozi-select-load-item-name",
+  "data-ozi-select-load-method",
+  "data-ozi-select-load-min",
+  "data-ozi-select-load-param",
+  "data-ozi-select-load-url",
   "data-ozi-select-log",
   "data-ozi-select-multiple",
   "data-ozi-select-multiple-count",
@@ -206,7 +212,6 @@
   "data-ozi-select-search-icon",
   "data-ozi-select-search-placeholder",
   "data-ozi-select-submit-extra",
-  "data-ozi-select-submit-fields",
   "data-ozi-select-submit-mode",
   "data-ozi-select-submit-name",
   "data-ozi-select-value-icon",
@@ -370,6 +375,12 @@
   "data-ozi-select-footer-label",
   "data-ozi-select-image-dimension",
   "data-ozi-select-list",
+  "data-ozi-select-load-delay",
+  "data-ozi-select-load-item-name",
+  "data-ozi-select-load-method",
+  "data-ozi-select-load-min",
+  "data-ozi-select-load-param",
+  "data-ozi-select-load-url",
   "data-ozi-select-log",
   "data-ozi-select-multiple",
   "data-ozi-select-multiple-count",
@@ -381,7 +392,6 @@
   "data-ozi-select-search-icon",
   "data-ozi-select-search-placeholder",
   "data-ozi-select-submit-extra",
-  "data-ozi-select-submit-fields",
   "data-ozi-select-submit-mode",
   "data-ozi-select-submit-name",
   "data-ozi-select-value-icon",
@@ -434,6 +444,9 @@
    "suggest": [
     "data-ozi-search-words"
    ]
+  },
+  "data-ozi-select-submit-fields": {
+   "gone": "3.0"
   }
  },
  "gonePrefixes": [

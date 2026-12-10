@@ -1,6 +1,6 @@
 # ozi-select.js
 
-**Versão:** 6.4.0 · **Camada:** `components/ozi-select/`
+**Versão:** a do pacote (3.x; histórico em `ozi-select.CHANGELOG.md`) · **Camada:** `components/ozi-select/`
 
 Select customizado com busca, seleção múltipla, grupos, imagens e busca remota. Modo *creatable*
 (cria opção a partir do texto digitado), rodapé de ação e botões de ação por opção.
