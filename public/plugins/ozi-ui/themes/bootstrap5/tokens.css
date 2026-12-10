@@ -9,6 +9,9 @@
  */
 
 :root {
+    /* [3.x B40] base das medidas dos componentes: calc(N * var(--ozi-rem)). App com a raiz fora de 16px
+       (Bootstrap 3: html { font-size: 10px }) ajusta aqui: :root { --ozi-rem: 16px; } */
+    --ozi-rem: 1rem;
 
     /* ─── CORES — mapeia para Bootstrap 5 ──────────── */
 
@@ -83,6 +86,15 @@
     --ozi-select-radius:            var(--ozi-radius-md);
     --ozi-select-option-hover-bg:   var(--ozi-color-gray-100);
     --ozi-select-option-selected-bg:var(--ozi-color-primary-light);
+    /* [3.x B23] usados pelo ozi-select e antes só pelo valor de reserva do var() */
+    --ozi-select-check-color:            var(--ozi-color-white, #ffffff);
+    --ozi-select-count-bg:               var(--ozi-color-primary-light);
+    --ozi-select-count-color:            var(--ozi-color-primary);
+    --ozi-select-creatable-color:        var(--ozi-color-primary);
+    --ozi-select-footer-color:           var(--ozi-color-primary);
+    --ozi-select-footer-hover-bg:        var(--ozi-color-gray-100);
+    --ozi-select-option-action-color:    var(--ozi-color-gray-500);
+    --ozi-select-option-action-hover-bg: var(--ozi-color-gray-100);
 
     --ozi-editor-toolbar-bg:        var(--bs-tertiary-bg,  #f8f9fa);
     --ozi-editor-content-bg:        var(--bs-body-bg,      #ffffff);

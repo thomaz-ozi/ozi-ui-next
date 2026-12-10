@@ -22,6 +22,17 @@
  *   - `pluginConf.select.imageDimension` (2.x) avisa e vale; o nome novo é `image-dimension` (o do atributo).
  *   - avisos pelo core (`_devWarn`/`_renamed`), em pt-BR/en/es, só em desenvolvimento.
  *
+ * 3.x (2026-12-10) — porte, camada 4: interface e acessibilidade (#48 S7/S9/S12/S15; #43 B22; D13; autor):
+ *   - S7: abre para cima quando falta espaço embaixo e sobra em cima (.is-drop-up), recalculado em resize/rolagem.
+ *   - S9: no múltiplo com etiquetas, Backspace com a busca vazia (ou no controle) tira a última escolhida.
+ *   - S15: `data-ozi-select-template="#tpl"` desenha a linha da lista (só a lista); `[data-field]` por textContent,
+ *     `[data-field-attr="src:image"]` só src/href/title/alt, URL relativa, http(s) ou data:image (o esquema é
+ *     conferido sem tab/quebra de linha). O optionHtml da própria opção vence.
+ *   - D13: aria-multiselectable, aria-describedby (mensagem), aria-required, nome pelo <label for> (que passa a
+ *     focar o controle) ou aria-label da raiz, busca com o mesmo nome, grupo role="group", "nenhuma opção"
+ *     role="status", aria-busy na busca.
+ *   - B22: 8 partes públicas no manifesto (root, control, dropdown, search, option, tag, footer, feedback).
+ *
  * 3.x (2026-12-10) — porte, camada 3: controle de formulário e Livewire (#48 S2; #29 B5/B6/B7; #41 B34b; autor):
  *   - a raiz vira campo pelo core (`OZI.integrations.control(raiz, 'select')`, chamado depois que a instância entra
  *     no registro): `el.value` get/set e `input`/`change` com `detail` na mudança do usuário. `wire:model` direto.
@@ -267,6 +278,7 @@
             {"name": "data-ozi-select-search-icon", "type": "string"},
             {"name": "data-ozi-select-list", "type": "string"},
             {"name": "data-ozi-select-image-dimension", "type": "string", "default": "24px"},
+            {"name": "data-ozi-select-template", "type": "string"},
             {"name": "data-ozi-select-submit-name", "type": "string"},
             {"name": "data-ozi-select-submit-mode", "type": "enum", "default": "value", "values": ["value", "value-label"]},
             {"name": "data-ozi-select-submit-extra", "type": "list"},
@@ -546,6 +558,10 @@
         this.creatableLabel    = _text(c['creatable-label'], 'select.creatableLabel', 'Adicionar "{query}"');
         this.creatableSubLabel = str(c['creatable-sublabel']);
 
+        // [3.x S15] linha da opção por <template> do app (só a lista; autor 10/12)
+        this.templateSel = str(c['template']);
+        this.template    = null;
+
         this.isDisabledConfig = !!c['disabled'];
         // [3.x B26] obrigatório e mensagem são lidos na hora (_requiredOf/_requiredMessageOf): o atributo
         // comum `data-ozi-required` é a fonte, e o select não o copia mais na raiz
@@ -665,6 +681,7 @@
         this.parseImageDimension();
 
         this.aliasMap          = this.parseAliasMap();
+        this.template          = this.resolveTemplate();
         this.options           = this.normalizeOptions(this.loadOptions());
         this.initialOptions    = this.cloneOptions(this.options);
 
@@ -814,11 +831,15 @@
 
         this.list = _make('div', { class: 'ozi-select-list', id: listId, role: 'listbox' });
         if (this.listHeight) this.list.style.maxHeight = this.listHeight;
+        // [3.x D13] o leitor de tela diz que dá para escolher vários
+        if (this.mode === 'multiple') this.list.setAttribute('aria-multiselectable', 'true');
 
         // [FIX-A] fallback neutro OZI em vez de 'invalid-feedback' (BS5)
         var feedbackClass = _classMap('feedback', 'ozi-feedback');
-        this.feedback = _make('div', { class: feedbackClass + ' ozi-select-feedback' });
+        this.feedback = _make('div', { class: feedbackClass + ' ozi-select-feedback', id: this.uid + '-feedback' });
         this.feedback.textContent = _requiredMessageOf(this.root);
+        // [3.x D13, #46 V5] a mensagem de erro é a descrição do campo
+        this.control.setAttribute('aria-describedby', this.feedback.id);
 
         this.dropdown.appendChild(searchWrap);
         this.dropdown.appendChild(this.list);
@@ -827,6 +848,122 @@
         this.ui.appendChild(this.dropdown);
         this.root.appendChild(this.ui);
         this.root.appendChild(this.feedback);
+        this.applyLabel();
+    };
+
+    /**
+     * [3.x D13] Nome acessível do combobox: `aria-label` da raiz, senão o `<label for="id-da-raiz">` (que passa a
+     * focar o controle no clique, como faz com um campo). O campo de busca recebe o mesmo nome.
+     */
+    OziSelect.prototype.applyLabel = function () {
+        var self = this, name = '';
+        var aria = String(this.root.getAttribute('aria-label') || '').trim();
+        if (aria) {
+            this.control.setAttribute('aria-label', aria);
+            name = aria;
+        } else if (this.root.id) {
+            var id = this.root.id;
+            var label = document.querySelector('label[for="' + ((window.CSS && CSS.escape) ? CSS.escape(id) : id) + '"]');
+            if (label) {
+                if (!label.id) label.id = this.uid + '-label';
+                this.control.setAttribute('aria-labelledby', label.id);
+                name = String(label.textContent || '').trim();
+                this._label = label;
+                this._onLabelClick = function (e) { e.preventDefault(); self.focusControl(); };
+                label.addEventListener('click', this._onLabelClick);
+            }
+        }
+        this.search.setAttribute('aria-label', name || this.searchPlaceholder);
+    };
+
+    /* ─── abrir para cima (3.x, S7) ────────────────────────────────── */
+
+    /** Sem espaço embaixo para a lista e com mais espaço em cima: abre para cima (.is-drop-up). */
+    OziSelect.prototype.placeDropdown = function () {
+        if (!this.isOpen || !this.ui) return;
+        this.ui.classList.remove('is-drop-up');
+        var rect   = this.control.getBoundingClientRect();
+        var height = this.dropdown.offsetHeight;
+        var vh     = window.innerHeight || document.documentElement.clientHeight;
+        var below  = vh - rect.bottom, above = rect.top;
+        if (height > below && above > below) this.ui.classList.add('is-drop-up');
+    };
+
+    OziSelect.prototype.watchPlacement = function (on) {
+        var self = this;
+        if (on && !this._onReposition) {
+            var pending = false;
+            this._onReposition = function () {
+                if (pending) return;
+                pending = true;
+                (window.requestAnimationFrame || setTimeout)(function () { pending = false; self.placeDropdown(); });
+            };
+            window.addEventListener('resize', this._onReposition);
+            window.addEventListener('scroll', this._onReposition, true);   // rolagem de qualquer ancestral
+        } else if (!on && this._onReposition) {
+            window.removeEventListener('resize', this._onReposition);
+            window.removeEventListener('scroll', this._onReposition, true);
+            this._onReposition = null;
+        }
+    };
+
+    /* ─── template da opção (3.x, S15) ─────────────────────────────── */
+
+    /** `data-ozi-select-template="#tpl"` → o <template> (seletor que não acha um <template> avisa e é ignorado). */
+    OziSelect.prototype.resolveTemplate = function () {
+        if (!this.templateSel) return null;
+        var t = null;
+        try { t = document.querySelector(this.templateSel); } catch (e) { t = null; }
+        if (t && t.tagName === 'TEMPLATE') return t;
+        _devWarn('template:' + this.templateSel, {
+            'pt-BR': 'data-ozi-select-template="' + this.templateSel + '" não acha um <template> na página: a opção usa a linha padrão.',
+            en:      'data-ozi-select-template="' + this.templateSel + '" does not match a <template> on the page: the option uses the default row.',
+            es:      'data-ozi-select-template="' + this.templateSel + '" no encuentra un <template> en la página: la opción usa la fila predeterminada.'
+        });
+        return null;
+    };
+
+    var TEMPLATE_ATTRS = { src: 1, href: 1, title: 1, alt: 1 };
+
+    /** URL segura para src/href: relativa, http(s), ou data:image (nada de javascript:, vbscript:…). */
+    function _safeUrl(v) {
+        var s = String(v == null ? '' : v).trim();
+        // o navegador ignora tab, quebra de linha e controles dentro do esquema ("java<TAB>script:"): o esquema
+        // é conferido sem eles (montado por código de caractere, sem escape no regex)
+        var t = '';
+        for (var i = 0; i < s.length; i++) if (s.charCodeAt(i) > 32) t += s.charAt(i);
+        if (/^data:image\//i.test(t)) return s;
+        var m = /^([a-z][a-z0-9+.-]*):/i.exec(t);
+        if (!m) return s;                                   // relativa (sem esquema)
+        return /^https?$/i.test(m[1]) ? s : '';
+    }
+
+    /**
+     * Linha da opção pelo template do app (confiável). Os dados entram sem virar HTML: `[data-field="campo"]`
+     * recebe `textContent`; `[data-field-attr="src:image, title:label"]` põe só src/href/title/alt (URL segura).
+     */
+    OziSelect.prototype.renderTemplate = function (item) {
+        var frag = this.template.content.cloneNode(true);
+        Array.prototype.forEach.call(frag.querySelectorAll('[data-field]'), function (el) {
+            var v = item[el.getAttribute('data-field')];
+            el.textContent = (v == null || typeof v === 'object') ? '' : String(v);
+        });
+        Array.prototype.forEach.call(frag.querySelectorAll('[data-field-attr]'), function (el) {
+            String(el.getAttribute('data-field-attr') || '').split(',').forEach(function (pair) {
+                var i = pair.indexOf(':');
+                if (i < 1) return;
+                var attr = pair.slice(0, i).trim().toLowerCase(), field = pair.slice(i + 1).trim();
+                if (!TEMPLATE_ATTRS[attr]) return;
+                var v = item[field];
+                if (v == null || typeof v === 'object') { el.removeAttribute(attr); return; }
+                v = (attr === 'src' || attr === 'href') ? _safeUrl(v) : String(v);
+                if (v) el.setAttribute(attr, v); else el.removeAttribute(attr);
+            });
+            el.removeAttribute('data-field-attr');
+        });
+        var wrap = _make('div', { class: 'ozi-select-option-custom ozi-select-option-template' });
+        wrap.appendChild(frag);
+        return wrap;
     };
 
     /* ─── rodapé de ação (v6.2.0) ──────────────────────────────────── */
@@ -863,6 +1000,7 @@
         var disabled = this.isDisabled();
         this.control.classList.toggle('is-disabled', disabled);
         this.control.setAttribute('aria-disabled', disabled ? 'true' : 'false');
+        this.control.setAttribute('aria-required', this.isRequired() ? 'true' : 'false');   // [3.x D13]
         this.control.setAttribute('tabindex', disabled ? '-1' : '0');
         this.search.disabled    = disabled;
         this.clearBtn.disabled  = disabled;
@@ -1002,6 +1140,13 @@
     };
 
     OziSelect.prototype.handleKeydown = function (e) {
+        // [3.x S9] múltiplo com etiquetas: Backspace com a busca vazia (ou no controle) tira a última escolhida
+        if (e.key === 'Backspace' && this.mode === 'multiple' && !this.hasMultipleLabel && this.selectedItems.length &&
+            (e.target === this.control || (e.target === this.search && !this.search.value))) {
+            e.preventDefault();
+            this.unselectItem(this.selectedItems[this.selectedItems.length - 1].value);
+            return;
+        }
         if (!this.isOpen) {
             if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.open(false); }
             else if (e.key === 'ArrowUp') { e.preventDefault(); this.open(true); }
@@ -1035,6 +1180,8 @@
         this.control.setAttribute('aria-expanded', 'true');
         this.renderOptions(this.search.value || '');
         this.syncHighlightAfterRender(!!preferLast);
+        this.placeDropdown();          // [3.x S7]
+        this.watchPlacement(true);
         this.search.focus();
         this.emit('ozi:open');
     };
@@ -1043,6 +1190,8 @@
         if (!this.isOpen) return;
         this.isOpen = false;
         this.ui.classList.remove('is-open');
+        this.ui.classList.remove('is-drop-up');
+        this.watchPlacement(false);
         this.control.setAttribute('aria-expanded', 'false');
         this.search.value = '';
         this.lastSearchQuery = '';
@@ -1242,9 +1391,12 @@
             groupSelected = marked === block.options.length;
             groupPartial  = marked > 0 && marked < block.options.length;
         }
-        var group = _make('div', { class: 'ozi-select-group', 'data-ozi-group': block.group });
+        // [3.x D13] grupo do listbox: role="group" nomeado pelo título
+        var labelId = this.nextOptionId() + '-group';
+        var group = _make('div', { class: 'ozi-select-group', 'data-ozi-group': block.group, role: 'group', 'aria-labelledby': labelId });
         var label = _make('div', {
             class: 'ozi-select-group-label' + (groupSelected ? ' is-group-selected' : '') + (groupPartial ? ' is-group-partial' : ''),
+            id: labelId,
             role: 'presentation'
         });
         label.textContent = block.group;
@@ -1305,7 +1457,7 @@
             var msg = isLoading
                 ? _t('common.loading', 'Carregando...')
                 : _t('select.empty', 'Nenhum resultado encontrado');
-            var empty = _make('div', { class: 'ozi-select-empty' });
+            var empty = _make('div', { class: 'ozi-select-empty', role: 'status' });   // [3.x D13] o leitor anuncia
             empty.textContent = msg;
             this.list.appendChild(empty);
             return;
@@ -1408,6 +1560,13 @@
         if (this.hasCheck) {
             option.classList.add('has-check');
             option.appendChild(_make('span', { class: 'ozi-select-check', 'aria-hidden': 'true' }));
+        }
+        // [3.x S15] template do app (o optionHtml da própria opção, se houver, vence: é o mais específico)
+        if (this.template && !(item.optionHtml && String(item.optionHtml).trim())) {
+            option.appendChild(this.renderTemplate(item));
+            var actionsT = this._buildOptionActions(item);
+            if (actionsT) { option.classList.add('is-with-actions'); option.appendChild(actionsT); }
+            return option;
         }
         if (item.optionHtml && String(item.optionHtml).trim()) {
             var custom = _make('div', { class: 'ozi-select-option-custom' });
@@ -1661,6 +1820,7 @@
     };
 
     OziSelect.prototype.validate = function (focusControl) {
+        if (this.control) this.control.setAttribute('aria-required', this.isRequired() ? 'true' : 'false');   // [3.x D13] lido na hora
         if (!this.isRequired()) { this.clearInvalid(); return true; }
         if (this.isSelectionValid()) { this.clearInvalid(); return true; }
         this.markInvalid(focusControl !== false); return false;
@@ -1855,7 +2015,10 @@
         this.renderOptions(query || ''); this.syncHighlightAfterRender(false);
     };
 
-    OziSelect.prototype.setRemoteLoading = function (state) { this.ui.classList.toggle('is-loading', !!state); };
+    OziSelect.prototype.setRemoteLoading = function (state) {
+        this.ui.classList.toggle('is-loading', !!state);
+        if (this.list) this.list.setAttribute('aria-busy', state ? 'true' : 'false');   // [3.x D13]
+    };
 
     OziSelect.prototype.handleSearchInput = function (query) {
         var self = this; var text = String(query || '').trim();
@@ -1938,6 +2101,8 @@
     OziSelect.prototype.destroy = function () {
         this._log('select:destroy', { key: this.key }, true);
         this.abortRemoteRequest();
+        this.watchPlacement(false);   // [3.x S7]
+        if (this._label && this._onLabelClick) this._label.removeEventListener('click', this._onLabelClick);
         // capture faz parte da identidade do listener: sem o `true` o remove não casa (v6.5.2)
         if (this._onDocumentClick) document.removeEventListener('click', this._onDocumentClick, true);
         if (this.form) {

@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-select: interface e acessibilidade (camada 4)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    .palco { position: absolute; left: -9999px; top: 0; width: 400px; }
+    #baixo { position: fixed; left: 0; bottom: 0; width: 300px; }
+    #alto  { position: fixed; left: 320px; top: 0; width: 300px; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-select</code> — interface e acessibilidade <small>(3.x, #48 S7/S9/S10/S12/S15 · #43 B22/B23/B40 · D13, camada 4)</small></h1>
+<p>Critério: medidas pelo <code>--ozi-rem</code>; os tokens dos temas chegam ao select; tokens antes sem definição definidos;
+abre para cima sem espaço embaixo; <code>Backspace</code> tira a última etiqueta; rodapé com N botões lado a lado;
+<code>data-ozi-select-template</code> com dados só como texto e URL segura; ARIA (múltiplo, descrição, obrigatório,
+rótulo, grupo, status); 8 partes públicas no manifesto.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div class="palco">
+    <!-- B40: --ozi-rem num container -->
+    <div id="sRem0" data-ozi-select="rem0"></div>
+    <script type="application/json" data-ozi-select-options="rem0">[{"value":"1","label":"Um"}]</script>
+
+    <!-- B23: nomes dos temas -->
+    <div id="sTok" data-ozi-select="tok" data-ozi-select-multiple></div>
+    <script type="application/json" data-ozi-select-options="tok">[{"value":"1","label":"Um","selected":true}]</script>
+
+    <!-- S9 -->
+    <div id="sBack" data-ozi-select="back" data-ozi-select-multiple></div>
+    <script type="application/json" data-ozi-select-options="back">[{"value":"a","label":"A","selected":true},{"value":"b","label":"B","selected":true}]</script>
+    <div id="sBackLbl" data-ozi-select="backlbl" data-ozi-select-multiple data-ozi-select-multiple-label="Filtro"></div>
+    <script type="application/json" data-ozi-select-options="backlbl">[{"value":"a","label":"A","selected":true}]</script>
+
+    <!-- S12 -->
+    <div id="sFoot" data-ozi-select="foot"></div>
+    <script type="application/json" data-ozi-select-options="foot">[{"value":"1","label":"Um"}]</script>
+    <template data-ozi-select-footer="foot"><button type="button" id="fb1">Novo</button><button type="button" id="fb2">Gerenciar</button></template>
+
+    <!-- S15 -->
+    <template id="tplCliente">
+        <span class="nome" data-field="label"></span> <em class="doc" data-field="cpf"></em>
+        <img class="foto" data-field-attr="src:image, title:label, onclick:label">
+        <a class="link" data-field-attr="href:site">site</a>
+    </template>
+    <div id="sTpl" data-ozi-select="tpl" data-ozi-select-template="#tplCliente"></div>
+    <script type="application/json" data-ozi-select-options="tpl">[
+        {"value":"1","label":"Ana <b>X</b>","cpf":"<img src=x onerror=window.__xss=1>","image":"https://ex.com/a.png","site":"javascript:window.__xss=2","selected":true},
+        {"value":"2","label":"Bruno","cpf":"123","image":"java\tscript:window.__xss=3","site":"/clientes/2"},
+        {"value":"3","label":"Carla","optionHtml":"<i class=\"proprio\">dela</i>"}
+    ]</script>
+    <div id="sTplRuim" data-ozi-select="tplruim" data-ozi-select-template="#naoExiste"></div>
+    <script type="application/json" data-ozi-select-options="tplruim">[{"value":"1","label":"Um"}]</script>
+
+    <!-- D13: rótulo, aria-label, obrigatório, grupos -->
+    <label for="sLab" id="lblCidade">Cidade</label>
+    <div id="sLab" data-ozi-select="lab" data-ozi-required></div>
+    <script type="application/json" data-ozi-select-options="lab">[{"value":"1","label":"Um","group":"Sul"},{"value":"2","label":"Dois","group":"Norte"}]</script>
+    <div id="sAria" data-ozi-select="aria" aria-label="Escolha o estado"></div>
+    <script type="application/json" data-ozi-select-options="aria">[]</script>
+</div>
+
+<!-- S7: um select no fim da tela e outro no topo -->
+<div id="baixo"><div id="sBaixo" data-ozi-select="baixo"></div></div>
+<script type="application/json" data-ozi-select-options="baixo">[{"value":"1","label":"Um"},{"value":"2","label":"Dois"},{"value":"3","label":"Três"},{"value":"4","label":"Quatro"}]</script>
+<div id="alto"><div id="sAlto" data-ozi-select="alto"></div></div>
+<script type="application/json" data-ozi-select-options="alto">[{"value":"1","label":"Um"},{"value":"2","label":"Dois"}]</script>
+
+<script>
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).join(' ')); return _warn.apply(console, arguments); };
+</script>
+<link rel="stylesheet" href="../plugins/ozi-ui/themes/default/tokens.css">
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['select', 'validate'], lang: 'pt-BR', theme: 'default' });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $id = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var js = function (o) { return JSON.stringify(o); };
+    var cs = function (el) { return getComputedStyle(el); };
+    function tecla(el, key) { el.dispatchEvent(new KeyboardEvent('keydown', { key: key, bubbles: true, cancelable: true })); }
+    var vered = $id('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 10s'; vered.className = 'fail'; }, 10000);
+
+    OZI.ready(async function () {
+        var todos = true;
+        try {
+            var S = OZI.components.select;
+            await wait(150);   // CSS do tema e do select
+
+            // 1. B40: --ozi-rem, ajustado no :root (o caso do app com html { font-size: 10px })
+            var root = document.documentElement;
+            todos = check('1a o tema define --ozi-rem: 1rem', cs(root).getPropertyValue('--ozi-rem').trim() === '1rem',
+                cs(root).getPropertyValue('--ozi-rem')) && todos;
+            S.open('rem0');
+            var opR0 = $id('sRem0').querySelector('.ozi-select-option');
+            var p16 = cs(opR0).paddingTop;
+            root.style.setProperty('--ozi-rem', '20px');
+            var p20 = cs(opR0).paddingTop;
+            root.style.fontSize = '10px';
+            var p20b = cs(opR0).paddingTop;
+            root.style.removeProperty('--ozi-rem');
+            var p10 = cs(opR0).paddingTop;
+            root.style.removeProperty('font-size');
+            todos = check('1b padding da opção = 0,5 × --ozi-rem: 8px (16), 10px (20px) e não encolhe com html 10px; sem o token, segue o rem (5px)',
+                p16 === '8px' && p20 === '10px' && p20b === '10px' && p10 === '5px', js([p16, p20, p20b, p10])) && todos;
+            S.close('rem0');
+
+            // 2. B23: os nomes dos temas (definidos no :root, como nos tokens.css) chegam ao select
+            root.style.setProperty('--ozi-select-border', 'rgb(255, 0, 0)');
+            root.style.setProperty('--ozi-select-tag-color', 'rgb(0, 128, 0)');
+            await wait(250);   // o controle tem transition na cor da borda (0,15 s)
+            var ctl = $id('sTok').querySelector('.ozi-select-control');
+            var tag = $id('sTok').querySelector('.ozi-select-tag-label');
+            todos = check('2a --ozi-select-border (nome do tema) pinta a borda; --ozi-select-tag-color a etiqueta',
+                cs(ctl).borderTopColor === 'rgb(255, 0, 0)' && cs(tag).color === 'rgb(0, 128, 0)', cs(ctl).borderTopColor + ' / ' + cs(tag).color) && todos;
+            root.style.removeProperty('--ozi-select-border');
+            root.style.removeProperty('--ozi-select-tag-color');
+            var faltavam = ['--ozi-select-check-color', '--ozi-select-count-bg', '--ozi-select-count-color', '--ozi-select-creatable-color',
+                '--ozi-select-footer-color', '--ozi-select-footer-hover-bg', '--ozi-select-option-action-color', '--ozi-select-option-action-hover-bg'];
+            var vazios = faltavam.filter(function (t) { return !cs(document.documentElement).getPropertyValue(t).trim(); });
+            todos = check('2b os 8 tokens usados sem definição agora estão no tema', vazios.length === 0, vazios.join(', ')) && todos;
+
+            // 3. S7: abrir para cima
+            S.open('baixo');
+            var uiB = $id('sBaixo').querySelector('.ozi-select-ui');
+            var dB = $id('sBaixo').querySelector('.ozi-select-dropdown').getBoundingClientRect();
+            var cB = $id('sBaixo').querySelector('.ozi-select-control').getBoundingClientRect();
+            todos = check('3a no fim da tela: abre para cima (.is-drop-up, lista acima do controle)',
+                uiB.classList.contains('is-drop-up') && dB.bottom <= cB.top + 1, js({ drop: uiB.className, d: dB.bottom, c: cB.top })) && todos;
+            S.close('baixo');
+            todos = check('3b fechar tira o .is-drop-up', !uiB.classList.contains('is-drop-up')) && todos;
+            S.open('alto');
+            todos = check('3c no topo: abre para baixo', !$id('sAlto').querySelector('.ozi-select-ui').classList.contains('is-drop-up')) && todos;
+            S.close('alto');
+
+            // 4. S9: Backspace
+            S.open('back');
+            var busca = $id('sBack').querySelector('.ozi-select-search');
+            busca.value = 'x';
+            tecla(busca, 'Backspace');
+            todos = check('4a com texto na busca, Backspace não tira etiqueta', js(S.value('back')) === '["a","b"]', js(S.value('back'))) && todos;
+            busca.value = '';
+            tecla(busca, 'Backspace');
+            todos = check('4b busca vazia: Backspace tira a última (b)', js(S.value('back')) === '["a"]', js(S.value('back'))) && todos;
+            S.close('back');
+            tecla($id('sBack').querySelector('.ozi-select-control'), 'Backspace');
+            todos = check('4c no controle fechado também', js(S.value('back')) === '[]', js(S.value('back'))) && todos;
+            tecla($id('sBackLbl').querySelector('.ozi-select-control'), 'Backspace');
+            todos = check('4d rótulo fixo (sem etiquetas): Backspace não tira nada', js(S.value('backlbl')) === '["a"]', js(S.value('backlbl'))) && todos;
+
+            // 5. S12: rodapé com dois botões lado a lado
+            S.open('foot');
+            var b1 = $id('fb1').getBoundingClientRect(), b2 = $id('fb2').getBoundingClientRect();
+            todos = check('5 rodapé: flex, os dois botões na mesma linha', cs($id('sFoot').querySelector('.ozi-select-footer')).display === 'flex' &&
+                Math.abs(b1.top - b2.top) < 1 && b2.left > b1.left, js({ t1: b1.top, t2: b2.top })) && todos;
+            S.close('foot');
+
+            // 6. S15: template
+            S.open('tpl');
+            var ops = $id('sTpl').querySelectorAll('.ozi-select-option');
+            var o1 = ops[0], o2 = ops[1], o3 = ops[2];
+            todos = check('6a campos por textContent (HTML do dado vira texto, nada injetado)',
+                o1.querySelector('.nome').textContent === 'Ana <b>X</b>' && o1.querySelector('.doc').textContent.indexOf('<img') === 0 &&
+                !o1.querySelector('b') && !$id('sTpl').querySelector('.doc img') && !window.__xss, o1.innerHTML.slice(0, 160)) && todos;
+            var f1 = o1.querySelector('.foto'), l1 = o1.querySelector('.link'), f2 = o2.querySelector('.foto'), l2 = o2.querySelector('.link');
+            todos = check('6b data-field-attr: src https e title entram; atributo fora da lista (onclick) não',
+                f1.getAttribute('src') === 'https://ex.com/a.png' && f1.getAttribute('title') === 'Ana <b>X</b>' && !f1.hasAttribute('onclick')) && todos;
+            todos = check('6c URL perigosa não entra: href javascript: e src java<TAB>script:; relativa entra',
+                !l1.hasAttribute('href') && !f2.hasAttribute('src') && l2.getAttribute('href') === '/clientes/2',
+                js({ l1: l1.getAttribute('href'), f2: f2.getAttribute('src'), l2: l2.getAttribute('href') })) && todos;
+            todos = check('6d opção com optionHtml próprio usa o dela', !!o3.querySelector('i.proprio') && !o3.querySelector('.nome')) && todos;
+            var prev = $id('sTpl').querySelector('.ozi-select-value-label');
+            todos = check('6e o valor escolhido no controle continua com o rótulo (sem template)', !!prev && prev.textContent === 'Ana <b>X</b>' &&
+                !$id('sTpl').querySelector('.ozi-select-control .nome')) && todos;
+            S.close('tpl');
+            todos = check('6f template que não existe: avisa e usa a linha padrão',
+                avisos.some(function (a) { return a.indexOf('#naoExiste') > -1; }) && !!$id('sTplRuim').querySelector('.ozi-select-option-label')) && todos;
+
+            // 7. D13: ARIA
+            var ctlLab = $id('sLab').querySelector('.ozi-select-control');
+            var fbLab  = $id('sLab').querySelector('.ozi-select-feedback');
+            todos = check('7a rótulo: <label for> vira aria-labelledby; a busca recebe o mesmo nome',
+                ctlLab.getAttribute('aria-labelledby') === 'lblCidade' && $id('sLab').querySelector('.ozi-select-search').getAttribute('aria-label') === 'Cidade') && todos;
+            $id('lblCidade').click();
+            todos = check('7b clicar no <label> foca o controle', document.activeElement === ctlLab) && todos;
+            todos = check('7c aria-required pelo data-ozi-required; aria-describedby = a mensagem',
+                ctlLab.getAttribute('aria-required') === 'true' && ctlLab.getAttribute('aria-describedby') === fbLab.id && !!fbLab.id) && todos;
+            todos = check('7d aria-label da raiz vai para o controle', $id('sAria').querySelector('.ozi-select-control').getAttribute('aria-label') === 'Escolha o estado') && todos;
+            todos = check('7e múltiplo: listbox com aria-multiselectable', $id('sBack').querySelector('.ozi-select-list').getAttribute('aria-multiselectable') === 'true' &&
+                !$id('sLab').querySelector('.ozi-select-list').hasAttribute('aria-multiselectable')) && todos;
+            S.open('lab');
+            var g = $id('sLab').querySelector('.ozi-select-group');
+            var gl = g && document.getElementById(g.getAttribute('aria-labelledby'));
+            todos = check('7f grupo: role="group" nomeado pelo título', !!g && g.getAttribute('role') === 'group' && !!gl && gl.textContent === 'Sul') && todos;
+            S.close('lab');
+            S.open('aria');
+            var vazio = $id('sAria').querySelector('.ozi-select-empty');
+            todos = check('7g "nenhuma opção" com role="status" (o leitor anuncia)', !!vazio && vazio.getAttribute('role') === 'status') && todos;
+            S.close('aria');
+
+            // 8. B22: partes públicas no manifesto
+            var full = await OZI.manifest('select');
+            var nomes = (full && full.parts || []).map(function (p) { return p.name; });
+            todos = check('8 manifesto com as 8 partes', js(nomes) === js(['root', 'control', 'dropdown', 'search', 'option', 'tag', 'footer', 'feedback']), js(nomes)) && todos;
+
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            todos = false;
+        }
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE ozi-select interface: PASSOU' : '✗ ACEITE ozi-select interface: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

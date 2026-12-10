@@ -17,6 +17,9 @@
  */
 
 :root {
+    /* ─── MEDIDA BASE (3.x, B40) ─────────────────────────── */
+    /* --ozi-rem:                  1rem ; */  /* medidas dos componentes = calc(N * var(--ozi-rem)); raiz fora de 16px (Bootstrap 3) → 16px */
+
     /* ─── CORES SEMÂNTICAS ───────────────────────────────── */
     /* --ozi-color-primary:        ex: #3b82f6 ; */
     /* --ozi-color-primary-hover:  ; */
@@ -78,6 +81,22 @@
 
     /* ─── FUNDOS DE COMPONENTES ──────────────────────────── */
     /* --ozi-select-bg:            ; */
+    /* ozi-select (3.x, B23): borda, foco, sombra, opção escolhida, etiqueta e os detalhes */
+    /* --ozi-select-border:                 ; */
+    /* --ozi-select-border-focus:           ; */
+    /* --ozi-select-padding:                ; */
+    /* --ozi-select-dropdown-shadow:        ; */
+    /* --ozi-select-option-selected-bg:     ; */
+    /* --ozi-select-option-selected-color:  ; */
+    /* --ozi-select-tag-color:              ; */
+    /* --ozi-select-check-color:            ; */
+    /* --ozi-select-count-bg:               ; */
+    /* --ozi-select-count-color:            ; */
+    /* --ozi-select-creatable-color:        ; */
+    /* --ozi-select-footer-color:           ; */
+    /* --ozi-select-footer-hover-bg:        ; */
+    /* --ozi-select-option-action-color:    ; */
+    /* --ozi-select-option-action-hover-bg: ; */
     /* --ozi-editor-toolbar-bg:    ; */
     /* --ozi-editor-content-bg:    ; */
     /* --ozi-audio-bg:             ; */

@@ -160,6 +160,20 @@ function validate(m) {
             for (const l of LANGS) if (!a.desc || !String(a.desc[l] || '').trim()) fail(`${where}: api "${a.name}" sem descrição ${l}`);
         }
         if (!Array.isArray(d.slots)) fail(`${where}: formato 2 precisa de "slots" (lista; vazia se não houver)`);
+        // [3.x #43 B22] partes públicas (opcional): { name, class, states[], desc } — só elas são contrato de CSS
+        if (d.parts !== undefined) {
+            if (!Array.isArray(d.parts)) fail(`${where}: "parts" é uma lista`);
+            else {
+                const pn = new Set();
+                for (const p of d.parts) {
+                    if (!p || !/^[a-z][a-z-]*$/.test(p.name || '') || pn.has(p.name)) fail(`${where}: parte sem nome, inválida ou repetida (${p && p.name})`);
+                    else pn.add(p.name);
+                    if (!/^ozi-[a-z][a-z0-9-]*$/.test((p && p.class) || '')) fail(`${where}: parte "${p && p.name}" sem "class" .ozi-*`);
+                    if (p && p.states !== undefined && !(Array.isArray(p.states) && p.states.every((x) => /^[a-z][a-z-]*$/.test(x)))) fail(`${where}: parte "${p.name}": "states" é uma lista de classes`);
+                    for (const l of LANGS) if (!p || !p.desc || !String(p.desc[l] || '').trim()) fail(`${where}: parte "${p && p.name}" sem descrição ${l}`);
+                }
+            }
+        }
         if (!('value' in d)) fail(`${where}: formato 2 precisa de "value" (null se o plugin não tem valor de formulário)`);
     }
     for (const n of d.internal || []) {
@@ -418,6 +432,16 @@ for (const m of manifests) {
         const deps = [...pm[1].matchAll(/'([a-z-]+)'/g)].map((x) => x[1]).sort().join(',');
         const mine = [...(d.deps || [])].sort().join(',');
         if (deps !== mine) fail(`${where}: deps [${mine}] ≠ _pluginMap [${deps}]`);
+    }
+
+    // [3.x #43 B22] deriva: a classe de cada parte existe no JS ou no CSS do próprio plugin (parte morta = contrato vazio)
+    if (Array.isArray(d.parts)) {
+        const ownCss = cssFiles.filter(({ f }) => f.startsWith(m.dir + sep)).map(({ src }) => src).join('\n');
+        for (const p of d.parts) {
+            if (!p || !p.class) continue;
+            const re = new RegExp(`(^|[^a-z0-9-])${p.class}(?![a-z0-9-])`);
+            if (!re.test(ownSrcAll) && !re.test(ownCss)) fail(`${where}: parte "${p.name}" (.${p.class}) não aparece no JS nem no CSS do plugin`);
+        }
     }
 
     // [3.x] formato 2: fatia de execução embutida no JS principal do plugin

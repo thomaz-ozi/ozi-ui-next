@@ -239,6 +239,23 @@ listed where they changed.
     `-defer`, which now warn. `data-ozi-livewire-call` and `data-ozi-select-footer-call` stay. Other components keep
     the old modes until their own port.
   - `@oziScripts(['livewire'])` still loads the select.
+- **ozi-select** (3.x, fourth part: interface and accessibility):
+  - **Sizes follow the new `--ozi-rem` token** (`1rem` in every theme's `tokens.css`). An app whose root font size is
+    not 16px (Bootstrap 3 sets `html { font-size: 10px }`) fixes the select with `:root { --ozi-rem: 16px; }`.
+  - **Theme tokens now reach the select:** `--ozi-select-border`, `-border-focus`, `-padding`, `-dropdown-shadow`,
+    `-option-selected-bg`, `-option-selected-color`, `-option-hover-bg` and `-tag-color` (the select used to read
+    other names, so a theme's border color never applied). New size tokens: `--ozi-select-font-size`,
+    `-control-padding`, `-option-padding`, `-dropdown-border`, `-tag-font-size`.
+  - The list **opens upwards** when there is no room below; **Backspace** removes the last tag (multiple mode, empty
+    search); several **footer buttons** sit side by side.
+  - **`data-ozi-select-template="#tpl"`** draws each list row from an app `<template>`: data goes in as text
+    (`data-field`) and only safe attributes (`data-field-attr`: `src`, `href`, `title`, `alt`; URLs relative,
+    `http(s)` or `data:image`).
+  - **Accessibility:** multi-select announced, the error message as the field description, required state, name from
+    `<label for>` (which now focuses the select) or `aria-label`, named groups, "no options" announced; no transitions
+    with `prefers-reduced-motion`.
+  - **Public parts** in the manifest: `root`, `control`, `dropdown`, `search`, `option`, `tag`, `footer`, `feedback`.
+    Other `.ozi-select-*` classes are internal and may change.
 - **Server actions `set-value` / `set-options`** (in an `ozi-load` response) now act directly on a ported component
   such as the select, also on pages without Livewire (in 2.x only the Livewire adapter handled them).
 - **Core:** `OZI.integrations.control(root, name)`, the generic form control built from the manifest.

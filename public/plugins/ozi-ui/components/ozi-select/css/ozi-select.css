@@ -1,8 +1,18 @@
 /**
  * components/ozi-select/css/ozi-select.css
- * Versão: 1.6.3
+ * Pacote ozi-ui/core 3.x — sem número próprio (#57).
  *
- * Changelog:
+ * 3.x (2026-12-10) — porte do ozi-select, camada 4: interface (#48 S7/S10/S12; #43 B22/B23/B40; D13):
+ *   - B40: medidas em calc(N * var(--ozi-rem, 1rem)) (o token mora nos tokens.css dos temas).
+ *   - B23: os nomes de token que os temas definem (--ozi-select-border, -border-focus, -padding,
+ *     -dropdown-shadow, -option-selected-*, -option-hover-bg, -tag-color) passam a valer.
+ *   - S10: tokens de tamanho --ozi-select-font-size, -control-padding, -option-padding,
+ *     -dropdown-border, -tag-font-size.
+ *   - S7 .is-drop-up; S12 rodapé flex com N botões; prefers-reduced-motion sem transição.
+ *   - B22: partes públicas no manifesto (root, control, dropdown, search, option, tag, footer, feedback);
+ *     as outras classes são internas.
+ *
+ * Changelog (linha 2.x):
  *   - v1.6.3: [FIX] White-label: foco, fundo de destaque e fundo da opção escolhida seguem a
  *     --ozi-color-primary do app. Antes, só a cor do texto seguia; o resto ficava azul fixo
  *     (rgba(59,130,246,.15), #eff6ff). Agora derivam com color-mix() da primária, com o mesmo azul
@@ -61,21 +71,31 @@
     --ozi-select-list-max-height:   220px;
     --ozi-select-z-index:           var(--ozi-z-dropdown, 1000);
 
-    /* — cores — consume tokens globais do tema ativo — */
-    --ozi-select-border-color:      var(--ozi-border-color,          #d1d5db);
-    --ozi-select-focus-color:       var(--ozi-border-color-focus,    var(--ozi-color-primary, #3b82f6));
-    --ozi-select-focus-shadow:      0 0 0 0.2rem color-mix(in srgb, var(--ozi-select-focus-color) 15%, transparent);
-    --ozi-select-shadow:            var(--ozi-shadow-md,             0 8px 24px rgba(0,0,0,0.08));
+    /* — tamanhos (3.x, S10) — */
+    --ozi-select-font-size:         calc(1 * var(--ozi-rem, 1rem));
+    --ozi-select-control-padding:   var(--ozi-select-padding, calc(0.375 * var(--ozi-rem, 1rem)) calc(0.75 * var(--ozi-rem, 1rem)));
+    --ozi-select-option-padding:    calc(0.5 * var(--ozi-rem, 1rem)) calc(0.75 * var(--ozi-rem, 1rem));
+    --ozi-select-dropdown-border:   1px solid var(--ozi-select-border-color);
+    --ozi-select-tag-font-size:     calc(0.92 * var(--ozi-rem, 1rem));
+
+    /* — cores — consume tokens globais do tema ativo.
+       [3.x B23] os nomes que os temas definem (--ozi-select-border, -border-focus, -dropdown-shadow,
+       -option-selected-*, -option-hover-bg, -tag-color) vêm primeiro: até a 2.x o select lia outros nomes
+       e a cor do tema não chegava. */
+    --ozi-select-border-color:      var(--ozi-select-border, var(--ozi-border-color, #d1d5db));
+    --ozi-select-focus-color:       var(--ozi-select-border-focus, var(--ozi-border-color-focus, var(--ozi-color-primary, #3b82f6)));
+    --ozi-select-focus-shadow:      0 0 0 calc(0.2 * var(--ozi-rem, 1rem)) color-mix(in srgb, var(--ozi-select-focus-color) 15%, transparent);
+    --ozi-select-shadow:            var(--ozi-select-dropdown-shadow, var(--ozi-shadow-md, 0 8px 24px rgba(0,0,0,0.08)));
     --ozi-select-text-color:        var(--ozi-color-gray-700,        #374151);
     --ozi-select-placeholder-color: var(--ozi-color-gray-500,        #6b7280);
     --ozi-select-clear-color:       var(--ozi-color-gray-500,        #6b7280);
     --ozi-select-toggle-color:      var(--ozi-color-gray-700,        #374151);
-    --ozi-select-hover-bg:          var(--ozi-color-gray-100,        #f3f4f6);
-    --ozi-select-selected-bg:       var(--ozi-color-primary-light,   color-mix(in srgb, var(--ozi-color-primary, #3b82f6) 8%, #ffffff));
-    --ozi-select-selected-color:    var(--ozi-color-primary,         #3b82f6);
+    --ozi-select-hover-bg:          var(--ozi-select-option-hover-bg, var(--ozi-color-gray-100, #f3f4f6));
+    --ozi-select-selected-bg:       var(--ozi-select-option-selected-bg, var(--ozi-color-primary-light, color-mix(in srgb, var(--ozi-color-primary, #3b82f6) 8%, #ffffff)));
+    --ozi-select-selected-color:    var(--ozi-select-option-selected-color, var(--ozi-color-primary, #3b82f6));
     --ozi-select-highlight-bg:      var(--ozi-color-primary-light,   color-mix(in srgb, var(--ozi-color-primary, #3b82f6) 8%, #ffffff));
     --ozi-select-search-bg:         var(--ozi-select-bg,             #ffffff);
-    --ozi-select-radius:            var(--ozi-radius-md,             0.375rem);
+    --ozi-select-radius:            var(--ozi-radius-md,             calc(0.375 * var(--ozi-rem, 1rem)));
 
     /* — tags — */
     --ozi-select-tag-bg:            var(--ozi-color-gray-100,        #f3f4f6);
@@ -83,7 +103,7 @@
 
     /* — estados — */
     --ozi-select-invalid-color:     var(--ozi-color-danger,          #ef4444);
-    --ozi-select-invalid-shadow:    0 0 0 0.25rem rgba(239, 68, 68, 0.2);
+    --ozi-select-invalid-shadow:    0 0 0 calc(0.25 * var(--ozi-rem, 1rem)) rgba(239, 68, 68, 0.2);
     --ozi-select-disabled-bg:       var(--ozi-color-gray-100,        #f3f4f6);
     --ozi-select-disabled-border:   var(--ozi-color-gray-200,        #e5e7eb);
     --ozi-select-disabled-text:     var(--ozi-color-gray-500,        #6b7280);
@@ -102,7 +122,7 @@
 [data-bs-theme="dark"] {
     --ozi-select-bg:                var(--ozi-color-gray-100,        #1f2937);
     --ozi-select-search-bg:         var(--ozi-color-gray-100,        #1f2937);
-    --ozi-select-border-color:      var(--ozi-border-color,          #4b5563);
+    --ozi-select-border-color:      var(--ozi-select-border, var(--ozi-border-color, #4b5563));
     --ozi-select-shadow:            0 8px 24px rgba(0, 0, 0, 0.35);
     --ozi-select-text-color:        var(--ozi-color-gray-700,        #e5e7eb);
     --ozi-select-placeholder-color: var(--ozi-color-gray-500,        #9ca3af);
@@ -124,7 +144,7 @@
     :root:not([data-ozi-theme="light"]):not([data-bs-theme="light"]) {
         --ozi-select-bg:                var(--ozi-color-gray-100,        #1f2937);
         --ozi-select-search-bg:         var(--ozi-color-gray-100,        #1f2937);
-        --ozi-select-border-color:      var(--ozi-border-color,          #4b5563);
+        --ozi-select-border-color:      var(--ozi-select-border, var(--ozi-border-color, #4b5563));
         --ozi-select-shadow:            0 8px 24px rgba(0, 0, 0, 0.35);
         --ozi-select-text-color:        var(--ozi-color-gray-700,        #e5e7eb);
         --ozi-select-placeholder-color: var(--ozi-color-gray-500,        #9ca3af);
@@ -148,7 +168,7 @@
 
 .ozi-select-ui {
     position: relative; display: block; width: 100%;
-    font-family: inherit; font-size: 1rem; line-height: 1.5; box-sizing: border-box;
+    font-family: inherit; font-size: var(--ozi-select-font-size); line-height: 1.5; box-sizing: border-box;
 }
 .ozi-select-ui,
 .ozi-select-ui *,
@@ -161,13 +181,13 @@
     position:         relative;
     display:          flex;
     align-items:      center;
-    gap:              0.5rem;
+    gap:              calc(0.5 * var(--ozi-rem, 1rem));
     min-height:       var(--ozi-select-control-height);
-    padding:          0.375rem 0.75rem;
+    padding:          var(--ozi-select-control-padding);
     background-color: var(--ozi-select-bg, #fff);
     border:           1px solid var(--ozi-select-border-color);
     border-radius:    var(--ozi-select-radius);
-    box-shadow:       0 0.125rem 0.25rem rgba(0,0,0,0.075);
+    box-shadow:       0 calc(0.125 * var(--ozi-rem, 1rem)) calc(0.25 * var(--ozi-rem, 1rem)) rgba(0,0,0,0.075);
     cursor:           pointer;
     transition:       border-color 0.15s ease-in-out,
     box-shadow   0.15s ease-in-out,
@@ -243,13 +263,13 @@
 .ozi-select-control:has(> .ozi-select-value.is-multiple-label) { gap: 0; }
 .ozi-select-control:has(> .ozi-select-value.is-multiple-label) > .ozi-select-value-icon {
     flex-shrink: 1; min-width: 0; overflow: hidden;
-    width: calc(24px + 0.5rem); justify-content: flex-start;
+    width: calc(24px + calc(0.5 * var(--ozi-rem, 1rem))); justify-content: flex-start;
 }
 .ozi-select-control:has(> .ozi-select-value.is-multiple-label) > .ozi-select-value-icon > * {
     flex: 0 0 24px; text-align: center;
 }
 /* 22px = contador de 1 dígito (min 20px; em fonte larga o dígito + padding passa de 20) */
-.ozi-select-value.is-multiple-label { min-width: calc(2ch + 6px + 22px); margin-right: 0.5rem; }
+.ozi-select-value.is-multiple-label { min-width: calc(2ch + 6px + 22px); margin-right: calc(0.5 * var(--ozi-rem, 1rem)); }
 .ozi-select-value.is-multiple-label .ozi-select-value-content { gap: 6px; overflow: hidden; }
 .ozi-select-value.is-multiple-label .ozi-select-value-label { min-width: 2ch; }
 .ozi-select-multiple-count {
@@ -258,7 +278,7 @@
     border-radius: 999px;
     background: var(--ozi-select-count-bg, var(--ozi-select-selected-bg));
     color:      var(--ozi-select-count-color, var(--ozi-select-selected-color));
-    font-size: 0.75rem; font-weight: 700; line-height: 1;
+    font-size: calc(0.75 * var(--ozi-rem, 1rem)); font-weight: 700; line-height: 1;
 }
 
 /* ─── ACTIONS (clear + toggle) ──────────────────────── */
@@ -274,16 +294,16 @@
 }
 .ozi-select-clear,
 .ozi-select-toggle {
-    width: 1.75rem; height: 1.75rem; border-radius: 0.25rem;
+    width: calc(1.75 * var(--ozi-rem, 1rem)); height: calc(1.75 * var(--ozi-rem, 1rem)); border-radius: calc(0.25 * var(--ozi-rem, 1rem));
 }
-.ozi-select-clear { margin-left: 0.25rem; color: var(--ozi-select-clear-color); }
+.ozi-select-clear { margin-left: calc(0.25 * var(--ozi-rem, 1rem)); color: var(--ozi-select-clear-color); }
 .ozi-select-clear:hover, .ozi-select-clear:focus,
 .ozi-select-toggle:hover, .ozi-select-toggle:focus,
 .ozi-select-tag-remove:hover, .ozi-select-tag-remove:focus {
     background-color: var(--ozi-select-hover-bg); outline: 0;
 }
 .ozi-select-toggle {
-    margin-left: 0.25rem; color: var(--ozi-select-toggle-color);
+    margin-left: calc(0.25 * var(--ozi-rem, 1rem)); color: var(--ozi-select-toggle-color);
     transition: transform 0.15s ease-in-out, color 0.15s ease-in-out;
 }
 .ozi-select-ui.is-open .ozi-select-toggle { transform: rotate(180deg); }
@@ -298,7 +318,7 @@
     z-index:          var(--ozi-select-z-index);
     display:          none;
     background-color: var(--ozi-select-bg, #fff);
-    border:           1px solid var(--ozi-select-border-color);
+    border:           var(--ozi-select-dropdown-border);
     border-radius:    var(--ozi-select-radius);
     box-shadow:       var(--ozi-select-shadow);
     overflow:         hidden;
@@ -316,7 +336,7 @@
     border-bottom:    1px solid var(--ozi-color-gray-200, #e5e7eb);
     display:          flex;
     align-items:      center;
-    gap:              0.5rem;
+    gap:              calc(0.5 * var(--ozi-rem, 1rem));
 }
 .ozi-select-search-wrap .ozi-select-search { flex: 1; min-width: 0; }
 
@@ -332,7 +352,7 @@
     display:          block;
     width:            100%;
     margin:           0;
-    padding:          0.375rem 0.75rem;
+    padding:          calc(0.375 * var(--ozi-rem, 1rem)) calc(0.75 * var(--ozi-rem, 1rem));
     font:             inherit;
     line-height:      inherit;
     color:            var(--ozi-select-text-color);
@@ -380,10 +400,10 @@
 .ozi-select-footer-btn {
     display:        flex;
     align-items:    center;
-    gap:            0.5rem;
+    gap:            calc(0.5 * var(--ozi-rem, 1rem));
     width:          100%;
     margin:         0;
-    padding:        0.5rem 0.75rem;
+    padding:        calc(0.5 * var(--ozi-rem, 1rem)) calc(0.75 * var(--ozi-rem, 1rem));
     font:           inherit;
     text-align:     left;
     color:          var(--ozi-select-footer-color, var(--ozi-color-primary, #2563eb));
@@ -407,7 +427,7 @@
 
 .ozi-select-option {
     display:    block;
-    padding:    0.5rem 0.75rem;
+    padding:    var(--ozi-select-option-padding);
     cursor:     pointer;
     color:      var(--ozi-select-text-color);
     transition: background-color 0.15s ease-in-out, color 0.15s ease-in-out;
@@ -430,12 +450,12 @@
     min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .ozi-select-option-sublabel {
-    margin-top: 2px; font-size: 0.875rem; line-height: 1.25;
+    margin-top: 2px; font-size: calc(0.875 * var(--ozi-rem, 1rem)); line-height: 1.25;
     color: var(--ozi-select-placeholder-color);
 }
 .ozi-select-empty,
 .ozi-select-more {   /* 3.x S6: "Carregando mais..." no fim da lista, durante a página seguinte */
-    padding: 0.75rem; text-align: center;
+    padding: calc(0.75 * var(--ozi-rem, 1rem)); text-align: center;
     color: var(--ozi-select-placeholder-color); font-style: italic;
 }
 
@@ -497,12 +517,12 @@
     flex: 1 1 auto; min-width: 0;
 }
 .ozi-select-option-actions {
-    display: flex; align-items: center; gap: 0.25rem; flex: 0 0 auto;
+    display: flex; align-items: center; gap: calc(0.25 * var(--ozi-rem, 1rem)); flex: 0 0 auto;
 }
 .ozi-select-option-action {
     display: inline-flex; align-items: center; justify-content: center;
-    width: 1.5rem; height: 1.5rem; padding: 0; background: transparent; border: 0;
-    border-radius: 0.25rem; cursor: pointer;
+    width: calc(1.5 * var(--ozi-rem, 1rem)); height: calc(1.5 * var(--ozi-rem, 1rem)); padding: 0; background: transparent; border: 0;
+    border-radius: calc(0.25 * var(--ozi-rem, 1rem)); cursor: pointer;
     color: var(--ozi-select-option-action-color, var(--ozi-select-placeholder-color));
 }
 .ozi-select-option-action:hover,
@@ -514,25 +534,25 @@
 /* ─── TAGS (multi) ──────────────────────────────────── */
 
 .ozi-select-tags {
-    display: flex; flex-wrap: wrap; gap: 0.375rem; width: 100%;
+    display: flex; flex-wrap: wrap; gap: calc(0.375 * var(--ozi-rem, 1rem)); width: 100%;
 }
 .ozi-select-tag {
     display:          inline-flex;
     align-items:      center;
-    gap:              0.375rem;
+    gap:              calc(0.375 * var(--ozi-rem, 1rem));
     min-width:        0;
     max-width:        100%;
-    padding:          0.2rem 0.45rem;
+    padding:          calc(0.2 * var(--ozi-rem, 1rem)) calc(0.45 * var(--ozi-rem, 1rem));
     border:           1px solid var(--ozi-select-tag-border);
     border-radius:    var(--ozi-radius-full, 9999px);
     background-color: var(--ozi-select-tag-bg);
 }
 .ozi-select-tag-label {
     max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    font-size: 0.92rem; color: var(--ozi-select-text-color);
+    font-size: var(--ozi-select-tag-font-size); color: var(--ozi-select-tag-color, var(--ozi-select-text-color));
 }
 .ozi-select-tag-remove {
-    width: 1.25rem; height: 1.25rem; border-radius: var(--ozi-radius-full, 9999px);
+    width: calc(1.25 * var(--ozi-rem, 1rem)); height: calc(1.25 * var(--ozi-rem, 1rem)); border-radius: var(--ozi-radius-full, 9999px);
     color: var(--ozi-select-clear-color); flex: 0 0 auto;
 }
 
@@ -541,17 +561,17 @@
 .ozi-select-feedback { display: none; }
 .ozi-select-feedback.is-visible {
     display:    block;
-    font-size:  var(--ozi-feedback-font-size, 0.875rem);
+    font-size:  var(--ozi-feedback-font-size, calc(0.875 * var(--ozi-rem, 1rem)));
     color:      var(--ozi-select-invalid-color);
-    margin-top: var(--ozi-spacing-1, 0.25rem);
+    margin-top: var(--ozi-spacing-1, calc(0.25 * var(--ozi-rem, 1rem)));
 }
 
 /* ─── GROUPS ────────────────────────────────────────── */
 
 .ozi-select-group { padding: 4px 0; }
 .ozi-select-group-label {
-    padding:          0.4rem 0.75rem;
-    font-size:        0.78rem;
+    padding:          calc(0.4 * var(--ozi-rem, 1rem)) calc(0.75 * var(--ozi-rem, 1rem));
+    font-size:        calc(0.78 * var(--ozi-rem, 1rem));
     font-weight:      700;
     text-transform:   uppercase;
     letter-spacing:   0.03em;
@@ -559,7 +579,7 @@
     background-color: var(--ozi-color-gray-50,  #f9fafb);
     user-select:      none;
 }
-.ozi-select-group .ozi-select-option { padding-left: 1.25rem; }
+.ozi-select-group .ozi-select-option { padding-left: calc(1.25 * var(--ozi-rem, 1rem)); }
 .ozi-select-group-label[data-ozi-group-toggle] { cursor: pointer; }
 .ozi-select-group-label[data-ozi-group-toggle]:hover {
     background-color: var(--ozi-color-gray-100, #f3f4f6);
@@ -574,6 +594,23 @@
     background-color: var(--ozi-color-gray-100, #f3f4f6);
 }
 
+/* ─── ABRIR PARA CIMA (3.x, S7) ─────────────────────── */
+/* O JS põe .is-drop-up na .ozi-select-ui quando falta espaço embaixo e sobra em cima. */
+.ozi-select-ui.is-drop-up .ozi-select-dropdown { top: auto; bottom: calc(100% + 2px); }
+
+/* ─── RODAPÉ COM VÁRIOS BOTÕES (3.x, S12) ───────────── */
+/* O <template data-ozi-select-footer> aceita N nós: lado a lado, com espaço, quebrando a linha. */
+.ozi-select-footer { display: flex; flex-wrap: wrap; gap: calc(0.25 * var(--ozi-rem, 1rem)); }
+.ozi-select-footer > * { flex: 1 1 auto; min-width: 0; }
+
+/* ─── MOVIMENTO REDUZIDO (3.x, D13) ─────────────────── */
+@media (prefers-reduced-motion: reduce) {
+    .ozi-select-control,
+    .ozi-select-toggle,
+    .ozi-select-option,
+    .ozi-select-check { transition: none; }
+}
+
 /* ─── MISC ──────────────────────────────────────────── */
 
 .ozi-select-ui .form-control,
@@ -583,7 +620,7 @@
 /* ─── RESPONSIVE ────────────────────────────────────── */
 
 @media (max-width: 768px) {
-    .ozi-select-control { min-height: 40px; padding: 0.5rem 0.75rem; }
-    .ozi-select-option  { padding: 0.75rem; }
+    .ozi-select-control { min-height: 40px; padding: calc(0.5 * var(--ozi-rem, 1rem)) calc(0.75 * var(--ozi-rem, 1rem)); }
+    .ozi-select-option  { padding: calc(0.75 * var(--ozi-rem, 1rem)); }
     .ozi-select-tag-label { max-width: 120px; }
 }

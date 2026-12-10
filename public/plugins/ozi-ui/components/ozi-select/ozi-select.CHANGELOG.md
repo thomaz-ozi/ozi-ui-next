@@ -4,6 +4,23 @@ A partir da 3.x o plugin não tem número próprio: a versão é a do pacote (ta
 
 ---
 
+## [3.x] — 2026-12-10 · porte, camada 4: interface e acessibilidade (#48 S7, S9, S10, S12, S15; #43 B22, B23, B40; D13)
+
+- **Medidas pelo `--ozi-rem`** (B40): `calc(N * var(--ozi-rem))`; o token mora nos `tokens.css` dos temas (`1rem`).
+  App com `html { font-size: 10px }` ajusta com `:root { --ozi-rem: 16px }`.
+- **Tokens dos temas passam a valer** (B23): `--ozi-select-border`, `-border-focus`, `-padding`, `-dropdown-shadow`,
+  `-option-selected-bg/-color`, `-option-hover-bg`, `-tag-color` (antes o select lia outros nomes). Os 8 usados sem
+  definição estão nos temas. Tokens de tamanho novos: `--ozi-select-font-size`, `-control-padding`, `-option-padding`,
+  `-dropdown-border`, `-tag-font-size`.
+- **Abre para cima** quando falta espaço embaixo (S7). **`Backspace`** tira a última etiqueta (S9). **Rodapé com
+  vários botões** lado a lado (S12).
+- **`data-ozi-select-template="#tpl"`** (S15): linha da lista pelo `<template>` do app, com os dados só como texto
+  (`data-field`) e atributos seguros (`data-field-attr`). O valor escolhido no controle não muda (autor 10/12).
+- **Acessibilidade:** múltiplo anunciado, mensagem de erro como descrição, obrigatório, nome pelo `<label for>` ou
+  `aria-label`, grupos nomeados, "nenhuma opção" anunciada; `prefers-reduced-motion` sem transição.
+- **Partes públicas** (B22, autor 10/12): root, control, dropdown, search, option, tag, footer, feedback. O resto é
+  interno. A regra morta `.ozi-select-option--disabled` saiu dos temas.
+
 ## [3.x] — 2026-12-10 · porte, camada 3: controle de formulário e Livewire (#48 S2; #29 B5, B6, B7; #41 B34b)
 
 - **A raiz é um campo (S2/B5):** `el.value` lê e escreve o valor (simples: texto ou `null`; múltiplo: lista), e a

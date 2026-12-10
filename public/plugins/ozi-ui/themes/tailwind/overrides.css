@@ -137,7 +137,6 @@
 .ozi-select-option:hover        { background: var(--ozi-color-gray-100); }
 .ozi-select-option.is-selected  { background: var(--ozi-color-primary-light); color: var(--ozi-color-primary); }
 .ozi-select-option.is-highlighted { background: var(--ozi-color-gray-100); }
-.ozi-select-option--disabled    { opacity: .5; cursor: not-allowed; }
 
 .ozi-select-search {
     width:         100%;
