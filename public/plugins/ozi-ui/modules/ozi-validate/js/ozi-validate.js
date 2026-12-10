@@ -25,6 +25,14 @@
  *   - V10 data-ozi-match="name|#id"; a confirmação é revista quando o campo de origem muda.
  *   - V12 OZI.modules.validate.reset(escopo).
  *
+ * 3.x (2026-12-09) — para o adapter do ozi-check (#47 C5), genérico (o validate não conhece o plugin):
+ *   - adapter com `selector`: elementos que são campo dele sem ser input nem ter data-ozi-required entram na
+ *     coleta (o container com -min/-max);
+ *   - adapter com `key(el)`: dá o nome do campo no invalidFields (vence o id);
+ *   - no modo interativo, o dono de adapter acima do campo mexido também é revalidado;
+ *   - `_paint(el, state, mensagem)` interno: pinta como o campo nativo, com o feedback LOGO DEPOIS do
+ *     elemento (dois containers no mesmo pai não dividem a mensagem).
+ *
  * Changelog (linha 2.x):
  *
  * Responsabilidade:
@@ -558,16 +566,27 @@
         return el.type === 'hidden' && !el.closest('[data-ozi-component-hidden]');
     }
 
+    // [3.x #47 C5] um adapter pode declarar `selector`: elementos que são campo dele sem ser input nem ter
+    // data-ozi-required (o container do ozi-check com -min/-max). O validate não conhece o plugin.
+    function _adapterSelector() {
+        return _adapters.map(function (a) { return typeof a.selector === 'string' ? a.selector : ''; })
+                        .filter(Boolean).join(', ');
+    }
+
     function _isCollectible(el) {
         var tag = el.tagName;
-        if (tag !== 'INPUT' && tag !== 'SELECT' && tag !== 'TEXTAREA' && !el.hasAttribute('data-ozi-required')) return false;
+        if (tag !== 'INPUT' && tag !== 'SELECT' && tag !== 'TEXTAREA' && !el.hasAttribute('data-ozi-required')) {
+            var sel = _adapterSelector();
+            if (!sel || !el.matches(sel)) return false;
+        }
         if (el.classList.contains('select2-search__field')) return false;
         if (_isInfraHidden(el)) return false;
         return true;
     }
 
     function _collectFields(scope) {
-        var all = scope.querySelectorAll('input, select, textarea, [data-ozi-required]');
+        var sel = _adapterSelector();
+        var all = scope.querySelectorAll('input, select, textarea, [data-ozi-required]' + (sel ? ', ' + sel : ''));
         return Array.prototype.filter.call(all, _isCollectible);
     }
 
@@ -586,6 +605,10 @@
      */
     function _componentKey(el, adapter) {
         if (!adapter || adapter === _nativeAdapter || !adapter.name) return '';
+        // [3.x #47 C5] o adapter pode dar a chave (o container do ozi-check: o nome do grupo)
+        if (typeof adapter.key === 'function') {
+            try { return String(adapter.key(el) || '').trim(); } catch (e) { return ''; }
+        }
         return (el.getAttribute('data-' + adapter.name) || '').trim();
     }
 
@@ -636,7 +659,9 @@
             // [FIX v2.2.1] sem nome, um campo opcional não tem o que coletar — mas um
             // obrigatório PRECISA ser validado, senão o form passa com ele vazio.
             // A coleta (data/formData) segue exigindo name/id, como antes.
-            var label = name;
+            // [3.x #47 C5] o adapter que dá a chave (key) nomeia o campo: o container do ozi-check é o grupo,
+            // não o id dele
+            var label = (typeof adapter.key === 'function' && _componentKey(el, adapter)) || name;
             if (!name) {
                 if (!required) return;
                 label = _componentKey(el, adapter);
@@ -748,6 +773,12 @@
 
         _validateNow(el);
         _revalidateMatches(el);
+
+        // [3.x #47 C5] o campo pode ter um dono de adapter acima dele (o item dentro do container do
+        // ozi-check): o dono também é revalidado
+        var sel   = _adapterSelector();
+        var owner = sel && el.parentElement ? el.parentElement.closest(sel) : null;
+        if (owner && owner.closest('[data-ozi-validate]')) _validateNow(owner);
     }
 
     function _initInteractive() {
@@ -961,6 +992,39 @@
             var helpers = window.OZI && window.OZI.helpers;
             var el = helpers.toElement(elArg);
             return el ? _isRequired(el) : false;
+        },
+
+        /**
+         * [3.x, interno] pinta um campo como o nativo (classes do tema, feedback ao lado, ARIA), com a
+         * mensagem dada. Para adapters que não têm visual próprio (o container do ozi-check). Fora da doc.
+         */
+        _paint: function (el, state, message) {
+            if (!el || el.nodeType !== 1) return;
+            var clsInvalid = _classMap('invalid', 'ozi-invalid');
+            var clsValid   = _classMap('valid',   'ozi-valid');
+            var clsFb      = _classMap('feedback', 'ozi-feedback');
+            // o feedback é o irmão LOGO DEPOIS do elemento: dois containers no mesmo pai não dividem
+            // a mensagem (o _feedbackOf dos campos procura em todos os irmãos)
+            var next = el.nextElementSibling;
+            var fb   = next && next.matches('.' + clsFb.trim().split(/\s+/).join('.')) ? next : null;
+            _classListOp(el, clsInvalid, 'remove');
+            _classListOp(el, clsValid,   'remove');
+            if (state === 'invalid') {
+                _classListOp(el, clsInvalid, 'add');
+                if (!fb) {
+                    fb = document.createElement('div');
+                    _classListOp(fb, clsFb, 'add');
+                    fb.setAttribute('data-ozi-validate-feedback', '');
+                    el.insertAdjacentElement('afterend', fb);
+                }
+                fb.textContent = message || _ruleMessage(el, 'required');
+                fb.style.display = '';
+                _setAria(el, fb);
+                return;
+            }
+            if (state === 'valid') _classListOp(el, clsValid, 'add');
+            if (fb) fb.style.display = 'none';
+            _clearAria(el, fb);
         },
 
         getAdapters: function () {

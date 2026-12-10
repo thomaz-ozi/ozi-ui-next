@@ -85,7 +85,7 @@ fica fora); <code>window.OziCheck</code> vira apelido com aviso; saem o <code>oz
             await wait(20);
             var d = novos[0] || {};
             todos = check('2a clique no item emite ozi:change (component ozi-check, level item)',
-                novos.length === 1 && d.name === 'perm' && d.level === 'item' && d.checked === true && d.value === '1' && d.source === 'user',
+                novos.length === 1 && d.name === 'perm' && d.level === 'item' && d.checked === true && JSON.stringify(d.value) === '["1"]' && d.source === 'user',   /* camada 2 (C2): value = lista */
                 JSON.stringify(d)) && todos;
             $id('pg').click(); $id('ps').click(); $id('ps').click();
             c.setAllItems('perm', false);

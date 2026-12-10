@@ -154,8 +154,8 @@
         // <<< manifest:auth
         // >>> manifest:check — gerado de components/ozi-check/ozi-check.manifest.json por tools/build-manifest.mjs; não editar à mão
         check: {
-            author: ['group', 'item', 'switch'],
-            internal: []
+            author: ['group', 'item', 'max', 'min', 'min-message', 'scope', 'switch'],
+            internal: ['limited']
         },
         // <<< manifest:check
         // >>> manifest:search — gerado de components/ozi-search/ozi-search.manifest.json por tools/build-manifest.mjs; não editar à mão

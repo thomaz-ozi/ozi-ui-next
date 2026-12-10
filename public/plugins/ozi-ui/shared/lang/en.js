@@ -50,6 +50,8 @@
             max:      'The maximum value is {max}.',
             pattern:  'Invalid format.',
             match:    'The values do not match.',
+            checkMin: 'Check at least {min}.',
+            checkMax: 'Check at most {max}.',
             optional: 'Optional',
 
             // — confirmations —

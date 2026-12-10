@@ -44,6 +44,8 @@
                 max:      'O valor máximo é {max}.',
                 pattern:  'Formato inválido.',
                 match:    'Os valores não conferem.',
+                checkMin: 'Marque ao menos {min}.',
+                checkMax: 'Marque no máximo {max}.',
                 optional: 'Opcional',
                 yes:      'Sim',
                 no:       'Não',

@@ -90,7 +90,7 @@ dual-dispatch, hierarquia switch→group→item e tristate idênticos.</p>
                 groupNorte.indeterminate === true && groupNorte.checked === false) && todos;
             todos = check('emit(): ozi:change com contrato completo (level="item")',
                 changeDetail && changeDetail.component === 'ozi-check' && changeDetail.name === 'norte' &&
-                changeDetail.level === 'item' && changeDetail.checked === true && changeDetail.value === 'pa' &&
+                changeDetail.level === 'item' && changeDetail.checked === true && JSON.stringify(changeDetail.value) === '["pa"]' &&   /* 3.x C2: lista marcada */
                 changeDetail.source === 'user') && todos;
 
             // --- item marca o 2º -> group fica totalmente checked ---

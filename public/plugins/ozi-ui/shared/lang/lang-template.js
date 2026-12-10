@@ -51,6 +51,8 @@
             max:      '',
             pattern:  '',
             match:    '',
+            checkMin: '',   // {min}
+            checkMax: '',   // {max}
             optional: '',
             yes:      '',
             no:       '',

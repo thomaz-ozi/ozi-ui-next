@@ -179,7 +179,7 @@ duplicada, instância presa fora do DOM, seção de tema e CSS faltando.</p>
             var pageTxt = JSON.stringify(await OZI.inspect());
             todos = check('5d2 resumo da página também sem a senha', pageTxt.indexOf('Segredo') === -1, pageTxt.slice(0, 200)) && todos;
             var rk = await OZI.inspect('#chk');
-            todos = check('5e check: role item, grupo g1 com 2 itens e 1 marcado', rk.mounted === true && rk.state.role === 'item' && rk.state.groups[0].items === 2 && rk.state.groups[0].checked === 1, rk.state) && todos;
+            todos = check('5e check: role item, grupo g1 com 2 itens e 1 marcado', rk.mounted === true && rk.state.role === 'item' && rk.state.groups[0].items === 2 && rk.state.groups[0].value.length === 1, rk.state) && todos;   /* 3.x C2: value = lista marcada */
             var rv = await OZI.inspect('#email');
             todos = check('5f validate (campo): required, vazio, inválido; sem o valor', rv.plugin === 'validate' && rv.state.required === true && rv.state.empty === true && rv.state.valid === false && !('value' in rv.state), rv.state) && todos;
             todos = check('5g validate: o inspect não marcou o campo (sem classe de inválido)', !/invalid/.test(document.getElementById('email').className), document.getElementById('email').className) && todos;

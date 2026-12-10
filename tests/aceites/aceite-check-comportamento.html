@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-check: comportamento (camada 2)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    fieldset { margin: .5rem 0; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-check</code> — comportamento <small>(3.x, #47 C1/C2/C3/C5/C6/C7/C8, camada 2, parte do check)</small></h1>
+<p>Critério: <code>value</code> = lista marcada e habilitada; evento do elemento que mudou, um por clique;
+<code>input</code>/<code>change</code> nos itens mudados por JS; escopo (<code>-scope</code> → <code>form</code> →
+página); vários níveis; <code>-max</code> com o "marcar todos"; <code>-min</code> no validate (container, mensagem,
+grupo desligado não barra); sem switch, o check não reabilita o que o app desabilitou.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<!-- A/B. grupo "perm" na página (escopo = document): switch + group + 3 itens -->
+<div id="pagina">
+    <input type="checkbox" id="ps" data-ozi-check-switch="perm" checked>
+    <input type="checkbox" id="pg" data-ozi-check-group="perm">
+    <input type="checkbox" id="p1" data-ozi-check-item="perm" value="1">
+    <input type="checkbox" id="p2" data-ozi-check-item="perm" value="2">
+    <input type="checkbox" id="p3" data-ozi-check-item="perm" value="3">
+</div>
+
+<!-- C. o mesmo nome "perm" em dois forms e num -scope -->
+<form id="fa" onsubmit="return false"><input type="checkbox" id="fag" data-ozi-check-group="perm"><input type="checkbox" id="fa1" data-ozi-check-item="perm" value="a"></form>
+<form id="fb" onsubmit="return false"><input type="checkbox" id="fbg" data-ozi-check-group="perm"><input type="checkbox" id="fb1" data-ozi-check-item="perm" value="b"></form>
+<div data-ozi-check-scope><input type="checkbox" id="sg" data-ozi-check-group="perm"><input type="checkbox" id="s1" data-ozi-check-item="perm" value="s"></div>
+
+<!-- D. vários níveis (C7) -->
+<div data-ozi-check-scope>
+    <input type="checkbox" id="br" data-ozi-check-group="brasil">
+    <input type="checkbox" id="se" data-ozi-check-group="sudeste" data-ozi-check-item="brasil" value="se">
+    <input type="checkbox" id="sp" data-ozi-check-item="sudeste" value="sp">
+    <input type="checkbox" id="rj" data-ozi-check-item="sudeste" value="rj">
+    <input type="checkbox" id="su" data-ozi-check-group="sul" data-ozi-check-item="brasil" value="su">
+    <input type="checkbox" id="pr" data-ozi-check-item="sul" value="pr">
+</div>
+
+<!-- E. -max -->
+<div data-ozi-check-scope>
+    <input type="checkbox" id="mg" data-ozi-check-group="cor">
+    <fieldset id="mf" data-ozi-check-max="2">
+        <input type="checkbox" id="m1" data-ozi-check-item="cor" value="r">
+        <input type="checkbox" id="m2" data-ozi-check-item="cor" value="g">
+        <input type="checkbox" id="m3" data-ozi-check-item="cor" value="b">
+        <input type="checkbox" id="m4" data-ozi-check-item="cor" value="y">
+    </fieldset>
+</div>
+
+<!-- F. -min no validate -->
+<form id="fv" novalidate onsubmit="return false">
+    <fieldset id="vf" data-ozi-check-min="2" data-ozi-check-min-message="Escolha 2 permissões">
+        <input type="checkbox" id="v1" name="perms[]" data-ozi-check-item="acesso" value="ler">
+        <input type="checkbox" id="v2" name="perms[]" data-ozi-check-item="acesso" value="gravar">
+        <input type="checkbox" id="v3" name="perms[]" data-ozi-check-item="acesso" value="apagar">
+    </fieldset>
+    <input type="checkbox" id="ws" data-ozi-check-switch="extra">
+    <div id="wf" data-ozi-required>
+        <input type="checkbox" id="w1" name="extra[]" data-ozi-check-item="extra" value="x">
+    </div>
+    <button type="submit" id="gate" data-ozi-validate>Enviar</button>
+</form>
+<div data-ozi-validate>
+    <fieldset id="if" data-ozi-check-min><input type="checkbox" id="i1" name="i[]" data-ozi-check-item="inter" value="1"></fieldset>
+</div>
+
+<!-- G. sem switch: o desabilitado é do app -->
+<div data-ozi-check-scope>
+    <input type="checkbox" id="ag" data-ozi-check-group="app">
+    <input type="checkbox" id="a1" data-ozi-check-item="app" value="1">
+    <input type="checkbox" id="a2" data-ozi-check-item="app" value="2" disabled>
+</div>
+
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['check', 'validate'], lang: 'pt-BR' });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $id = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var vered = $id('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 10s'; vered.className = 'fail'; }, 10000);
+
+    var ev = [];
+    document.addEventListener('ozi:change', function (e) {
+        if (e.detail && e.detail.component === 'ozi-check') ev.push({ t: e.target.id, d: e.detail });
+    });
+    var nativos = [];
+    document.addEventListener('change', function (e) { if (e.target.id) nativos.push(e.target.id); });
+    var js = function (o) { return JSON.stringify(o); };
+    var estados = function (ids) { return ids.map(function (i) { var el = $id(i); return i + ':' + (el.indeterminate ? '~' : (el.checked ? 'x' : '-')); }).join(' '); };
+
+    OZI.ready(async function () {
+        var todos = true;
+        try {
+            var c = OZI.components.check;
+            await wait(30);
+
+            // A. C2/C3
+            ev.length = 0;
+            $id('p1').click();
+            todos = check('A1 item: evento sai do item, value = lista marcada ["1"]',
+                ev.length === 1 && ev[0].t === 'p1' && js(ev[0].d.value) === '["1"]' && ev[0].d.level === 'item' && ev[0].d.checked === true, js(ev)) && todos;
+            ev.length = 0;
+            $id('pg').click();
+            todos = check('A2 group: evento sai do -group, value = os 3', ev.length === 1 && ev[0].t === 'pg' &&
+                js(ev[0].d.value) === '["1","2","3"]' && ev[0].d.level === 'group', js(ev)) && todos;
+            ev.length = 0;
+            $id('ps').click();   // desliga
+            todos = check('A3 switch desligado: evento do switch, value [] (o que o form envia), enabled false',
+                ev.length === 1 && ev[0].t === 'ps' && js(ev[0].d.value) === '[]' && ev[0].d.enabled === false &&
+                $id('p1').checked && $id('p1').disabled, js(ev)) && todos;
+            $id('ps').click();   // religa
+            ev.length = 0;
+            c.setAllItems('perm', false, $id('pagina'));
+            todos = check('A4 API: evento do -group, source api', ev.length === 1 && ev[0].t === 'pg' && ev[0].d.source === 'api' &&
+                js(ev[0].d.value) === '[]', js(ev)) && todos;
+
+            // B. C1: input/change nos itens mudados por JS, um ozi:change por clique, sem eco
+            ev.length = 0; nativos.length = 0;
+            $id('pg').click();
+            var outros = nativos.filter(function (i) { return i !== 'pg'; }).sort().join(',');
+            todos = check('B1 "marcar todos": change nativo em cada item mudado (p1,p2,p3)', outros === 'p1,p2,p3', nativos.join(',')) && todos;
+            todos = check('B2 um ozi:change só (os change disparados pelo check não voltam como cliques)', ev.length === 1, 'n=' + ev.length) && todos;
+            var inputs = 0;
+            $id('p2').addEventListener('input', function () { inputs++; });
+            $id('pg').click();
+            todos = check('B3 o input também sai (wire:model.live)', inputs === 1, 'inputs=' + inputs) && todos;
+
+            // C. C8 escopo
+            ev.length = 0;
+            $id('fag').click();
+            todos = check('C1 form A: marca só o item dele', $id('fa1').checked && !$id('fb1').checked && !$id('s1').checked && !$id('p1').checked,
+                estados(['fa1', 'fb1', 's1', 'p1'])) && todos;
+            $id('s1').click();
+            todos = check('C2 -scope: o item de dentro só mexe no group de dentro', $id('sg').checked && !$id('fbg').checked && $id('fag').checked,
+                estados(['sg', 'fbg', 'fag'])) && todos;
+            todos = check('C3 inspect diz o escopo', c.inspect($id('fa1')).state.scope === 'form' && c.inspect($id('s1')).state.scope === 'data-ozi-check-scope' &&
+                c.inspect($id('p1')).state.scope === 'document') && todos;
+
+            // D. C7 vários níveis
+            ev.length = 0;
+            $id('br').click();
+            todos = check('D1 marcar o topo desce por todos os níveis', ['se', 'sp', 'rj', 'su', 'pr'].every(function (i) { return $id(i).checked; }),
+                estados(['br', 'se', 'sp', 'rj', 'su', 'pr'])) && todos;
+            todos = check('D2 um evento por clique', ev.length === 1 && ev[0].t === 'br' && ev[0].d.name === 'brasil', js(ev)) && todos;
+            $id('sp').click();
+            todos = check('D3 desmarcar uma folha sobe: sudeste e brasil indeterminate',
+                $id('se').indeterminate && $id('br').indeterminate && !$id('br').checked, estados(['br', 'se', 'sp', 'rj', 'su', 'pr'])) && todos;
+            ev.length = 0;
+            $id('se').click();
+            todos = check('D4 o nó de dois níveis marca os dele e o topo volta a marcado', $id('sp').checked && $id('br').checked && !$id('br').indeterminate,
+                estados(['br', 'se', 'sp', 'rj', 'su', 'pr'])) && todos;
+            todos = check('D5 o nó misto emite um evento só, como group do grupo que controla', ev.length === 1 && ev[0].t === 'se' &&
+                ev[0].d.level === 'group' && ev[0].d.name === 'sudeste', js(ev)) && todos;
+
+            // E. C6 -max
+            $id('m1').click(); $id('m2').click();
+            todos = check('E1 no limite (2): os livres ficam desabilitados com a marca limited', $id('m3').disabled && $id('m4').disabled &&
+                $id('m3').hasAttribute('data-ozi-check-limited') && $id('mg').indeterminate, estados(['mg', 'm1', 'm2', 'm3', 'm4'])) && todos;
+            $id('m1').click();
+            todos = check('E2 desmarcar um libera os outros', !$id('m3').disabled && !$id('m3').hasAttribute('data-ozi-check-limited')) && todos;
+            $id('m2').click();   // nada marcado
+            $id('mg').click();
+            todos = check('E3 "marcar todos" preenche até o limite, na ordem, e fica indeterminate',
+                $id('m1').checked && $id('m2').checked && !$id('m3').checked && $id('m4').disabled && $id('mg').indeterminate,
+                estados(['mg', 'm1', 'm2', 'm3', 'm4'])) && todos;
+            $id('mg').click();
+            todos = check('E4 cheio, o "marcar todos" desmarca todos', !$id('m1').checked && !$id('m2').checked && !$id('m3').disabled,
+                estados(['mg', 'm1', 'm2', 'm3', 'm4'])) && todos;
+
+            // F. C5 no validate
+            var v = OZI.modules.validate;
+            todos = check('F1 isRequired: -min="2" e data-ozi-required no container', v.isRequired($id('vf')) === true && v.isRequired($id('wf')) === true) && todos;
+            $id('v1').click();
+            var broken = null;
+            document.addEventListener('ozi:validate-broken', function (e) { broken = e.detail; }, { once: true });
+            $id('ws').click();   // liga o grupo "extra", vazio
+            $id('gate').click();
+            await wait(30);
+            var fb = $id('vf').nextElementSibling;
+            todos = check('F2 gate barra: -min 2 com 1 marcado e o required vazio, pelo nome do grupo',
+                !!broken && broken.invalidFields.indexOf('acesso') > -1 && broken.invalidFields.indexOf('extra') > -1, js(broken)) && todos;
+            todos = check('F3 container marcado: classe de inválido, aria-invalid, mensagem própria ao lado',
+                $id('vf').classList.contains('ozi-invalid') && $id('vf').getAttribute('aria-invalid') === 'true' &&
+                !!fb && fb.textContent === 'Escolha 2 permissões', fb && fb.textContent) && todos;
+            var fb2 = $id('wf').nextElementSibling;
+            todos = check('F4 sem mensagem própria: common.checkMin com o mínimo', !!fb2 && fb2.textContent === 'Marque ao menos 1.', fb2 && fb2.textContent) && todos;
+            $id('ws').click();   // desliga "extra"
+            $id('v2').click();
+            var r = v.container({ container: '#fv', silent: true });
+            todos = check('F5 grupo desligado não barra e 2 marcados passam', r.isValid === true, js(r.invalidFields.map(function (f) { return f.name; }))) && todos;
+            todos = check('F6 o container não entra no envio; os itens entram (perms[] = ler, gravar)',
+                js(r.formData.getAll('perms[]')) === '["ler","gravar"]' && Array.from(r.formData.keys()).every(function (k) { return k === 'perms[]'; }),
+                js(Array.from(r.formData.entries()))) && todos;
+            v.field($id('if'));
+            todos = check('F7 interativo: começa inválido', $id('if').classList.contains('ozi-invalid')) && todos;
+            $id('i1').click();
+            await wait(20);
+            todos = check('F8 marcar o item dentro de [data-ozi-validate] revalida o container', !$id('if').classList.contains('ozi-invalid') &&
+                !$id('if').hasAttribute('aria-invalid')) && todos;
+
+            // G. sem switch: desabilitado do app fica
+            $id('a1').click(); c.refresh();
+            todos = check('G sem switch, o item desabilitado pelo app continua desabilitado', $id('a2').disabled === true) && todos;
+
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            todos = false;
+        }
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE ozi-check comportamento: PASSOU' : '✗ ACEITE ozi-check comportamento: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

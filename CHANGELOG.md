@@ -120,6 +120,28 @@ listed where they changed.
     in development and the element is left out of every group (in 2.x it silently matched nothing).
   - `window.OziCheck` still works with a warning; `window.oziCheckInitFetched` is gone (use
     `OZI.components.check.refresh()`).
+- **ozi-check behavior** (3.x, second part of its port):
+  - **`detail.value` is the list of checked items' `value`s** (what the form sends: enabled items only; a group
+    turned off by its switch is `[]`). `checked`, `enabled` and `level` stay.
+  - **The event comes from the element that changed** (the item, the "check all" box or the switch), one per click.
+    From the API, it comes from the group's "check all" box, else its first item.
+  - **Livewire:** put `wire:model` on the checkboxes. Every box the check changes by JS ("check all", levels, the
+    limit) gets native `input` and `change` events, so Livewire follows.
+  - **Groups are scoped:** the nearest `data-ozi-check-scope` container, else the `<form>`, else the page. The same
+    group name in two forms or two modals no longer mixes. **This can change pages that relied on a group spanning
+    two forms.**
+  - **Several levels:** a checkbox can be the "check all" of one group and an item of the group above
+    (`data-ozi-check-group="sudeste" data-ozi-check-item="brasil"`). Checking goes down; changing an item goes up,
+    updating `indeterminate`.
+  - **`data-ozi-check-min` / `data-ozi-check-max`** on the container around the items (`<fieldset>`):
+    `ozi-validate` blocks the submit below the minimum and marks the container (message right after it;
+    `data-ozi-check-min-message`, else `data-ozi-required-message`, else "Check at least {min}."). At the maximum,
+    the unchecked items are disabled; "check all" fills up to the limit and, when full, unchecks all.
+    `data-ozi-required` on the container means at least 1. A group turned off by its switch never blocks.
+  - Without a switch, the check no longer re-enables items your app disabled.
+- **ozi-validate**, for components like the check container (generic, no plugin names inside): an adapter can
+  declare `selector` (extra elements to validate) and `key(el)` (the field name in `invalidFields`); while typing, the
+  adapter element above a changed field is revalidated too.
 - **ozi-search** (3.x, first part of its port):
   - `data-ozi-search-words` and `data-ozi-search-no-filter` turn on by **presence**; `="false"` turns them off
     (`="true"` still works).
@@ -154,8 +176,8 @@ listed where they changed.
   the server, listen to `ozi:toggle-change`. Asking for `toggle-plugin` in `@oziScripts` warns that it was removed
   in 3.0, and the rest still loads.
 - **`check-plugin`** (the check's Livewire integration file, which never worked). In 3.0 Livewire binds through
-  `wire:model` on the checkboxes themselves (next part of the port). Asking for `check-plugin` in `@oziScripts` warns
-  that it was removed in 3.0.
+  `wire:model` on the checkboxes themselves. Asking for `check-plugin` in `@oziScripts` warns that it was removed
+  in 3.0.
 
 ## [2.14.0] — 2026-12-02
 
