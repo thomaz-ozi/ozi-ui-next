@@ -91,9 +91,9 @@ pelo <code>OZI.components.audio</code>; <code>pluginConf.audio</code> padrão sa
                 !!rt && rt.format === 2 && attr('data-ozi-audio-volume')['default'] === true && attr('data-ozi-audio-speed')['default'] === true &&
                 attr('data-ozi-audio-log')['default'] === false && js(attr('data-ozi-audio').values) === '["player","recorder","full"]' &&
                 rt.value === 'string | null', rt ? js(attr('data-ozi-audio-volume')) : 'sem fatia') && todos;
-            todos = check('1b eventos com tipos e api pública (12 funções, com inspect)',
+            todos = check('1b eventos com tipos e api pública (13 funções, com inspect e discard)',
                 ev('ozi:audio-recorded').detail && ev('ozi:audio-recorded').detail.duration === 'number' && ev('ozi:audio-recorded').detail.file === 'File' &&
-                rt.api.length === 12 && rt.api.indexOf('inspect') > -1 && rt.api.indexOf('setIconBase') === -1 && rt.api.indexOf('refresh') === -1,
+                rt.api.length === 13 && rt.api.indexOf('inspect') > -1 && rt.api.indexOf('discard') > -1 && rt.api.indexOf('setIconBase') === -1 && rt.api.indexOf('refresh') === -1,
                 rt ? js(rt.api) : '') && todos;
 
             // 2. configuração pelo core

@@ -25,6 +25,9 @@
  * DEPENDE: ozi-audio.js >= 4.3.0 (recordPause/recordResume).
  *
  * 3.x (2026-12-11): a API vem do `OZI.components.audio` (o `window.OziAudio` virou apelido com aviso, B37).
+ * 3.x, camada 2 (#50 AU-e/AU-f): a lixeira descarta de verdade pela API (`discard`: a gravação sai da instância e
+ *   o valor volta a null); parada sem pedido do clarity (limite de `max-duration`, `stopRecord` de fora) volta ao
+ *   ocioso em vez de ficar "gravando"; o Descartar nativo fica escondido como os outros botões.
  */
 
 (function (window, document) {
@@ -184,6 +187,7 @@
         // o status colidia com o rótulo do Gravar.
         _hide(this.inst && this.inst.record);
         _hide(this.inst && this.inst.save);
+        _hide(this.inst && this.inst.discard);
         _hide(this.inst && this.inst.status);
 
         // Gravar (vermelho) com rótulo
@@ -226,9 +230,13 @@
             if (A) A.save(this.id());            // para+envia num clique
         } else if (this._pending === 'discard') {
             this._pending = null;
+            if (A) A.discard(this.id());          // [3.x AU-f] tira a gravação da instância (valor null)
             this._setState('idle');               // descarta: volta ao mic
+        } else {
+            // [3.x] parada sem pedido do clarity (limite de max-duration, stopRecord de fora): o motor parou,
+            // o clarity volta ao ocioso (a gravação fica na instância, com o valor)
+            this._setState('idle');
         }
-        // parada "manual" sem pending: mantém no estado atual (sem revisão no clarity)
     };
 
     Ctrl.prototype._onSaved = function () {

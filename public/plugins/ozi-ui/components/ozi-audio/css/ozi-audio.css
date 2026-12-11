@@ -1,6 +1,9 @@
 /**
  * components/ozi-audio/css/ozi-audio.css
- * Versão: 1.2.1
+ * Versão: 1.2.1 (3.x: sem número próprio, a versão é a do pacote)
+ *
+ * 3.x (2026-12-11) — camada 2 do porte (#50 AU-f): botão Descartar (.ozi-audio__discard), lixeira discreta que
+ *   fica vermelha no hover; some com [hidden] (o JS só mostra quando há gravação).
  *
  * Changelog:
  *   - v1.2.1: [FIX escuro] os dois blocos de escuro divergiam (armadilha A3): o forçado
@@ -240,6 +243,7 @@
 .ozi-audio__play,
 .ozi-audio__record,
 .ozi-audio__save,
+.ozi-audio__discard,
 .ozi-audio__speed,
 .ozi-audio__volume-btn {
     border:      0;
@@ -438,6 +442,29 @@
 }
 
 .ozi-audio__save:hover:not(:disabled) { background: var(--ozi-audio-save-bg-hover); }
+
+
+/* ─── DISCARD (3.x, AU-f) ───────────────────────────── */
+
+.ozi-audio__discard {
+    width:      30px;
+    min-width:  30px;
+    height:     30px;
+    margin-top: 1px;
+    padding:    0;
+    background: transparent;
+    color:      var(--ozi-audio-icon);
+}
+
+.ozi-audio__discard[hidden] { display: none; }
+.ozi-audio__discard:hover   { color: var(--ozi-color-danger, #ef4444); }
+
+.ozi-audio__discard svg,
+.ozi-audio__discard .ozi-icon-svg {
+    width:  var(--ozi-audio-icon-volume-size);
+    height: var(--ozi-audio-icon-volume-size);
+    fill:   currentColor;
+}
 
 
 /* ─── MODOS ─────────────────────────────────────────── */

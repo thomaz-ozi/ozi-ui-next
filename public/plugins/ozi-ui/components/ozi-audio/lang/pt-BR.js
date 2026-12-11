@@ -27,10 +27,14 @@
             sending:        'Enviando...',
             saved:          'Salvo',
             saveError:      'Erro ao salvar',
-            senderError:    'ZLD indisponível',
             noRecording:    'Sem gravação',
             noDestiny:      'Sem destino',
             micUnavailable: 'Microfone indisponível',
+            micDenied:      'Permissão do microfone negada',
+            micNotFound:    'Nenhum microfone encontrado',
+            recorderUnsupported: 'Gravação não suportada neste navegador',
+            stopError:      'Erro ao parar a gravação',
+            maxReached:     'Limite de tempo atingido',
             player:         'Player de áudio',
             recorder:       'Gravador de áudio'
         }

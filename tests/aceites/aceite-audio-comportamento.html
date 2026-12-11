@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-audio: comportamento (camada 2)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    .palco { position: absolute; left: -9999px; top: 0; width: 500px; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-audio</code> — comportamento <small>(3.x, #50 AU-c · AU-d · AU-e · AU-f, camada 2)</small></h1>
+<p>Critério: uma mensagem por causa no erro de gravação, com <code>reason</code> no evento, e o microfone fechado
+quando a falha vem depois de aberto (AU-c); envio só pelo <code>OZI.modules.load</code>, sem ele "Erro ao salvar" +
+evento + aviso, e nada de "ZLD" (AU-d); <code>data-ozi-audio-max-duration</code> para sozinha com <code>source:'api'</code>
+e avisa no status (AU-e); Descartar na revisão de recorder e full: volta ao início (full: ao áudio inicial), emite
+<code>ozi:audio-discard</code> e <code>ozi:change</code> com valor null, API <code>discard()</code> (AU-f); skin clarity
+descarta pela API e volta ao ocioso numa parada que não pediu. Microfone, <code>MediaRecorder</code> e envio falsos.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div class="palco">
+    <div id="rErr" data-ozi-audio="recorder"></div>
+    <div id="rDesc" data-ozi-audio="recorder" data-ozi-audio-log></div>
+    <div id="rSave" data-ozi-audio="recorder" data-ozi-audio-save-url="/audios"></div>
+    <div id="fUrl" data-ozi-audio="full" data-ozi-audio-url="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA="></div>
+    <div id="fVazio" data-ozi-audio="full"></div>
+    <div id="rMax" data-ozi-audio="recorder" data-ozi-audio-max-duration="1"></div>
+    <div id="rMax0" data-ozi-audio="recorder" data-ozi-audio-max-duration="0"></div>
+    <div id="fCla" data-ozi-audio="full"></div>
+    <div id="fClaMax" data-ozi-audio="full" data-ozi-audio-max-duration="1"></div>
+</div>
+
+<script>
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).join(' ')); return _warn.apply(console, arguments); };
+
+    /* ── microfone e gravador falsos, controláveis pelo teste ── */
+    window.__gumErr = null; window.__mrThrow = false; window.__stopThrow = false; window.__pauseThrow = false;
+    window.__tracksStopped = 0;
+    window.MediaRecorder = function (stream, opts) {
+        if (window.__mrThrow) { var e = new Error('formato recusado'); e.name = 'NotSupportedError'; throw e; }
+        this.stream = stream; this.mimeType = (opts && opts.mimeType) || 'audio/webm'; this.state = 'inactive'; this._l = {};
+    };
+    window.MediaRecorder.isTypeSupported = function () { return true; };
+    window.MediaRecorder.prototype.addEventListener = function (t, f) { (this._l[t] = this._l[t] || []).push(f); };
+    window.MediaRecorder.prototype._fire = function (t, e) { (this._l[t] || []).forEach(function (f) { f(e); }); };
+    window.MediaRecorder.prototype.start = function () {
+        var self = this; self.state = 'recording';
+        setTimeout(function () { self._fire('dataavailable', { data: new Blob([new Uint8Array([1, 2, 3, 4])], { type: self.mimeType }) }); }, 0);
+    };
+    window.MediaRecorder.prototype.pause = function () {
+        if (window.__pauseThrow) { var e = new Error('pausa recusada'); e.name = 'InvalidStateError'; throw e; }
+        this.state = 'paused';
+    };
+    window.MediaRecorder.prototype.resume = function () { this.state = 'recording'; };
+    window.MediaRecorder.prototype.stop = function () {
+        if (window.__stopThrow) { var e = new Error('parada recusada'); e.name = 'InvalidStateError'; throw e; }
+        var self = this; self.state = 'inactive';
+        setTimeout(function () { self._fire('stop', {}); }, 0);
+    };
+    if (!navigator.mediaDevices) navigator.mediaDevices = {};
+    navigator.mediaDevices.getUserMedia = function () {
+        return new Promise(function (r) { setTimeout(r, 40); }).then(function () {
+            if (window.__gumErr) { var e = new Error('stub ' + window.__gumErr); e.name = window.__gumErr; throw e; }
+            return { getTracks: function () { return [{ stop: function () { window.__tracksStopped++; } }]; } };
+        });
+    };
+</script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['audio'], lang: 'pt-BR' });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+    window.addEventListener('unhandledrejection', function (ev) { erros.push('promise: ' + (ev.reason && ev.reason.message || ev.reason)); });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $id = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var js = function (o) { return JSON.stringify(o); };
+    var avisosDe = function (t) { return avisos.filter(function (a) { return a.indexOf(t) > -1; }); };
+    function ouvir(id, nome) { var arr = []; $id(id).addEventListener(nome, function (e) { arr.push(e.detail); }); return arr; }
+    function carregar(src) {
+        return new Promise(function (ok, falha) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = falha; document.body.appendChild(s); });
+    }
+    var vered = $id('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 15s'; vered.className = 'fail'; }, 15000);
+
+    OZI.ready(async function () {
+        var todos = true;
+        try {
+            var A = OZI.components.audio;
+            await wait(150);
+            var st = function (id) { var i = A.get(id); return i && i.status ? i.status.textContent : null; };
+            var gravar = async function (id) { A.record(id); await wait(70); };
+            var parar  = async function (id) { A.stopRecord(id); await wait(20); };
+
+            // AU-e começa já (corre em paralelo com o resto: o limite é 1 s)
+            var evMax = ouvir('rMax', 'ozi:audio-recorded');
+            var evClaMax = ouvir('fClaMax', 'ozi:audio-recorded');
+            A.record('rMax'); A.record('fClaMax'); A.record('rMax0');
+            var t0 = Date.now();
+            await wait(70);   // o microfone falso responde antes da seção 2 armar os erros
+
+            // 1. manifesto e dicionário
+            var rt = OZI.attrs.runtime && OZI.attrs.runtime('audio');
+            var attr = function (n) { return (rt && rt.attributes || []).filter(function (a) { return a.name === n; })[0] || {}; };
+            var ev = function (n) { return (rt && rt.events || []).filter(function (e) { return e.name === n; })[0] || {}; };
+            todos = check('1a fatia: max-duration (int ≥ 1, sem padrão), ozi:audio-discard, reason no record-error, api com discard',
+                attr('data-ozi-audio-max-duration').type === 'int' && attr('data-ozi-audio-max-duration').min === 1 &&
+                attr('data-ozi-audio-max-duration')['default'] === undefined && !!ev('ozi:audio-discard').detail &&
+                /'denied'/.test((ev('ozi:audio-record-error').detail || {}).reason) && rt.api.indexOf('discard') > -1 && typeof A.discard === 'function',
+                rt ? js(attr('data-ozi-audio-max-duration')) : 'sem fatia') && todos;
+            var t = function (k) { return OZI.lang.t(k); };
+            todos = check('1b chaves novas no pt-BR e audio.senderError fora do dicionário',
+                t('audio.micDenied') === 'Permissão do microfone negada' && t('audio.micNotFound') === 'Nenhum microfone encontrado' &&
+                t('audio.recorderUnsupported') === 'Gravação não suportada neste navegador' && t('audio.stopError') === 'Erro ao parar a gravação' &&
+                t('audio.maxReached') === 'Limite de tempo atingido' && t('audio.senderError') === 'audio.senderError', t('audio.senderError')) && todos;
+
+            // 2. AU-c: uma mensagem por causa
+            var evErr = ouvir('rErr', 'ozi:audio-record-error');
+            var caso = async function (nome) { window.__gumErr = nome; A.get('rErr').record.click(); await wait(70); window.__gumErr = null; return evErr[evErr.length - 1] || {}; };
+            var d1 = await caso('NotAllowedError');
+            todos = check('2a permissão negada: status micDenied, reason denied, source user (clique)',
+                st('rErr') === 'Permissão do microfone negada' && d1.reason === 'denied' && d1.source === 'user' && d1.message === 'stub NotAllowedError', js(d1)) && todos;
+            var d2 = await caso('NotFoundError');
+            todos = check('2b sem microfone: status micNotFound, reason not-found', st('rErr') === 'Nenhum microfone encontrado' && d2.reason === 'not-found', js(d2)) && todos;
+            var d3 = await caso('NotReadableError');
+            todos = check('2c microfone em uso (sem chave própria): micUnavailable, reason unavailable', st('rErr') === 'Microfone indisponível' && d3.reason === 'unavailable', js(d3)) && todos;
+            var MR = window.MediaRecorder; window.MediaRecorder = undefined;
+            A.record('rErr'); await wait(10);
+            window.MediaRecorder = MR;
+            var d4 = evErr[evErr.length - 1] || {};
+            todos = check('2d sem MediaRecorder: recorderUnsupported, reason unsupported, source api', st('rErr') === 'Gravação não suportada neste navegador' && d4.reason === 'unsupported' && d4.source === 'api', js(d4)) && todos;
+            var fechadas = window.__tracksStopped;
+            window.__mrThrow = true; await gravar('rErr'); window.__mrThrow = false;
+            var d5 = evErr[evErr.length - 1] || {};
+            todos = check('2e falha depois do microfone aberto: fecha o microfone (track.stop) e não fica gravando',
+                window.__tracksStopped === fechadas + 1 && d5.reason === 'unavailable' && !A.get('rErr').isRecording && !A.get('rErr').mediaStream, js(d5)) && todos;
+            await gravar('rErr');
+            window.__pauseThrow = true; A.recordPause('rErr'); window.__pauseThrow = false;
+            var d6 = evErr[evErr.length - 1] || {};
+            todos = check('2f erro ao pausar: reason pause, o status segue "Gravando..."', d6.reason === 'pause' && st('rErr') === 'Gravando...', js(d6)) && todos;
+            window.__stopThrow = true; A.stopRecord('rErr'); window.__stopThrow = false;
+            var d7 = evErr[evErr.length - 1] || {};
+            todos = check('2g erro ao parar: stopError, reason stop, source api', st('rErr') === 'Erro ao parar a gravação' && d7.reason === 'stop' && d7.source === 'api', js(d7)) && todos;
+
+            // 3. AU-d: envio só pelo ozi-load
+            await gravar('rSave'); await parar('rSave');
+            var evSE = ouvir('rSave', 'ozi:audio-save-error');
+            var mods = OZI.modules, load = mods.load;
+            delete mods.load;
+            A.save('rSave');
+            A.save('rSave');
+            mods.load = load;
+            todos = check('3a sem OZI.modules.load: "Erro ao salvar", ozi:audio-save-error e aviso (uma vez) apontando o ozi-load',
+                st('rSave') === 'Erro ao salvar' && evSE.length === 2 && evSE[0].error instanceof Error && avisosDe('ozi-load').length === 1,
+                avisosDe('ozi-load').join(' | ')) && todos;
+            todos = check('3b nada de "ZLD" na tela nem nos avisos', document.querySelector('.palco').textContent.indexOf('ZLD') === -1 && avisosDe('ZLD').length === 0) && todos;
+            var enviado = null, fakeLoad = { send: function (p) { enviado = p; return Promise.resolve({ ok: true, status: 200 }); } };
+            mods.load = fakeLoad;
+            A.save('rSave'); await wait(20);
+            mods.load = load;
+            todos = check('3c com o ozi-load: envia pelo send (url, arquivo), salva e o recorder volta ao início (Descartar some)',
+                !!enviado && enviado.url === '/audios' && enviado.files[0].name === 'audio_file' && st('rSave') === 'Salvo' &&
+                A.get('rSave').discard.hidden === true && !A.get('rSave').recordedFile, enviado ? enviado.url : 'não enviou') && todos;
+
+            // 4. AU-f: Descartar
+            var iD = A.get('rDesc');
+            var evDisc = ouvir('rDesc', 'ozi:audio-discard'), evCh = ouvir('rDesc', 'ozi:change');
+            todos = check('4a recorder: Descartar existe e fica escondido sem gravação (sem save-url também)',
+                !!iD.discard && iD.discard.hidden === true && iD.discard.classList.contains('ozi-audio__discard') && !iD.save &&
+                iD.discard.getAttribute('aria-label') === 'Descartar') && todos;
+            A.discard('rDesc');
+            todos = check('4b discard() sem gravação não faz nada (nenhum evento)', evDisc.length === 0 && evCh.length === 0) && todos;
+            await gravar('rDesc');
+            todos = check('4c durante a gravação segue escondido', iD.discard.hidden === true) && todos;
+            A.discard('rDesc');
+            todos = check('4d discard() durante a gravação não faz nada (pare antes)', iD.isRecording && evDisc.length === 0) && todos;
+            await parar('rDesc');
+            todos = check('4e gravou: Descartar aparece, valor = o arquivo', iD.discard.hidden === false && !!iD.getValue() && evCh.length === 1) && todos;
+            // regravar: enquanto o microfone abre, a gravação anterior ainda está na instância
+            A.record('rDesc'); A.discard('rDesc');
+            var nadaNaAbertura = evDisc.length === 0 && !!iD.recordedFile;
+            await wait(70); await parar('rDesc');
+            todos = check('4e2 discard() enquanto o microfone abre (regravação) não faz nada', nadaNaAbertura && evDisc.length === 0 && evCh.length === 2) && todos;
+            iD.discard.click();
+            var ch = evCh[evCh.length - 1] || {};
+            todos = check('4f clique: volta ao início (is-empty, Pronto, sem arquivo, player desabilitado, Descartar some)',
+                $id('rDesc').classList.contains('is-empty') && st('rDesc') === 'Pronto' && !iD.recordedFile && iD.getValue() === null &&
+                iD.play.disabled === true && iD.discard.hidden === true) && todos;
+            todos = check('4g eventos: ozi:audio-discard (source user) e ozi:change com valor null e file null',
+                evDisc.length === 1 && evDisc[0].source === 'user' && evDisc[0].mode === 'recorder' && evCh.length === 3 && ch.value === null && ch.file === null && ch.source === 'user', js(evDisc[0])) && todos;
+            var hist = ((await OZI.inspect('#rDesc')).events || []).map(function (e) { return e.name; });
+            todos = check('4h -log: audio:discard no histórico do inspect', hist.indexOf('audio:discard') > -1, hist.join(',')) && todos;
+
+            var iF = A.get('fUrl'), urlIni = iF.audio.src;
+            var evDF = ouvir('fUrl', 'ozi:audio-discard'), evCF = ouvir('fUrl', 'ozi:change');
+            await gravar('fUrl'); await parar('fUrl');
+            var srcGrav = iF.audio.src;
+            A.discard('fUrl');
+            todos = check('4i full com url: descarta e volta ao áudio inicial (player ativo, sem is-empty), source api',
+                srcGrav.indexOf('blob:') === 0 && iF.audio.src === urlIni && iF.play.disabled === false && !$id('fUrl').classList.contains('is-empty') &&
+                evDF.length === 1 && evDF[0].source === 'api' && evDF[0].mode === 'full' && evCF[evCF.length - 1].value === null && !iF.playerObjectUrl, iF.audio.src.slice(0, 30)) && todos;
+            var iV = A.get('fVazio');
+            await gravar('fVazio'); await parar('fVazio');
+            A.discard('fVazio');
+            todos = check('4j full sem url: volta vazio (player desabilitado, sem is-empty, Pronto)',
+                iV.play.disabled === true && !$id('fVazio').classList.contains('is-empty') && st('fVazio') === 'Pronto' && iV.getValue() === null) && todos;
+
+            // 5. AU-e: limite de duração
+            var falta = 1300 - (Date.now() - t0);
+            if (falta > 0) await wait(falta);
+            var iM = A.get('rMax');
+            todos = check('5a max-duration=1: parou sozinha (source api), status "Limite de tempo atingido", Descartar aparece',
+                evMax.length === 1 && evMax[0].source === 'api' && !iM.isRecording && st('rMax') === 'Limite de tempo atingido' &&
+                iM.discard.hidden === false && iM.maxDuration === 1, js(evMax[0] && { s: evMax[0].source, d: evMax[0].duration })) && todos;
+            todos = check('5b a duração enviada respeita o limite (≈ 1 s, não passa de 1,3)', evMax.length === 1 && evMax[0].duration >= 1 && evMax[0].duration < 1.3, evMax[0] && String(evMax[0].duration)) && todos;
+            todos = check('5c max-duration=0: o core avisa (inteiro ≥ 1) e fica sem limite (segue gravando)',
+                A.get('rMax0').isRecording && A.get('rMax0').maxDuration === 0 && avisosDe('data-ozi-audio-max-duration').length === 1, avisosDe('max-duration').join(' | ')) && todos;
+            await parar('rMax0');
+            await gravar('rMax');
+            todos = check('5d gravar de novo: Descartar some e o status volta a "Gravando..."', iM.discard.hidden === true && st('rMax') === 'Gravando...') && todos;
+            await parar('rMax');
+
+            // 6. skin clarity (por último: ele decora todos os recorder/full)
+            await carregar('../plugins/ozi-ui/themes/clarity/js/ozi-audio-clarity.js');
+            await wait(30);
+            var iC = A.get('fCla');
+            todos = check('6a clarity esconde o Descartar nativo', !!$id('fCla').__clarityDecorated && iC.discard.style.display === 'none') && todos;
+            var evCC = ouvir('fCla', 'ozi:change'), evDC = ouvir('fCla', 'ozi:audio-discard');
+            await gravar('fCla');
+            $id('fCla').querySelector('.ozi-audio__clarity-discard').click();
+            await wait(30);
+            todos = check('6b lixeira do clarity descarta pela API: sem arquivo, ozi:change com null, ozi:audio-discard',
+                !iC.recordedFile && evDC.length === 1 && evCC.length === 2 && evCC[1].value === null && !$id('fCla').classList.contains('is-recording'), evCC.length + ' change') && todos;
+            // fClaMax: decorado já parado pelo limite antes da carga; grava de novo pelo clarity com o limite
+            var claMax = $id('fClaMax');
+            claMax.querySelector('.ozi-audio__clarity-rec').click();
+            await wait(80);
+            var gravando = claMax.classList.contains('is-recording');
+            await wait(1150);
+            todos = check('6c clarity: parada pelo limite (sem pedido do clarity) volta ao ocioso, a gravação fica',
+                gravando && !claMax.classList.contains('is-recording') && !A.get('fClaMax').isRecording && !!A.get('fClaMax').recordedFile && evClaMax.length === 2,
+                'gravando=' + gravando + ' recorded=' + evClaMax.length) && todos;
+
+            await wait(30);
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            todos = false;
+        }
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE ozi-audio comportamento: PASSOU' : '✗ ACEITE ozi-audio comportamento: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

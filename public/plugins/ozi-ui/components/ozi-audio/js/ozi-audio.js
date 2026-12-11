@@ -18,6 +18,18 @@
  *     `refresh()` (só existia no global) avisa e chama o `init()`. O skin clarity usa o `OZI.components.audio`.
  *   - adapter do validate sem `nativeElement` (o adapter recebe sempre o Element, D9).
  *
+ * 3.x (2026-12-11) — porte, camada 2: comportamento (#50 AU-c, AU-d, AU-e, AU-f; autor 11/12):
+ *   - AU-c: uma mensagem por causa (`audio.micDenied`, `micNotFound`, `recorderUnsupported`, `stopError`; o resto
+ *     cai em `micUnavailable`); `ozi:audio-record-error` ganha `reason` ('denied' | 'not-found' | 'unsupported' |
+ *     'unavailable' | 'stop' | 'pause' | 'resume'). Falha depois do microfone aberto fecha o microfone.
+ *   - AU-d: envio só pelo `OZI.modules.load`; sem ele, "Erro ao salvar" + `ozi:audio-save-error` + aviso de dev
+ *     (sai o texto "ZLD indisponível" e a chave `audio.senderError`).
+ *   - AU-e: `data-ozi-audio-max-duration` (segundos): no limite a gravação para sozinha (source 'api') e o status
+ *     diz `audio.maxReached`.
+ *   - AU-f: botão Descartar (`.ozi-audio__discard`) na revisão de recorder e full, com ou sem save-url: volta ao
+ *     início (no full, ao áudio de `data-ozi-audio-url`, se houver), emite `ozi:audio-discard` e `ozi:change`
+ *     (valor null). API `discard(ref)`. O skin clarity descarta por ela.
+ *
  * Changelog (linha 2.x):
  *   - v4.4.1: correções da análise externa de 01/12 (pacote 2.13.2):
  *       - [FIX] Gravação webm do Chrome sai com `duration = Infinity` (o MediaRecorder não grava a
@@ -155,6 +167,7 @@
             {"name": "data-ozi-audio-speed", "type": "bool", "default": true},
             {"name": "data-ozi-audio-save-url", "type": "url"},
             {"name": "data-ozi-audio-save-field", "type": "string", "default": "audio_file"},
+            {"name": "data-ozi-audio-max-duration", "type": "int", "min": 1},
             {"name": "data-ozi-audio-saved", "type": "enum", "default": "player", "values": ["player", "combo"]},
             {"name": "data-ozi-audio-bg", "type": "enum", "values": ["off", "none"]},
             {"name": "data-ozi-audio-log", "type": "bool", "default": false}
@@ -166,14 +179,15 @@
             {"name": "ozi:audio-record-start", "detail": {"component": "'ozi-audio'", "name": "string", "value": "string | null", "source": "'user' | 'api'", "mode": "'player' | 'recorder' | 'full'"}},
             {"name": "ozi:audio-record-pause", "detail": {"component": "'ozi-audio'", "name": "string", "value": "string | null", "source": "'user' | 'api'", "mode": "'player' | 'recorder' | 'full'"}},
             {"name": "ozi:audio-record-resume", "detail": {"component": "'ozi-audio'", "name": "string", "value": "string | null", "source": "'user' | 'api'", "mode": "'player' | 'recorder' | 'full'"}},
-            {"name": "ozi:audio-record-error", "detail": {"component": "'ozi-audio'", "name": "string", "value": "string | null", "source": "'user' | 'api'", "message": "string"}},
+            {"name": "ozi:audio-record-error", "detail": {"component": "'ozi-audio'", "name": "string", "value": "string | null", "source": "'user' | 'api'", "reason": "'denied' | 'not-found' | 'unsupported' | 'unavailable' | 'stop' | 'pause' | 'resume'", "message": "string"}},
             {"name": "ozi:audio-recorded", "detail": {"component": "'ozi-audio'", "name": "string", "value": "string | null", "source": "'user' | 'api'", "duration": "number", "mimeType": "string", "size": "number", "file": "File"}},
-            {"name": "ozi:change", "detail": {"component": "'ozi-audio'", "name": "string", "value": "string | null", "source": "'user' | 'api'", "file": "File", "duration": "number"}},
+            {"name": "ozi:change", "detail": {"component": "'ozi-audio'", "name": "string", "value": "string | null", "source": "'user' | 'api'", "file": "File | null", "duration": "number"}},
+            {"name": "ozi:audio-discard", "detail": {"component": "'ozi-audio'", "name": "string", "value": "string | null", "source": "'user' | 'api'", "mode": "'recorder' | 'full'"}},
             {"name": "ozi:audio-saved", "detail": {"component": "'ozi-audio'", "name": "string", "value": "string | null", "source": "'user' | 'api'", "response": "object"}},
             {"name": "ozi:audio-save-error", "detail": {"component": "'ozi-audio'", "name": "string", "value": "string | null", "source": "'user' | 'api'", "response": "object", "error": "Error"}},
             {"name": "ozi:destroy", "detail": {"component": "'ozi-audio'", "name": "string", "value": "string | null", "source": "'user' | 'api'"}}
         ],
-        "api": ["init", "get", "getAll", "play", "pause", "record", "recordPause", "recordResume", "stopRecord", "save", "destroy", "inspect"],
+        "api": ["init", "get", "getAll", "play", "pause", "record", "recordPause", "recordResume", "stopRecord", "save", "discard", "destroy", "inspect"],
         "slots": [],
         "value": "string | null"
     };
@@ -217,6 +231,10 @@
         switch (a.type) {
             case 'bool': return !FALSE_WORDS[v.toLowerCase()];
             case 'enum': return (a.values || []).indexOf(v) > -1 ? v : fb;
+            case 'int':
+                if (!/^-?\d+$/.test(v)) return fb;
+                var n = parseInt(v, 10);
+                return (a.min !== undefined && n < a.min) ? fb : n;
             default:     return v;
         }
     }
@@ -330,6 +348,7 @@
         this.debug       = !!v.log;   // `data-ozi-audio-log`: histórico do OZI.inspect
         this.saveUrl     = String(v['save-url']   || '').trim();
         this.saveField   = String(v['save-field'] || 'audio_file').trim();
+        this.maxDuration = v['max-duration'] > 0 ? v['max-duration'] : 0;   // [3.x AU-e] segundos; 0 = sem limite
 
         this.audio           = null;
         this.playerTimer     = null;
@@ -359,7 +378,7 @@
         this.volumeWrap = null; this.volumeBtn = null;
         this.volumeBar = null; this.volumeFill = null;
         this.speed = null; this.record = null; this.status = null;
-        this.save = null;
+        this.save = null; this.discard = null;
     }
 
     /* ─────────────────────────────────────────────
@@ -557,6 +576,13 @@
         this.ui.appendChild(this.record);
     };
 
+    // [3.x AU-f] Descartar: só aparece quando há gravação (recorder e full, com ou sem save-url)
+    OziAudio.prototype._buildDiscardButton = function () {
+        this.discard = _el('button', { type: 'button', class: 'ozi-audio__discard', 'aria-label': _t('audio.discard', 'Descartar'), hidden: true });
+        _setIcon(this.discard, 'icon-trash.svg', '✕');
+        this.ui.appendChild(this.discard);
+    };
+
     OziAudio.prototype._buildSaveButton = function () {
         this.save = _el('button', { type: 'button', class: 'ozi-audio__save', 'aria-label': _t('audio.save', 'Salvar áudio'), disabled: true });
         _setIcon(this.save, 'icon-save.svg', _t('audio.save', 'Salvar'));
@@ -635,6 +661,7 @@
 
         this._buildRecorderControls();
         if (this.saveUrl) this._buildSaveButton();
+        this._buildDiscardButton();
 
         this._bindPlayerEvents();
         this._bindRecorderEvents();
@@ -656,6 +683,7 @@
 
         this._buildRecorderControls();
         if (this.saveUrl) this._buildSaveButton();
+        this._buildDiscardButton();
 
         this._bindPlayerEvents();
         this._bindRecorderEvents();
@@ -689,6 +717,7 @@
         var self = this;
         if (this.record) this._on(this.record, 'click', function (e) { e.preventDefault(); self._toggleRecord(); });
         if (this.save)   this._on(this.save,   'click', function (e) { e.preventDefault(); self._saveRecording(); });
+        if (this.discard) this._on(this.discard, 'click', function (e) { e.preventDefault(); self._discard(); });
     };
 
     /* ─────────────────────────────────────────────
@@ -857,14 +886,14 @@
         if (this.isRecording || this._starting) return;
         if (this.audio && !this.audio.paused) this.pause('api');   // [4.4.1] pausa automática
 
-        if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
-            this._setStatus(_t('audio.micUnavailable', 'Microfone indisponível'));
-            this.emit('ozi:audio-record-error', { source: source || 'user', message: 'getUserMedia indisponível' });
-            return;
-        }
-        if (!window.MediaRecorder) {
-            this._setStatus(_t('audio.micUnavailable', 'Gravação indisponível'));
-            this.emit('ozi:audio-record-error', { source: source || 'user', message: 'MediaRecorder indisponível' });
+        // [3.x AU-c] sem a API (navegador antigo ou página fora de HTTPS): não dá para gravar aqui
+        if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function' || !window.MediaRecorder) {
+            if (window.isSecureContext === false) _devWarn('insecure', {
+                'pt-BR': 'o navegador só libera o microfone em HTTPS (ou localhost): esta página não é um contexto seguro.',
+                en:      'the browser only allows the microphone over HTTPS (or localhost): this page is not a secure context.',
+                es:      'el navegador solo permite el micrófono en HTTPS (o localhost): esta página no es un contexto seguro.'
+            });
+            this._recordError('unsupported', source, null, !window.MediaRecorder ? 'MediaRecorder indisponível' : 'getUserMedia indisponível');
             return;
         }
 
@@ -884,6 +913,8 @@
             self.recordedMimeType = mimeType || 'audio/webm';
 
             if (self.save) self.save.disabled = true;
+            if (self.discard) self.discard.hidden = true;
+            self._stopByLimit = false;
 
             self.mediaRecorder = new MediaRecorder(stream, config);
 
@@ -906,8 +937,11 @@
 
         }).catch(function (err) {
             self._starting = false;
-            self._setStatus(_t('audio.micUnavailable', 'Permissão negada'));
-            self.emit('ozi:audio-record-error', { source: source || 'user', message: err && err.message ? err.message : 'Erro ao acessar microfone' });
+            // [3.x] a falha pode vir depois do microfone aberto (MediaRecorder recusou o formato): fecha
+            self._cleanupRecorderMedia();
+            self.isRecording = false;
+            self._setRecordState(false);
+            self._recordError(_reasonOf(err), source, err, 'Erro ao acessar microfone');
         });
     };
 
@@ -926,8 +960,8 @@
         this._setStatus(_t('audio.processing', 'Processando...'));
         try { this.mediaRecorder.stop(); }
         catch (err) {
-            this._setStatus(_t('audio.micUnavailable', 'Erro ao parar'));
-            this.emit('ozi:audio-record-error', { source: this._stopSource, message: err && err.message ? err.message : 'Erro ao parar gravação' });
+            this._recordError('stop', this._stopSource, err, 'Erro ao parar gravação');
+            this._stopSource = null;
             this._cleanupRecorderMedia();
         }
     };
@@ -940,7 +974,7 @@
         if (this.mediaRecorder.state !== 'recording') return;
         try { this.mediaRecorder.pause(); }
         catch (err) {
-            this.emit('ozi:audio-record-error', { source: source || 'user', message: err && err.message ? err.message : 'Erro ao pausar gravação' });
+            this._recordError('pause', source, err, 'Erro ao pausar gravação');
             return;
         }
         this.isPaused = true;
@@ -956,7 +990,7 @@
         if (!this.mediaRecorder || !this.isRecording || !this.isPaused) return;
         try { this.mediaRecorder.resume(); }
         catch (err) {
-            this.emit('ozi:audio-record-error', { source: source || 'user', message: err && err.message ? err.message : 'Erro ao retomar gravação' });
+            this._recordError('resume', source, err, 'Erro ao retomar gravação');
             return;
         }
         if (this.recordPausedAt) this.recordStartedAt += (Date.now() - this.recordPausedAt);
@@ -967,6 +1001,33 @@
         this._setStatus(_t('audio.recording', 'Gravando...'));
         this._log('audio:record-resume');
         this.emit('ozi:audio-record-resume', { source: source || 'user', mode: this.mode });
+    };
+
+    // [3.x AU-c] causa → chave do status. pause/resume não mudam o status (a gravação segue como estava).
+    var ERROR_STATUS = {
+        'denied':      ['audio.micDenied',           'Permissão do microfone negada'],
+        'not-found':   ['audio.micNotFound',         'Nenhum microfone encontrado'],
+        'unsupported': ['audio.recorderUnsupported', 'Gravação não suportada neste navegador'],
+        'unavailable': ['audio.micUnavailable',      'Microfone indisponível'],
+        'stop':        ['audio.stopError',           'Erro ao parar a gravação']
+    };
+
+    function _reasonOf(err) {
+        var n = err && err.name ? String(err.name) : '';
+        if (n === 'NotAllowedError' || n === 'SecurityError' || n === 'PermissionDeniedError') return 'denied';
+        if (n === 'NotFoundError' || n === 'DevicesNotFoundError' || n === 'OverconstrainedError') return 'not-found';
+        return 'unavailable';   // em uso por outro programa (NotReadableError), formato recusado etc.
+    }
+
+    OziAudio.prototype._recordError = function (reason, source, err, fallbackMsg) {
+        var s = ERROR_STATUS[reason];
+        if (s) this._setStatus(_t(s[0], s[1]));
+        this._log('audio:record-error', { reason: reason, error: err && err.name ? err.name : null });
+        this.emit('ozi:audio-record-error', {
+            source:  source || 'user',
+            reason:  reason,
+            message: err && err.message ? err.message : fallbackMsg
+        });
     };
 
     OziAudio.prototype._handleRecorderStop = function () {
@@ -991,7 +1052,10 @@
         this._attachRecordedToPlayer(blob);
         if (this.mode === 'recorder') this.root.classList.remove('is-empty'); // revela o player (etapa 3)
         if (this.save) this.save.disabled = false;
-        this._setStatus(_t('audio.stopped', 'Parado'));
+        if (this.discard) this.discard.hidden = false;
+        var byLimit = this._stopByLimit;
+        this._stopByLimit = false;
+        this._setStatus(byLimit ? _t('audio.maxReached', 'Limite de tempo atingido') : _t('audio.stopped', 'Parado'));
         this._cleanupRecorderMedia();
 
         var source = this._stopSource || 'user';
@@ -1018,7 +1082,16 @@
         var self = this;
         this._stopRecorderLoop();
         this.recordTimer = setInterval(function () {
-            self._updateRecorderTime((Date.now() - self.recordStartedAt) / 1000);
+            var secs = (Date.now() - self.recordStartedAt) / 1000;
+            // [3.x AU-e] no limite, para sozinha (não é ação do usuário: source 'api')
+            if (self.maxDuration && secs >= self.maxDuration) {
+                self._updateRecorderTime(self.maxDuration);
+                self._stopByLimit = true;
+                self._log('audio:max-duration', { max: self.maxDuration });
+                self._stopRecording('api');
+                return;
+            }
+            self._updateRecorderTime(secs);
         }, 250);
     };
 
@@ -1061,6 +1134,23 @@
         this._updateRecorderTime(0);
         this._syncPlayerAvailability(false);
         if (this.save) this.save.disabled = true;
+        if (this.discard) this.discard.hidden = true;
+    };
+
+    // [3.x AU-f] Descartar: recorder volta a "só gravar"; full volta ao áudio inicial (data-ozi-audio-url) ou vazio.
+    // Só com gravação pronta (durante a gravação, pare antes). Emite ozi:audio-discard e ozi:change (valor null).
+    OziAudio.prototype._discard = function (source) {
+        if (!this.recordedFile || this.isRecording || this._starting) return;
+        source = source || 'user';
+        this._log('audio:discard');
+        this._resetRecorder();
+        if (this.mode === 'full') {
+            this.root.classList.remove('is-empty');
+            if (this.url) this._setAudioSource(this.url, false);
+        }
+        this._setStatus(_t('audio.ready', 'Pronto'));
+        this.emit('ozi:audio-discard', { source: source, mode: this.mode });
+        this.emit('ozi:change', { source: source, file: null, duration: 0 });
     };
 
     OziAudio.prototype._saveRecording = function (source) {
@@ -1072,7 +1162,18 @@
 
         if (!this.recordedFile) { this._log('audio:save-skip', { reason: 'no-recording' }); this._setStatus(_t('audio.noRecording', 'Sem gravação'));    return; }
         if (!this.saveUrl)      { this._log('audio:save-skip', { reason: 'no-save-url' });  this._setStatus(_t('audio.noDestiny',   'Sem destino'));      return; }
-        if (!sender)            { this._log('audio:save-skip', { reason: 'no-load' });      this._setStatus(_t('audio.senderError', 'ZLD indisponível')); return; }
+        if (!sender) {
+            // [3.x AU-d] o envio é do ozi-load (deps do manifesto); sem ele, erro ao salvar + aviso de dev
+            this._log('audio:save-skip', { reason: 'no-load' });
+            _devWarn('no-load', {
+                'pt-BR': 'o ozi-audio envia a gravação pelo OZI.modules.load, que não está carregado: carregue o ozi-load.',
+                en:      'ozi-audio sends the recording through OZI.modules.load, which is not loaded: load ozi-load.',
+                es:      'ozi-audio envía la grabación por OZI.modules.load, que no está cargado: cargue ozi-load.'
+            });
+            this._setStatus(_t('audio.saveError', 'Erro ao salvar'));
+            this.emit('ozi:audio-save-error', { source: source, error: new Error('OZI.modules.load indisponível') });
+            return;
+        }
 
         if (this.save) this.save.disabled = true;
         this._setStatus(_t('audio.sending', 'Enviando...'));
@@ -1258,6 +1359,7 @@
         save:       function (id) { var i = this.get(id); if (i) i._saveRecording('api'); },
         recordPause:  function (id) { var i = this.get(id); if (i) i._pauseRecording('api'); },
         recordResume: function (id) { var i = this.get(id); if (i) i._resumeRecording('api'); },
+        discard:    function (id) { var i = this.get(id); if (i) i._discard('api'); },
 
         // [3.x] avisa e sai na 4.0: o endereço dos arquivos vem do oziConf({ core: { urlBase } })
         setIconBase: function (path) {

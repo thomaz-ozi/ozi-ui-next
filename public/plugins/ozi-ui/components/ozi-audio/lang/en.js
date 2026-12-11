@@ -27,10 +27,14 @@
             sending:        'Sending...',
             saved:          'Saved',
             saveError:      'Save error',
-            senderError:    'ZLD unavailable',
             noRecording:    'No recording',
             noDestiny:      'No destination',
             micUnavailable: 'Microphone unavailable',
+            micDenied:      'Microphone permission denied',
+            micNotFound:    'No microphone found',
+            recorderUnsupported: 'Recording not supported in this browser',
+            stopError:      'Error stopping the recording',
+            maxReached:     'Time limit reached',
             player:         'Audio player',
             recorder:       'Audio recorder'
         }

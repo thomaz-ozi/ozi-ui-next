@@ -327,6 +327,22 @@ listed where they changed.
     in 4.0; set `oziConf({ core: { urlBase } })` instead.
   - `window.OziAudio` still works as an alias and warns once (removed in 4.0); `refresh()` warns and calls
     `init()`. The `clarity` skin now uses `OZI.components.audio`.
+- **ozi-audio** (3.x, second part: behavior):
+  - **One message per cause** when recording fails: permission denied, no microphone, recording not supported in
+    this browser, error stopping (new keys `audio.micDenied`, `micNotFound`, `recorderUnsupported`, `stopError`);
+    anything else, such as a microphone in use by another program, shows `audio.micUnavailable`.
+    `ozi:audio-record-error` gets `detail.reason` (`'denied' | 'not-found' | 'unsupported' | 'unavailable' | 'stop'
+    | 'pause' | 'resume'`). A failure after the microphone opened now closes it.
+  - **Sending only through `OZI.modules.load`.** Without it, the status shows "Erro ao salvar",
+    `ozi:audio-save-error` fires and a development warning names ozi-load. **Breaking:** the "ZLD indisponível"
+    text and the `audio.senderError` key are gone.
+  - **New `data-ozi-audio-max-duration`** (seconds, `recorder` and `full`): at the limit the recording stops by
+    itself (`source: 'api'`) and the status says "Limite de tempo atingido" (`audio.maxReached`).
+  - **New Discard button** (`.ozi-audio__discard`) after a recording, in `recorder` and `full`, with or without
+    `save-url`. It goes back to the start (in `full`, to the `data-ozi-audio-url` audio, if any) and fires
+    `ozi:audio-discard` and `ozi:change` with `value: null`. API: `OZI.components.audio.discard(ref)`. The
+    `clarity` trash now really discards (before, the recording stayed in the instance), and a stop the skin did not
+    ask for (the time limit, an outside `stopRecord()`) returns it to idle.
 - **One instance per element (ozi-select and ozi-autocomplete; B9).** The key (`data-ozi-select="x"`,
   `data-ozi-autocomplete="x"`) is now the field name and a lookup shortcut, and **it may repeat on the page**: every
   element mounts its own instance (in 2.x the second one did not mount and only warned). API:
