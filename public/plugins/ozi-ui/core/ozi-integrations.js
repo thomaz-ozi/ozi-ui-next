@@ -18,6 +18,8 @@
  * Consumido por: ozi-core.js (window.OziIntegrations)
  *
  * Changelog:
+ *   - 3.x (2026-12-11, porte do ozi-autocomplete, camada 3): raiz que já é campo (<input>) volta ao `value` nativo
+ *     quando o plugin não está montado (a API devolve undefined), em vez de ler null.
  *   - 3.x (2026-12-10, porte do ozi-select, camada 3; #29 B5, #41 B34b; autor: aqui, não no integrations-core):
  *     `control(raiz, ns)` liga o controle de formulário genérico pelo manifesto ("value" não nulo + API
  *     value()/setOptions()): `el.value` get/set e `input`/`change` com `detail` na raiz; valor gravado antes
@@ -96,12 +98,26 @@
         var pending = own ? el.value : undefined;
         if (own) delete el.value;
 
+        // [3.x, camada 3 do autocomplete] raiz que já é campo (<input>): o `value` nativo do protótipo fica para
+        // quando o plugin não está montado (destroy sem init de novo): a API responde undefined e o campo volta a
+        // ser um campo comum, em vez de ler null para sempre
+        var nat = null;
+        for (var p = Object.getPrototypeOf(el); p && !nat; p = Object.getPrototypeOf(p)) {
+            nat = Object.getOwnPropertyDescriptor(p, 'value') || null;
+        }
+        if (nat && (typeof nat.get !== 'function' || typeof nat.set !== 'function')) nat = null;
+
         Object.defineProperty(el, 'value', {
             configurable: true,
             enumerable:   false,
-            get: function () { var v = api.value(el); return v === undefined ? null : v; },
+            get: function () {
+                var v = api.value(el);
+                if (v === undefined && nat) return nat.get.call(el);
+                return v === undefined ? null : v;
+            },
             set: function (v) {
                 var cur = api.value(el);
+                if (cur === undefined && nat) { nat.set.call(el, v); return; }
                 // '' (o Alpine escreve '' para null/undefined) vira o vazio do tipo certo
                 if (v === '' || v === undefined) v = Array.isArray(cur) ? [] : null;
                 if (_same(cur, v)) return;

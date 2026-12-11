@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-autocomplete: controle de formulário e Livewire (camada 3)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    .palco { position: absolute; left: -9999px; top: 0; width: 400px; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-autocomplete</code> — controle de formulário e Livewire <small>(3.x, #49 A1/A4/A10 · #29 B5 · #41 B34b, camada 3)</small></h1>
+<p>Critério: o <code>&lt;input&gt;</code> vira campo pelo core (<code>el.value</code> = valor da opção; o texto segue
+pelo <code>value</code> nativo); a digitação não chega a quem ouve no campo (sem <code>-free</code>), só
+<code>input</code>/<code>change</code> com o valor quando ele muda; <code>el.value = …</code> sem eco; valor gravado
+antes de montar vale; <code>wire:model</code> direto (um <code>x-model</code> de mentira) nos dois sentidos;
+<code>data-ozi-livewire-options</code> com a regra de ordem; modo C; <code>-text-model</code> avisa; ações
+<code>set-value</code>/<code>set-options</code> diretas; <code>-free</code> (texto vira o valor); <code>unique</code> pelo
+validate (valor fica, inválido, gate barra, corrigir no outro campo tira o erro); a ficha saiu; depois do
+<code>destroy()</code> o campo volta a ser texto comum.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div class="palco">
+<form id="f" onsubmit="return false">
+    <input id="aUm" data-ozi-autocomplete="um">
+    <script type="application/json" data-ozi-autocomplete-options="um">[{"value":"1","label":"Um"},{"value":"2","label":"Dois"}]</script>
+    <input id="aLivre" data-ozi-autocomplete="livre" data-ozi-autocomplete-free>
+    <script type="application/json" data-ozi-autocomplete-options="livre">[{"value":"sp","label":"São Paulo"}]</script>
+    <input id="aFim" data-ozi-autocomplete="fim">
+    <script type="application/json" data-ozi-autocomplete-options="fim">[{"value":"1","label":"Um"}]</script>
+</form>
+
+<form id="fu" onsubmit="return false">
+    <input id="uA" data-ozi-autocomplete="ua" data-ozi-autocomplete-unique="tel">
+    <script type="application/json" data-ozi-autocomplete-options="ua">[{"value":"1","label":"Um"},{"value":"2","label":"Dois"}]</script>
+    <input id="uB" data-ozi-autocomplete="ub" data-ozi-autocomplete-unique="tel">
+    <script type="application/json" data-ozi-autocomplete-options="ub">[{"value":"1","label":"Um"},{"value":"2","label":"Dois"}]</script>
+</form>
+
+<!-- componente Livewire de mentira: wire:id + "wire:model" emulado (x-model) -->
+<div wire:id="comp1">
+    <input id="aUf" data-ozi-autocomplete="uf" wire:model="uf">
+    <script type="application/json" data-ozi-autocomplete-options="uf">[{"value":"PR","label":"Paraná"},{"value":"SP","label":"São Paulo"}]</script>
+    <input id="aCid" data-ozi-autocomplete="cid" wire:model="cid" data-ozi-livewire-options="cidades">
+    <script type="application/json" data-ozi-autocomplete-options="cid">[{"value":"CWB","label":"Curitiba"}]</script>
+    <input id="aCall" data-ozi-autocomplete="acao" data-ozi-livewire-call="escolheu" data-ozi-livewire-args='["linha:7"]'>
+    <script type="application/json" data-ozi-autocomplete-options="acao">[{"value":"x","label":"Xis"}]</script>
+    <input id="aVelho" data-ozi-autocomplete="velho" data-ozi-livewire-text-model="velho_nome">
+    <script type="application/json" data-ozi-autocomplete-options="velho">[{"value":"x","label":"Xis"}]</script>
+</div>
+</div>
+
+<script>
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).join(' ')); return _warn.apply(console, arguments); };
+
+    var NATIVO = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    function texto(el) { return NATIVO.get.call(el); }
+
+    // ── Livewire de mentira: $wire com propriedades, $watch e call; find(id) devolve o $wire (como no LW4) ──
+    var chamadas = [];
+    var watchers = {};
+    var wire = {
+        props: { uf: 'SP', cid: null, cidades: [] },
+        $watch: function (prop, cb) { (watchers[prop] = watchers[prop] || []).push(cb); },
+        call: function () { chamadas.push(Array.prototype.slice.call(arguments)); },
+        servidor: function (prop, v) { this.props[prop] = v; (watchers[prop] || []).forEach(function (cb) { cb(v); }); }
+    };
+    window.Livewire = { find: function (id) { return id === 'comp1' ? wire : null; } };
+
+    // x-model do Alpine/Livewire num <input>: ouve `input` no próprio elemento (detail do CustomEvent, senão
+    // el.value) e grava el.value quando a propriedade muda. Ligado ANTES do plugin montar (o Alpine grava o valor).
+    var requisicoes = 0;
+    function xModel(el, prop) {
+        el._x_model = { get: function () { return wire.props[prop]; }, set: function (v) { wire.props[prop] = v; } };
+        el.addEventListener('input', function (e) {
+            requisicoes++;
+            wire.props[prop] = (e instanceof CustomEvent && e.detail !== undefined) ? e.detail : el.value;
+        });
+        el.value = wire.props[prop] == null ? '' : wire.props[prop];
+    }
+    xModel(document.getElementById('aUf'), 'uf');
+    xModel(document.getElementById('aCid'), 'cid');
+</script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['autocomplete', 'validate', 'actions', 'livewire'], lang: 'pt-BR' });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $id = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var js = function (o) { return JSON.stringify(o); };
+    // digitação de verdade: o texto pelo value nativo + input nativo (não CustomEvent)
+    function digitar(el, t) { NATIVO.set.call(el, t); el.dispatchEvent(new Event('input', { bubbles: true })); }
+    function escolher(el, valor) {
+        var A = OZI.components.autocomplete, i = A.get(el);
+        digitar(el, '');
+        var idx = i.filteredOptions.findIndex(function (o) { return String(o.value) === String(valor); });
+        var op = el.parentElement.querySelectorAll('.ozi-autocomplete-option')[idx];
+        if (op) op.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    }
+    function sair(el) { el.dispatchEvent(new Event('blur')); return wait(160); }
+    var vered = $id('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 10s'; vered.className = 'fail'; }, 10000);
+
+    // eventos que chegam ao próprio campo (fase alvo: é onde o x-model ouve)
+    var log = [];
+    ['aUm', 'aLivre', 'aFim'].forEach(function (id) {
+        ['input', 'change', 'ozi:change'].forEach(function (t) {
+            $id(id).addEventListener(t, function (e) {
+                log.push({ id: id, t: t, d: t === 'ozi:change' ? e.detail.source + ':' + e.detail.value : e.detail, custom: e instanceof CustomEvent });
+            });
+        });
+    });
+    var resumo = function (id) { return log.filter(function (l) { return l.id === id; }).map(function (l) { return l.t + ':' + (l.custom ? js(l.d) : 'nativo'); }); };
+
+    OZI.ready(async function () {
+        var todos = true;
+        try {
+            var A = OZI.components.autocomplete;
+            await wait(50);
+            document.dispatchEvent(new Event('livewire:initialized'));
+
+            // 1. el.value é o valor da opção; o texto segue no campo
+            todos = check('1a el.value sem escolha: null', $id('aUm').value === null, js($id('aUm').value)) && todos;
+
+            // 2. digitação: os nativos não chegam ao campo; ao escolher, input/change com o valor
+            log.length = 0;
+            digitar($id('aUm'), 'do');
+            todos = check('2a digitar "do": nenhum input/change nativo chega a quem ouve no campo; o texto fica',
+                resumo('aUm').length === 0 && texto($id('aUm')) === 'do' && $id('aUm').value === null, js(resumo('aUm'))) && todos;
+            escolher($id('aUm'), '2');
+            todos = check('2b escolher "Dois": ozi:change user, depois input e change com detail "2"; el.value "2", texto "Dois"',
+                js(resumo('aUm')) === js(['ozi:change:"user:2"', 'input:"2"', 'change:"2"']) && $id('aUm').value === '2' && texto($id('aUm')) === 'Dois',
+                js(resumo('aUm'))) && todos;
+            log.length = 0;
+            digitar($id('aUm'), 'Doi');
+            todos = check('2c apagar parte do rótulo tira a escolha: ozi:change e input com null (antes era calado)',
+                js(resumo('aUm')) === js(['ozi:change:"user:null"', 'input:null', 'change:null']) && $id('aUm').value === null, js(resumo('aUm'))) && todos;
+            log.length = 0;
+            digitar($id('aUm'), 'Do');
+            todos = check('2d continuar digitando sem escolha: nada (o valor já era null)', resumo('aUm').length === 0, js(resumo('aUm'))) && todos;
+
+            // 3. el.value = … (API/servidor): escolhe, ozi:change api, sem input; sem eco
+            log.length = 0;
+            $id('aUm').value = '1';
+            todos = check('3a el.value = "1": escolhe (texto "Um"), ozi:change api, nenhum input/change',
+                A.value('um') === '1' && texto($id('aUm')) === 'Um' && js(resumo('aUm')) === js(['ozi:change:"api:1"']), js(resumo('aUm'))) && todos;
+            log.length = 0;
+            $id('aUm').value = '1';
+            todos = check('3b mesmo valor: nada acontece', log.length === 0, js(log)) && todos;
+            $id('aUm').value = '';
+            todos = check('3c "" limpa (valor null, texto vazio)', $id('aUm').value === null && texto($id('aUm')) === '') && todos;
+            $id('aUm').value = 'nao-existe';
+            todos = check('3d valor fora da lista (sem -free): limpa', $id('aUm').value === null && texto($id('aUm')) === '') && todos;
+
+            // 4. wire:model: carga, usuário → servidor, servidor → campo
+            todos = check('4a valor inicial da propriedade (uf = SP, gravado no input antes de montar): escolhe "São Paulo"',
+                A.value('uf') === 'SP' && texto($id('aUf')) === 'São Paulo', js({ v: A.value('uf'), t: texto($id('aUf')) })) && todos;
+            requisicoes = 0;
+            digitar($id('aUf'), 'pa');      // o texto deixa de ser "São Paulo": o valor muda (SP → null), uma ida
+            var reqTirou = requisicoes, ufTirou = wire.props.uf;
+            digitar($id('aUf'), 'par');
+            digitar($id('aUf'), 'para');
+            var reqTeclas = requisicoes - reqTirou;
+            escolher($id('aUf'), 'PR');
+            todos = check('4b tirar a escolha vai uma vez (null); as teclas seguintes não vão; escolher vai uma vez (uf = PR)',
+                reqTirou === 1 && ufTirou === null && reqTeclas === 0 && requisicoes === 2 && wire.props.uf === 'PR',
+                js({ tirou: reqTirou, teclas: reqTeclas, total: requisicoes, uf: wire.props.uf })) && todos;
+            requisicoes = 0;
+            $id('aUf').value = 'SP';
+            todos = check('4c servidor → campo sem eco', A.value('uf') === 'SP' && texto($id('aUf')) === 'São Paulo' && requisicoes === 0, js({ req: requisicoes })) && todos;
+
+            // 5. data-ozi-livewire-options + regra de ordem
+            wire.servidor('cidades', [{ value: 'LDN', label: 'Londrina' }, { value: 'MGA', label: 'Maringá' }]);
+            todos = check('5a $watch(cidades) troca a lista', js(A.get('cid').options.map(function (o) { return o.value; })) === '["LDN","MGA"]') && todos;
+            wire.props.cid = 'SJP';
+            $id('aCid').value = 'SJP';
+            var antes = A.value('cid');
+            wire.servidor('cidades', [{ value: 'CWB', label: 'Curitiba' }, { value: 'SJP', label: 'São José' }]);
+            todos = check('5b valor antes da lista: a lista chega e o valor do modelo é reaplicado (SJP, texto "São José")',
+                antes === null && A.value('cid') === 'SJP' && texto($id('aCid')) === 'São José', js({ antes: antes, depois: A.value('cid') })) && todos;
+            wire.servidor('cidades', [{ value: 'FOZ', label: 'Foz' }]);
+            todos = check('5c lista sem o valor do modelo: o campo é limpo', A.value('cid') === null && texto($id('aCid')) === '') && todos;
+
+            // 6. modo C
+            escolher($id('aCall'), 'x');
+            todos = check('6 data-ozi-livewire-call: call(metodo, ...args, valor)', js(chamadas[chamadas.length - 1]) === js(['escolheu', 'linha:7', 'x']), js(chamadas)) && todos;
+
+            // 7. modo B da 2.x avisa
+            var aviso = avisos.filter(function (a) { return a.indexOf('data-ozi-livewire-text-model') > -1 && a.indexOf('wire:model') > -1; });
+            todos = check('7 data-ozi-livewire-text-model no autocomplete avisa ("use wire:model direto")', aviso.length === 1, avisos.join(' | ')) && todos;
+
+            // 8. ações do servidor, direto
+            OZI.modules.actions.run([{ type: 'set-value', payload: { plugin: 'autocomplete', key: 'um', value: '2' } }]);
+            todos = check('8a ação set-value age direto no autocomplete', A.value('um') === '2' && texto($id('aUm')) === 'Dois') && todos;
+            OZI.modules.actions.run([{ type: 'set-options', payload: { plugin: 'autocomplete', key: 'um', options: [{ value: '9', label: 'Nove' }] } }]);
+            todos = check('8b ação set-options troca a lista (o que saiu é limpo)',
+                js(A.get('um').options.map(function (o) { return o.value; })) === '["9"]' && A.value('um') === null) && todos;
+
+            // 9. -free: texto vira o valor, nativos passam, ozi:change no fim
+            log.length = 0;
+            digitar($id('aLivre'), 'Campinas');
+            var livreDigitando = resumo('aLivre');
+            await sair($id('aLivre'));
+            var hidLivre = document.querySelector('[data-ozi-autocomplete-hidden="livre"]').value;
+            todos = check('9a -free: a digitação passa (input nativo), o valor é o texto; ozi:change user no fim; o oculto leva o texto',
+                js(livreDigitando) === js(['input:nativo']) && $id('aLivre').value === 'Campinas' && texto($id('aLivre')) === 'Campinas' &&
+                resumo('aLivre').indexOf('ozi:change:"user:Campinas"') > -1 && hidLivre === 'Campinas', js({ dig: livreDigitando, tudo: resumo('aLivre'), hid: hidLivre })) && todos;
+            escolher($id('aLivre'), 'sp');
+            todos = check('9b -free com opção escolhida: o valor é o da opção', $id('aLivre').value === 'sp' && texto($id('aLivre')) === 'São Paulo') && todos;
+            $id('aLivre').value = 'Outra cidade';
+            todos = check('9c -free: el.value com valor fora da lista vira o texto', $id('aLivre').value === 'Outra cidade' && texto($id('aLivre')) === 'Outra cidade') && todos;
+
+            // 10. unique pelo validate
+            var V = OZI.modules.validate;
+            escolher($id('uA'), '1');
+            escolher($id('uB'), '1');
+            await sair($id('uB'));
+            var fbB = $id('uB').parentElement.querySelector('.ozi-autocomplete-feedback');
+            todos = check('10a valor repetido: fica, campo inválido com a mensagem e aria-invalid',
+                A.value('ub') === '1' && $id('uB').classList.contains('ozi-invalid') && fbB.style.display !== 'none' &&
+                fbB.textContent === 'Este item já foi selecionado.' && $id('uB').getAttribute('aria-invalid') === 'true', fbB.textContent) && todos;
+            var r1 = V.container({ container: $id('fu'), silent: true });
+            todos = check('10b o gate do validate barra o envio (campo opcional, mas repetido)', r1.isValid === false, js(r1.invalidFields.map(function (x) { return x.name; }))) && todos;
+            escolher($id('uA'), '2');
+            var r2 = V.container({ container: $id('fu'), silent: true });
+            todos = check('10c corrigir no outro campo do grupo tira o erro e libera o envio',
+                fbB.style.display === 'none' && !$id('uB').hasAttribute('aria-invalid') && !$id('uB').classList.contains('ozi-invalid') && r2.isValid === true) && todos;
+            todos = check('10d sem toast próprio', !document.querySelector('.ozi-autocomplete-unique-toast')) && todos;
+
+            // 11. ficha saiu
+            var map = (window.OziConf && OziConf.getPluginMap) ? OziConf.getPluginMap() : {};
+            var pediuFicha = performance.getEntriesByType('resource').some(function (r) { return /ozi-autocomplete\.plugin\.js/.test(r.name); });
+            todos = check('11 "autocomplete-plugin" saiu do _pluginMap e do registro; o arquivo não é pedido',
+                !('autocomplete-plugin' in map) && !OZI.integrations.getPlugin('autocomplete') && !pediuFicha) && todos;
+
+            // 12. destroy: o campo volta a ser texto comum
+            escolher($id('aFim'), '1');
+            A.destroy('fim');
+            todos = check('12 depois do destroy(), el.value lê e escreve o texto (não fica preso em null)',
+                $id('aFim').value === 'Um' && ($id('aFim').value = 'livre', texto($id('aFim')) === 'livre'), js($id('aFim').value)) && todos;
+
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            todos = false;
+        }
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE ozi-autocomplete controle: PASSOU' : '✗ ACEITE ozi-autocomplete controle: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

@@ -124,10 +124,12 @@ mantém a escolha que continua, limpa a que saiu (com <code>ozi:change</code> <c
     var $id = function (id) { return document.getElementById(id); };
     var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
     var js = function (o) { return JSON.stringify(o); };
+    // 3.x A1: el.value do autocomplete é o valor da opção; digitar = texto pelo value nativo
     function digitar(input, texto) {
-        input.value = texto;
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, texto);
         input.dispatchEvent(new Event('input', { bubbles: true }));
     }
+    function texto(input) { return Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').get.call(input); }
     function dropdownDe(input) { return input.parentElement.querySelector('.ozi-autocomplete-dropdown'); }
     // valores na tela, na ordem (o botão leva o índice em filteredOptions)
     function mostradas(input) {
@@ -238,15 +240,15 @@ mantém a escolha que continua, limpa a que saiu (com <code>ozi:change</code> <c
             A.setOptions('casc', [{ value: '1', label: 'Um' }, { value: '3', label: 'Três' }]);
             var mc = mudancas.filter(function (m) { return m.name === 'casc'; });
             todos = check('8a setOptions sem o item escolhido: campo limpo, com ozi:change source api',
-                A.value('casc') === null && $id('aCasc').value === '' && mc.length === 1 && mc[0].source === 'api' && mc[0].value === null, js({ v: A.value('casc'), mc: mc })) && todos;
+                A.value('casc') === null && texto($id('aCasc')) === '' && mc.length === 1 && mc[0].source === 'api' && mc[0].value === null, js({ v: A.value('casc'), mc: mc })) && todos;
             todos = check('8b o que vai no formulário acompanha (oculto de casc vazio)',
                 document.querySelector('[data-ozi-autocomplete-hidden="casc"]').value === '') && todos;
             mudancas.length = 0;
             A.setOptions('fica', [{ value: '1', label: 'Um (novo)' }, { value: '9', label: 'Nove' }]);
             todos = check('8c item que continua fica escolhido, com o objeto novo (rótulo no campo), sem evento',
-                A.value('fica') === '1' && A.item('fica').label === 'Um (novo)' && $id('aFica').value === 'Um (novo)' &&
+                A.value('fica') === '1' && A.item('fica').label === 'Um (novo)' && texto($id('aFica')) === 'Um (novo)' &&
                 document.querySelector('[data-ozi-autocomplete-hidden="fica"]').value === '1' && mudancas.length === 0,
-                js({ v: A.value('fica'), campo: $id('aFica').value, m: mudancas })) && todos;
+                js({ v: A.value('fica'), campo: texto($id('aFica')), m: mudancas })) && todos;
             A.setOptions('vazio', [{ value: '2', label: 'Dois' }]);
             todos = check('8d sem escolha: nenhum ozi:change', mudancas.length === 0, js(mudancas)) && todos;
 

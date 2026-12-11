@@ -92,8 +92,9 @@ com aviso; <code>oziAutocompleteInitFetched</code> e o <code>pluginConf.autocomp
     var $id = function (id) { return document.getElementById(id); };
     var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
     var renomeados = function (trecho) { return avisos.filter(function (a) { return a.indexOf(trecho) > -1 && /renomead|renamed/.test(a); }); };
+    // 3.x A1: el.value do autocomplete é o valor da opção; digitar = texto pelo value nativo
     function digitar(input, texto) {
-        input.value = texto;
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, texto);
         input.dispatchEvent(new Event('input', { bubbles: true }));
     }
     var vered = $id('veredito');

@@ -61,6 +61,10 @@ no ozi-validate, grupo "unique" entre instâncias, comportamento idêntico (busc
     }
 
     function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+    // 3.x A1: el.value do autocomplete é o valor da opção; o texto digitado passa pelo value nativo
+    var NATIVO = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    function digitar(input, t) { NATIVO.set.call(input, t); input.dispatchEvent(new Event('input', { bubbles: true })); }
+    function texto(input) { return NATIVO.get.call(input); }
 
     var vered = document.getElementById('veredito');
     var watchdog = setTimeout(function () {
@@ -83,8 +87,7 @@ no ozi-validate, grupo "unique" entre instâncias, comportamento idêntico (busc
 
             // --- foco + digitação abre dropdown e filtra ---
             paisInput.dispatchEvent(new Event('focus', { bubbles: true }));
-            paisInput.value = 'ar';
-            paisInput.dispatchEvent(new Event('input', { bubbles: true }));
+            digitar(paisInput, 'ar');
             var wrap = paisInput.parentElement;
             todos = check('_buildUI(): input envelopado em .ozi-autocomplete-wrap',
                 wrap.classList.contains('ozi-autocomplete-wrap')) && todos;
@@ -102,7 +105,7 @@ no ozi-validate, grupo "unique" entre instâncias, comportamento idêntico (busc
             options[0].dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
 
             todos = check('_selectItem(): valor selecionado via API', ac.value('pais') === 'ar') && todos;
-            todos = check('_selectItem(): input mostra o label selecionado', paisInput.value === 'Argentina') && todos;
+            todos = check('_selectItem(): input mostra o label selecionado', texto(paisInput) === 'Argentina') && todos;
             todos = check('_selectItem(): hidden input sincronizado',
                 wrap.querySelector('input[type="hidden"][name="pais"]').value === 'ar') && todos;
             todos = check('_selectItem(): dropdown fecha', dropdown.style.display === 'none') && todos;
@@ -127,8 +130,7 @@ no ozi-validate, grupo "unique" entre instâncias, comportamento idêntico (busc
             var uniqueBWrap  = uniqueBInput.parentElement;
 
             uniqueAInput.dispatchEvent(new Event('focus', { bubbles: true }));
-            uniqueAInput.value = 'um';
-            uniqueAInput.dispatchEvent(new Event('input', { bubbles: true }));
+            digitar(uniqueAInput, 'um');
             uniqueAWrap.querySelector('.ozi-autocomplete-option').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
             todos = check('unique: primeira instância seleciona "Um" livremente', ac.value('uniqueA') === '1') && todos;
 
@@ -137,19 +139,23 @@ no ozi-validate, grupo "unique" entre instâncias, comportamento idêntico (busc
                 uniqueInvalidDetail = e.detail; document.removeEventListener('ozi:unique-invalid', handler);
             });
             uniqueBInput.dispatchEvent(new Event('focus', { bubbles: true }));
-            uniqueBInput.value = 'um';
-            uniqueBInput.dispatchEvent(new Event('input', { bubbles: true }));
+            digitar(uniqueBInput, 'um');
             uniqueBInput.dispatchEvent(new Event('blur', { bubbles: true }));
             await wait(200); // _validateUnique roda dentro de setTimeout(120ms) do blur
 
-            todos = check('unique: segunda instância rejeita valor duplicado no blur',
-                ac.value('uniqueB') === null) && todos;
-            todos = check('unique: classe de invalid aplicada no input rejeitado',
+            // 3.x A4 (autor 11/12): o valor repetido fica, o campo fica inválido com a mensagem no feedback;
+            // saíram o toast e o ozi:unique-invalid
+            var fbB = uniqueBWrap.querySelector('.ozi-autocomplete-feedback');
+            todos = check('unique: o valor repetido fica (não é apagado)',
+                ac.value('uniqueB') === '1' && texto(uniqueBInput) === 'Um') && todos;
+            todos = check('unique: classe de invalid aplicada no input',
                 uniqueBInput.classList.contains('ozi-invalid')) && todos;
-            todos = check('unique: toast de aviso criado no DOM',
-                document.querySelector('.ozi-autocomplete-unique-toast') !== null) && todos;
-            todos = check('unique: emit(ozi:unique-invalid) com detail correto',
-                uniqueInvalidDetail && uniqueInvalidDetail.group === 'grp') && todos;
+            todos = check('unique: mensagem no feedback, com aria-invalid e aria-describedby',
+                fbB.style.display !== 'none' && fbB.textContent === OZI.lang.t('autocomplete.uniqueMessage') &&
+                uniqueBInput.getAttribute('aria-invalid') === 'true' &&
+                (uniqueBInput.getAttribute('aria-describedby') || '').split(' ').indexOf(fbB.id) > -1, fbB.textContent) && todos;
+            todos = check('unique: sem toast nem ozi:unique-invalid (saíram)',
+                document.querySelector('.ozi-autocomplete-unique-toast') === null && uniqueInvalidDetail === null) && todos;
 
             // --- validação: adapter nativo registrado no ozi-validate ---
             var form = document.getElementById('form-teste');

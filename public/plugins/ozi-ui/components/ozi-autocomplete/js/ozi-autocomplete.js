@@ -31,6 +31,22 @@
  *   - S3/S16 (autor 11/12, igual ao select): setOptions mantém a escolha que continua na lista nova; a que saiu é
  *     limpa, com ozi:change `source: 'api'`. Esvazia o cache da busca. Antes limpava sempre, sem evento.
  *
+ * 3.x (2026-12-11) — porte, camada 3: controle de formulário e Livewire (#49 A1/A4/A10, #29 B5, #41 B34b; autor):
+ *   - A1: o <input> vira controle pelo core (`OZI.integrations.control(input, 'autocomplete')`): `el.value` é o
+ *     VALOR da opção (não o texto) e `input`/`change` saem com ele quando muda. `wire:model` direto no input.
+ *     O texto digitado é lido/escrito pelo `value` nativo do protótipo (`_text`/`_setText`).
+ *   - os `input`/`change` nativos da digitação são segurados (captura no wrap): quem ouve no campo só recebe o
+ *     valor, sem null a cada tecla (autor 11/12). Valor escrito no input antes de montar vale (pelo valor da opção).
+ *   - A10 `data-ozi-autocomplete-free`: sem opção que case, o texto é o valor; os nativos passam (campo de texto
+ *     comum) e o ozi:change sai no fim da interação. Sem o atributo, como antes.
+ *   - A4 `unique` pelo validate (autor 11/12): o valor repetido fica, o campo fica inválido com a mensagem no
+ *     feedback (aria-invalid + aria-describedby) e o gate barra o envio até corrigir. Saem o toast e o
+ *     `ozi:unique-invalid`. Mudar um campo do grupo confere de novo os que mostram o erro.
+ *   - ozi:change só quando o valor muda (um `_commit` só), também ao apagar o texto de uma escolha (antes calado);
+ *     `clear()` da API sai com source 'api'.
+ *   - sai a ficha integrations/plugins/ozi-autocomplete.plugin.js (e os modos A/B com `-text-model`, que avisam
+ *     pelo adapter Livewire); a lista pelo Livewire é o `data-ozi-livewire-options` genérico.
+ *
  * Changelog (linha 2.x):
  *   - v4.2.1: correções da análise externa de 01/12 (pacote 2.13.2):
  *       - [FIX] `destroy()` só removia o listener do document: os de focus/click/input/keydown/blur
@@ -127,6 +143,7 @@
             {"name": "data-ozi-autocomplete-required-message", "type": "string"},
             {"name": "data-ozi-autocomplete-unique", "type": "string"},
             {"name": "data-ozi-autocomplete-unique-message", "type": "string", "default": "lang:autocomplete.uniqueMessage"},
+            {"name": "data-ozi-autocomplete-free", "type": "bool"},
             {"name": "data-ozi-autocomplete-load-url", "type": "url"},
             {"name": "data-ozi-autocomplete-load-method", "type": "enum", "default": "POST", "values": ["GET", "POST"]},
             {"name": "data-ozi-autocomplete-load-param", "type": "string", "default": "search"},
@@ -144,8 +161,7 @@
             {"name": "data-ozi-autocomplete-log", "type": "bool", "default": false}
         ],
         "events": [
-            {"name": "ozi:change", "detail": {"component": "'ozi-autocomplete'", "name": "string", "value": "string | null", "items": "object[]", "source": "'user' | 'api'"}},
-            {"name": "ozi:unique-invalid", "detail": {"component": "'ozi-autocomplete'", "name": "string", "value": "string | null", "items": "object[]", "source": "'user' | 'api'", "group": "string"}}
+            {"name": "ozi:change", "detail": {"component": "'ozi-autocomplete'", "name": "string", "value": "string | null", "items": "object[]", "source": "'user' | 'api'"}}
         ],
         "api": ["init", "get", "getAll", "value", "item", "clear", "setOptions", "reload", "destroy", "inspect"],
         "slots": [],
@@ -315,6 +331,27 @@
         return value.replace(/["\\]/g, '\\$&');
     }
 
+    // [3.x A1, camada 3] o core define `value` no próprio <input> (o valor da opção, para o wire:model direto):
+    // o texto digitado passa a ser lido e escrito pelo `value` nativo do protótipo
+    var _NATIVE_VALUE = (typeof HTMLInputElement !== 'undefined')
+        ? Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value') : null;
+
+    function _textOf(el) {
+        var v = _NATIVE_VALUE ? _NATIVE_VALUE.get.call(el) : el.value;
+        return v == null ? '' : String(v);
+    }
+
+    function _setTextOf(el, v) {
+        v = v == null ? '' : String(v);
+        if (_NATIVE_VALUE) _NATIVE_VALUE.set.call(el, v); else el.value = v;
+    }
+
+    /** Mesmo valor? (texto; null e '' são o vazio) */
+    function _sameValue(a, b) {
+        var n = function (v) { return v == null || v === '' ? null : String(v); };
+        return n(a) === n(b);
+    }
+
     function _classListOp(el, classString, method) {
         if (!el || !classString) return;
         String(classString).trim().split(/\s+/).forEach(function (c) {
@@ -354,7 +391,11 @@
 
         this.uniqueGroup   = String(v.unique || '').trim();
         this.uniqueMessage = _text(v['unique-message'], 'autocomplete.uniqueMessage', 'Este item já foi selecionado.');
-        this.uniqueToast   = null;
+        this._uniqueShown  = false;   // [3.x A4] o erro de valor repetido está no feedback
+
+        // [3.x A10] texto fora da lista vira o valor (a digitação se comporta como um campo de texto comum)
+        this.free = !!v.free;
+        this._lastValue = null;       // último valor avisado (ozi:change só quando muda)
 
         this.options          = [];
         this.initialOptions   = [];
@@ -394,6 +435,10 @@
         }
         ins._record(this.input, entry);
     };
+
+    // [3.x A1] texto digitado pelo `value` nativo (o `el.value` do input é o valor da opção)
+    OziAutocomplete.prototype._text    = function ()  { return _textOf(this.input); };
+    OziAutocomplete.prototype._setText = function (v) { _setTextOf(this.input, v); };
 
     // [3.x B26] obrigatório lido na hora do atributo (sem cópia no input)
     OziAutocomplete.prototype.isRequired = function () { return !this.input.disabled && _requiredOf(this.input); };
@@ -443,70 +488,47 @@
         catch (e) { return Array.isArray(o) ? o.slice() : []; }
     };
 
-    /* ─── UNIQUE ────────────────────────────────── */
+    /* ─── UNIQUE (3.x A4: erro de validação do campo) ─── */
+    // Valor repetido no grupo é erro do próprio campo: o valor fica, o feedback mostra a mensagem (com o ARIA da
+    // V5) e o gate do validate barra o envio até corrigir (o adapter conta o campo como obrigatório enquanto o
+    // erro existe). Saíram o toast próprio e o `ozi:unique-invalid` (autor 11/12).
 
     OziAutocomplete.prototype._isUniqueViolation = function (value) {
         var self = this, group = self.uniqueGroup;
-        if (!group) return false;
+        if (!group || value == null || value === '') return false;
         return Object.keys(_instances).some(function (k) {
             var inst = _instances[k];
-            if (inst.key === self.key || inst.uniqueGroup !== group) return false;
-            return inst.selectedItem && String(inst.selectedItem.value) === String(value);
+            if (inst === self || inst.key === self.key || inst.uniqueGroup !== group) return false;
+            var other = inst.getValue();
+            return other != null && String(other) === String(value);
         });
     };
 
-    OziAutocomplete.prototype._showUniqueToast = function () {
-        var self = this;
-        if (this.uniqueToast) { this.uniqueToast.remove(); this.uniqueToast = null; }
-
-        var rect = this.input.getBoundingClientRect();
-        var toast = _make('div', { class: 'ozi-autocomplete-unique-toast' });
-        toast.textContent = this.uniqueMessage;
-        toast.style.position = 'fixed';
-        toast.style.top      = (rect.top + rect.height + 6) + 'px';
-        toast.style.left     = rect.left + 'px';
-        toast.style.zIndex   = '9999';
-        toast.style.opacity  = '1';
-        document.body.appendChild(toast);
-        this.uniqueToast = toast;
-
-        setTimeout(function () {
-            var finish = function () {
-                if (toast.parentNode) toast.remove();
-                if (self.uniqueToast === toast) self.uniqueToast = null;
-            };
-            if (typeof toast.animate === 'function') {
-                var anim = toast.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, easing: 'ease' });
-                anim.onfinish = finish;
-            } else {
-                toast.style.opacity = '0';
-                finish();
-            }
-        }, 2500);
+    /** O valor atual repete o de outro campo do grupo? */
+    OziAutocomplete.prototype._uniqueViolated = function () {
+        return !!this.uniqueGroup && this._isUniqueViolation(this.getValue());
     };
 
+    /** Mostra ou tira o erro de valor repetido (no blur, na escolha e quando outro campo do grupo muda). */
     OziAutocomplete.prototype._validateUnique = function () {
         if (!this.uniqueGroup) return;
-        var text = String(this.input.value || '').trim();
-
-        // [FIX-A] usa _classMap em vez de classes BS5 hardcoded
-        var clsValid   = this._classMap('valid',   'ozi-valid');
-        var clsInvalid = this._classMap('invalid', 'ozi-invalid');
-        _classListOp(this.input, clsValid,   'remove');
-        _classListOp(this.input, clsInvalid, 'remove');
-
-        if (!text) return;
-        var match = this._findByLabel(text);
-        if (match && this._isUniqueViolation(match.value)) {
-            this.selectedItem = null;
-            this.input.value = '';
-            this._syncHidden();
-            _classListOp(this.input, clsInvalid, 'add');
-            this._showUniqueToast();
-            this._emit('ozi:unique-invalid', { item: match, group: this.uniqueGroup });
-            return;
+        if (this._uniqueViolated()) {
+            this._uniqueShown = true;
+            this._markInvalid(this.uniqueMessage);
+        } else if (this._uniqueShown) {
+            this._uniqueShown = false;
+            this._clearInvalid();
         }
-        if (match) _classListOp(this.input, clsValid, 'add');
+    };
+
+    /** Outro valor neste campo: os do grupo que mostram o erro conferem de novo (pode ter deixado de repetir). */
+    OziAutocomplete.prototype._recheckGroup = function () {
+        var self = this;
+        if (!this.uniqueGroup) return;
+        Object.keys(_instances).forEach(function (k) {
+            var inst = _instances[k];
+            if (inst !== self && inst.uniqueGroup === self.uniqueGroup && inst._uniqueShown) inst._validateUnique();
+        });
     };
 
     /* ─── INIT ──────────────────────────────────── */
@@ -582,7 +604,7 @@
 
         // [FIX-P1] fallback neutro OZI em vez de 'invalid-feedback' (BS5)
         var fbClass = this._classMap('feedback', 'ozi-feedback');
-        this.feedback = _make('div', { class: fbClass + ' ozi-autocomplete-feedback' });
+        this.feedback = _make('div', { class: fbClass + ' ozi-autocomplete-feedback', id: this.uid + '-feedback' });
         this.feedback.style.display = 'none';
         this.wrap.appendChild(this.feedback);
     };
@@ -591,9 +613,9 @@
 
     // [4.2.1] todo listener passa por aqui e fica registrado: o destroy() remove todos. Antes só o
     // do document saía, e os do <input> (que continua na página) seguiam presos à instância velha.
-    OziAutocomplete.prototype._on = function (target, type, fn) {
-        target.addEventListener(type, fn);
-        this._listeners.push([target, type, fn]);
+    OziAutocomplete.prototype._on = function (target, type, fn, capture) {
+        target.addEventListener(type, fn, !!capture);
+        this._listeners.push([target, type, fn, !!capture]);
     };
 
     OziAutocomplete.prototype._bindEvents = function () {
@@ -601,19 +623,25 @@
         this._listeners = [];
 
         function onFocusOrClick() {
-            self._filterAndRender(self.input.value || '');
+            self._filterAndRender(self._text() || '');
             self._openDropdown();
         }
         this._on(this.input, 'focus', onFocusOrClick);
         this._on(this.input, 'click', onFocusOrClick);
 
-        this._on(this.input, 'input', function () {
-            var text = self.input.value || '';
-            if (self.selectedItem && text !== String(self.selectedItem.label || '')) {
-                self.selectedItem = null; self._syncHidden();
-            }
-            self._handleInput(text);
-        });
+        // [3.x A1, autor 11/12] a digitação dispara `input`/`change` nativos a cada tecla, mas o valor do campo é o
+        // da opção: os nativos são segurados aqui (captura no wrap, antes de chegar ao <input>), e só saem
+        // `input`/`change` com o valor quando ele muda (core, pelo ozi:change). Com `-free` (A10) o texto é o
+        // valor e os nativos passam, como num campo de texto comum. Ouvinte em captura no document ainda os vê.
+        function native(e) { return e.target === self.input && !(typeof CustomEvent === 'function' && e instanceof CustomEvent); }
+        this._on(this.wrap, 'input', function (e) {
+            if (!native(e)) return;
+            if (!self.free) e.stopPropagation();
+            self._onTyping();
+        }, true);
+        this._on(this.wrap, 'change', function (e) {
+            if (native(e) && !self.free) e.stopPropagation();
+        }, true);
 
         this._on(this.input, 'keydown', function (e) { self._handleKeydown(e); });
 
@@ -648,6 +676,16 @@
 
     /* ─── HANDLE INPUT ──────────────────────────── */
 
+    /** Uma tecla: o texto deixou de ser o rótulo da escolha → a escolha sai (o valor muda e é avisado). */
+    OziAutocomplete.prototype._onTyping = function () {
+        var text = this._text();
+        if (this.selectedItem && text !== String(this.selectedItem.label || '')) this.selectedItem = null;
+        this._syncHidden();
+        // sem -free o valor virou null agora (avisa); com -free o valor é o texto e o aviso vem no fim (blur)
+        if (!this.free) this._commit('user');
+        this._handleInput(text);
+    };
+
     OziAutocomplete.prototype._handleInput = function (text) {
         var self = this;
         this._filterAndRender(text);
@@ -667,7 +705,7 @@
             self.options         = self._cloneOptions(self._normalizeOptions(res.options));
             // [3.x] o servidor manda (como o select, 10/12): o resultado deste termo aparece como veio, sem o filtro local
             self.remoteResultFor = query;
-            self._filterAndRender(self.input.value || '');
+            self._filterAndRender(self._text() || '');
             self._log('autocomplete:search-done', { query: query, options: res.options.length, hasMore: !!res.hasMore });
             self._fillIfShort();
         });
@@ -757,7 +795,7 @@
         this.remoteResultFor = null;
         this.remoteHasMore   = false;
         this.options = this._cloneOptions(this.initialOptions);
-        this._filterAndRender(this.input.value || '');
+        this._filterAndRender(this._text() || '');
     };
 
     OziAutocomplete.prototype._setLoading = function (state) {
@@ -816,7 +854,7 @@
             // a lista cresce sem perder a rolagem nem a opção destacada pelo teclado
             var top = self.dropdown.scrollTop, hi = self.highlightedIndex;
             self.options = self.options.concat(add);
-            self.filteredOptions = self._filterOptions(self.input.value || '');
+            self.filteredOptions = self._filterOptions(self._text() || '');
             self._renderList();
             if (hi >= 0) {
                 var opt = self.list.querySelectorAll('.ozi-autocomplete-option')[hi];
@@ -833,7 +871,7 @@
     OziAutocomplete.prototype._handleKeydown = function (e) {
         if (!this.isOpen && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
             e.preventDefault();
-            this._filterAndRender(this.input.value || '');
+            this._filterAndRender(this._text() || '');
             this._openDropdown();
             e.key === 'ArrowDown' ? this._highlightNext() : this._highlightPrev();
             return;
@@ -945,25 +983,36 @@
 
     /* ─── SELEÇÃO ───────────────────────────────── */
 
+    /**
+     * [3.x] Um aviso de mudança só, e só quando o valor muda: ozi:change (o core transforma o do usuário em
+     * `input`/`change` com o valor, para o wire:model). Depois, os campos do grupo `unique` conferem de novo.
+     */
+    OziAutocomplete.prototype._commit = function (source) {
+        var v = this.getValue();
+        if (_sameValue(v, this._lastValue)) return false;
+        this._lastValue = v;
+        this._emit('ozi:change', { value: v, item: this.selectedItem, source: source || 'user' });
+        this._recheckGroup();
+        return true;
+    };
+
     OziAutocomplete.prototype._selectItem = function (item) {
         if (!item) return;
         this.selectedItem = item;
-        var clsValid   = this._classMap('valid',   'ozi-valid');
-        var clsInvalid = this._classMap('invalid', 'ozi-invalid');
-        this.input.value = item.label || '';
-        _classListOp(this.input, clsValid,   'remove');
-        _classListOp(this.input, clsInvalid, 'remove');
+        this._setText(item.label || '');
         this._syncHidden();
-        this._filterAndRender(this.input.value || '');
+        this._filterAndRender(this._text());
         this._closeDropdown();
         this._clearInvalid();
-        this._emit('ozi:change', { value: item.value, label: item.label, item: item });
+        this._commit('user');
+        this._validateUnique();
     };
 
+    // o oculto leva o mesmo valor do campo (com -free, o texto quando não há opção escolhida)
     OziAutocomplete.prototype._syncHidden = function () {
-        if (this.hidden) {
-            this.hidden.value = !this.selectedItem ? '' : String(this.selectedItem.value == null ? '' : this.selectedItem.value);
-        }
+        if (!this.hidden) return;
+        var v = this.getValue();
+        this.hidden.value = v == null ? '' : String(v);
     };
 
     OziAutocomplete.prototype._findByLabel = function (text) {
@@ -975,55 +1024,79 @@
         return null;
     };
 
+    /** Fim da interação (blur, Tab, Enter, clique fora): o texto vira a escolha exata, ou (sem -free) nada. */
     OziAutocomplete.prototype._syncInputToSelectionOrExactMatch = function () {
-        var text = String(this.input.value || '').trim();
-        if (!text) { this._clearSelection(false); return; }
-        if (this.selectedItem && text === String(this.selectedItem.label || '')) { this._syncHidden(); return; }
-        var exact = this._findByLabel(text);
-        if (exact) {
-            this.selectedItem = exact;
-            this.input.value = exact.label || '';
-            this._syncHidden();
-            this._emit('ozi:change', { value: exact.value, label: exact.label, item: exact });
-            return;
+        var text = this._text().trim();
+        if (!text) { this._clearSelection('user'); return; }
+        if (!(this.selectedItem && text === String(this.selectedItem.label || ''))) {
+            var exact = this._findByLabel(text);
+            if (exact) {
+                this.selectedItem = exact;
+                this._setText(exact.label || '');
+            } else {
+                this.selectedItem = null;   // sem -free o valor fica vazio; com -free o valor é o texto
+            }
         }
-        this.selectedItem = null; this._syncHidden();
+        this._syncHidden();
+        this._commit('user');
     };
 
+    /**
+     * Escolha inicial: pelo oculto, pelo rótulo no campo ou (3.x A1) pelo valor no campo — o Livewire/Alpine pode
+     * ter gravado o valor da opção no <input> antes de o autocomplete montar. Com -free, texto sem opção fica.
+     */
     OziAutocomplete.prototype._syncInitialFromHidden = function () {
         var self = this;
         var hVal = String(this.hidden ? this.hidden.value : '').trim();
-        var iVal = String(this.input.value || '').trim();
-        if (hVal) {
-            var byV = this.options.filter(function (o) { return String(o.value) === hVal; })[0];
-            if (byV) { this.selectedItem = byV; this.input.value = byV.label || ''; this._syncHidden(); return; }
+        var iVal = this._text().trim();
+        var pick = null;
+        if (hVal) pick = this.options.filter(function (o) { return String(o.value) === hVal; })[0] || null;
+        if (!pick && iVal) {
+            pick = this.options.filter(function (o) { return self._normalize(o.label || '') === self._normalize(iVal); })[0] ||
+                   this.options.filter(function (o) { return String(o.value) === iVal; })[0] || null;
         }
-        if (iVal) {
-            var byL = this.options.filter(function (o) { return self._normalize(o.label || '') === self._normalize(iVal); })[0];
-            if (byL) { this.selectedItem = byL; this.input.value = byL.label || ''; this._syncHidden(); return; }
-        }
-        this.selectedItem = null; this._syncHidden();
+        this.selectedItem = pick;
+        if (pick) this._setText(pick.label || '');
+        this._syncHidden();
+        this._lastValue = this.getValue();
     };
 
-    OziAutocomplete.prototype._clearSelection = function (emitChange) {
+    /** Limpa o campo. `source` ('user' | 'api') é o do ozi:change, que só sai se havia valor. */
+    OziAutocomplete.prototype._clearSelection = function (source) {
         this.selectedItem = null;
-        var clsValid   = this._classMap('valid',   'ozi-valid');
-        var clsInvalid = this._classMap('invalid', 'ozi-invalid');
-        this.input.value = '';
-        _classListOp(this.input, clsValid,   'remove');
-        _classListOp(this.input, clsInvalid, 'remove');
+        this._setText('');
+        this._clearInvalid();
         this._syncHidden();
         this._filterAndRender('');
-        if (emitChange !== false) this._emit('ozi:change', { value: null, label: null, item: null });
+        this._commit(source || 'user');
     };
 
     /* ─── VALIDAÇÃO ─────────────────────────────── */
 
-    OziAutocomplete.prototype.isValid = function () { return !this.isRequired() || !!this.selectedItem; };
+    /** Tem valor? (opção escolhida; com -free, também texto) */
+    OziAutocomplete.prototype._hasValue = function () {
+        var v = this.getValue();
+        return v != null && v !== '';
+    };
 
+    OziAutocomplete.prototype.isValid = function () {
+        if (this.isRequired() && !this._hasValue()) return false;
+        return !this._uniqueViolated();   // [3.x A4] valor repetido no grupo é erro do campo
+    };
+
+    /** Mensagem do erro: a do valor repetido quando é esse o caso; senão a do obrigatório. */
     OziAutocomplete.prototype._markInvalid = function (msg) {
+        _classListOp(this.input, this._classMap('valid', 'ozi-valid'), 'remove');
         _classListOp(this.input, this._classMap('invalid', 'ozi-invalid'), 'add');
-        if (this.feedback) { this.feedback.textContent = msg || _requiredMessageOf(this.input); this.feedback.style.display = ''; }
+        if (!msg) msg = this._uniqueViolated() ? this.uniqueMessage : _requiredMessageOf(this.input);
+        if (this.feedback) {
+            this.feedback.textContent = msg;
+            this.feedback.style.display = '';
+            // [3.x A4 + V5] o leitor de tela ouve o erro: aria-invalid e aria-describedby apontando o feedback
+            this.input.setAttribute('aria-invalid', 'true');
+            var ids = String(this.input.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
+            if (ids.indexOf(this.feedback.id) === -1) { ids.push(this.feedback.id); this.input.setAttribute('aria-describedby', ids.join(' ')); }
+        }
     };
 
     OziAutocomplete.prototype._clearInvalid = function () {
@@ -1031,7 +1104,14 @@
         var clsInvalid = this._classMap('invalid', 'ozi-invalid');
         _classListOp(this.input, clsInvalid, 'remove');
         _classListOp(this.input, clsValid,   'remove');
-        if (this.feedback) this.feedback.style.display = 'none';
+        if (this.feedback) {
+            this.feedback.style.display = 'none';
+            this.input.removeAttribute('aria-invalid');
+            var fid = this.feedback.id;
+            var ids = String(this.input.getAttribute('aria-describedby') || '').split(/\s+/).filter(function (x) { return x && x !== fid; });
+            if (ids.length) this.input.setAttribute('aria-describedby', ids.join(' '));
+            else this.input.removeAttribute('aria-describedby');
+        }
     };
 
     OziAutocomplete.prototype.validate = function (focusOnError) {
@@ -1066,7 +1146,6 @@
             items:     payload.item ? [payload.item] : [],
             source:    payload.source || 'user'
         };
-        if (payload.group != null) detail.group = payload.group;
 
         var helpers = window.OZI && window.OZI.helpers;
         if (helpers && typeof helpers.emit === 'function') {
@@ -1078,30 +1157,50 @@
 
     /* ─── I/O PÚBLICO ───────────────────────────── */
 
-    OziAutocomplete.prototype.getValue  = function () { return this.selectedItem ? this.selectedItem.value : null; };
+    /** Valor: o da opção escolhida; com -free (A10), o texto digitado quando nenhuma opção casa; senão null. */
+    OziAutocomplete.prototype.getValue = function () {
+        if (this.selectedItem) return this.selectedItem.value;
+        if (this.free) { var t = this._text().trim(); return t ? t : null; }
+        return null;
+    };
     OziAutocomplete.prototype.getItem   = function () { return this.selectedItem || null; };
 
+    /**
+     * Escreve o valor (API e `el.value = …`): a opção com esse valor; com -free, valor fora da lista vira o texto.
+     * ozi:change com source 'api' só quando muda.
+     */
     OziAutocomplete.prototype.setValue = function (value) {
-        var found = this.options.filter(function (o) { return String(o.value) === String(value); })[0];
-        if (!found) { this._clearSelection(false); return null; }
+        var found = value == null ? null : this.options.filter(function (o) { return String(o.value) === String(value); })[0];
+        if (!found) {
+            if (this.free && value != null && String(value).trim() !== '') {
+                this.selectedItem = null;
+                this._setText(String(value));
+                this._syncHidden();
+                this._filterAndRender(this._text());
+                this._closeDropdown();
+                this._clearInvalid();
+                this._commit('api');
+                this._validateUnique();
+                return String(value);
+            }
+            this._clearSelection('api');
+            return null;
+        }
         this.selectedItem = found;
-        var clsValid   = this._classMap('valid',   'ozi-valid');
-        var clsInvalid = this._classMap('invalid', 'ozi-invalid');
-        this.input.value = found.label || '';
-        _classListOp(this.input, clsValid,   'remove');
-        _classListOp(this.input, clsInvalid, 'remove');
+        this._setText(found.label || '');
         this._syncHidden();
-        this._filterAndRender(this.input.value || '');
+        this._filterAndRender(this._text());
         this._closeDropdown();
         this._clearInvalid();
-        this._emit('ozi:change', { value: found.value, label: found.label, item: found, source: 'api' });
+        this._commit('api');
+        this._validateUnique();
         return found.value;
     };
 
     /**
      * [3.x S3/S16, autor 11/12, igual ao select] Lista nova: a escolha que continua fica (com o objeto novo); a que
-     * saiu é limpa, com ozi:change `source: 'api'`. Sem escolha, o texto digitado sai como antes (sem evento).
-     * O cache da busca esvazia.
+     * saiu é limpa, com ozi:change `source: 'api'`. Sem escolha, o texto digitado sai (com -free, é o valor que
+     * sai, com evento). O cache da busca esvazia.
      */
     OziAutocomplete.prototype.setOptions = function (options) {
         var had = this.selectedItem;
@@ -1115,22 +1214,20 @@
         var kept = had ? this.options.filter(function (o) { return o && String(o.value) === String(had.value); })[0] : null;
         if (kept) {
             this.selectedItem = kept;
-            this.input.value  = kept.label || '';
+            this._setText(kept.label || '');
             this._syncHidden();
-            this._filterAndRender(this.input.value || '');
+            this._filterAndRender(this._text());
             return;
         }
-        this._clearSelection(false);
-        if (had) this._emit('ozi:change', { value: null, item: null, source: 'api' });
+        this._clearSelection('api');
     };
 
     OziAutocomplete.prototype.destroy = function () {
         this._log('autocomplete:destroy', { key: this.key }, true);
         this._destroyed = true;
         this._abortRemote();
-        if (this.uniqueToast) { this.uniqueToast.remove(); this.uniqueToast = null; }
         // [4.2.1] todos os listeners (input, dropdown, document), não só o do document
-        (this._listeners || []).forEach(function (l) { l[0].removeEventListener(l[1], l[2]); });
+        (this._listeners || []).forEach(function (l) { l[0].removeEventListener(l[1], l[2], !!l[3]); });
         this._listeners = [];
         // [4.2.1] destroy no meio de uma busca deixava o input com a classe de carregamento
         this.isLoading = false;
@@ -1138,6 +1235,7 @@
         _classListOp(this.input, this._classMap('loading', 'ozi-loading'), 'remove');
         if (this.dropdown) this.dropdown.remove();
         if (this.hidden)   this.hidden.remove();
+        this._clearInvalid();
         if (this.feedback) this.feedback.remove();
         if (this.wrap && this.input.parentElement === this.wrap) {
             this.wrap.parentNode.insertBefore(this.input, this.wrap);
@@ -1155,7 +1253,9 @@
     OziAutocomplete.prototype.reload = function () {
         var el = this.input; this.destroy();
         var fresh = new OziAutocomplete(el); fresh.init();
-        _instances[fresh.key] = fresh; return fresh;
+        _instances[fresh.key] = fresh;
+        _control(el);   // já ligado no 1º init: o core não liga de novo (o valor segue pela API)
+        return fresh;
     };
 
     /* ─── API ESTÁTICA ──────────────────────────── */
@@ -1209,6 +1309,7 @@
                 try {
                     _instances[key] = new OziAutocomplete(el);
                     _instances[key].init();
+                    _control(el);   // depois de entrar no registro (o core lê o valor pela API)
                 } catch (e) {
                     _devWarn('init:' + key, {
                         'pt-BR': 'o autocomplete "' + key + '" não iniciou: ' + e.message,
@@ -1255,11 +1356,20 @@
         reload:     function (k)       { var i = _resolve(k); return i ? i.reload() : null; },
         value:      function (k, v)    { var i = _resolve(k); if (!i) return undefined; return v === undefined ? i.getValue() : i.setValue(v); },
         item:       function (k)       { var i = _resolve(k); return i ? i.getItem() : null; },
-        clear:      function (k)       { var i = _resolve(k); if (i) i._clearSelection(); },
+        clear:      function (k)       { var i = _resolve(k); if (i) i._clearSelection('api'); },   // [3.x] API = source 'api'
         setOptions: function (k, opts) { var i = _resolve(k); if (i) i.setOptions(opts); }
     };
 
     /* ─── BOOT ──────────────────────────────────── */
+
+    // [3.x A1/B5, camada 3] o <input> vira controle de formulário pelo core, genérico (#29, #41 B34b): `el.value` é
+    // o valor da opção e `input`/`change` saem com ele na mudança. É o que liga o wire:model direto no input,
+    // sem a ficha ozi-autocomplete.plugin.js.
+    function _control(el) {
+        var integ = window.OZI && window.OZI.integrations;
+        if (integ && typeof integ.control === 'function') integ.control(el, 'autocomplete');
+    }
+
 
     // [3.x B26] `isRequired` (o validate pergunta ao adapter) e `selector` (o input entra na coleta do gate sem
     // precisar do data-ozi-required copiado). O adapter recebe sempre o Element (sem `nativeElement`).
@@ -1270,7 +1380,9 @@
             name:       'ozi-autocomplete',
             selector:   '[data-ozi-autocomplete]',
             match:      function (el) { return el.hasAttribute('data-ozi-autocomplete'); },
-            isRequired: function (el) { var i = _resolve(el); return i ? i.isRequired() : (!el.disabled && _requiredOf(el)); },
+            // [3.x A4] valor repetido no grupo conta como obrigatório enquanto o erro existe: o gate barra o envio
+            // (como o -min do ozi-check); sem erro, o campo opcional não é pintado de válido
+            isRequired: function (el) { var i = _resolve(el); return i ? (i.isRequired() || i._uniqueViolated()) : (!el.disabled && _requiredOf(el)); },
             isValid:    function (el) { var i = _resolve(el); return i ? i.isValid() : true; },
             getValue:   function (el) { var i = _resolve(el); return i ? i.getValue() : null; },
             setState:   function (el, state) { var i = _resolve(el); if (i) i.setState(state); }

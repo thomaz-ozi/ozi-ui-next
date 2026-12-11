@@ -117,7 +117,7 @@
         // <<< manifest:select
         // >>> manifest:autocomplete — gerado de components/ozi-autocomplete/ozi-autocomplete.manifest.json por tools/build-manifest.mjs; não editar à mão
         autocomplete: {
-            author: ['', 'as', 'hidden-name', 'load-cache', 'load-delay', 'load-item-name',
+            author: ['', 'as', 'free', 'hidden-name', 'load-cache', 'load-delay', 'load-item-name',
                 'load-method', 'load-min', 'load-page-param', 'load-param', 'load-url', 'log',
                 'msg-empty', 'msg-search', 'options', 'required', 'required-message', 'unique',
                 'unique-message', 'zld-delay', 'zld-log', 'zld-method', 'zld-min', 'zld-param',

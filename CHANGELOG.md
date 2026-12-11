@@ -283,6 +283,23 @@ listed where they changed.
   - **`setOptions()` keeps the choice when its value is still in the new list**; otherwise it clears the field and
     fires `ozi:change` with `source: 'api'` (in 2.x it always cleared, without an event). It also empties the search
     cache.
+- **ozi-autocomplete** (3.x, third part: form control and Livewire):
+  - **`wire:model` goes directly on `<input data-ozi-autocomplete>`.** The input's **`el.value` is now the option
+    value** (`"2"`, not the label `"Two"`), and `input`/`change` fire with it when it changes. Read the typed text
+    through the native `value` or the option's label (`OZI.components.autocomplete.item(k).label`).
+  - **Typing no longer reaches listeners on the field:** the native `input`/`change` of each keystroke are held back,
+    so `wire:model` does not get `null` on every key. Editing the label of a chosen option clears the choice and now
+    fires `ozi:change` (it used to be silent).
+  - **New `data-ozi-autocomplete-free`:** with no matching option, the typed text is the value and the field is not
+    cleared on leaving.
+  - **`unique` goes through `ozi-validate`:** a repeated value stays, the field is invalid with the message in its
+    feedback (`aria-invalid`, `aria-describedby`) and submitting is blocked until fixed. **The toast and the
+    `ozi:unique-invalid` event are gone.**
+  - **The `autocomplete-plugin` integration file is gone** (`@oziScripts` warns). The 2.x Livewire modes
+    (`data-ozi-livewire-model`, `-text-model`…) warn; use `data-ozi-livewire-options="property"` for the list.
+    `data-ozi-livewire-call` stays.
+- **`OZI.integrations.control()`:** a root that is already a field (`<input>`) falls back to its native `value` when
+  the plugin is not mounted (after `destroy()`), instead of reading `null`.
 - **Server actions `set-value` / `set-options`** (in an `ozi-load` response) now act directly on a ported component
   such as the select, also on pages without Livewire (in 2.x only the Livewire adapter handled them).
 - **Core:** `OZI.integrations.control(root, name)`, the generic form control built from the manifest.

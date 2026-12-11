@@ -199,7 +199,8 @@ Gravação com <code>MediaRecorder</code> e <code>getUserMedia</code> falsos.</p
             velha._handleInput = function () { chamadasVelha++; };
             ac.reload('ac1');
             var nova = ac.get('ac1');
-            $('ac1').value = 'Br';
+            // 3.x A1: el.value do autocomplete é o valor da opção; digitar = texto pelo value nativo
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call($('ac1'), 'Br');
             $('ac1').dispatchEvent(new Event('input', { bubbles: true }));
             todos = check('[5] depois do reload(), a instância velha não ouve mais o input',
                 chamadasVelha === 0, 'chamadas=' + chamadasVelha) && todos;

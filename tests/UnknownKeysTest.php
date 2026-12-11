@@ -129,6 +129,22 @@ class UnknownKeysTest extends TestCase
         $this->assertStringContainsString('ozi-livewire.adapter.js', $lw);
     }
 
+    /** 3.x (#49, camada 3): a ficha do autocomplete saiu (o core liga o controle de formulário); quem a pede é avisado. */
+    public function test_autocomplete_plugin_was_removed_in_3_0(): void
+    {
+        config(['app.debug' => true]);
+        $this->app->setLocale('en');
+
+        $html = $this->assets()->scripts(['autocomplete', 'autocomplete-plugin']);
+
+        $this->assertStringContainsString("OZI-W002 unknown key &#039;autocomplete-plugin&#039; in @oziScripts. It was removed in 3.0.", $html);
+        $this->assertStringContainsString('components/ozi-autocomplete/js/ozi-autocomplete.js', $html);
+        $this->assertStringNotContainsString('ozi-autocomplete.plugin.js', $html);
+        $lw = $this->assets()->scripts(['livewire']);
+        $this->assertStringNotContainsString('ozi-autocomplete.plugin.js', $lw);
+        $this->assertStringContainsString('components/ozi-autocomplete/js/ozi-autocomplete.js', $lw);
+    }
+
     public function test_styles_warn_too(): void
     {
         config(['app.debug' => true]);

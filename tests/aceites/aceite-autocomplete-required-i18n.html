@@ -89,7 +89,7 @@ seguem o idioma (<code>pt-BR</code> aqui): até a 4.1.1 eram fixos em inglês ("
 
             // ── 3. textos no idioma ──
             var inp = document.getElementById('vazio');
-            inp.focus(); inp.value = 'zzz'; inp.dispatchEvent(new Event('input', { bubbles: true }));
+            inp.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(inp, 'zzz'); inp.dispatchEvent(new Event('input', { bubbles: true }));
             await wait(400);
             var dd = inp.parentElement.querySelector('.ozi-autocomplete-dropdown');
             var txt = dd ? dd.textContent.trim() : '(sem dropdown)';

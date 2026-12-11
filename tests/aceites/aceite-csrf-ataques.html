@@ -78,7 +78,9 @@ Corrigido no autocomplete 4.1.1, no suggest 2.0.1 e no editor 4.10.1.</p>
     function semToken(p) { return !!p && !p.header && !p.corpo && p.url.indexOf('_token') < 0; }
     function digita(k, t) {
         var i = document.querySelector('[data-ozi-autocomplete="' + k + '"]');
-        i.focus(); i.value = t;
+        i.focus();
+        // 3.x A1: el.value do autocomplete é o valor da opção; digitar = texto pelo value nativo
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, t);
         i.dispatchEvent(new Event('input', { bubbles: true }));
     }
 

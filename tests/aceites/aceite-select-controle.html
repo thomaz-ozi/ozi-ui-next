@@ -194,8 +194,9 @@ as ações <code>set-value</code>/<code>set-options</code> agem direto sem Livew
                 js(S.get('um').options.map(function (o) { return o.value; })) === '["9"]' && S.value('um') === null) && todos;
             var evAntigo = null;
             document.addEventListener('ozi:set-value', function (e) { evAntigo = e.detail; }, { once: true });
-            OZI.modules.actions.run([{ type: 'set-value', payload: { plugin: 'autocomplete', key: 'cliente', value: '5' } }]);
-            todos = check('8c plugin ainda não portado: segue o evento antigo (até o porte dele)', !!evAntigo && evAntigo.plugin === 'autocomplete', js(evAntigo)) && todos;
+            // (3.x) o autocomplete virou controle na camada 3 dele: o exemplo de não portado passou a ser o editor
+            OZI.modules.actions.run([{ type: 'set-value', payload: { plugin: 'editor', key: 'cliente', value: '5' } }]);
+            todos = check('8c plugin ainda não portado: segue o evento antigo (até o porte dele)', !!evAntigo && evAntigo.plugin === 'editor', js(evAntigo)) && todos;
 
             // 9. ficha saiu
             var map = (window.OziConf && OziConf.getPluginMap) ? OziConf.getPluginMap() : {};

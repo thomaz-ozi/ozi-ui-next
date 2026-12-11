@@ -45,13 +45,6 @@
     --ozi-autocomplete-empty-padding:       0.5rem 0.75rem;
     --ozi-autocomplete-empty-font-size:     var(--ozi-font-size-sm,     0.875rem);
     --ozi-autocomplete-empty-color:         var(--ozi-color-gray-500,   #6b7280);
-
-    /* [FIX-P1] toast usa token de danger */
-    --ozi-autocomplete-toast-bg:            var(--ozi-color-danger,     #ef4444);
-    --ozi-autocomplete-toast-color:         var(--ozi-color-white,      #ffffff);
-    --ozi-autocomplete-toast-padding:       6px 12px;
-    --ozi-autocomplete-toast-radius:        var(--ozi-radius-sm,        0.25rem);
-    --ozi-autocomplete-toast-font-size:     var(--ozi-font-size-sm,     0.875rem);
 }
 
 
@@ -201,15 +194,4 @@
 }
 
 
-/* ─── TOAST UNIQUE ──────────────────────────────────── */
-
-.ozi-autocomplete-unique-toast {
-    background:     var(--ozi-autocomplete-toast-bg);
-    color:          var(--ozi-autocomplete-toast-color);
-    padding:        var(--ozi-autocomplete-toast-padding);
-    border-radius:  var(--ozi-autocomplete-toast-radius);
-    font-size:      var(--ozi-autocomplete-toast-font-size);
-    pointer-events: none;
-    white-space:    nowrap;
-    box-shadow:     var(--ozi-shadow-md, 0 4px 6px -1px rgba(0,0,0,0.1));
-}
+/* 3.x (A4): o toast do valor repetido saiu; o erro vai no feedback do campo, pelo validate */

@@ -19,6 +19,7 @@
  *      genérico no core (OZI.integrations.control) e o adapter Livewire liga o resto.
  *    - (2026-12-11, porte do ozi-autocomplete) saiu o pluginConf.autocomplete (autoObserve, nunca lido): os
  *      padrões moram no manifesto do autocomplete.
+ *    - (2026-12-11, camada 3 do autocomplete) saiu a entrada 'autocomplete-plugin' (a ficha), como a do select.
  *
  *  v3.2.1 — [FIX] guarda de singleton (`if (window.OziConf) return`), como os demais arquivos do
  *    core. No `wire:navigate` o Livewire reexecuta os scripts do <body>, e a ordem de execução
@@ -291,12 +292,7 @@
         // 'select-plugin' saiu na 3.x (#48, camada 3 do porte): o core liga o controle de formulário pelo
         // manifesto (OZI.integrations.control) e o adapter Livewire faz o resto, sem ficha
 
-        'autocomplete-plugin': {
-            deps: ['autocomplete'],
-            js:   'integrations/plugins/ozi-autocomplete.plugin.js',
-            css:  null,
-            lang: null
-        },
+        // 'autocomplete-plugin' saiu na 3.x (#49, camada 3 do porte): o mesmo controle genérico do core
 
         'editor-plugin': {
             deps: ['editor'],
@@ -357,7 +353,6 @@
         'search',
         'toggle',
         'editor-plugin',
-        'autocomplete-plugin',
         'audio-plugin',
         'auth-plugin',
         'search-plugin',

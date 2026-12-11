@@ -4,6 +4,26 @@ A partir da 3.x o plugin não tem número próprio: a versão é a do pacote (ta
 
 ---
 
+## [3.x] — 2026-12-11 · porte, camada 3: controle de formulário e Livewire (#49 A1, A4, A10; #29 B5; #41 B34b)
+
+- **`wire:model` direto no `<input data-ozi-autocomplete>` (A1):** o core liga o controle de formulário
+  (`OZI.integrations.control`). **`el.value` passa a ser o valor da opção** (`"2"`, não `"Dois"`), e `input`/`change`
+  saem com ele quando muda. Para o texto digitado, use o `value` nativo (`HTMLInputElement.prototype`) ou o rótulo da
+  opção (`OZI.components.autocomplete.item(k).label`). Valor gravado no input antes de montar (Alpine/Livewire) vale.
+- **A digitação não chega a quem ouve no campo** (autor 11/12): os `input`/`change` nativos de cada tecla são segurados;
+  o `wire:model` não recebe `null` a cada tecla. Apagar parte do rótulo de uma escolha tira a escolha **com aviso**
+  (`ozi:change` + `input` com `null`; antes era calado).
+- **`data-ozi-autocomplete-free` (A10):** sem opção que case, o texto é o valor (o `wire:model` recebe o texto), a
+  digitação se comporta como um campo de texto comum e o campo não é limpo ao sair. Com opção escolhida, vale a dela.
+- **`unique` pelo validate (A4, autor 11/12):** o valor repetido fica, o campo fica inválido com a mensagem no feedback
+  (`aria-invalid` + `aria-describedby`) e o gate do validate barra o envio até corrigir; mudar o outro campo do grupo
+  tira o erro. **Saíram o toast próprio e o evento `ozi:unique-invalid`.**
+- `ozi:change` só quando o valor muda; `clear()` da API sai com `source: 'api'`.
+- **Saiu a ficha `integrations/plugins/ozi-autocomplete.plugin.js`** (chave `autocomplete-plugin`, avisa no
+  `@oziScripts`). Os modos A/B da 2.x (`data-ozi-livewire-model`, `-text-model`, `-value`, `-options-event`…) avisam;
+  a lista pelo Livewire é `data-ozi-livewire-options="propriedade"`; `data-ozi-livewire-call` continua.
+- Depois do `destroy()`, o `<input>` volta a ser um campo de texto comum (`el.value` = texto).
+
 ## [3.x] — 2026-12-11 · porte, camada 2: busca pelo ozi-suggest (#49 A6; #48 S3, S6, S16, S17)
 
 - **A busca remota vai pelo `ozi-suggest`/`ozi-load`** (S17): saem o `fetch`, o CSRF e as `actions` próprios. CSRF só
