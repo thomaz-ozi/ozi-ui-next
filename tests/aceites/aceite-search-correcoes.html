@@ -90,7 +90,7 @@ asserção falha no ozi-search 4.0.0.</p>
                 'xss=' + window.__oziXss + ' imgs=' + document.querySelectorAll('.s1 img').length) && todos;
             todos = check('[1] <b> escrito como texto não vira negrito',
                 !document.querySelector('.s1 b')) && todos;
-            var marks1 = document.querySelectorAll('#s1a span.ozi-search-highlight');
+            var marks1 = document.querySelectorAll('#s1a mark.ozi-search-highlight');
             todos = check('[1] o termo segue destacado (1 marca com o texto "alvo")',
                 marks1.length === 1 && marks1[0].textContent === 'alvo') && todos;
             todos = check('[1] textContent do item igual ao original',
@@ -98,7 +98,7 @@ asserção falha no ozi-search 4.0.0.</p>
 
             // ---- [2] classe com aspas não abre atributo ----
             type($('q2'), 'alvo');
-            var m2 = document.querySelector('#s2a span');
+            var m2 = document.querySelector('#s2a mark');
             todos = check('[2] aspas na classe do highlight não criam atributo onclick',
                 !!m2 && !m2.hasAttribute('onclick'), m2 ? m2.outerHTML : 'sem marca') && todos;
 
@@ -120,13 +120,13 @@ asserção falha no ozi-search 4.0.0.</p>
             var btn4 = $('btn4'), clicks4 = 0, nodes4 = $('s4a').childNodes.length, html4 = $('s4a').innerHTML;
             btn4.addEventListener('click', function () { clicks4++; });
             type($('q4'), 'rio sul');
-            var marks4 = $('s4a').querySelectorAll('span.ozi-search-highlight');
+            var marks4 = $('s4a').querySelectorAll('mark.ozi-search-highlight');
             todos = check('[4] palavras destacadas, inclusive dentro do botão (3 marcas)',
                 marks4.length === 3, 'marcas=' + marks4.length) && todos;
             type($('q4'), '');
             $('btn4').click();
             todos = check('[4] busca vazia: sem marcas e o HTML volta ao original',
-                !$('s4a').querySelector('span') && $('s4a').innerHTML === html4 &&
+                !$('s4a').querySelector('mark') && $('s4a').innerHTML === html4 &&
                 $('s4a').childNodes.length === nodes4, $('s4a').innerHTML) && todos;
             todos = check('[4] botão com destaque: mesmo nó e listener vivo',
                 $('btn4') === btn4 && clicks4 === 1, 'clicks=' + clicks4) && todos;
@@ -139,7 +139,7 @@ asserção falha no ozi-search 4.0.0.</p>
                 $('s5a').textContent === 'Texto novo do servidor', $('s5a').textContent) && todos;
             type($('q5'), '');
             todos = check('[5] e segue certo depois de limpar a busca',
-                $('s5a').textContent === 'Texto novo do servidor' && !$('s5a').querySelector('span')) && todos;
+                $('s5a').textContent === 'Texto novo do servidor' && !$('s5a').querySelector('mark')) && todos;
 
             // ---- [6] setItems() depois de lista vazia ----
             api.setItems('#q6', []);

@@ -1,8 +1,17 @@
 /**
  * components/ozi-autocomplete/css/ozi-autocomplete.css
- * Versão: 3.0.4
+ * Pacote ozi-ui/core 3.x — sem número próprio: a versão é a do pacote (tag, #56/#57).
  *
- * Changelog:
+ * 3.x (2026-12-11) — porte, camada 4 (#49 A5/A7/A9, #43 B22/B40):
+ *   - B40: medidas em calc(N * var(--ozi-rem, 1rem)) (o token mora nos tokens.css dos temas).
+ *   - A7: .is-drop-up no dropdown (abre para cima). A5: opção é <div role="option"> (sai o reset de botão).
+ *   - A9: .ozi-autocomplete-mark (o termo destacado), tokens --ozi-autocomplete-mark-*; :where(mark[data-ozi-mark])
+ *     zera o amarelo do navegador sem peso de seletor.
+ *   - prefers-reduced-motion: sem transição nas opções.
+ *   - B22: partes públicas no manifesto (control, dropdown, option, empty, mark, feedback); as outras classes
+ *     (wrap, list, label, sublabel, loading-msg, more) são internas.
+ *
+ * Changelog (linha 2.x):
  *   - v3.0.4: [FIX] White-label: o fundo da opção ativa segue a --ozi-color-primary do app
  *     (color-mix, mesmo azul quando o app não define a primária). No escuro era
  *     rgba(59,130,246,.15) fixo, e no escuro do sistema a cor da opção ativa era #60a5fa fixo.
@@ -28,12 +37,12 @@
 
     /* [FIX-P1] cores via tokens globais do tema ativo */
     --ozi-autocomplete-dropdown-border:     1px solid var(--ozi-border-color,            #d1d5db);
-    --ozi-autocomplete-dropdown-radius:     var(--ozi-radius-md,                         0.375rem);
+    --ozi-autocomplete-dropdown-radius:     var(--ozi-radius-md,                         calc(0.375 * var(--ozi-rem, 1rem)));
     --ozi-autocomplete-dropdown-bg:         var(--ozi-select-bg,        var(--ozi-color-white, #ffffff));
     --ozi-autocomplete-dropdown-shadow:     var(--ozi-shadow-md,                         0 4px 6px -1px rgba(0,0,0,0.1));
 
-    --ozi-autocomplete-option-padding:      0.5rem 0.75rem  ;
-    --ozi-autocomplete-option-font-size:    var(--ozi-font-size-sm,     0.875rem);
+    --ozi-autocomplete-option-padding:      calc(0.5 * var(--ozi-rem, 1rem)) calc(0.75 * var(--ozi-rem, 1rem))  ;
+    --ozi-autocomplete-option-font-size:    var(--ozi-font-size-sm,     calc(0.875 * var(--ozi-rem, 1rem)));
     --ozi-autocomplete-option-line-height:  1.35;
     --ozi-autocomplete-option-color:        var(--ozi-color-gray-900,   #111827);
     --ozi-autocomplete-option-transition:   background-color var(--ozi-transition-fast, 150ms ease),
@@ -42,9 +51,14 @@
     --ozi-autocomplete-option-active-bg:    var(--ozi-color-primary-light, color-mix(in srgb, var(--ozi-color-primary, #3b82f6) 8%, #ffffff));
     --ozi-autocomplete-option-active-color: var(--ozi-color-primary,    #3b82f6);
 
-    --ozi-autocomplete-empty-padding:       0.5rem 0.75rem;
-    --ozi-autocomplete-empty-font-size:     var(--ozi-font-size-sm,     0.875rem);
+    --ozi-autocomplete-empty-padding:       calc(0.5 * var(--ozi-rem, 1rem)) calc(0.75 * var(--ozi-rem, 1rem));
+    --ozi-autocomplete-empty-font-size:     var(--ozi-font-size-sm,     calc(0.875 * var(--ozi-rem, 1rem)));
     --ozi-autocomplete-empty-color:         var(--ozi-color-gray-500,   #6b7280);
+
+    /* — destaque do termo (3.x A9): negrito, sem fundo — */
+    --ozi-autocomplete-mark-bg:             transparent;
+    --ozi-autocomplete-mark-color:          inherit;
+    --ozi-autocomplete-mark-weight:         600;
 }
 
 
@@ -94,9 +108,9 @@
 .ozi-autocomplete-input.ozi-autocomplete-loading {
     background-image:    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10' fill='none' stroke='%236b7280' stroke-width='2' stroke-dasharray='60' stroke-dashoffset='0'%3E%3CanimateTransform attributeName='transform' type='rotate' from='0 12 12' to='360 12 12' dur='.8s' repeatCount='indefinite'/%3E%3C/circle%3E%3C/svg%3E");
     background-repeat:   no-repeat;
-    background-position: right 0.75rem center;
+    background-position: right calc(0.75 * var(--ozi-rem, 1rem)) center;
     background-size:     16px 16px;
-    padding-right:       2.25rem;
+    padding-right:       calc(2.25 * var(--ozi-rem, 1rem));
 }
 
 
@@ -134,17 +148,13 @@
 /* ─── OPTION ────────────────────────────────────────── */
 
 .ozi-autocomplete-option {
-    width:       100%;
-    border:      0;
-    background:  transparent;
-    text-align:  left;
+    display:     block;
     padding:     var(--ozi-autocomplete-option-padding) !important;
     font-size:   var(--ozi-autocomplete-option-font-size);
     line-height: var(--ozi-autocomplete-option-line-height);
     color:       var(--ozi-autocomplete-option-color);
     cursor:      pointer;
     transition:  var(--ozi-autocomplete-option-transition);
-    font-family: inherit;
 }
 
 .ozi-autocomplete-option:hover,
@@ -164,6 +174,38 @@
     font-size:  0.8em;
     opacity:    0.7;
     margin-top: 2px;
+}
+
+
+/* ─── DESTAQUE DO TERMO (3.x, A9) ────────────────────── */
+
+/* o <mark> do helper comum não traz o amarelo do navegador (sem peso: qualquer classe vence) */
+:where(mark[data-ozi-mark]) {
+    background: transparent;
+    color:      inherit;
+}
+
+.ozi-autocomplete-mark {
+    background:  var(--ozi-autocomplete-mark-bg);
+    color:       var(--ozi-autocomplete-mark-color);
+    font-weight: var(--ozi-autocomplete-mark-weight);
+    padding:     0;
+}
+
+
+/* ─── ABRIR PARA CIMA (3.x, A7) ─────────────────────── */
+
+/* O JS põe .is-drop-up no dropdown quando falta espaço embaixo e sobra em cima. */
+.ozi-autocomplete-dropdown.is-drop-up {
+    top:    auto;
+    bottom: var(--ozi-autocomplete-dropdown-top);
+}
+
+
+/* ─── MOVIMENTO REDUZIDO ────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+    .ozi-autocomplete-option { transition: none; }
 }
 
 
@@ -187,8 +229,8 @@
 
 .ozi-autocomplete-feedback {
     display:    none;
-    margin-top: var(--ozi-spacing-1, 0.25rem);
-    font-size:  var(--ozi-feedback-font-size, 0.875rem);
+    margin-top: var(--ozi-spacing-1, calc(0.25 * var(--ozi-rem, 1rem)));
+    font-size:  var(--ozi-feedback-font-size, calc(0.875 * var(--ozi-rem, 1rem)));
     /* [FIX-P3] cor explícita — não herda silenciosamente do pai */
     color:      var(--ozi-color-danger, #ef4444);
 }

@@ -31,6 +31,17 @@
  *   - S3/S16 (autor 11/12, igual ao select): setOptions mantém a escolha que continua na lista nova; a que saiu é
  *     limpa, com ozi:change `source: 'api'`. Esvazia o cache da busca. Antes limpava sempre, sem evento.
  *
+ * 3.x (2026-12-11) — porte, camada 4: interface e acessibilidade (#49 A5/A7/A9, #43 B22/B40, D13; autor):
+ *   - A5: combobox no <input> (role, aria-autocomplete="list", aria-haspopup, aria-expanded, aria-controls,
+ *     aria-activedescendant na opção das setas, aria-required); lista role="listbox"; opções <div role="option">
+ *     com id e aria-selected (antes <button>, que entrava no Tab); "Buscando..."/"Nenhuma opção" com role="status".
+ *     `autocomplete="off"` quando o app não definiu. O destroy() devolve os atributos que o input tinha.
+ *   - A9: o termo digitado é destacado no rótulo pelo `OZI.helpers.highlight` (core, comum ao search):
+ *     <mark class="ozi-autocomplete-mark">, sem acento, por nós de texto. Sempre ligado (autor).
+ *   - A7: abre para cima quando falta espaço embaixo e sobra em cima (`.is-drop-up` no dropdown), recalculado ao
+ *     abrir, quando a lista muda e em resize/rolagem (regra do select, S7).
+ *   - B22: 6 partes públicas no manifesto (control, dropdown, option, empty, mark, feedback); o resto é interno.
+ *
  * 3.x (2026-12-11) — porte, camada 3: controle de formulário e Livewire (#49 A1/A4/A10, #29 B5, #41 B34b; autor):
  *   - A1: o <input> vira controle pelo core (`OZI.integrations.control(input, 'autocomplete')`): `el.value` é o
  *     VALOR da opção (não o texto) e `input`/`change` saem com ele quando muda. `wire:model` direto no input.
@@ -591,9 +602,10 @@
 
         this.dropdown = _make('div', { class: 'ozi-autocomplete-dropdown' });
         this.dropdown.style.display = 'none';
-        this.list = _make('div', { class: 'ozi-autocomplete-list' });
+        this.list = _make('div', { class: 'ozi-autocomplete-list', id: this.uid + '-list', role: 'listbox' });
         this.dropdown.appendChild(this.list);
         this.wrap.appendChild(this.dropdown);
+        this._setupAria();
 
         this.hidden = _make('input', {
             type:                          'hidden',
@@ -607,6 +619,62 @@
         this.feedback = _make('div', { class: fbClass + ' ozi-autocomplete-feedback', id: this.uid + '-feedback' });
         this.feedback.style.display = 'none';
         this.wrap.appendChild(this.feedback);
+    };
+
+    /* ─── ARIA E POSIÇÃO (3.x, camada 4) ────────── */
+
+    // atributos que o autocomplete põe no <input>: o valor de antes fica guardado e volta no destroy()
+    var ARIA_ATTRS = ['role', 'aria-autocomplete', 'aria-haspopup', 'aria-expanded', 'aria-controls',
+                      'aria-activedescendant', 'aria-required', 'autocomplete'];
+
+    /**
+     * [3.x A5, D13] Combobox (mesma régua do select): o foco fica no <input>, a lista é `listbox` e a opção das
+     * setas é apontada por `aria-activedescendant`. O nome acessível é o do próprio input (`<label for>`,
+     * `aria-label`). `autocomplete="off"` para a lista do navegador não cobrir a nossa (o app que definiu fica).
+     */
+    OziAutocomplete.prototype._setupAria = function () {
+        var input = this.input, saved = {};
+        ARIA_ATTRS.forEach(function (a) { saved[a] = input.getAttribute(a); });
+        this._ariaSaved = saved;
+        input.setAttribute('role', 'combobox');
+        input.setAttribute('aria-autocomplete', 'list');
+        input.setAttribute('aria-haspopup', 'listbox');
+        input.setAttribute('aria-expanded', 'false');
+        input.setAttribute('aria-controls', this.list.id);
+        input.removeAttribute('aria-activedescendant');
+        if (saved.autocomplete === null) input.setAttribute('autocomplete', 'off');
+        this._syncAriaRequired();
+    };
+
+    /** `aria-required` acompanha o obrigatório (lido na hora: o atributo pode mudar depois do init). */
+    OziAutocomplete.prototype._syncAriaRequired = function () {
+        if (this.isRequired()) this.input.setAttribute('aria-required', 'true');
+        else if (this._ariaSaved && this._ariaSaved['aria-required'] !== null) this.input.setAttribute('aria-required', this._ariaSaved['aria-required']);
+        else this.input.removeAttribute('aria-required');
+    };
+
+    OziAutocomplete.prototype._restoreAria = function () {
+        var input = this.input, saved = this._ariaSaved;
+        if (!saved) return;
+        ARIA_ATTRS.forEach(function (a) {
+            if (saved[a] === null) input.removeAttribute(a);
+            else input.setAttribute(a, saved[a]);
+        });
+        this._ariaSaved = null;
+    };
+
+    /**
+     * [3.x A7, S7 do select] Sem espaço embaixo para a lista e com mais espaço em cima: abre para cima
+     * (`.is-drop-up` no dropdown). Recalculado ao abrir, quando a lista muda e em resize/rolagem.
+     */
+    OziAutocomplete.prototype._placeDropdown = function () {
+        if (!this.isOpen || !this.dropdown) return;
+        this.dropdown.classList.remove('is-drop-up');
+        var rect   = this.input.getBoundingClientRect();
+        var height = this.dropdown.offsetHeight;
+        var vh     = window.innerHeight || document.documentElement.clientHeight;
+        var below  = vh - rect.bottom, above = rect.top;
+        if (height > below && above > below) this.dropdown.classList.add('is-drop-up');
     };
 
     /* ─── EVENTOS ───────────────────────────────── */
@@ -672,6 +740,11 @@
             }
         };
         this._on(document, 'click', this._onDocumentClick);
+
+        // [3.x A7] a lista aberta acompanha a janela: resize e rolagem de qualquer ancestral (captura)
+        function onReposition() { if (self.isOpen) self._placeDropdown(); }
+        this._on(window, 'resize', onReposition);
+        this._on(window, 'scroll', onReposition, true);
     };
 
     /* ─── HANDLE INPUT ──────────────────────────── */
@@ -856,10 +929,7 @@
             self.options = self.options.concat(add);
             self.filteredOptions = self._filterOptions(self._text() || '');
             self._renderList();
-            if (hi >= 0) {
-                var opt = self.list.querySelectorAll('.ozi-autocomplete-option')[hi];
-                if (opt) { opt.classList.add('is-highlighted'); self.highlightedIndex = hi; }
-            }
+            if (hi >= 0) self._highlightOption(hi);
             self.dropdown.scrollTop = top;
             self._log('autocomplete:more-done', { query: query, options: add.length, hasMore: self.remoteHasMore });
             self._fillIfShort();
@@ -915,28 +985,44 @@
     };
 
     OziAutocomplete.prototype._renderList = function () {
+        this._renderOptions();
+        this._placeDropdown();   // [3.x A7] a altura mudou
+    };
+
+    OziAutocomplete.prototype._renderOptions = function () {
         var self = this;
         this.list.innerHTML = '';
+        this.input.removeAttribute('aria-activedescendant');
         if (this.isLoading) {
-            var loadingEl = _make('div', { class: 'ozi-autocomplete-empty ozi-autocomplete-loading-msg' });
+            // [3.x D13] o leitor anuncia "Buscando..." e "Nenhuma opção" (role="status", como no select)
+            var loadingEl = _make('div', { class: 'ozi-autocomplete-empty ozi-autocomplete-loading-msg', role: 'status' });
             loadingEl.textContent = this.msgSearch;
             this.list.appendChild(loadingEl);
             return;
         }
         if (!this.filteredOptions.length) {
-            var emptyEl = _make('div', { class: 'ozi-autocomplete-empty' });
+            var emptyEl = _make('div', { class: 'ozi-autocomplete-empty', role: 'status' });
             emptyEl.textContent = this.msgEmpty;
             this.list.appendChild(emptyEl);
             return;
         }
+        // [3.x A9] o termo digitado é destacado no rótulo pelo helper comum (<mark class="ozi-autocomplete-mark">)
+        var hl = (window.OZI && window.OZI.helpers) || window.OziHelpers;
+        var term = String(this._text() || '').trim();
         this.filteredOptions.forEach(function (item, idx) {
-            var isSel = self.selectedItem && String(self.selectedItem.value) === String(item.value);
-            var opt = _make('button', {
-                type:         'button',
-                class:        'ozi-autocomplete-option' + (isSel ? ' is-selected' : ''),
-                'data-index': idx
+            var isSel = !!(self.selectedItem && String(self.selectedItem.value) === String(item.value));
+            // [3.x A5] <div role="option"> (fora da ordem de Tab; o foco fica no input), como no select
+            var opt = _make('div', {
+                id:              self.uid + '-opt-' + idx,
+                role:            'option',
+                class:           'ozi-autocomplete-option' + (isSel ? ' is-selected' : ''),
+                'aria-selected': isSel ? 'true' : 'false',
+                'data-index':    idx
             });
-            opt.textContent = item.label || item.value || '';
+            var label = _make('span', { class: 'ozi-autocomplete-label' });
+            label.textContent = item.label || item.value || '';
+            opt.appendChild(label);
+            if (term && hl && typeof hl.highlight === 'function') hl.highlight(label, term, { className: 'ozi-autocomplete-mark' });
             if (item.subLabel) {
                 var sub = _make('span', { class: 'ozi-autocomplete-sublabel' });
                 sub.textContent = item.subLabel;
@@ -948,10 +1034,25 @@
 
     /* ─── OPEN / CLOSE / HIGHLIGHT ──────────────── */
 
-    OziAutocomplete.prototype._openDropdown  = function () { if (this.isOpen) return; this.isOpen = true;  this.dropdown.style.display = ''; };
-    OziAutocomplete.prototype._closeDropdown = function () { if (!this.isOpen) return; this.isOpen = false; this.dropdown.style.display = 'none'; this._clearHighlight(); };
+    OziAutocomplete.prototype._openDropdown = function () {
+        if (this.isOpen) return;
+        this.isOpen = true;
+        this.dropdown.style.display = '';
+        this.input.setAttribute('aria-expanded', 'true');
+        this._syncAriaRequired();
+        this._placeDropdown();
+    };
+    OziAutocomplete.prototype._closeDropdown = function () {
+        if (!this.isOpen) return;
+        this.isOpen = false;
+        this.dropdown.style.display = 'none';
+        this.dropdown.classList.remove('is-drop-up');
+        this.input.setAttribute('aria-expanded', 'false');
+        this._clearHighlight();
+    };
     OziAutocomplete.prototype._clearHighlight = function () {
         this.highlightedIndex = -1;
+        this.input.removeAttribute('aria-activedescendant');
         Array.prototype.forEach.call(this.list.querySelectorAll('.ozi-autocomplete-option'), function (o) { o.classList.remove('is-highlighted'); });
     };
 
@@ -963,6 +1064,7 @@
         Array.prototype.forEach.call(opts, function (o) { o.classList.remove('is-highlighted'); });
         var cur = opts[idx];
         cur.classList.add('is-highlighted');
+        this.input.setAttribute('aria-activedescendant', cur.id);   // [3.x A5] o leitor anuncia a opção das setas
         var lEl = this.dropdown, oEl = cur;
         if (lEl && oEl) {
             var oT = oEl.offsetTop, oB = oT + oEl.offsetHeight;
@@ -1236,6 +1338,7 @@
         if (this.dropdown) this.dropdown.remove();
         if (this.hidden)   this.hidden.remove();
         this._clearInvalid();
+        this._restoreAria();   // [3.x A5] o input volta com os atributos que tinha
         if (this.feedback) this.feedback.remove();
         if (this.wrap && this.input.parentElement === this.wrap) {
             this.wrap.parentNode.insertBefore(this.input, this.wrap);

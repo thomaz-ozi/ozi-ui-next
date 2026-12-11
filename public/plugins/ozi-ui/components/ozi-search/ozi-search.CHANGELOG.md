@@ -4,6 +4,15 @@ A partir da 3.x o plugin não tem número próprio: a versão é a do pacote (ta
 
 ---
 
+## [3.x] — 2026-12-11 · destaque pelo helper comum do core (#49 A9)
+
+- O destaque passa a ser o `OZI.helpers.highlight` (core), o mesmo do autocomplete: o TreeWalker e o mapa sem acento
+  saíram do search. **A marca vira `<mark data-ozi-mark class="ozi-search-highlight">`** (antes
+  `<span __oziSearchMark>`, autor 11/12); a classe é a mesma e o CSS zera o amarelo do `<mark>` sem peso de seletor,
+  então nada muda na tela, inclusive com classe própria sem fundo. Texto dentro de um `<mark>` do app não é marcado.
+
+---
+
 ## [3.x] — 2026-12-10 · porte, camada 3: demo e bancadas
 
 - **Correção (achado do anel 2):** depois do morph do Livewire (ou do HTML novo do `ozi-load`) a lista voltava inteira,

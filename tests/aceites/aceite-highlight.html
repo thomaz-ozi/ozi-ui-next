@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite OZI.helpers.highlight (destaque comum)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    .palco { position: absolute; left: -9999px; top: 0; width: 400px; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>OZI.helpers.highlight</code> / <code>unhighlight</code> <small>(3.x, #49 A9, D10)</small></h1>
+<p>Critério: <code>&lt;mark data-ozi-mark&gt;</code> com a classe pedida; acha sem acento e sem maiúscula e marca o trecho
+original (inclusive acento decomposto); vários termos, o mais longo primeiro; termo com caractere de regex; texto que
+parece HTML continua texto; pula script/style/textarea; não mexe no <code>&lt;mark&gt;</code> do app; chamar de novo
+troca o destaque; <code>unhighlight</code> devolve o HTML igual e os nós de texto juntos; listener e nó do botão
+intactos; classe com aspas não vira atributo.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div class="palco">
+    <p id="p1">São Paulo e SAO CARLOS</p>
+    <p id="p2">Rio Grande do Sul e rio</p>
+    <p id="p3">&lt;img src=x onerror="window.__xss=1"&gt; alvo &lt;b&gt;alvo&lt;/b&gt;</p>
+    <div id="p4">alvo<script>var alvo = 1;</script><style>.alvo{}</style><textarea>alvo</textarea><mark id="doApp">alvo do app</mark></div>
+    <p id="p5">C++ e (a) e a.b</p>
+    <p id="p6"></p>
+    <div id="p7"><button type="button" id="b7">rio <b>sul</b></button> rio</div>
+    <p id="p8">alvo</p>
+</div>
+
+<link rel="stylesheet" href="../plugins/ozi-ui/themes/default/tokens.css">
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: [], lang: 'pt-BR', theme: 'default' });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $id = function (id) { return document.getElementById(id); };
+    var js = function (o) { return JSON.stringify(o); };
+    function marks(el) { return Array.prototype.map.call(el.querySelectorAll('mark[data-ozi-mark]'), function (m) { return m.textContent; }); }
+    var vered = $id('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 10s'; vered.className = 'fail'; }, 10000);
+
+    OZI.ready(function () {
+        var todos = true;
+        try {
+            var H = OZI.helpers;
+            todos = check('0 OZI.helpers expõe highlight e unhighlight',
+                typeof H.highlight === 'function' && typeof H.unhighlight === 'function') && todos;
+
+            // 1. sem acento e sem maiúscula, marca o original
+            var p1 = $id('p1'), html1 = p1.innerHTML, n1 = H.highlight(p1, 'sao', { className: 'hl-x' });
+            var m1 = p1.querySelectorAll('mark');
+            todos = check('1a "sao" marca "São" e "SAO" (o texto original, com acento e caixa)',
+                n1 === 2 && js(marks(p1)) === js(['São', 'SAO']), js({ n: n1, m: marks(p1) })) && todos;
+            todos = check('1b <mark data-ozi-mark class="hl-x">, textContent do parágrafo igual',
+                m1.length === 2 && m1[0].className === 'hl-x' && m1[0].hasAttribute('data-ozi-mark') && p1.textContent === 'São Paulo e SAO CARLOS',
+                m1.length ? m1[0].outerHTML : 'sem marca') && todos;
+            var n1b = H.unhighlight(p1);
+            todos = check('1c unhighlight: tira as 2 marcas, HTML igual ao original e um nó de texto só',
+                n1b === 2 && p1.innerHTML === html1 && p1.childNodes.length === 1, js({ n: n1b, html: p1.innerHTML, nos: p1.childNodes.length })) && todos;
+
+            // 2. vários termos, o mais longo primeiro
+            var p2 = $id('p2');
+            H.highlight(p2, ['rio', 'rio grande']);
+            todos = check('2 termos ["rio", "rio grande"]: o mais longo vence ("Rio Grande" e depois "rio")',
+                js(marks(p2)) === js(['Rio Grande', 'rio']), js(marks(p2))) && todos;
+            H.unhighlight(p2);
+
+            // 3. texto que parece HTML continua texto
+            var p3 = $id('p3'), txt3 = p3.textContent;
+            H.highlight(p3, 'alvo');
+            todos = check('3 texto que parece HTML: nenhum <img>/<b> criado, sem execução, só as 2 marcas',
+                !p3.querySelector('img') && !p3.querySelector('b') && !window.__xss && marks(p3).length === 2 && p3.textContent === txt3,
+                p3.innerHTML) && todos;
+            H.unhighlight(p3);
+
+            // 4. pula script/style/textarea; não toca no <mark> do app
+            var p4 = $id('p4');
+            var n4 = H.highlight(p4, 'alvo');
+            todos = check('4a pula script, style, textarea e o <mark> do app (só 1 marca: o texto solto)',
+                n4 === 1 && !p4.querySelector('script mark, style mark, textarea mark') && $id('doApp').querySelectorAll('mark').length === 0,
+                js({ n: n4, html: p4.innerHTML })) && todos;
+            H.unhighlight(p4);
+            todos = check('4b unhighlight não desembrulha o <mark> do app', !!$id('doApp') && $id('doApp').tagName === 'MARK') && todos;
+
+            // 5. caractere de regex no termo
+            var p5 = $id('p5'), ok5 = true;
+            try { H.highlight(p5, ['c++', '(a)', 'a.b']); } catch (e) { ok5 = false; }
+            todos = check('5 termos "c++", "(a)", "a.b" marcados literalmente, sem erro',
+                ok5 && js(marks(p5)) === js(['C++', '(a)', 'a.b']), js(marks(p5))) && todos;
+            H.unhighlight(p5);
+
+            // 6. acento decomposto (e + U+0301) no texto: a marca leva o acento
+            var p6 = $id('p6');
+            p6.textContent = 'Jose' + String.fromCharCode(0x301) + ' Silva';
+            H.highlight(p6, 'jose');
+            todos = check('6 acento decomposto: "jose" marca "José" inteiro (com o acento combinante)',
+                js(marks(p6)) === js(['Jose' + String.fromCharCode(0x301)]), js(marks(p6))) && todos;
+
+            // 7. chamar de novo troca o destaque; termo vazio não marca
+            H.highlight(p6, 'silva');
+            todos = check('7a chamar de novo com outro termo troca o destaque (só "Silva")', js(marks(p6)) === js(['Silva']), js(marks(p6))) && todos;
+            var n7 = H.highlight(p6, '   ');
+            todos = check('7b termo vazio: 0 marcas e o destaque anterior sai', n7 === 0 && marks(p6).length === 0, js({ n: n7, m: marks(p6) })) && todos;
+
+            // 8. nó e listener preservados
+            var p7 = $id('p7'), b7 = $id('b7'), cliques = 0, html7 = p7.innerHTML;
+            b7.addEventListener('click', function () { cliques++; });
+            H.highlight(p7, ['rio', 'sul']);
+            var n8 = marks(p7).length;
+            H.unhighlight(p7);
+            b7.click();
+            todos = check('8 dentro de um botão: 3 marcas, depois o mesmo nó, listener vivo e HTML igual',
+                n8 === 3 && $id('b7') === b7 && cliques === 1 && p7.innerHTML === html7, js({ n: n8, cliques: cliques })) && todos;
+
+            // 9. classe com aspas não vira atributo
+            var p8 = $id('p8');
+            H.highlight(p8, 'alvo', { className: 'a" onclick="window.__xss2=1' });
+            var m9 = p8.querySelector('mark');
+            todos = check('9 classe com aspas não cria atributo onclick', !!m9 && !m9.hasAttribute('onclick'), m9 ? m9.outerHTML : 'sem marca') && todos;
+
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            todos = false;
+        }
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE OZI.helpers.highlight: PASSOU' : '✗ ACEITE OZI.helpers.highlight: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

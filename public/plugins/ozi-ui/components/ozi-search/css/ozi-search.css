@@ -48,6 +48,13 @@
 
 /* ─── HIGHLIGHT ─────────────────────────────────────────── */
 
+/* 3.x A9: o destaque é um <mark data-ozi-mark> do helper comum. Sem o amarelo do navegador (sem peso de
+   seletor: a classe padrão ou a do app vence), para uma classe própria sem fundo pintar como antes. */
+:where(mark[data-ozi-mark]) {
+    background: transparent;
+    color:      inherit;
+}
+
 .ozi-search-highlight {
     background-color: var(--ozi-search-highlight-bg);
     color:            var(--ozi-search-highlight-color);

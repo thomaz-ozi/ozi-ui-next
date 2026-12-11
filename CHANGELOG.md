@@ -298,6 +298,22 @@ listed where they changed.
   - **The `autocomplete-plugin` integration file is gone** (`@oziScripts` warns). The 2.x Livewire modes
     (`data-ozi-livewire-model`, `-text-model`…) warn; use `data-ozi-livewire-options="property"` for the list.
     `data-ozi-livewire-call` stays.
+- **ozi-autocomplete** (3.x, fourth part: interface and accessibility):
+  - **Combobox ARIA** on the input (`role`, `aria-expanded`, `aria-controls`, `aria-activedescendant` on the
+    option under the arrow keys, `aria-required`); the list is a `listbox`. **Options are `<div role="option">`**
+    (they were `<button>`s, reachable with Tab). `autocomplete="off"` unless the app set it; `destroy()` gives the
+    input back the attributes it had.
+  - **The typed term is highlighted** in each option label: `<mark class="ozi-autocomplete-mark">` (bold by default,
+    `--ozi-autocomplete-mark-*` tokens), accent-insensitive, always on.
+  - **Opens upwards** when there is no room below and more room above (`.is-drop-up` on the dropdown), recalculated
+    on resize and scroll.
+  - Sizes follow `--ozi-rem`; `prefers-reduced-motion` turns the option transition off; 6 public CSS parts in the
+    manifest (`control`, `dropdown`, `option`, `empty`, `mark`, `feedback`), the other classes are internal.
+- **New `OZI.helpers.highlight(el, terms, { className })` / `unhighlight(el)`:** one shared term highlight (used by
+  ozi-search and ozi-autocomplete). Builds `<mark data-ozi-mark>` from text nodes (never HTML), accent- and
+  case-insensitive, longest term first; skips script/style/textarea and any existing `<mark>`.
+- **ozi-search:** the highlight is now a **`<mark>`** with the same class (it was a `<span>`). It looks the same: the
+  browser's yellow `<mark>` background is reset, so a custom class without a background still has none.
 - **`OZI.integrations.control()`:** a root that is already a field (`<input>`) falls back to its native `value` when
   the plugin is not mounted (after `destroy()`), instead of reading `null`.
 - **Server actions `set-value` / `set-options`** (in an `ozi-load` response) now act directly on a ported component

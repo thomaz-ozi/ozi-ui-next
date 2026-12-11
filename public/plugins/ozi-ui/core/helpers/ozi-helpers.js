@@ -25,6 +25,10 @@
  * Usado por: todos os plugins
  *
  * Changelog:
+ *   - 3.x (2026-12-11): highlight(root, terms, { className }) e unhighlight(root) — destaque do termo comum
+ *       (#49 A9, D10): <mark data-ozi-mark> montado por nós de texto (nunca innerHTML), sem acento e sem
+ *       maiúscula, o mais longo primeiro; o unhighlight só desembrulha as próprias marcas. Veio do search
+ *       (S-d), que passa a usar; o autocomplete também.
  *   - 3.x (2026-12-08, versão = a do pacote, #57): avisos de desenvolvimento internos
  *       _devWarn(key, text, tag), _renamed(old, new, tag), _aliasProp(target, prop, …): uma vez
  *       por chave, só em desenvolvimento (OziAttrs.enabled()), pt-BR/en/es. Base dos apelidos com
@@ -278,6 +282,123 @@
     function escapeRegExp(str) {
         if (!str) return '';
         return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+
+    // ---------------------------------------------
+    // [5b] DESTAQUE DO TERMO — 3.x (#49 A9, D10: uma peça só, usada pelo search e pelo autocomplete)
+    // ---------------------------------------------
+
+    // marca das <mark> deste helper: o unhighlight só desembrulha as próprias (nunca um <mark> do app)
+    var MARK_ATTR = 'data-ozi-mark';
+    var MARK_SKIP = ['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEXTAREA', 'TEMPLATE'];
+
+    /** Texto dobrado + mapa: map[i] = posição no original do i-ésimo caractere dobrado ("São" → "sao", [0,1,2]). */
+    function _foldMap(text) {
+        var out = '', map = [];
+        for (var i = 0; i < text.length; i++) {
+            var f = normalize(text.charAt(i));
+            for (var k = 0; k < f.length; k++) { out += f.charAt(k); map.push(i); }
+        }
+        return { text: out, map: map };
+    }
+
+    /**
+     * unhighlight(root)
+     * Desembrulha só as <mark data-ozi-mark> dentro de `root` (e o próprio texto volta a um nó só). O resto do
+     * conteúdo (inputs, listeners, o que o Livewire trocou) fica intacto.
+     *
+     * @param {Element} root
+     * @returns {number} quantas marcas saíram
+     */
+    function unhighlight(root) {
+        root = toElement(root);
+        if (!root || !root.querySelectorAll) return 0;
+        var marks = root.querySelectorAll('mark[' + MARK_ATTR + ']');
+        var parents = [];
+        Array.prototype.forEach.call(marks, function (mark) {
+            var p = mark.parentNode;
+            if (!p) return;
+            p.replaceChild(document.createTextNode(mark.textContent), mark);
+            if (parents.indexOf(p) < 0) parents.push(p);
+        });
+        parents.forEach(function (p) { p.normalize(); });
+        return marks.length;
+    }
+
+    /**
+     * highlight(root, terms, options?)
+     * Marca o termo procurado no texto de `root` com <mark data-ozi-mark class="…">. Acha sem acento e sem
+     * maiúscula ("sao" marca "São", com o acento original); vários termos, o mais longo primeiro. Monta por nós de
+     * texto (nunca innerHTML): texto que parece HTML continua texto. Pula script/style/textarea/template e o texto
+     * dentro de qualquer <mark> (o do app também); chamar de novo com outro termo desfaz o destaque anterior antes.
+     *
+     * @param {Element}         root
+     * @param {string|string[]} terms        termo ou lista de termos (vazios são ignorados)
+     * @param {Object}          [options]
+     * @param {string}          [options.className]  classe da <mark> (a do plugin: ozi-search-highlight…)
+     * @returns {number} quantas marcas foram postas
+     *
+     * @example
+     * OZI.helpers.highlight(el, 'sao', { className: 'ozi-autocomplete-mark' })
+     * // <span>…<mark data-ozi-mark class="ozi-autocomplete-mark">São</mark> Paulo</span>
+     */
+    function highlight(root, terms, options) {
+        root = toElement(root);
+        if (!root || !root.ownerDocument) return 0;
+        unhighlight(root);
+        options = options || {};
+        var list = (Array.isArray(terms) ? terms : [terms])
+            .map(function (t) { return normalize(t == null ? '' : String(t)).trim(); })
+            .filter(Boolean)
+            .sort(function (a, b) { return b.length - a.length; });
+        if (!list.length) return 0;
+        var regex = new RegExp(list.map(escapeRegExp).join('|'), 'g');
+        var cls = options.className ? String(options.className) : '';
+
+        var walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+            acceptNode: function (node) {
+                var parent = node.parentElement;
+                if (!parent) return NodeFilter.FILTER_REJECT;
+                if (MARK_SKIP.indexOf(parent.tagName) > -1) return NodeFilter.FILTER_REJECT;
+                if (parent.closest('mark')) return NodeFilter.FILTER_REJECT;   // nunca <mark> dentro de <mark> (nem no do app)
+                if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+                return NodeFilter.FILTER_ACCEPT;
+            }
+        });
+        var nodes = [], node;
+        while ((node = walker.nextNode())) nodes.push(node);
+
+        var count = 0;
+        nodes.forEach(function (textNode) {
+            var text = textNode.nodeValue;
+            var fm = _foldMap(text);
+            regex.lastIndex = 0;
+            if (!regex.test(fm.text)) return;
+            regex.lastIndex = 0;
+            var frag = root.ownerDocument.createDocumentFragment();
+            var last = 0, m;
+            while ((m = regex.exec(fm.text)) !== null) {
+                if (!m[0]) { regex.lastIndex++; continue; }
+                // posições no original: início do 1º caractere; fim = início do próximo (leva os acentos
+                // combinantes que vêm depois da letra)
+                var s = fm.map[m.index];
+                var endF = m.index + m[0].length;
+                var e = endF < fm.map.length ? fm.map[endF] : text.length;
+                if (s < last) continue;
+                if (s > last) frag.appendChild(root.ownerDocument.createTextNode(text.slice(last, s)));
+                var mark = root.ownerDocument.createElement('mark');
+                mark.setAttribute(MARK_ATTR, '');
+                if (cls) mark.className = cls;
+                mark.textContent = text.slice(s, e);
+                frag.appendChild(mark);
+                count++;
+                last = e;
+            }
+            if (last < text.length) frag.appendChild(root.ownerDocument.createTextNode(text.slice(last)));
+            if (textNode.parentNode) textNode.parentNode.replaceChild(frag, textNode);
+        });
+        return count;
     }
 
 
@@ -709,6 +830,10 @@
         escapeRegExp:   escapeRegExp,
         splitTopLevel:  splitTopLevel,
         classNames:     classNames,
+
+        // [5b] destaque do termo (3.x, #49 A9)
+        highlight:      highlight,
+        unhighlight:    unhighlight,
 
         // [6] eventos — contrato v2
         emit:           emit,

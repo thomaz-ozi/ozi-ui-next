@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-autocomplete: interface e acessibilidade (camada 4)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    .palco { position: absolute; left: -9999px; top: 0; width: 400px; }
+    #baixo { position: fixed; left: 0; bottom: 0; width: 300px; }
+    #alto  { position: fixed; left: 320px; top: 0; width: 300px; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-autocomplete</code> — interface e acessibilidade <small>(3.x, #49 A5/A7/A9 · #43 B22/B40 · D13, camada 4)</small></h1>
+<p>Critério: combobox ARIA no <code>&lt;input&gt;</code> (expanded, controls, activedescendant, required), lista
+<code>listbox</code> com <code>&lt;div role="option"&gt;</code> fora do Tab e <code>aria-selected</code>, "nenhuma opção"
+com <code>role="status"</code>; o destroy devolve os atributos do input; termo destacado por
+<code>&lt;mark class="ozi-autocomplete-mark"&gt;</code> (sem acento, texto como texto); abre para cima sem espaço embaixo,
+recalculado na rolagem; medidas pelo <code>--ozi-rem</code>; 6 partes públicas no manifesto.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div class="palco">
+    <label for="acCid">Cidade</label>
+    <input id="acCid" data-ozi-autocomplete="cid" data-ozi-required>
+    <script type="application/json" data-ozi-autocomplete-options="cid">[
+        {"value":"sp","label":"São Paulo"},{"value":"sa","label":"Santos"},{"value":"rj","label":"Rio de Janeiro"},
+        {"value":"x","label":"<img src=x onerror=window.__xss=1> Sãozinho","subLabel":"sao no sub"}
+    ]</script>
+
+    <input id="acAttrs" data-ozi-autocomplete="attrs" aria-label="Estado" autocomplete="address-level1" aria-required="false">
+    <script type="application/json" data-ozi-autocomplete-options="attrs">[{"value":"1","label":"Um"}]</script>
+</div>
+
+<!-- A7: um no fim da tela e outro no topo -->
+<div id="baixo"><input id="acBaixo" data-ozi-autocomplete="baixo"></div>
+<script type="application/json" data-ozi-autocomplete-options="baixo">[{"value":"1","label":"Um"},{"value":"2","label":"Dois"},{"value":"3","label":"Três"},{"value":"4","label":"Quatro"}]</script>
+<div id="alto"><input id="acAlto" data-ozi-autocomplete="alto"></div>
+<script type="application/json" data-ozi-autocomplete-options="alto">[{"value":"1","label":"Um"},{"value":"2","label":"Dois"}]</script>
+
+<link rel="stylesheet" href="../plugins/ozi-ui/themes/default/tokens.css">
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['autocomplete', 'validate'], lang: 'pt-BR', theme: 'default' });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $id = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var js = function (o) { return JSON.stringify(o); };
+    var cs = function (el) { return getComputedStyle(el); };
+    function tecla(el, key) { el.dispatchEvent(new KeyboardEvent('keydown', { key: key, bubbles: true, cancelable: true })); }
+    // 3.x A1: el.value do autocomplete é o valor da opção; digitar = texto pelo value nativo
+    function digitar(input, t) {
+        input.focus();
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, t);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    function dd(input) { return input.parentElement.querySelector('.ozi-autocomplete-dropdown'); }
+    function opcoes(input) { return Array.prototype.slice.call(dd(input).querySelectorAll('.ozi-autocomplete-option')); }
+    var vered = $id('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 10s'; vered.className = 'fail'; }, 10000);
+
+    OZI.ready(async function () {
+        var todos = true;
+        try {
+            var AC = OZI.components.autocomplete;
+            await wait(150);   // CSS do tema e do autocomplete
+            var cid = $id('acCid'), lista = dd(cid).querySelector('.ozi-autocomplete-list');
+
+            // 1. A5: combobox montado
+            todos = check('1a input: role="combobox", aria-autocomplete="list", aria-haspopup="listbox", aria-expanded="false"',
+                cid.getAttribute('role') === 'combobox' && cid.getAttribute('aria-autocomplete') === 'list' &&
+                cid.getAttribute('aria-haspopup') === 'listbox' && cid.getAttribute('aria-expanded') === 'false',
+                js([cid.getAttribute('role'), cid.getAttribute('aria-autocomplete'), cid.getAttribute('aria-haspopup'), cid.getAttribute('aria-expanded')])) && todos;
+            todos = check('1b aria-controls aponta a lista, que é role="listbox"; autocomplete="off"; aria-required="true"',
+                !!lista && cid.getAttribute('aria-controls') === lista.id && lista.getAttribute('role') === 'listbox' &&
+                cid.getAttribute('autocomplete') === 'off' && cid.getAttribute('aria-required') === 'true',
+                js([cid.getAttribute('aria-controls'), lista && lista.id, cid.getAttribute('autocomplete'), cid.getAttribute('aria-required')])) && todos;
+
+            // 2. abrir: opções <div role="option"> fora do Tab
+            cid.focus();
+            var ops = opcoes(cid);
+            todos = check('2a abrir: aria-expanded="true"', cid.getAttribute('aria-expanded') === 'true') && todos;
+            todos = check('2b opções: <div role="option"> com id, aria-selected="false", fora do Tab (sem <button>)',
+                ops.length === 4 && ops.every(function (o) { return o.tagName === 'DIV' && o.getAttribute('role') === 'option' && !!o.id && o.getAttribute('aria-selected') === 'false' && o.tabIndex < 0; }) &&
+                !dd(cid).querySelector('button'), ops.length ? ops[0].outerHTML : 'sem opção') && todos;
+
+            // 3. setas → aria-activedescendant
+            tecla(cid, 'ArrowDown');
+            var ad1 = cid.getAttribute('aria-activedescendant');
+            tecla(cid, 'ArrowDown');
+            var ad2 = cid.getAttribute('aria-activedescendant');
+            todos = check('3a setas: aria-activedescendant segue a opção destacada (1ª, depois 2ª)',
+                ad1 === ops[0].id && ad2 === ops[1].id && ops[1].classList.contains('is-highlighted'), js([ad1, ad2])) && todos;
+            digitar(cid, 's');
+            todos = check('3b digitar refaz a lista e tira o aria-activedescendant', !cid.hasAttribute('aria-activedescendant')) && todos;
+
+            // 4. A9: destaque
+            digitar(cid, 'sao');
+            var ops4 = opcoes(cid), m4 = ops4.map(function (o) { var m = o.querySelector('mark.ozi-autocomplete-mark'); return m ? m.textContent : null; });
+            todos = check('4a "sao" destaca "São" no rótulo (<mark data-ozi-mark class="ozi-autocomplete-mark">)',
+                ops4.length === 2 && m4[0] === 'São' && ops4[0].querySelector('mark').hasAttribute('data-ozi-mark'), js(m4)) && todos;
+            var op4x = ops4[1];
+            todos = check('4b rótulo que parece HTML segue texto (sem <img>, sem execução) e o sub-rótulo não é marcado',
+                !!op4x && !op4x.querySelector('img') && !window.__xss && m4[1] === 'São' &&
+                !op4x.querySelector('.ozi-autocomplete-sublabel mark'), op4x ? op4x.innerHTML : 'sem opção') && todos;
+            var mk = ops4[0].querySelector('mark');
+            todos = check('4c visual do destaque: negrito (600), sem o amarelo do navegador',
+                cs(mk).fontWeight === '600' && cs(mk).backgroundColor === 'rgba(0, 0, 0, 0)', js([cs(mk).fontWeight, cs(mk).backgroundColor])) && todos;
+
+            // 5. escolher → aria-selected (reabrir pela seta mostra a escolhida)
+            tecla(cid, 'ArrowDown'); tecla(cid, 'Enter');
+            todos = check('5a Enter escolhe e fecha (valor "sp", aria-expanded="false")',
+                cid.value === 'sp' && cid.getAttribute('aria-expanded') === 'false', js([cid.value, cid.getAttribute('aria-expanded')])) && todos;
+            tecla(cid, 'ArrowDown');
+            var sel5 = opcoes(cid).filter(function (o) { return o.getAttribute('aria-selected') === 'true'; });
+            todos = check('5b opção escolhida: aria-selected="true" e .is-selected',
+                sel5.length === 1 && sel5[0].classList.contains('is-selected'), sel5.map(function (o) { return o.textContent; }).join(',')) && todos;
+
+            // 6. Escape fecha
+            tecla(cid, 'ArrowDown'); tecla(cid, 'Escape');
+            todos = check('6 Escape: aria-expanded="false" e sem aria-activedescendant',
+                cid.getAttribute('aria-expanded') === 'false' && !cid.hasAttribute('aria-activedescendant')) && todos;
+
+            // 7. nenhuma opção: role="status"
+            digitar(cid, 'zzz');
+            var vazio = dd(cid).querySelector('.ozi-autocomplete-empty');
+            todos = check('7 "nenhuma opção" com role="status"', !!vazio && vazio.getAttribute('role') === 'status') && todos;
+            tecla(cid, 'Escape');
+
+            // 8. aria-required lido na hora
+            cid.removeAttribute('data-ozi-required');
+            cid.blur(); await wait(150);
+            cid.focus();
+            todos = check('8 sem data-ozi-required, ao abrir: aria-required sai', !cid.hasAttribute('aria-required'), cid.getAttribute('aria-required')) && todos;
+            tecla(cid, 'Escape'); cid.blur(); await wait(150);
+
+            // 9. destroy devolve os atributos
+            var at = $id('acAttrs');
+            var montado = at.getAttribute('role') === 'combobox' && at.getAttribute('autocomplete') === 'address-level1';
+            AC.destroy('attrs');
+            todos = check('9 autocomplete do app fica; destroy devolve o input como era (sem role/aria-* nossos, aria-label e aria-required originais)',
+                montado && !at.hasAttribute('role') && !at.hasAttribute('aria-expanded') && !at.hasAttribute('aria-controls') &&
+                !at.hasAttribute('aria-autocomplete') && !at.hasAttribute('aria-haspopup') && at.getAttribute('aria-label') === 'Estado' &&
+                at.getAttribute('autocomplete') === 'address-level1' && at.getAttribute('aria-required') === 'false',
+                at.outerHTML) && todos;
+
+            // 10. A7: abre para cima no fim da tela, para baixo no topo; recalcula na rolagem
+            var bx = $id('acBaixo'), dB = dd(bx);
+            bx.focus(); await wait(30);
+            var rD = dB.getBoundingClientRect(), rI = bx.getBoundingClientRect();
+            todos = check('10a no fim da tela: abre para cima (.is-drop-up, lista acima do input)',
+                dB.classList.contains('is-drop-up') && rD.bottom <= rI.top + 1, js({ c: dB.className, d: rD.bottom, i: rI.top })) && todos;
+            $id('baixo').style.bottom = 'auto'; $id('baixo').style.top = '0';
+            window.dispatchEvent(new Event('scroll'));
+            todos = check('10b o input foi para o topo: na rolagem, volta a abrir para baixo', !dB.classList.contains('is-drop-up')) && todos;
+            $id('baixo').style.top = 'auto'; $id('baixo').style.bottom = '0';
+            window.dispatchEvent(new Event('resize'));
+            todos = check('10c de volta ao fim da tela: no resize, para cima de novo', dB.classList.contains('is-drop-up')) && todos;
+            tecla(bx, 'Escape');
+            todos = check('10d fechar tira o .is-drop-up', !dB.classList.contains('is-drop-up')) && todos;
+            bx.blur(); await wait(150);
+            var al = $id('acAlto');
+            al.focus(); await wait(30);
+            todos = check('10e no topo: abre para baixo', !dd(al).classList.contains('is-drop-up')) && todos;
+            tecla(al, 'Escape'); al.blur(); await wait(150);
+
+            // 11. B40: --ozi-rem
+            var root = document.documentElement;
+            cid.focus(); digitar(cid, '');
+            var op11 = opcoes(cid)[0];
+            var p16 = cs(op11).paddingTop;
+            root.style.setProperty('--ozi-rem', '20px');
+            var p20 = cs(op11).paddingTop;
+            root.style.fontSize = '10px';
+            var p20b = cs(op11).paddingTop;
+            root.style.removeProperty('--ozi-rem');
+            var p10 = cs(op11).paddingTop;
+            root.style.removeProperty('font-size');
+            todos = check('11 padding da opção = 0,5 × --ozi-rem: 8px (16), 10px (20px), não encolhe com html 10px; sem o token, segue o rem (5px)',
+                p16 === '8px' && p20 === '10px' && p20b === '10px' && p10 === '5px', js([p16, p20, p20b, p10])) && todos;
+            tecla(cid, 'Escape');
+
+            // 12. B22: partes públicas no manifesto
+            var full = await OZI.manifest('autocomplete');
+            var nomes = (full && full.parts || []).map(function (p) { return p.name; });
+            todos = check('12 manifesto com as 6 partes', js(nomes) === js(['control', 'dropdown', 'option', 'empty', 'mark', 'feedback']), js(nomes)) && todos;
+
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            todos = false;
+        }
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE ozi-autocomplete interface: PASSOU' : '✗ ACEITE ozi-autocomplete interface: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

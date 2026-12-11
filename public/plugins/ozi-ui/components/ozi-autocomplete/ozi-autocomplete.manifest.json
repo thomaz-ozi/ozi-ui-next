@@ -96,6 +96,14 @@
   { "name": "inspect", "args": ["el: Element"], "returns": "object",
     "desc": {"pt-BR":"Estado para o `OZI.inspect()` (só leitura)","en":"State for `OZI.inspect()` (read-only)","es":"Estado para `OZI.inspect()` (solo lectura)"} }
  ],
+ "parts": [
+  {"name": "control", "class": "ozi-autocomplete-input", "states": ["ozi-invalid","ozi-autocomplete-loading"], "desc": {"pt-BR": "O próprio `<input>` depois de montado (o combobox). Inválido: a classe `invalid` do classMap do tema; buscando no servidor: `ozi-autocomplete-loading`", "en": "The `<input>` itself once mounted (the combobox). Invalid: the theme classMap `invalid` class; searching the server: `ozi-autocomplete-loading`", "es": "El propio `<input>` una vez montado (el combobox). Inválido: la clase `invalid` del classMap del tema; buscando en el servidor: `ozi-autocomplete-loading`"}},
+  {"name": "dropdown", "class": "ozi-autocomplete-dropdown", "states": ["is-drop-up"], "desc": {"pt-BR": "A lista aberta de sugestões (`is-drop-up`: abriu para cima, por falta de espaço embaixo)", "en": "The open list of suggestions (`is-drop-up`: opened upwards, for lack of room below)", "es": "La lista abierta de sugerencias (`is-drop-up`: se abrió hacia arriba, por falta de espacio abajo)"}},
+  {"name": "option", "class": "ozi-autocomplete-option", "states": ["is-selected","is-highlighted"], "desc": {"pt-BR": "Cada sugestão da lista (`is-selected`: a escolhida; `is-highlighted`: a das setas)", "en": "Each suggestion of the list (`is-selected`: the chosen one; `is-highlighted`: the one under the arrow keys)", "es": "Cada sugerencia de la lista (`is-selected`: la elegida; `is-highlighted`: la de las flechas)"}},
+  {"name": "empty", "class": "ozi-autocomplete-empty", "states": [], "desc": {"pt-BR": "A linha de \"Nenhuma opção\" e de \"Buscando...\" no lugar das sugestões", "en": "The \"No options\" and \"Searching...\" line in place of the suggestions", "es": "La línea de \"Ninguna opción\" y de \"Buscando...\" en lugar de las sugerencias"}},
+  {"name": "mark", "class": "ozi-autocomplete-mark", "states": [], "desc": {"pt-BR": "O trecho do rótulo igual ao termo digitado (um `<mark>`; tokens `--ozi-autocomplete-mark-*`)", "en": "The part of the label that matches the typed term (a `<mark>`; `--ozi-autocomplete-mark-*` tokens)", "es": "El tramo de la etiqueta igual al término escrito (un `<mark>`; tokens `--ozi-autocomplete-mark-*`)"}},
+  {"name": "feedback", "class": "ozi-autocomplete-feedback", "states": [], "desc": {"pt-BR": "A mensagem de erro logo abaixo do campo (obrigatório ou valor repetido)", "en": "The error message right below the field (required or repeated value)", "es": "El mensaje de error justo debajo del campo (obligatorio o valor repetido)"}}
+ ],
  "slots": [],
  "value": "string | null"
 }

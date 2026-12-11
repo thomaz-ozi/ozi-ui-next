@@ -4,6 +4,24 @@ A partir da 3.x o plugin não tem número próprio: a versão é a do pacote (ta
 
 ---
 
+## [3.x] — 2026-12-11 · porte, camada 4: interface e acessibilidade (#49 A5, A7, A9; #43 B22, B40; D13)
+
+- **ARIA de combobox (A5):** o `<input>` ganha `role="combobox"`, `aria-autocomplete="list"`, `aria-haspopup`,
+  `aria-expanded`, `aria-controls` (a lista, `role="listbox"`), `aria-activedescendant` na opção das setas e
+  `aria-required` (lido na hora). **As opções viram `<div role="option">`** com `id` e `aria-selected` (antes
+  `<button>`, que entrava no Tab). "Buscando..." e "Nenhuma opção" com `role="status"`. `autocomplete="off"` quando
+  o app não definiu. O `destroy()` devolve ao input os atributos que ele tinha.
+- **Destaque do termo (A9, autor 11/12):** o trecho do rótulo igual ao digitado vira
+  `<mark class="ozi-autocomplete-mark">` (negrito, sem fundo; tokens `--ozi-autocomplete-mark-bg`, `-color`,
+  `-weight`), sem acento, por nós de texto (rótulo que parece HTML continua texto). Sempre ligado. Vem do
+  `OZI.helpers.highlight` (core), o mesmo do search. O sub-rótulo não é marcado.
+- **Abre para cima (A7):** sem espaço embaixo e com mais espaço em cima, `.is-drop-up` no dropdown (regra do select,
+  S7); recalculado ao abrir, quando a lista muda e em resize/rolagem.
+- **CSS:** medidas pelo `--ozi-rem` (B40); `prefers-reduced-motion` sem transição; 6 partes públicas no manifesto
+  (B22, autor): `control`, `dropdown`, `option`, `empty`, `mark`, `feedback`. As outras classes são internas.
+
+---
+
 ## [3.x] — 2026-12-11 · porte, camada 3: controle de formulário e Livewire (#49 A1, A4, A10; #29 B5; #41 B34b)
 
 - **`wire:model` direto no `<input data-ozi-autocomplete>` (A1):** o core liga o controle de formulário

@@ -23,6 +23,11 @@
  *   - S-f: setItems() com colunas: item em array (ou { cols }) vira linha com uma <div> por coluna
  *     (-row-class, -col-class), texto por textContent.
  *
+ * 3.x (2026-12-11) — destaque pelo helper comum do core (#49 A9, D10; autor):
+ *   - o destaque passa a ser `OZI.helpers.highlight`/`unhighlight` (o TreeWalker e o mapa sem acento foram
+ *     para o core, usados também pelo autocomplete). A marca vira `<mark data-ozi-mark class="ozi-search-highlight">`
+ *     (antes `<span __oziSearchMark>`); a classe é a mesma, o CSS pinta igual.
+ *
  * Changelog (linha 2.x):
  *
  * Responsabilidade:
@@ -158,9 +163,6 @@
     // por input: container onde o setItems() poe os itens (sobrevive a lista vazia)
     var _itemsHost = new WeakMap();
 
-    // marca do highlight (o parser HTML guarda o nome em minusculas)
-    var MARK_ATTR = '__oziSearchMark';
-    var MARK_SEL  = '[__ozisearchmark]';
     // por input: estado de paginacao { pageSize, currentPage, totalPages, container, currentItems }
     var _pagination = new WeakMap();
     // por input: flag de paginacao ja inicializada
@@ -207,10 +209,6 @@
     function _isFalse(value) {
         var v = String(value == null ? '' : value).trim().toLowerCase();
         return value === false || value === 0 || v === 'false' || v === '0';
-    }
-
-    function _escapeRegExp(str) {
-        return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     }
 
     /**
@@ -322,19 +320,6 @@
         return s.toLowerCase();
     }
 
-    /**
-     * [3.x S-d] Texto dobrado + mapa de posições: map[i] = posição no original do i-ésimo caractere dobrado.
-     * O destaque acha o termo no dobrado e marca o trecho ORIGINAL (com acento).
-     */
-    function _foldMap(text) {
-        var out = '', map = [];
-        for (var i = 0; i < text.length; i++) {
-            var f = _fold(text.charAt(i));
-            for (var k = 0; k < f.length; k++) { out += f.charAt(k); map.push(i); }
-        }
-        return { text: out, map: map };
-    }
-
     /** Termos já dobrados, sem vazios, do maior para o menor (o destaque prefere o mais longo). */
     function _foldTerms(terms) {
         return terms.map(_fold).filter(Boolean).sort(function (a, b) { return b.length - a.length; });
@@ -351,22 +336,17 @@
         return st;
     }
 
-    // [4.0.1] Desembrulha so as marcas do highlight: o resto do item (inputs,
-    // listeners, conteudo trocado pelo Livewire) fica intacto. Antes regravava o
-    // innerHTML guardado na 1a busca, recriando o item inteiro a cada tecla.
+    // [3.x A9] destaque pelo helper comum do core (OZI.helpers.highlight/unhighlight, #49 A9): <mark data-ozi-mark>
+    // com a classe do search; o unhighlight desembrulha so as proprias marcas (o resto do item fica intacto).
+    function _hl() {
+        var h = (window.OZI && window.OZI.helpers) || window.OziHelpers;
+        return (h && typeof h.highlight === 'function') ? h : null;
+    }
+
     function _clearHighlights(items) {
-        items.forEach(function (el) {
-            var marks = el.querySelectorAll(MARK_SEL);
-            if (!marks.length) return;
-            var parents = [];
-            Array.prototype.forEach.call(marks, function (mark) {
-                var p = mark.parentNode;
-                if (!p) return;
-                p.replaceChild(document.createTextNode(mark.textContent), mark);
-                if (parents.indexOf(p) < 0) parents.push(p);
-            });
-            parents.forEach(function (p) { p.normalize(); });
-        });
+        var h = _hl();
+        if (!h) return;
+        items.forEach(function (el) { h.unhighlight(el); });
     }
 
     function _storeOriginalVisibility(els) {
@@ -397,68 +377,14 @@
 
 
     // ─────────────────────────────────────────────
-    // [5] HIGHLIGHT VIA TREEWALKER (preservado do v2.0.0)
+    // [5] HIGHLIGHT — pelo helper comum do core (3.x, #49 A9)
     // ─────────────────────────────────────────────
 
-    // [3.x S-d] recebe os termos já dobrados: acha no texto dobrado e marca o trecho original (com acento)
+    // [3.x A9] o helper do core acha sem acento e marca o trecho original (com acento), por nós de texto
     function _applyHighlight(element, terms, highlightClass) {
-        if (!terms.length) return;
-        var regex = new RegExp(terms.map(_escapeRegExp).join('|'), 'g');
-        var root = element;
-        if (!root) return;
-
-        var blocked = ['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEXTAREA'];
-
-        var walker = document.createTreeWalker(
-            root,
-            NodeFilter.SHOW_TEXT,
-            {
-                acceptNode: function (node) {
-                    var parent = node.parentElement;
-                    if (!parent) return NodeFilter.FILTER_REJECT;
-                    if (blocked.indexOf(parent.tagName) > -1) return NodeFilter.FILTER_REJECT;
-                    if (parent.hasAttribute(MARK_ATTR)) return NodeFilter.FILTER_REJECT;
-                    if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
-                    return NodeFilter.FILTER_ACCEPT;
-                }
-            }
-        );
-
-        var nodes = [];
-        var node;
-        while ((node = walker.nextNode())) nodes.push(node);
-
-        // [4.0.1] Monta por nos (texto + <span> com textContent), nunca por
-        // innerHTML: o texto do item e texto, mesmo quando parece HTML.
-        nodes.forEach(function (textNode) {
-            var text = textNode.nodeValue;
-            var fm   = _foldMap(text);
-            regex.lastIndex = 0;
-            if (!regex.test(fm.text)) return;
-            regex.lastIndex = 0;
-
-            var frag = document.createDocumentFragment();
-            var last = 0, m;
-            while ((m = regex.exec(fm.text)) !== null) {
-                if (!m[0]) { regex.lastIndex++; continue; }
-                // posições no original: início do 1º caractere; fim = início do próximo (leva os acentos
-                // combinantes que vêm depois da letra)
-                var s = fm.map[m.index];
-                var endF = m.index + m[0].length;
-                var e = endF < fm.map.length ? fm.map[endF] : text.length;
-                if (s < last) continue;
-                if (s > last) frag.appendChild(document.createTextNode(text.slice(last, s)));
-                var mark = document.createElement('span');
-                mark.setAttribute(MARK_ATTR, '');
-                mark.className   = highlightClass;
-                mark.textContent = text.slice(s, e);
-                frag.appendChild(mark);
-                last = e;
-            }
-            if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
-
-            if (textNode.parentNode) textNode.parentNode.replaceChild(frag, textNode);
-        });
+        var h = _hl();
+        if (!h || !element || !terms.length) return;
+        h.highlight(element, terms, { className: highlightClass });
     }
 
 
