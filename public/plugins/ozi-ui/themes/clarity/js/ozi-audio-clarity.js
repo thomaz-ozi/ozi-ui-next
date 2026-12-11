@@ -23,12 +23,15 @@
  * como melhoria futura).
  *
  * DEPENDE: ozi-audio.js >= 4.3.0 (recordPause/recordResume).
+ *
+ * 3.x (2026-12-11): a API vem do `OZI.components.audio` (o `window.OziAudio` virou apelido com aviso, B37).
  */
 
 (function (window, document) {
     'use strict';
 
-    function api() { return window.OziAudio || null; }
+    // [3.x] OZI.components.audio (o window.OziAudio avisa desde a 3.x, B37)
+    function api() { return (window.OZI && window.OZI.components && window.OZI.components.audio) || null; }
 
     function t(key, fb) {
         var lang = window.OZI && window.OZI.lang;

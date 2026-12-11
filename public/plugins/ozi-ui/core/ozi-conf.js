@@ -96,12 +96,9 @@
         pluginConf: {
             // [3.x] sem select: o padrão das imagens é o do manifesto (data-ozi-select-image-dimension, 24px) e o
             // autoObserve nunca foi lido (o select não tem mais MutationObserver). Sem autocomplete (11/12): o
-            // autoObserve dele também nunca foi lido; os padrões moram no manifesto
+            // autoObserve dele também nunca foi lido; os padrões moram no manifesto. Sem audio (11/12): idem
             editor: {
                 uicolor: 'var(--ozi-color-primary, #3b82f6)'
-            },
-            audio: {
-                autoObserve: false
             },
             auth: {
                 passMin:       12,

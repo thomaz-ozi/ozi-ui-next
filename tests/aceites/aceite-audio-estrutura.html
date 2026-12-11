@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-audio: estrutura e nomes (camada 1)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    .palco { position: absolute; left: -9999px; top: 0; width: 500px; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-audio</code> — estrutura e nomes <small>(3.x, #50 · #41 · #40 B25/B37 · B9 · D10, camada 1)</small></h1>
+<p>Critério: manifesto formato 2 embutido (api, value, eventos com tipos); configuração pelo core (padrão,
+<code>pluginConf.audio</code>, <code>="false"</code> desliga); modo com maiúscula vale, modo inválido avisa pelo core;
+player sem url avisa; <code>-log</code> no histórico do <code>OZI.inspect</code> (sem console); registro do core (get pelo
+id, elemento e seletor; <code>getAll()</code> na ordem do documento; varredura); ícones só pelo helper (nenhum SVG avulso);
+<code>setIconBase()</code> e <code>refresh()</code> avisam e funcionam; <code>window.OziAudio</code> com aviso; skin clarity
+pelo <code>OZI.components.audio</code>; <code>pluginConf.audio</code> padrão saiu do ozi-conf.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div class="palco">
+    <div id="pPadrao" data-ozi-audio="player" data-ozi-audio-url="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA="></div>
+    <div id="pSemVol" data-ozi-audio="player" data-ozi-audio-volume="false" data-ozi-audio-speed="false"
+         data-ozi-audio-url="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA="></div>
+    <div id="pComVel" data-ozi-audio="player" data-ozi-audio-speed
+         data-ozi-audio-url="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA="></div>
+    <div id="pMaiusc" data-ozi-audio="Player" data-ozi-audio-url="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA="></div>
+    <div id="pRuim" data-ozi-audio="tocador"></div>
+    <div id="pSemUrl" data-ozi-audio="player"></div>
+    <div id="rLog" data-ozi-audio="recorder" data-ozi-audio-log></div>
+    <div id="rSemLog" data-ozi-audio="recorder"></div>
+    <div id="fClar" data-ozi-audio="full"></div>
+    <div id="caixa"><div id="pVai" data-ozi-audio="player" data-ozi-audio-url="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA="></div></div>
+    <div data-ozi-audio="recorder" class="semId"></div>
+</div>
+
+<script>
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).join(' ')); return _warn.apply(console, arguments); };
+    // o log da 2.x ia para o console (console.log/trace com [OZI:audio#id]): a 3.x grava no OZI.inspect
+    var logsConsole = [];
+    var _log = console.log, _trace = console.trace;
+    console.log = function () { var t = Array.prototype.slice.call(arguments).join(' '); if (t.indexOf('OZI:audio') > -1) logsConsole.push(t); return _log.apply(console, arguments); };
+    console.trace = function () { var t = Array.prototype.slice.call(arguments).join(' '); if (t.indexOf('OZI:audio') > -1) logsConsole.push(t); return _trace.apply(console, arguments); };
+</script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['audio'], lang: 'pt-BR', pluginConf: { audio: { speed: false } } });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+    window.addEventListener('unhandledrejection', function (ev) { erros.push('promise: ' + (ev.reason && ev.reason.message || ev.reason)); });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $id = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var js = function (o) { return JSON.stringify(o); };
+    var avisosDe = function (t) { return avisos.filter(function (a) { return a.indexOf(t) > -1; }); };
+    var tem = function (id, sel) { return !!$id(id).querySelector(sel); };
+    function carregar(src) {
+        return new Promise(function (ok, falha) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = falha; document.body.appendChild(s); });
+    }
+    var vered = $id('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 10s'; vered.className = 'fail'; }, 10000);
+
+    OZI.ready(async function () {
+        var todos = true;
+        try {
+            var A = OZI.components.audio;
+            await wait(200);   // ícones e CSS
+
+            // 1. manifesto formato 2
+            var rt = OZI.attrs.runtime && OZI.attrs.runtime('audio');
+            var attr = function (n) { return (rt && rt.attributes || []).filter(function (a) { return a.name === n; })[0] || {}; };
+            var ev = function (n) { return (rt && rt.events || []).filter(function (e) { return e.name === n; })[0] || {}; };
+            todos = check('1a fatia formato 2 (volume/speed bool true, log bool false, modo enum, value string | null)',
+                !!rt && rt.format === 2 && attr('data-ozi-audio-volume')['default'] === true && attr('data-ozi-audio-speed')['default'] === true &&
+                attr('data-ozi-audio-log')['default'] === false && js(attr('data-ozi-audio').values) === '["player","recorder","full"]' &&
+                rt.value === 'string | null', rt ? js(attr('data-ozi-audio-volume')) : 'sem fatia') && todos;
+            todos = check('1b eventos com tipos e api pública (12 funções, com inspect)',
+                ev('ozi:audio-recorded').detail && ev('ozi:audio-recorded').detail.duration === 'number' && ev('ozi:audio-recorded').detail.file === 'File' &&
+                rt.api.length === 12 && rt.api.indexOf('inspect') > -1 && rt.api.indexOf('setIconBase') === -1 && rt.api.indexOf('refresh') === -1,
+                rt ? js(rt.api) : '') && todos;
+
+            // 2. configuração pelo core
+            todos = check('2a padrão: volume e velocidade (pluginConf.audio.speed=false desliga a velocidade sem atributo)',
+                tem('pPadrao', '.ozi-audio__volume') && !tem('pPadrao', '.ozi-audio__speed')) && todos;
+            todos = check('2b ="false" desliga volume e velocidade',
+                !tem('pSemVol', '.ozi-audio__volume') && !tem('pSemVol', '.ozi-audio__speed')) && todos;
+            todos = check('2c velocidade pela presença vence o pluginConf', tem('pComVel', '.ozi-audio__speed')) && todos;
+            todos = check('2d sem pluginConf.audio padrão no ozi-conf (só o que o app pôs)',
+                js(OZI.conf.pluginConf.audio) === '{"speed":false}', js(OZI.conf.pluginConf.audio)) && todos;
+            var ins = await OZI.inspect('#pSemVol');
+            var c = (ins.config || []).filter(function (x) { return x.attr === 'data-ozi-audio-volume'; })[0];
+            todos = check('2e inspect: origem do volume = attribute, valor false', !!c && c.value === false && c.from === 'attribute', js(c)) && todos;
+
+            // 3. modo
+            todos = check('3a modo "Player" (maiúscula, valia na 2.x) monta como player',
+                A.get('pMaiusc') && A.get('pMaiusc').mode === 'player' && $id('pMaiusc').classList.contains('ozi-audio-player')) && todos;
+            var ruim = avisosDe('pRuim');
+            todos = check('3b modo inválido: avisa pelo core ([OZI:audio], uma vez) e não monta controles',
+                ruim.length === 1 && ruim[0].indexOf('[OZI:audio]') === 0 && !$id('pRuim').querySelector('button'), ruim.join(' | ')) && todos;
+            var semUrl = avisosDe('pSemUrl');
+            todos = check('3c player sem url avisa pelo core, uma vez', semUrl.length === 1 && semUrl[0].indexOf('[OZI:audio]') === 0, semUrl.join(' | ')) && todos;
+
+            // 4. histórico do OZI.inspect
+            A.destroy('rLog'); A.init($id('rLog'));
+            var evLog = ((await OZI.inspect('#rLog')).events || []);
+            var nomes = evLog.map(function (e) { return e.name; });
+            var dest = evLog.filter(function (e) { return e.name === 'audio:destroy'; })[0];
+            todos = check('4a -log: init, destroy (com quem chamou) e init de novo no histórico',
+                nomes.join(',').indexOf('audio:init') > -1 && nomes.join(',').indexOf('audio:destroy') > -1 &&
+                nomes.lastIndexOf('audio:init') > nomes.indexOf('audio:destroy') && !!dest && !!dest.caller, nomes.join(',')) && todos;
+            A.save('rLog');
+            nomes = ((await OZI.inspect('#rLog')).events || []).map(function (e) { return e.name; });
+            todos = check('4b salvar sem gravação registra audio:save-skip', nomes.indexOf('audio:save-skip') > -1, nomes.join(',')) && todos;
+            var semLog = ((await OZI.inspect('#rSemLog')).events || []).filter(function (e) { return /^audio:/.test(e.name); });
+            todos = check('4c sem -log: nada no histórico; e nada no console em nenhum dos dois',
+                semLog.length === 0 && logsConsole.length === 0, logsConsole.join(' | ')) && todos;
+
+            // 5. registro do core
+            var iPad = A.get('pPadrao');
+            todos = check('5a get pelo id, pelo elemento e por seletor = a mesma instância',
+                !!iPad && A.get($id('pPadrao')) === iPad && A.get('#pPadrao') === iPad && A.get('[data-ozi-audio="Player"]') === A.get('pMaiusc')) && todos;
+            var semId = document.querySelector('.semId');
+            todos = check('5b sem id: ganha ozi-audio-N e o get pelo id acha', /^ozi-audio-\d+$/.test(semId.id) && A.get(semId.id) === A.get(semId), semId.id) && todos;
+            var all = A.getAll(), raizes = Array.prototype.slice.call(document.querySelectorAll('[data-ozi-audio]')).filter(function (el) { return !!A.get(el); });
+            todos = check('5c getAll() = as montadas, na ordem do documento',
+                all.length === raizes.length && all.every(function (inst, k) { return inst.root === raizes[k]; }), all.length + ' / ' + raizes.length) && todos;
+            var iVai = A.get('pVai');
+            $id('caixa').remove();
+            A.init();
+            todos = check('5d saiu do DOM sem destroy: o init destrói (sem flag, fora do getAll, get(el) null)',
+                !!iVai && !iVai.root.__oziAudioInitialized && A.get(iVai.root) === null && A.getAll().indexOf(iVai) === -1 && iVai.audio === null) && todos;
+
+            // 6. ícones: só o helper (o pacote icons.json), nenhum SVG avulso
+            var svgAvulso = performance.getEntriesByType('resource').filter(function (r) { return /ozi-audio\/svg\/icon-[\w-]+\.svg/.test(r.name); });
+            todos = check('6a ícones pelo OZI.helpers.icon: botão com SVG e nenhum pedido de SVG avulso',
+                !!$id('pPadrao').querySelector('.ozi-audio__play svg, button svg') && svgAvulso.length === 0, svgAvulso.map(function (r) { return r.name; }).join(' | ')) && todos;
+            var base = OZI.conf.core.urlBase;
+            A.setIconBase(base);
+            A.setIconBase(base);
+            todos = check('6b setIconBase() avisa uma vez (sai na 4.0) e segue mudando o urlBase',
+                avisosDe('setIconBase').length === 1 && OZI.conf.core.urlBase === base.replace(/\/?$/, '/'), avisosDe('setIconBase').join(' | ')) && todos;
+
+            // 7. skin clarity pelo OZI.components.audio (sem tocar no global)
+            var antes = avisosDe('window.OziAudio').length;
+            await carregar('../plugins/ozi-ui/themes/clarity/js/ozi-audio-clarity.js');
+            await wait(30);
+            todos = check('7a clarity decora o full pelo OZI.components.audio, sem aviso do window.OziAudio',
+                !!$id('fClar').__clarityDecorated && antes === 0 && avisosDe('window.OziAudio').length === 0, avisosDe('OziAudio').join(' | ')) && todos;
+
+            // 8. B37 e refresh
+            todos = check('8a window.OziAudio = OZI.components.audio, com aviso (uma vez) de nome antigo',
+                window.OziAudio === A && window.OziAudio === A && avisosDe('window.OziAudio').length === 1, avisosDe('window.OziAudio').join(' | ')) && todos;
+            var r = A.refresh();
+            todos = check('8b refresh() (só existia no global) avisa e chama o init',
+                r === A && avisosDe('refresh').length === 1 && Object.keys(A).indexOf('refresh') === -1, avisosDe('refresh').join(' | ')) && todos;
+
+            await wait(50);
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            todos = false;
+        }
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE ozi-audio estrutura: PASSOU' : '✗ ACEITE ozi-audio estrutura: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

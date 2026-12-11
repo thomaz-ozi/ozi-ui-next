@@ -2,10 +2,23 @@
  * ------------------------------------------
  * ozi-audio
  * ------------------------------------------
- * Ver: 4.4.1
- * 2026-12-01
+ * Pacote ozi-ui/core 3.x — sem número próprio: a versão é a do pacote (tag, #56/#57).
  *
- * Changelog:
+ * 3.x (2026-12-11) — porte, camada 1: estrutura e nomes (#50, #40 B25/B37, #41, #44; autor 11/12):
+ *   - manifesto formato 2 embutido (fatia abaixo; `api`, `slots`, `value`, eventos com tipos); a configuração vem
+ *     do core (atributo → pluginConf.audio → padrão do manifesto; valor inválido avisa). Sem o core, os mesmos
+ *     padrões lidos daqui.
+ *   - B25: volume e velocidade ligados por padrão; `="false"` desliga.
+ *   - registro do core (`OZI.helpers.registry`, B9): instância por elemento, varredura de quem saiu do DOM no init;
+ *     a API segue aceitando o `id`, o elemento ou um seletor; `getAll()` na ordem do documento.
+ *   - ícones só pelo `OZI.helpers.icon` (D10): saiu a busca própria do SVG; `setIconBase()` avisa e sai na 4.0.
+ *   - um log só: `data-ozi-audio-log` grava o ciclo no histórico do OZI.inspect (sai o console).
+ *   - avisos pelo core (modo inválido, player sem url, erro ao tocar, erro de init), pt-BR/en/es, só em dev.
+ *   - B37: `window.OziAudio` vira apelido com aviso (sai na 4.0); `OZI.components.audio` no carregamento.
+ *     `refresh()` (só existia no global) avisa e chama o `init()`. O skin clarity usa o `OZI.components.audio`.
+ *   - adapter do validate sem `nativeElement` (o adapter recebe sempre o Element, D9).
+ *
+ * Changelog (linha 2.x):
  *   - v4.4.1: correções da análise externa de 01/12 (pacote 2.13.2):
  *       - [FIX] Gravação webm do Chrome sai com `duration = Infinity` (o MediaRecorder não grava a
  *         duração no arquivo): o tempo total mostrava 0:00, a barra não andava e o clique na linha
@@ -110,15 +123,122 @@
 (function (window, document) {
     'use strict';
 
-    if (window.OziAudio) return; // singleton guard (idempotente)
+    // [3.x] hasOwnProperty, não window.OziAudio: o apelido é getter e avisaria
+    if (Object.prototype.hasOwnProperty.call(window, 'OziAudio')) return;
 
     /* ─────────────────────────────────────────────
      * [1] REGISTRY
      * ───────────────────────────────────────────── */
 
-    var _instances            = {};
     var _instanceCounter      = 0;
     var _activePlayerInstance = null;
+
+    // [3.x B9] registro do core: instância por elemento (criado na 1ª vez que o helper existe)
+    var _registry = null;
+    function _reg() {
+        if (_registry) return _registry;
+        var h = window.OziHelpers || (window.OZI && window.OZI.helpers);
+        if (h && typeof h.registry === 'function') _registry = h.registry('data-ozi-audio', 'audio');
+        return _registry;
+    }
+
+    // >>> manifest:runtime — fatia de execução de components/ozi-audio/ozi-audio.manifest.json, gerada por tools/build-manifest.mjs; não editar à mão
+    var MANIFEST = {
+        "format": 2,
+        "plugin": "ozi-audio",
+        "namespace": "audio",
+        "attributes": [
+            {"name": "data-ozi-audio", "type": "enum", "values": ["player", "recorder", "full"]},
+            {"name": "data-ozi-audio-url", "type": "url"},
+            {"name": "data-ozi-audio-title", "type": "string"},
+            {"name": "data-ozi-audio-volume", "type": "bool", "default": true},
+            {"name": "data-ozi-audio-speed", "type": "bool", "default": true},
+            {"name": "data-ozi-audio-save-url", "type": "url"},
+            {"name": "data-ozi-audio-save-field", "type": "string", "default": "audio_file"},
+            {"name": "data-ozi-audio-saved", "type": "enum", "default": "player", "values": ["player", "combo"]},
+            {"name": "data-ozi-audio-bg", "type": "enum", "values": ["off", "none"]},
+            {"name": "data-ozi-audio-log", "type": "bool", "default": false}
+        ],
+        "events": [
+            {"name": "ozi:init", "detail": {"component": "'ozi-audio'", "name": "string", "value": "string | null", "source": "'user' | 'api'", "mode": "'player' | 'recorder' | 'full'"}},
+            {"name": "ozi:audio-play", "detail": {"component": "'ozi-audio'", "name": "string", "value": "string | null", "source": "'user' | 'api'", "mode": "'player' | 'recorder' | 'full'", "url": "string"}},
+            {"name": "ozi:audio-pause", "detail": {"component": "'ozi-audio'", "name": "string", "value": "string | null", "source": "'user' | 'api'", "mode": "'player' | 'recorder' | 'full'", "url": "string"}},
+            {"name": "ozi:audio-record-start", "detail": {"component": "'ozi-audio'", "name": "string", "value": "string | null", "source": "'user' | 'api'", "mode": "'player' | 'recorder' | 'full'"}},
+            {"name": "ozi:audio-record-pause", "detail": {"component": "'ozi-audio'", "name": "string", "value": "string | null", "source": "'user' | 'api'", "mode": "'player' | 'recorder' | 'full'"}},
+            {"name": "ozi:audio-record-resume", "detail": {"component": "'ozi-audio'", "name": "string", "value": "string | null", "source": "'user' | 'api'", "mode": "'player' | 'recorder' | 'full'"}},
+            {"name": "ozi:audio-record-error", "detail": {"component": "'ozi-audio'", "name": "string", "value": "string | null", "source": "'user' | 'api'", "message": "string"}},
+            {"name": "ozi:audio-recorded", "detail": {"component": "'ozi-audio'", "name": "string", "value": "string | null", "source": "'user' | 'api'", "duration": "number", "mimeType": "string", "size": "number", "file": "File"}},
+            {"name": "ozi:change", "detail": {"component": "'ozi-audio'", "name": "string", "value": "string | null", "source": "'user' | 'api'", "file": "File", "duration": "number"}},
+            {"name": "ozi:audio-saved", "detail": {"component": "'ozi-audio'", "name": "string", "value": "string | null", "source": "'user' | 'api'", "response": "object"}},
+            {"name": "ozi:audio-save-error", "detail": {"component": "'ozi-audio'", "name": "string", "value": "string | null", "source": "'user' | 'api'", "response": "object", "error": "Error"}},
+            {"name": "ozi:destroy", "detail": {"component": "'ozi-audio'", "name": "string", "value": "string | null", "source": "'user' | 'api'"}}
+        ],
+        "api": ["init", "get", "getAll", "play", "pause", "record", "recordPause", "recordResume", "stopRecord", "save", "destroy", "inspect"],
+        "slots": [],
+        "value": "string | null"
+    };
+    // <<< manifest:runtime
+
+    // registra a fatia no core: config resolvida, W001, inspect e OZI.manifest
+    (function () {
+        var a = window.OziAttrs || (window.OZI && window.OZI.attrs);
+        if (a && typeof a._registerManifest === 'function') a._registerManifest(MANIFEST);
+    })();
+
+    /* ─── avisos pelo core (D8): uma vez por chave, só em desenvolvimento ── */
+
+    function _helpers() {
+        return (window.OZI && window.OZI.helpers && window.OZI.helpers._devWarn) ? window.OZI.helpers
+             : (window.OziHelpers && window.OziHelpers._devWarn ? window.OziHelpers : null);
+    }
+
+    function _devWarn(key, text) {
+        var h = _helpers();
+        if (h) h._devWarn('audio:' + key, text, 'audio');
+    }
+
+    function _renamed(oldName, newName) {
+        var h = _helpers();
+        if (h) h._renamed(oldName, newName, 'audio');
+    }
+
+    /* ─── configuração (lista de porte, item 2) ─────────────────────── */
+
+    var BASE  = 'data-ozi-audio';
+    var MODES = ['player', 'recorder', 'full'];
+    var FALSE_WORDS = { 'false': 1, '0': 1, 'no': 1, 'off': 1 };
+
+    function _keyOf(name) { return name === BASE ? 'audio' : name.slice(BASE.length + 1); }
+
+    /** Valor de um atributo pelo tipo do manifesto (sem o core). */
+    function _typedLocal(a, raw) {
+        var v = String(raw == null ? '' : raw).trim();
+        var fb = a['default'] === undefined ? null : a['default'];
+        switch (a.type) {
+            case 'bool': return !FALSE_WORDS[v.toLowerCase()];
+            case 'enum': return (a.values || []).indexOf(v) > -1 ? v : fb;
+            default:     return v;
+        }
+    }
+
+    /**
+     * Configuração do audio: core (atributo → pluginConf.audio[nome do atributo] → padrão; inválido avisa).
+     * Sem o core (carga avulsa), lê os atributos com os mesmos padrões.
+     * @returns {{ values: object, origin: object }}
+     */
+    function _config(el) {
+        var a = window.OziAttrs || (window.OZI && window.OZI.attrs);
+        var c = (a && typeof a.config === 'function') ? a.config(el, 'audio', true) : null;
+        if (c) return c;
+        c = { values: {}, origin: {} };
+        (MANIFEST.attributes || []).forEach(function (d) {
+            var key = _keyOf(d.name);
+            if (el.hasAttribute(d.name)) { c.values[key] = _typedLocal(d, el.getAttribute(d.name)); c.origin[key] = 'attribute'; return; }
+            c.values[key] = d['default'] === undefined ? (d.type === 'bool' ? false : null) : d['default'];
+            c.origin[key] = 'default';
+        });
+        return c;
+    }
 
     /* ─────────────────────────────────────────────
      * [2] HELPERS DE DOM (nativos)
@@ -169,61 +289,8 @@
     }
 
     /* ─────────────────────────────────────────────
-     * [4] SISTEMA DE ÍCONES SVG (nativo)
+     * [4] ÍCONES — só pelo OZI.helpers.icon (3.x, D10: saiu a busca própria do SVG)
      * ───────────────────────────────────────────── */
-
-    var _iconCache   = {};
-    var _iconPending = {};
-
-    function _iconBase() {
-        var conf = window.OZI && window.OZI.conf;
-        var base = (conf && conf.core && conf.core.urlBase) || './plugins/ozi-ui/';
-        if (base.charAt(base.length - 1) !== '/') base += '/';
-        return base + 'components/ozi-audio/svg/';
-    }
-
-    function _normalizeSvg(svgText) {
-        var raw = String(svgText || '').trim();
-        if (!raw) return '';
-        var parser = new DOMParser();
-        var doc    = parser.parseFromString(raw, 'image/svg+xml');
-        var svg    = doc.querySelector('svg');
-        if (!svg) return '';
-        var cls     = String(svg.getAttribute('class') || '').trim();
-        var classes = cls ? cls.split(/\s+/) : [];
-        if (classes.indexOf('ozi-icon-svg') === -1) classes.push('ozi-icon-svg');
-        svg.setAttribute('class', classes.join(' ').trim());
-        svg.setAttribute('aria-hidden', 'true');
-        svg.removeAttribute('width');
-        svg.removeAttribute('height');
-        return svg.outerHTML;
-    }
-
-    function _fetchIcon(iconFile) {
-        if (!iconFile) return Promise.resolve('');
-        var url = _iconBase() + iconFile;
-        if (_iconCache[url])   return Promise.resolve(_iconCache[url]);
-        if (_iconPending[url]) return _iconPending[url];
-
-        _iconPending[url] = fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
-            .then(function (res) {
-                if (!res.ok) throw new Error('icon not found: ' + url);
-                return res.text();
-            })
-            .then(function (svg) {
-                var clean = _normalizeSvg(svg);
-                _iconCache[url] = clean;
-                delete _iconPending[url];
-                return clean;
-            })
-            .catch(function (err) {
-                console.warn('[OZI:audio] ícone não carregado:', iconFile, err);
-                delete _iconPending[url];
-                return '';
-            });
-
-        return _iconPending[url];
-    }
 
     function _setIcon(el, iconFile, fallback) {
         if (!el) return;
@@ -235,11 +302,8 @@
             return;
         }
 
-        // [4.4.1] o SVG vem normalizado do arquivo do pacote; o fallback é texto (textContent)
-        _fetchIcon(iconFile).then(function (svg) {
-            if (svg) el.innerHTML = svg;
-            else     el.textContent = fallback || '';
-        });
+        // sem o helper (carga avulsa, fora do core): o caractere de reserva, como texto
+        el.textContent = fallback || '';
     }
 
     /* ─────────────────────────────────────────────
@@ -248,20 +312,24 @@
 
     function OziAudio(element) {
         this.root = element;
-        this.mode = String(this.root.getAttribute('data-ozi-audio') || '').trim().toLowerCase();
+
+        // [3.x] configuração pelo core (manifesto): atributo → pluginConf.audio → padrão
+        var c = _config(this.root), v = c.values;
+        this.configOrigin = c.origin;
+        // modo: o core avisa valor fora da lista; "Player" (maiúscula) valia na 2.x e continua valendo
+        var raw = String(this.root.getAttribute(BASE) || '').trim().toLowerCase();
+        this.mode = v.audio || (MODES.indexOf(raw) > -1 ? raw : '');
 
         this.uid = this.root.id || ('ozi-audio-' + (++_instanceCounter));
         this.root.id = this.uid;
 
-        this.url         = String(this.root.getAttribute('data-ozi-audio-url')   || '').trim();
-        this.title       = String(this.root.getAttribute('data-ozi-audio-title') || '').trim();
-        this.showVolume  = this._parseBoolAttr('data-ozi-audio-volume',  true);
-        this.showSpeed   = this._parseBoolAttr('data-ozi-audio-speed',   true);
-        // debug local por instância (convenção `data-ozi-{plugin}-log`, espelha o zldLog do
-        // ozi-loaddata). Ligado só neste widget; zero ruído quando ausente/false.
-        this.debug       = this._parseBoolAttr('data-ozi-audio-log',     false);
-        this.saveUrl     = String(this.root.getAttribute('data-ozi-audio-save-url')   || '').trim();
-        this.saveField   = String(this.root.getAttribute('data-ozi-audio-save-field') || 'audio_file').trim();
+        this.url         = String(v.url   || '').trim();
+        this.title       = String(v.title || '').trim();
+        this.showVolume  = v.volume !== false;
+        this.showSpeed   = v.speed  !== false;
+        this.debug       = !!v.log;   // `data-ozi-audio-log`: histórico do OZI.inspect
+        this.saveUrl     = String(v['save-url']   || '').trim();
+        this.saveField   = String(v['save-field'] || 'audio_file').trim();
 
         this.audio           = null;
         this.playerTimer     = null;
@@ -304,22 +372,19 @@
         this._listeners.push({ el: el, type: type, handler: handler });
     };
 
-    OziAudio.prototype._parseBoolAttr = function (attr, fb) {
-        if (!this.root.hasAttribute(attr)) return !!fb;
-        var r = this.root.getAttribute(attr);
-        if (r === null || r === '') return true;
-        r = String(r).trim().toLowerCase();
-        return !(r === 'false' || r === '0' || r === 'no' || r === 'off');
-    };
-
-    // Log de debug local (só quando `data-ozi-audio-log` está ligado neste widget).
-    // `trace:true` usa console.trace p/ capturar QUEM chamou (ex.: destroy vindo do host).
-    OziAudio.prototype._dbg = function (msg, data, trace) {
+    // [3.x] `data-ozi-audio-log` grava no histórico único do OZI.inspect (OziInspect._record, só em
+    // desenvolvimento), no lugar do console da 2.x. `withCaller` guarda quem chamou (o destroy vindo do host).
+    OziAudio.prototype._log = function (name, data, withCaller) {
         if (!this.debug) return;
-        var prefix = '[OZI:audio#' + this.uid + ']';
-        var fn = trace ? console.trace : console.log;
-        if (data !== undefined) fn.call(console, prefix, msg, data);
-        else                    fn.call(console, prefix, msg);
+        var ins = (window.OZI && window.OZI.inspect) || window.OziInspect;
+        if (!ins || typeof ins._record !== 'function') return;
+        var entry = { name: name };
+        if (data) Object.keys(data).forEach(function (k) { entry[k] = data[k]; });
+        if (withCaller) {
+            var stack = String((new Error()).stack || '').split('\n').slice(2, 5).map(function (l) { return l.trim(); });
+            entry.caller = stack.join(' | ');
+        }
+        ins._record(this.root, entry);
     };
 
     // Valor canônico serializável para o evento (contrato v2: nunca instância/DOM).
@@ -506,11 +571,15 @@
         if (this.root.__oziAudioInitialized) return;
         this.root.__oziAudioInitialized = true;
 
-        this._dbg('init() mode=' + this.mode);
+        this._log('audio:init', { mode: this.mode });
         if      (this.mode === 'player')   this._initPlayer();
         else if (this.mode === 'recorder') this._initRecorder();
         else if (this.mode === 'full')     this._initFull();
-        else console.warn('[OZI:audio] modo inválido em #' + this.uid);
+        else _devWarn('mode:' + this.uid, {
+            'pt-BR': 'o áudio #' + this.uid + ' não tem modo válido em data-ozi-audio (player, recorder ou full): nada foi montado.',
+            en:      'audio #' + this.uid + ' has no valid mode in data-ozi-audio (player, recorder or full): nothing was mounted.',
+            es:      'el audio #' + this.uid + ' no tiene modo válido en data-ozi-audio (player, recorder o full): no se montó nada.'
+        });
 
         this._applyAccessibleName();
 
@@ -541,7 +610,11 @@
         this._updateTime(0, 0);
 
         if (!this.url) {
-            console.warn('[OZI:audio] data-ozi-audio-url obrigatório no modo player.');
+            _devWarn('no-url:' + this.uid, {
+                'pt-BR': 'o player #' + this.uid + ' está sem data-ozi-audio-url: os controles ficam desabilitados.',
+                en:      'player #' + this.uid + ' has no data-ozi-audio-url: the controls stay disabled.',
+                es:      'el player #' + this.uid + ' no tiene data-ozi-audio-url: los controles quedan deshabilitados.'
+            });
             this._syncPlayerAvailability(false);
             return;
         }
@@ -648,7 +721,14 @@
             self._setPlayState(true);
             self._startPlayerLoop();
             self.emit('ozi:audio-play', { source: source || 'user', mode: self.mode, url: self.audio ? self.audio.src : '' });
-        }).catch(function (err) { console.warn('[OZI:audio] erro ao reproduzir', err); });
+        }).catch(function (err) {
+            var msg = err && err.message ? err.message : String(err);
+            _devWarn('play:' + self.uid, {
+                'pt-BR': 'o áudio #' + self.uid + ' não tocou: ' + msg,
+                en:      'audio #' + self.uid + ' did not play: ' + msg,
+                es:      'el audio #' + self.uid + ' no se reprodujo: ' + msg
+            });
+        });
     };
 
     OziAudio.prototype.pause = function (source) {
@@ -820,7 +900,7 @@
             // recorder: re-gravar recolapsa o player (volta às etapas 1-2)
             if (self.mode === 'recorder') self.root.classList.add('is-empty');
             self._setStatus(_t('audio.recording', 'Gravando...'));
-            self._dbg('record start (mime=' + (mimeType || '?') + ')');
+            self._log('audio:record-start', { mime: mimeType || null });
             self._startRecorderLoop();
             self.emit('ozi:audio-record-start', { source: source || 'user', mode: self.mode });
 
@@ -868,7 +948,7 @@
         this._stopRecorderLoop();
         this.root.classList.add('is-paused');
         this._setStatus(_t('audio.paused', 'Pausado'));
-        this._dbg('record pause');
+        this._log('audio:record-pause');
         this.emit('ozi:audio-record-pause', { source: source || 'user', mode: this.mode });
     };
 
@@ -885,7 +965,7 @@
         this.root.classList.remove('is-paused');
         this._startRecorderLoop();
         this._setStatus(_t('audio.recording', 'Gravando...'));
-        this._dbg('record resume');
+        this._log('audio:record-resume');
         this.emit('ozi:audio-record-resume', { source: source || 'user', mode: this.mode });
     };
 
@@ -923,7 +1003,7 @@
             size:     file.size || blob.size || 0,
             file:     file
         };
-        this._dbg('gravado', { duration: payload.duration, size: payload.size, mime: mimeType });
+        this._log('audio:recorded', { duration: payload.duration, size: payload.size, mime: mimeType });
         this.emit('ozi:audio-recorded', payload);
         // Contrato v2: nova gravação = mudança de valor canônico.
         this.emit('ozi:change', { source: source, file: file, duration: payload.duration });
@@ -964,7 +1044,7 @@
     // recorder: volta ao estado inicial (etapa 1 — pronto p/ gravar de novo) após salvar.
     // O `full` NÃO reseta — mantém o áudio no player para reouvir/re-salvar.
     OziAudio.prototype._resetRecorder = function () {
-        this._dbg('reset → idle (modo só gravar)');
+        this._log('audio:reset');
         if (this.audio) { this.audio.pause(); this.audio.src = ''; }
         if (this.playerObjectUrl) {
             try { URL.revokeObjectURL(this.playerObjectUrl); } catch (e) {}
@@ -990,13 +1070,13 @@
         var load   = window.OZI && window.OZI.modules && window.OZI.modules.load;
         var sender = load && typeof load.send === 'function' ? load.send : null;
 
-        if (!this.recordedFile) { this._dbg('save abortado: sem gravação');   this._setStatus(_t('audio.noRecording', 'Sem gravação'));    return; }
-        if (!this.saveUrl)      { this._dbg('save abortado: sem save-url');   this._setStatus(_t('audio.noDestiny',   'Sem destino'));      return; }
-        if (!sender)            { this._dbg('save abortado: OZI.modules.load ausente'); this._setStatus(_t('audio.senderError', 'ZLD indisponível')); return; }
+        if (!this.recordedFile) { this._log('audio:save-skip', { reason: 'no-recording' }); this._setStatus(_t('audio.noRecording', 'Sem gravação'));    return; }
+        if (!this.saveUrl)      { this._log('audio:save-skip', { reason: 'no-save-url' });  this._setStatus(_t('audio.noDestiny',   'Sem destino'));      return; }
+        if (!sender)            { this._log('audio:save-skip', { reason: 'no-load' });      this._setStatus(_t('audio.senderError', 'ZLD indisponível')); return; }
 
         if (this.save) this.save.disabled = true;
         this._setStatus(_t('audio.sending', 'Enviando...'));
-        this._dbg('save() → ' + this.saveUrl + ' (campo=' + this.saveField + ')');
+        this._log('audio:save', { url: this.saveUrl, field: this.saveField });
 
         var payload = {
             url:        this.saveUrl,
@@ -1022,19 +1102,19 @@
         if (result && typeof result.then === 'function') {
             result.then(function (res) {
                 if (res && res.ok === true) {
-                    self._dbg('save ok (HTTP ' + (res.status || '?') + ')');
+                    self._log('audio:save-done', { status: res.status || null });
                     self._setStatus(_t('audio.saved', 'Salvo'));
                     self.emit('ozi:audio-saved', { source: source, response: res });
                     // recorder é "só gravar": após salvar volta ao início (pronto p/ nova gravação).
                     // O status "Salvo" fica visível na visão recolhida até o próximo record.
                     if (self.mode === 'recorder') self._resetRecorder();
                 } else {
-                    self._dbg('save falhou (res.ok!==true)', res);
+                    self._log('audio:save-error', { status: res && res.status ? res.status : null });
                     self._setStatus(_t('audio.saveError', 'Erro ao salvar'));
                     self.emit('ozi:audio-save-error', { source: source, response: res });
                 }
             }).catch(function (err) {
-                self._dbg('save rejeitado', err && err.message ? err.message : err);
+                self._log('audio:save-error', { message: err && err.message ? err.message : String(err) });
                 self._setStatus(_t('audio.saveError', 'Erro ao salvar'));
                 self.emit('ozi:audio-save-error', { source: source, error: err });
             }).then(function () {
@@ -1062,7 +1142,7 @@
      * ───────────────────────────────────────────── */
 
     OziAudio.prototype.destroy = function () {
-        this._dbg('destroy() chamado — trace de quem chamou:', undefined, true);
+        this._log('audio:destroy', null, true);
         this._stopPlayerLoop();
         this._stopRecorderLoop();
 
@@ -1095,7 +1175,8 @@
 
         if (_activePlayerInstance === this) _activePlayerInstance = null;
 
-        delete _instances[this.uid];
+        var reg = _reg();
+        if (reg) reg.remove(this.root, this);
     };
 
     /* ─────────────────────────────────────────────
@@ -1116,49 +1197,43 @@
                 targets = targets.concat(Array.prototype.slice.call(root.querySelectorAll('[data-ozi-audio]')));
             }
 
+            // [3.x B9] instância por elemento; quem saiu do DOM sem destroy é destruído antes
+            var reg = _reg();
+            if (!reg) return this;
+            reg.sweep(function (inst) { inst.destroy(); });
+
             targets.forEach(function (el) {
-                var id       = String(el.id || '').trim();
-                var existing = id ? _instances[id] : null;
-
-                if (existing) {
-                    var same  = existing.root === el;
-                    var inDom = existing.root && document.contains(existing.root);
-                    if (same && el.__oziAudioInitialized) return;
-                    if (!same && !inDom) existing.destroy();
-                    else if (!same && inDom) return;
-                }
-
+                if (reg.of(el) && el.__oziAudioInitialized) return;
                 try {
-                    var inst = new OziAudio(el);
+                    var inst = reg.set(el, new OziAudio(el));
                     inst.init();
-                    _instances[inst.uid] = inst;
                 } catch (e) {
-                    console.warn('[OZI:audio] init erro:', e.message);
+                    _devWarn('init:' + (el.id || ''), {
+                        'pt-BR': 'o áudio ' + (el.id ? '#' + el.id + ' ' : '') + 'não iniciou: ' + e.message,
+                        en:      'audio ' + (el.id ? '#' + el.id + ' ' : '') + 'did not start: ' + e.message,
+                        es:      'el audio ' + (el.id ? '#' + el.id + ' ' : '') + 'no se inició: ' + e.message
+                    });
                 }
             });
 
             return this;
         },
 
+        // [3.x B9] elemento → a dele; texto → pelo id, senão seletor CSS
         get: function (ref) {
-            if (!ref) return null;
-            if (ref.nodeType === 1) return _instances[ref.id] || null;
-            if (_instances[ref]) return _instances[ref];
-            try {
-                var el = document.querySelector(ref);
-                if (el) return _instances[String(el.id || '')] || null;
-            } catch (e) {}
-            return null;
+            var reg = _reg();
+            if (!ref || !reg) return null;
+            if (typeof ref !== 'string') return reg.of(ref);
+            var el = document.getElementById(ref);
+            if (!el) { try { el = document.querySelector(ref); } catch (e) { el = null; } }
+            return reg.of(el);
         },
 
         /* [4.4.0, N8] gancho do OZI.inspect (core/ozi-inspect.js): só leitura */
         inspect: function (el) {
-            var i = el && el.id ? _instances[el.id] : null;
-            var probs = [];
-            if (i && i.root !== el && !document.documentElement.contains(i.root)) {
-                probs.push({ code: 'stale-instance', message: 'a instância "' + el.id + '" está presa a um elemento que saiu do DOM (re-render sem destroy)' });
-            }
-            if (!i || i.root !== el) return { mounted: !!(el && el.__oziAudioInitialized) && !probs.length, problems: probs };
+            // [3.x B9] a instância é a do próprio elemento
+            var reg = _reg(), i = reg ? reg.of(el) : null;
+            if (!i) return { mounted: false, problems: [] };
             var a = i.audio;
             return {
                 mounted: true,
@@ -1174,7 +1249,7 @@
                 }
             };
         },
-        getAll:     function ()   { return Object.keys(_instances).map(function (k) { return _instances[k]; }); },
+        getAll:     function ()   { var reg = _reg(); return reg ? reg.getAll() : []; },
         destroy:    function (id) { var i = this.get(id); if (i) i.destroy(); },
         play:       function (id) { var i = this.get(id); if (i) i.play_('api'); },
         pause:      function (id) { var i = this.get(id); if (i) i.pause('api'); },
@@ -1184,9 +1259,13 @@
         recordPause:  function (id) { var i = this.get(id); if (i) i._pauseRecording('api'); },
         recordResume: function (id) { var i = this.get(id); if (i) i._resumeRecording('api'); },
 
+        // [3.x] avisa e sai na 4.0: o endereço dos arquivos vem do oziConf({ core: { urlBase } })
         setIconBase: function (path) {
-            _iconCache   = {};
-            _iconPending = {};
+            _devWarn('setIconBase', {
+                'pt-BR': 'OZI.components.audio.setIconBase() sai na 4.0: os ícones vêm do OZI.helpers.icon, pelo urlBase do oziConf({ core: { urlBase } }).',
+                en:      'OZI.components.audio.setIconBase() is removed in 4.0: icons come from OZI.helpers.icon, through oziConf({ core: { urlBase } }).',
+                es:      'OZI.components.audio.setIconBase() se elimina en la 4.0: los íconos vienen de OZI.helpers.icon, por el urlBase de oziConf({ core: { urlBase } }).'
+            });
             if (window.OZI && window.OZI.conf && window.OZI.conf.core) {
                 window.OZI.conf.core.urlBase = String(path || '').replace(/\/?$/, '/');
             }
@@ -1203,7 +1282,6 @@
 
         validate.registerAdapter({
             name:          'ozi-audio',
-            nativeElement: true, // v2 — recebe Element puro, sem envelopar em jQuery
 
             match: function (el) { return el.hasAttribute('data-ozi-audio'); },
 
@@ -1248,21 +1326,26 @@
         }
     }
 
-    window.OziAudio = {
-        init:        function (root) { audioAPI.init(root); },
-        get:         function (id)   { return audioAPI.get(id); },
-        getAll:      function ()     { return audioAPI.getAll(); },
-        destroy:     function (id)   { audioAPI.destroy(id); },
-        play:        function (id)   { audioAPI.play(id); },
-        pause:       function (id)   { audioAPI.pause(id); },
-        record:      function (id)   { audioAPI.record(id); },
-        stopRecord:  function (id)   { audioAPI.stopRecord(id); },
-        save:        function (id)   { audioAPI.save(id); },
-        recordPause:  function (id)  { audioAPI.recordPause(id); },
-        recordResume: function (id)  { audioAPI.recordResume(id); },
-        setIconBase: function (path) { audioAPI.setIconBase(path); },
-        refresh:     function (root) { audioAPI.init(root); }
-    };
+    // [3.x] refresh() só existia no window.OziAudio da 2.x: avisa e chama o init (não enumerável, fora da doc)
+    Object.defineProperty(audioAPI, 'refresh', {
+        value: function (root) { _renamed('OZI.components.audio.refresh()', 'OZI.components.audio.init()'); return audioAPI.init(root); },
+        enumerable: false, configurable: true, writable: true
+    });
+
+    // [3.x] atribuído já no carregamento (o OZI.inspect e o skin clarity não caem mais no window.OziAudio);
+    // o _boot repete por segurança
+    if (window.OZI && window.OZI.components) window.OZI.components.audio = audioAPI;
+
+    // [3.x B37] apelido com aviso (uma vez, só em desenvolvimento); sai na 4.0
+    (function () {
+        var h = _helpers();
+        var get = function () { return audioAPI; };
+        if (h && typeof h._aliasProp === 'function') {
+            h._aliasProp(window, 'OziAudio', 'window.OziAudio', 'OZI.components.audio', get, 'audio');
+        } else if (!Object.prototype.hasOwnProperty.call(window, 'OziAudio')) {
+            Object.defineProperty(window, 'OziAudio', { get: get, enumerable: false, configurable: true });
+        }
+    })();
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', _boot);

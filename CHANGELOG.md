@@ -316,6 +316,17 @@ listed where they changed.
 - **Livewire `wire:navigate`:** the remaining integration files (`audio-plugin`, `auth-plugin`, `editor-plugin`,
   `search-plugin`) no longer register a second time on each navigation (the console showed
   `registerPlugin: "audio" já registrado` after every `wire:navigate`).
+- **ozi-audio** (3.x, first part of its port: structure and names):
+  - Defaults come from the manifest (`pluginConf.audio` uses the attribute names). Volume and speed are on by
+    default; `="false"` turns them off.
+  - An invalid mode, or a player without `data-ozi-audio-url`, warns once in development.
+  - `data-ozi-audio-log` records the widget's lifecycle in the `OZI.inspect()` history instead of the console.
+  - Instances live in the core registry (one per element): `get()` takes the `id`, the element or a selector, and
+    an element removed without `destroy()` is destroyed on the next `init()`.
+  - Icons only through `OZI.helpers.icon` (the plugin's own SVG fetch is gone). `setIconBase()` warns and is removed
+    in 4.0; set `oziConf({ core: { urlBase } })` instead.
+  - `window.OziAudio` still works as an alias and warns once (removed in 4.0); `refresh()` warns and calls
+    `init()`. The `clarity` skin now uses `OZI.components.audio`.
 - **One instance per element (ozi-select and ozi-autocomplete; B9).** The key (`data-ozi-select="x"`,
   `data-ozi-autocomplete="x"`) is now the field name and a lookup shortcut, and **it may repeat on the page**: every
   element mounts its own instance (in 2.x the second one did not mount and only warned). API:
