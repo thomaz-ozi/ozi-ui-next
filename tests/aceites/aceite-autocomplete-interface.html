@@ -43,6 +43,11 @@ recalculado na rolagem; medidas pelo <code>--ozi-rem</code>; 6 partes públicas 
 <script type="application/json" data-ozi-autocomplete-options="alto">[{"value":"1","label":"Um"},{"value":"2","label":"Dois"}]</script>
 
 <link rel="stylesheet" href="../plugins/ozi-ui/themes/default/tokens.css">
+<script>
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).join(' ')); return _warn.apply(console, arguments); };
+</script>
 <script src="../plugins/ozi-ui/ozi.js"></script>
 <script>
     oziConf({ plugins: ['autocomplete', 'validate'], lang: 'pt-BR', theme: 'default' });
@@ -120,6 +125,11 @@ recalculado na rolagem; medidas pelo <code>--ozi-rem</code>; 6 partes públicas 
                 !!op4x && !op4x.querySelector('img') && !window.__xss && m4[1] === 'São' &&
                 !op4x.querySelector('.ozi-autocomplete-sublabel mark'), op4x ? op4x.innerHTML : 'sem opção') && todos;
             var mk = ops4[0].querySelector('mark');
+            // o scan do core (o mesmo do afterRender, no morph do Livewire) com o destaque na tela não acusa o data-ozi-mark
+            var antesScan = avisos.length;
+            OZI.attrs.scan(document);
+            var novos = avisos.slice(antesScan).filter(function (a) { return /data-ozi-mark/.test(a); });
+            todos = check('4d o scan de atributos com o destaque na tela: sem OZI-W001 do data-ozi-mark', novos.length === 0, novos.join(' | ')) && todos;
             todos = check('4c visual do destaque: negrito (600), sem o amarelo do navegador',
                 cs(mk).fontWeight === '600' && cs(mk).backgroundColor === 'rgba(0, 0, 0, 0)', js([cs(mk).fontWeight, cs(mk).backgroundColor])) && todos;
 

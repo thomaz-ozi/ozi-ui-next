@@ -44,6 +44,9 @@
         var integrations = window.OZI && window.OZI.integrations;
         var editor       = window.OZI && window.OZI.components && window.OZI.components.editor;
         if (!integrations || !editor) return;
+        // [3.x, achado do anel 2 do autocomplete] o wire:navigate roda este arquivo de novo (script no body): a ficha já
+        // registrada não se registra outra vez (era o aviso "registerPlugin: \"editor\" já registrado" a cada navegação)
+        if (integrations.getPlugin && integrations.getPlugin('editor')) return;
 
         integrations.registerPlugin({
             name:         'editor',

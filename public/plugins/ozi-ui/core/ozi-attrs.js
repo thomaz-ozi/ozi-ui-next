@@ -39,6 +39,8 @@
  *        known(), meta(), gone(name), hintText(hint) }.
  *
  * Changelog:
+ *   - 3.x (2026-12-11): `data-ozi-mark` (a <mark> do OZI.helpers.highlight) entra nos internos compartilhados:
+ *       o scan do afterRender acusava OZI-W001 com a lista do autocomplete aberta (achado do anel 2).
  *   - 3.x (2026-12-08, versão = a do pacote, #57) — manifesto formato 2 em tempo de execução (#41 B34/B36,
  *       piloto ozi-toggle, etapa 2):
  *       - `_registerManifest(fatia)`: o plugin registra a fatia de execução embutida no seu JS pelo build
@@ -212,7 +214,10 @@
         'data-ozi-number-message', 'data-ozi-minlength-message', 'data-ozi-maxlength-message',
         'data-ozi-min-message', 'data-ozi-max-message', 'data-ozi-pattern-message', 'data-ozi-match-message'];
     var SHARED_INTERNAL = ['data-ozi-base', 'data-ozi-locale', 'data-ozi-debug', 'data-ozi-component-hidden', 'data-ozi-group',
-        'data-ozi-group-toggle', 'data-ozi-heading', 'data-ozi-class', 'data-ozi-img-tmp', 'data-ozi-page'];
+        'data-ozi-group-toggle', 'data-ozi-heading', 'data-ozi-class', 'data-ozi-img-tmp', 'data-ozi-page',
+        // [3.x #49 A9] a <mark> do OZI.helpers.highlight (search, autocomplete). Achado do anel 2 do autocomplete: o
+        // scan do afterRender (morph do Livewire) via a lista aberta e acusava OZI-W001
+        'data-ozi-mark'];
 
     // nomes que existiram ou que parecem certos, com a resposta pronta
     var SPECIAL = {

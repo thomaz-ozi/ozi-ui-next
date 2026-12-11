@@ -32,6 +32,9 @@
                         || window.OziAudio;
 
         if (!integrations || !integrations.registerPlugin) return;
+        // [3.x, achado do anel 2 do autocomplete] o wire:navigate roda este arquivo de novo (script no body): a ficha já
+        // registrada não se registra outra vez (era o aviso "registerPlugin: \"audio\" já registrado" a cada navegação)
+        if (integrations.getPlugin && integrations.getPlugin('audio')) return;
         if (!audio) {
             console.warn('[OZI] ozi-audio.plugin.js: ozi-audio.js não carregado.');
             return;

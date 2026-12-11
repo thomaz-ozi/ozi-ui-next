@@ -311,7 +311,11 @@ listed where they changed.
     manifest (`control`, `dropdown`, `option`, `empty`, `mark`, `feedback`), the other classes are internal.
 - **New `OZI.helpers.highlight(el, terms, { className })` / `unhighlight(el)`:** one shared term highlight (used by
   ozi-search and ozi-autocomplete). Builds `<mark data-ozi-mark>` from text nodes (never HTML), accent- and
-  case-insensitive, longest term first; skips script/style/textarea and any existing `<mark>`.
+  case-insensitive, longest term first; skips script/style/textarea and any existing `<mark>`. The `data-ozi-mark`
+  attribute is known to the attribute checker (no OZI-W001 when a Livewire re-render scans an open list).
+- **Livewire `wire:navigate`:** the remaining integration files (`audio-plugin`, `auth-plugin`, `editor-plugin`,
+  `search-plugin`) no longer register a second time on each navigation (the console showed
+  `registerPlugin: "audio" já registrado` after every `wire:navigate`).
 - **ozi-search:** the highlight is now a **`<mark>`** with the same class (it was a `<span>`). It looks the same: the
   browser's yellow `<mark>` background is reset, so a custom class without a background still has none.
 - **`OZI.integrations.control()`:** a root that is already a field (`<input>`) falls back to its native `value` when

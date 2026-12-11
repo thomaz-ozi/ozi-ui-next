@@ -4,6 +4,20 @@ A partir da 3.x o plugin não tem número próprio: a versão é a do pacote (ta
 
 ---
 
+## [3.x] — 2026-12-11 · porte, camada 5: demo e bancadas (fecha o porte)
+
+- Demo do `-hard` reescrita (`ozi-autocomplete.php`, 8 cenários: simples com destaque, o input como campo, busca no
+  servidor paginada, cascata remota com `-load-item-name`, cascata local com `setOptions`, `-free`, `unique` e
+  obrigatório com o gate; roteiro `tools/demo-autocomplete.mjs`). Saíram as páginas da 2.x (`changelog.md`,
+  `ozi-autocomplete01/02.md`); o changeLog da demo é este arquivo e as Informações vêm do manifesto.
+- `/tools/autocomplete` nas bancadas com Livewire 4 (roteiro `tools/anel2-autocomplete.mjs`): `wire:model` direto
+  (`.live` e deferido), nenhuma ida por tecla, `reset()` do servidor, cascata pela propriedade, `-free`, `unique` +
+  obrigatório (gate e regra do servidor), busca remota com o `paginate()` do Laravel e `wire:navigate`.
+- **Achado no anel 2 (core):** o `<mark data-ozi-mark>` do destaque dava OZI-W001 no scan do morph do Livewire; o
+  atributo entrou nos internos do core. Sem mudança no plugin.
+
+---
+
 ## [3.x] — 2026-12-11 · porte, camada 4: interface e acessibilidade (#49 A5, A7, A9; #43 B22, B40; D13)
 
 - **ARIA de combobox (A5):** o `<input>` ganha `role="combobox"`, `aria-autocomplete="list"`, `aria-haspopup`,
