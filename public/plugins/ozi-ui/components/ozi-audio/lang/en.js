@@ -35,6 +35,7 @@
             recorderUnsupported: 'Recording not supported in this browser',
             stopError:      'Error stopping the recording',
             maxReached:     'Time limit reached',
+            stopBeforeSubmit: 'Stop the recording before sending',
             player:         'Audio player',
             recorder:       'Audio recorder'
         }

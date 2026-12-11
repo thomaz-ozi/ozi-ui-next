@@ -153,22 +153,23 @@ Gravação testada com <code>MediaRecorder</code>/<code>getUserMedia</code> stub
 
         // --- caminho do gravador (determinístico) ---
         var recordedP = onceEvent('ozi:audio-recorded', function (e) { return e.target && e.target.id === 'ar'; });
-        var changeP   = onceEvent('ozi:change',         function (e) { return e.target && e.target.id === 'ar'; });
+        // [3.x AU-a] gravar não muda o valor (só o salvo conta): nenhum ozi:change
+        var changesAr = 0;
+        document.getElementById('ar').addEventListener('ozi:change', function () { changesAr++; });
 
         api.record('ar');           // getUserMedia stub → start → dataavailable
         wait(30).then(function () {
-            api.stopRecord('ar');   // stop → _handleRecorderStop → emite recorded + change
-            return Promise.all([recordedP, changeP]);
+            api.stopRecord('ar');   // stop → _handleRecorderStop → emite recorded
+            return Promise.all([recordedP, wait(20)]);
         }).then(function (res) {
-            var recDetail = res[0], chDetail = res[1];
+            var recDetail = res[0];
             check('ozi:audio-recorded emitido com file', recDetail && recDetail.file && (recDetail.file.size > 0), recDetail ? 'size=' + (recDetail.file && recDetail.file.size) : '');
             check('ozi:audio-recorded detail no contrato', recDetail && recDetail.component === 'ozi-audio' && 'value' in recDetail && 'source' in recDetail);
-            check('ozi:change emitido com value serializável', chDetail && chDetail.component === 'ozi-audio' && typeof chDetail.value === 'string' && chDetail.value.length > 0, chDetail ? 'value=' + chDetail.value : '');
-            check('ozi:change source presente', chDetail && (chDetail.source === 'user' || chDetail.source === 'api'));
+            check('3.x AU-a: gravar não emite ozi:change e o valor segue null', changesAr === 0 && recDetail.value === null, 'changes=' + changesAr);
 
             var ir2 = api.get('ar');
             check('após gravar: recordedFile é File/Blob', ir2 && ir2.recordedFile && typeof ir2.recordedFile.size === 'number');
-            check('após gravar: getValue() serializável (nome)', ir2 && typeof ir2.getValue() === 'string');
+            check('após gravar: getValue() = o último salvo (null; a gravação não salva não conta)', ir2 && ir2.getValue() === null);
 
             // adapter via validate: recorder sem gravação = inválido; com gravação = válido
             var okAdapter = true, why = '';

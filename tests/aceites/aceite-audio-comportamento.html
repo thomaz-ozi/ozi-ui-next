@@ -192,19 +192,18 @@ descarta pela API e volta ao ocioso numa parada que não pediu. Microfone, <code
             A.discard('rDesc');
             todos = check('4d discard() durante a gravação não faz nada (pare antes)', iD.isRecording && evDisc.length === 0) && todos;
             await parar('rDesc');
-            todos = check('4e gravou: Descartar aparece, valor = o arquivo', iD.discard.hidden === false && !!iD.getValue() && evCh.length === 1) && todos;
+            todos = check('4e gravou: Descartar aparece; o valor segue null (3.x AU-a: só o salvo conta) e sem ozi:change', iD.discard.hidden === false && !!iD.recordedFile && iD.getValue() === null && evCh.length === 0) && todos;
             // regravar: enquanto o microfone abre, a gravação anterior ainda está na instância
             A.record('rDesc'); A.discard('rDesc');
             var nadaNaAbertura = evDisc.length === 0 && !!iD.recordedFile;
             await wait(70); await parar('rDesc');
-            todos = check('4e2 discard() enquanto o microfone abre (regravação) não faz nada', nadaNaAbertura && evDisc.length === 0 && evCh.length === 2) && todos;
+            todos = check('4e2 discard() enquanto o microfone abre (regravação) não faz nada', nadaNaAbertura && evDisc.length === 0 && evCh.length === 0) && todos;
             iD.discard.click();
-            var ch = evCh[evCh.length - 1] || {};
             todos = check('4f clique: volta ao início (is-empty, Pronto, sem arquivo, player desabilitado, Descartar some)',
                 $id('rDesc').classList.contains('is-empty') && st('rDesc') === 'Pronto' && !iD.recordedFile && iD.getValue() === null &&
                 iD.play.disabled === true && iD.discard.hidden === true) && todos;
-            todos = check('4g eventos: ozi:audio-discard (source user) e ozi:change com valor null e file null',
-                evDisc.length === 1 && evDisc[0].source === 'user' && evDisc[0].mode === 'recorder' && evCh.length === 3 && ch.value === null && ch.file === null && ch.source === 'user', js(evDisc[0])) && todos;
+            todos = check('4g eventos: ozi:audio-discard (source user); sem ozi:change (o valor, o salvo, não muda)',
+                evDisc.length === 1 && evDisc[0].source === 'user' && evDisc[0].mode === 'recorder' && evCh.length === 0, js(evDisc[0])) && todos;
             var hist = ((await OZI.inspect('#rDesc')).events || []).map(function (e) { return e.name; });
             todos = check('4h -log: audio:discard no histórico do inspect', hist.indexOf('audio:discard') > -1, hist.join(',')) && todos;
 
@@ -215,7 +214,7 @@ descarta pela API e volta ao ocioso numa parada que não pediu. Microfone, <code
             A.discard('fUrl');
             todos = check('4i full com url: descarta e volta ao áudio inicial (player ativo, sem is-empty), source api',
                 srcGrav.indexOf('blob:') === 0 && iF.audio.src === urlIni && iF.play.disabled === false && !$id('fUrl').classList.contains('is-empty') &&
-                evDF.length === 1 && evDF[0].source === 'api' && evDF[0].mode === 'full' && evCF[evCF.length - 1].value === null && !iF.playerObjectUrl, iF.audio.src.slice(0, 30)) && todos;
+                evDF.length === 1 && evDF[0].source === 'api' && evDF[0].mode === 'full' && evCF.length === 0 && iF.getValue() === $id('fUrl').getAttribute('data-ozi-audio-url') && !iF.playerObjectUrl, iF.audio.src.slice(0, 30)) && todos;
             var iV = A.get('fVazio');
             await gravar('fVazio'); await parar('fVazio');
             A.discard('fVazio');
@@ -246,8 +245,8 @@ descarta pela API e volta ao ocioso numa parada que não pediu. Microfone, <code
             await gravar('fCla');
             $id('fCla').querySelector('.ozi-audio__clarity-discard').click();
             await wait(30);
-            todos = check('6b lixeira do clarity descarta pela API: sem arquivo, ozi:change com null, ozi:audio-discard',
-                !iC.recordedFile && evDC.length === 1 && evCC.length === 2 && evCC[1].value === null && !$id('fCla').classList.contains('is-recording'), evCC.length + ' change') && todos;
+            todos = check('6b lixeira do clarity descarta pela API: sem arquivo, ozi:audio-discard, sem ozi:change (valor = o salvo)',
+                !iC.recordedFile && evDC.length === 1 && evCC.length === 0 && !$id('fCla').classList.contains('is-recording'), evCC.length + ' change') && todos;
             // fClaMax: decorado já parado pelo limite antes da carga; grava de novo pelo clarity com o limite
             var claMax = $id('fClaMax');
             claMax.querySelector('.ozi-audio__clarity-rec').click();

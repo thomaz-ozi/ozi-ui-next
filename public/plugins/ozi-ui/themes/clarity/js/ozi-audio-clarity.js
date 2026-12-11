@@ -28,6 +28,7 @@
  * 3.x, camada 2 (#50 AU-e/AU-f): a lixeira descarta de verdade pela API (`discard`: a gravação sai da instância e
  *   o valor volta a null); parada sem pedido do clarity (limite de `max-duration`, `stopRecord` de fora) volta ao
  *   ocioso em vez de ficar "gravando"; o Descartar nativo fica escondido como os outros botões.
+ * 3.x, camada 3 (#50 AU-a): o Concluir envia com source 'user' (o valor salvo chega ao wire:model).
  */
 
 (function (window, document) {
@@ -227,7 +228,11 @@
         var A = api();
         if (this._pending === 'conclude') {
             this._pending = null;
-            if (A) A.save(this.id());            // para+envia num clique
+            // [3.x camada 3] Concluir é clique do usuário: o envio sai com source 'user', e o valor novo (a resposta do
+            // servidor) chega ao wire:model (a mudança com source 'api' não vira input no controle do core)
+            var inst = A && A.get(this.root);
+            if (inst && typeof inst._saveRecording === 'function') inst._saveRecording('user');
+            else if (A) A.save(this.id());
         } else if (this._pending === 'discard') {
             this._pending = null;
             if (A) A.discard(this.id());          // [3.x AU-f] tira a gravação da instância (valor null)

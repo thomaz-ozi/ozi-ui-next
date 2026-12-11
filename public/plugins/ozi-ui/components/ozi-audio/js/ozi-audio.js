@@ -30,6 +30,18 @@
  *     início (no full, ao áudio de `data-ozi-audio-url`, se houver), emite `ozi:audio-discard` e `ozi:change`
  *     (valor null). API `discard(ref)`. O skin clarity descarta por ela.
  *
+ * 3.x (2026-12-11) — porte, camada 3: controle de formulário e Livewire (#50 AU-a, AU-h; #29 B5, #40 B26; autor 11/12):
+ *   - AU-a: o valor é o texto que o servidor responde ao salvar (`{ value }`; `{ value, url }` quando o endereço que
+ *     toca é outro). Gravar e Descartar não mexem no valor: `ozi:change` só sai quando ele muda (salvar, `value()`,
+ *     `wire:model`). No player e no full o `data-ozi-audio-url` é o valor inicial e trocar o valor carrega o áudio.
+ *     Resposta ok sem `value`: salvo, valor igual, aviso de dev. Revê a camada 2 (o Descartar emitia ozi:change null).
+ *   - a raiz vira campo pelo core (`OZI.integrations.control`): `el.value` e `input`/`change` na raiz; API `value()`.
+ *     Sai a ficha `integrations/plugins/ozi-audio.plugin.js` (mandava o `File` ao `wire:model`, não funcionava).
+ *   - AU-h: gravando, o envio é barrado pelo validate (obrigatório ou não) com "Pare a gravação antes de enviar"
+ *     (`audio.stopBeforeSubmit`) abaixo do widget, com ARIA; parar limpa. `data-ozi-audio-required` e
+ *     `-required-message` (o `data-ozi-required` genérico também vale); `isRequired` no adapter (B26). O validate
+ *     coleta o valor (texto), não mais o `File`.
+ *
  * Changelog (linha 2.x):
  *   - v4.4.1: correções da análise externa de 01/12 (pacote 2.13.2):
  *       - [FIX] Gravação webm do Chrome sai com `duration = Infinity` (o MediaRecorder não grava a
@@ -168,6 +180,8 @@
             {"name": "data-ozi-audio-save-url", "type": "url"},
             {"name": "data-ozi-audio-save-field", "type": "string", "default": "audio_file"},
             {"name": "data-ozi-audio-max-duration", "type": "int", "min": 1},
+            {"name": "data-ozi-audio-required", "type": "bool"},
+            {"name": "data-ozi-audio-required-message", "type": "string"},
             {"name": "data-ozi-audio-saved", "type": "enum", "default": "player", "values": ["player", "combo"]},
             {"name": "data-ozi-audio-bg", "type": "enum", "values": ["off", "none"]},
             {"name": "data-ozi-audio-log", "type": "bool", "default": false}
@@ -181,13 +195,13 @@
             {"name": "ozi:audio-record-resume", "detail": {"component": "'ozi-audio'", "name": "string", "value": "string | null", "source": "'user' | 'api'", "mode": "'player' | 'recorder' | 'full'"}},
             {"name": "ozi:audio-record-error", "detail": {"component": "'ozi-audio'", "name": "string", "value": "string | null", "source": "'user' | 'api'", "reason": "'denied' | 'not-found' | 'unsupported' | 'unavailable' | 'stop' | 'pause' | 'resume'", "message": "string"}},
             {"name": "ozi:audio-recorded", "detail": {"component": "'ozi-audio'", "name": "string", "value": "string | null", "source": "'user' | 'api'", "duration": "number", "mimeType": "string", "size": "number", "file": "File"}},
-            {"name": "ozi:change", "detail": {"component": "'ozi-audio'", "name": "string", "value": "string | null", "source": "'user' | 'api'", "file": "File | null", "duration": "number"}},
+            {"name": "ozi:change", "detail": {"component": "'ozi-audio'", "name": "string", "value": "string | null", "source": "'user' | 'api'"}},
             {"name": "ozi:audio-discard", "detail": {"component": "'ozi-audio'", "name": "string", "value": "string | null", "source": "'user' | 'api'", "mode": "'recorder' | 'full'"}},
             {"name": "ozi:audio-saved", "detail": {"component": "'ozi-audio'", "name": "string", "value": "string | null", "source": "'user' | 'api'", "response": "object"}},
             {"name": "ozi:audio-save-error", "detail": {"component": "'ozi-audio'", "name": "string", "value": "string | null", "source": "'user' | 'api'", "response": "object", "error": "Error"}},
             {"name": "ozi:destroy", "detail": {"component": "'ozi-audio'", "name": "string", "value": "string | null", "source": "'user' | 'api'"}}
         ],
-        "api": ["init", "get", "getAll", "play", "pause", "record", "recordPause", "recordResume", "stopRecord", "save", "discard", "destroy", "inspect"],
+        "api": ["init", "get", "getAll", "play", "pause", "record", "recordPause", "recordResume", "stopRecord", "save", "value", "discard", "destroy", "inspect"],
         "slots": [],
         "value": "string | null"
     };
@@ -349,6 +363,11 @@
         this.saveUrl     = String(v['save-url']   || '').trim();
         this.saveField   = String(v['save-field'] || 'audio_file').trim();
         this.maxDuration = v['max-duration'] > 0 ? v['max-duration'] : 0;   // [3.x AU-e] segundos; 0 = sem limite
+        this.required        = !!v.required;                                  // [3.x AU-h, B26]
+        this.requiredMessage = String(v['required-message'] || '').trim();
+        // [3.x AU-a] valor = o último salvo (texto do servidor); no player/full começa no data-ozi-audio-url
+        this.value       = (this.mode === 'player' || this.mode === 'full') && this.url ? this.url : null;
+        this._painted    = false;   // o validate pintou o widget (o gate limpa ao parar)
 
         this.audio           = null;
         this.playerTimer     = null;
@@ -406,10 +425,55 @@
         ins._record(this.root, entry);
     };
 
-    // Valor canônico serializável para o evento (contrato v2: nunca instância/DOM).
-    OziAudio.prototype.getValue = function () {
-        if (this.mode === 'player') return this.url || null;
-        return this.recordedFile ? (this.recordedFile.name || 'recording') : null;
+    // [3.x AU-a] valor = o último salvo (texto do servidor, ou o data-ozi-audio-url inicial); gravação não salva não conta
+    OziAudio.prototype.getValue = function () { return this.value; };
+
+    OziAudio.prototype.isRequired = function () {
+        return this.required || this.root.hasAttribute('data-ozi-required');
+    };
+
+    /** Troca o valor (API, wire:model). Igual ao atual: nada. Emite ozi:change com source 'api'. */
+    OziAudio.prototype.setValue = function (v, source) {
+        v = (v === undefined || v === null || v === '') ? null : String(v);
+        if (v === this.value) return;
+        this._applyValue(v, null, source || 'api');
+    };
+
+    // valor novo: no player/full, o endereço que toca (url da resposta, senão o próprio valor). Gravação em curso ou
+    // em revisão segue no player; o Descartar volta a este áudio.
+    OziAudio.prototype._applyValue = function (v, url, source) {
+        this.value = v;
+        if (this.mode === 'player' || this.mode === 'full') {
+            this.url = v === null ? '' : String(url || v);
+            if (!this.isRecording && !this._starting && !this.recordedFile) {
+                if (this.url) this._setAudioSource(this.url, false);
+                else this._clearAudio();
+            }
+        }
+        this._log('audio:value', { value: v });
+        this.emit('ozi:change', { source: source });
+        this._recheck();
+    };
+
+    OziAudio.prototype._clearAudio = function () {
+        if (this.audio) { this.audio.pause(); this.audio.removeAttribute('src'); }
+        if (this.playerObjectUrl) {
+            try { URL.revokeObjectURL(this.playerObjectUrl); } catch (e) {}
+            this.playerObjectUrl = '';
+        }
+        this._setPlayState(false);
+        this._updateProgress(0);
+        this._updateTime(0, 0);
+        this._syncPlayerAvailability(false);
+    };
+
+    // [3.x AU-h] o validate pintou o widget (gate da gravação, obrigatório): refaz a conta quando o estado muda
+    OziAudio.prototype._recheck = function () {
+        if (!this._painted) return;
+        var val = window.OZI && window.OZI.modules && window.OZI.modules.validate;
+        if (!val) return;
+        if (val.isRequired(this.root)) val.field(this.root);
+        else val.applyState(this.root, 'reset');
     };
 
     // emit — contrato v2, sem dual-dispatch. extra estende o detail; extra.source
@@ -1069,8 +1133,8 @@
         };
         this._log('audio:recorded', { duration: payload.duration, size: payload.size, mime: mimeType });
         this.emit('ozi:audio-recorded', payload);
-        // Contrato v2: nova gravação = mudança de valor canônico.
-        this.emit('ozi:change', { source: source, file: file, duration: payload.duration });
+        // [3.x AU-a] gravar não muda o valor (só o salvo conta): sem ozi:change aqui; o gate do validate se refaz
+        this._recheck();
     };
 
     OziAudio.prototype._attachRecordedToPlayer = function (blob) {
@@ -1138,7 +1202,7 @@
     };
 
     // [3.x AU-f] Descartar: recorder volta a "só gravar"; full volta ao áudio inicial (data-ozi-audio-url) ou vazio.
-    // Só com gravação pronta (durante a gravação, pare antes). Emite ozi:audio-discard e ozi:change (valor null).
+    // Só com gravação pronta (durante a gravação, pare antes). Emite ozi:audio-discard; o valor (o salvo) não muda.
     OziAudio.prototype._discard = function (source) {
         if (!this.recordedFile || this.isRecording || this._starting) return;
         source = source || 'user';
@@ -1150,7 +1214,7 @@
         }
         this._setStatus(_t('audio.ready', 'Pronto'));
         this.emit('ozi:audio-discard', { source: source, mode: this.mode });
-        this.emit('ozi:change', { source: source, file: null, duration: 0 });
+        this._recheck();
     };
 
     OziAudio.prototype._saveRecording = function (source) {
@@ -1208,7 +1272,21 @@
                     self.emit('ozi:audio-saved', { source: source, response: res });
                     // recorder é "só gravar": após salvar volta ao início (pronto p/ nova gravação).
                     // O status "Salvo" fica visível na visão recolhida até o próximo record.
+                    // full: a gravação virou o valor (não há mais o que descartar)
                     if (self.mode === 'recorder') self._resetRecorder();
+                    else { self.recordedFile = null; if (self.discard) self.discard.hidden = true; }
+                    // [3.x AU-a] o valor é o que o servidor respondeu: { value } ou { value, url }
+                    var data = res.data && typeof res.data === 'object' ? res.data : null;
+                    var nv   = data ? data.value : undefined;
+                    if (nv === undefined || nv === null || nv === '') {
+                        _devWarn('no-value:' + self.uid, {
+                            'pt-BR': 'o áudio #' + self.uid + ' foi salvo, mas a resposta não trouxe { value }: o valor do campo não mudou. Responda, por exemplo, { "value": "audios/123.webm" }.',
+                            en:      'audio #' + self.uid + ' was saved, but the response has no { value }: the field value did not change. Respond, for example, { "value": "audios/123.webm" }.',
+                            es:      'el audio #' + self.uid + ' se guardó, pero la respuesta no trajo { value }: el valor del campo no cambió. Responda, por ejemplo, { "value": "audios/123.webm" }.'
+                        });
+                    } else if (String(nv) !== self.value) {
+                        self._applyValue(String(nv), data.url ? String(data.url) : null, source);
+                    }
                 } else {
                     self._log('audio:save-error', { status: res && res.status ? res.status : null });
                     self._setStatus(_t('audio.saveError', 'Erro ao salvar'));
@@ -1308,6 +1386,7 @@
                 try {
                     var inst = reg.set(el, new OziAudio(el));
                     inst.init();
+                    _control(el);
                 } catch (e) {
                     _devWarn('init:' + (el.id || ''), {
                         'pt-BR': 'o áudio ' + (el.id ? '#' + el.id + ' ' : '') + 'não iniciou: ' + e.message,
@@ -1340,6 +1419,7 @@
                 mounted: true,
                 state: {
                     mode:      i.mode,
+                    value:     i.value,
                     url:       i.url || null,
                     playing:   !!(a && !a.paused),
                     time:      a ? Math.round((a.currentTime || 0) * 10) / 10 : null,
@@ -1360,6 +1440,8 @@
         recordPause:  function (id) { var i = this.get(id); if (i) i._pauseRecording('api'); },
         recordResume: function (id) { var i = this.get(id); if (i) i._resumeRecording('api'); },
         discard:    function (id) { var i = this.get(id); if (i) i._discard('api'); },
+        // [3.x AU-a] lê o valor; com v, troca (ozi:change com source 'api'). Sem instância: undefined (o core usa)
+        value:      function (id, v) { var i = this.get(id); if (!i) return undefined; if (v === undefined) return i.getValue(); i.setValue(v, 'api'); },
 
         // [3.x] avisa e sai na 4.0: o endereço dos arquivos vem do oziConf({ core: { urlBase } })
         setIconBase: function (path) {
@@ -1378,34 +1460,52 @@
      * [14] BOOT
      * ───────────────────────────────────────────── */
 
+    // [3.x AU-a, B5/B34b] a raiz vira campo pelo core: el.value e input/change (wire:model, Alpine), sem ficha
+    function _control(el) {
+        var integ = window.OZI && window.OZI.integrations;
+        if (integ && typeof integ.control === 'function') integ.control(el, 'audio');
+    }
+
     function _registerAdapter() {
         var validate = window.OZI && window.OZI.modules && window.OZI.modules.validate;
         if (!validate || typeof validate.registerAdapter !== 'function') return;
 
+        var gravando = function (i) { return !!(i && (i.isRecording || i._starting)); };
         validate.registerAdapter({
-            name:          'ozi-audio',
+            name:     'ozi-audio',
+            selector: '[data-ozi-audio]',   // a raiz é um <div>: entra na coleta pelo seletor
 
             match: function (el) { return el.hasAttribute('data-ozi-audio'); },
 
+            // [3.x AU-h, B26] gravando conta como obrigatório: o gate barra o envio (obrigatório ou não)
+            isRequired: function (el) {
+                var i = audioAPI.get(el);
+                if (i) return i.isRequired() || gravando(i);
+                var r = el.getAttribute('data-ozi-audio-required');
+                return (r !== null && !FALSE_WORDS[String(r).trim().toLowerCase()]) || el.hasAttribute('data-ozi-required');
+            },
+
             isValid: function (el) {
-                var inst = audioAPI.get(el);
-                if (!inst) return true;
-                if (inst.mode === 'player') return true;      // player — sempre válido (url no HTML)
-                return !!inst.recordedFile;                    // recorder/full — válido se há gravação
+                var i = audioAPI.get(el);
+                if (!i) return true;
+                if (gravando(i)) return false;
+                return i.isRequired() ? i.value !== null : true;
             },
 
-            getValue: function (el) {
-                var inst = audioAPI.get(el);
-                if (!inst) return null;
-                if (inst.mode === 'player') return inst.url || null;
-                return inst.recordedFile || null;              // File real para o FormData
-            },
+            // [3.x AU-a] o valor (texto do servidor), não o File
+            getValue: function (el) { var i = audioAPI.get(el); return i ? i.value : null; },
 
+            // o audio não tem feedback próprio: o validate pinta abaixo do widget (classes do tema, ARIA)
             setState: function (el, state) {
-                var inst = audioAPI.get(el);
-                if (!inst) return;
-                if (state === 'invalid') inst.root.classList.add('ozi-audio--invalid');
-                else                     inst.root.classList.remove('ozi-audio--invalid');
+                var i = audioAPI.get(el);
+                if (!i) return;
+                i.root.classList.toggle('ozi-audio--invalid', state === 'invalid');
+                i._painted = state === 'invalid' || state === 'valid';
+                var msg;
+                if (state === 'invalid') {
+                    msg = gravando(i) ? _t('audio.stopBeforeSubmit', 'Pare a gravação antes de enviar') : (i.requiredMessage || undefined);
+                }
+                if (typeof validate._paint === 'function') validate._paint(el, state, msg);
             }
         });
     }

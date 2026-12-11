@@ -5,6 +5,27 @@ A partir da 3.x o plugin não tem número próprio: a versão é a do pacote (ta
 
 ---
 
+## [3.x] — 2026-12-11 · porte, camada 3: controle de formulário e Livewire (#50 AU-a, AU-h; #29 B5; #40 B26; autor 11/12)
+
+- **AU-a, valor = resposta do servidor:** o valor é o texto que o servidor responde ao salvar (`{ "value": "audios/123.webm" }`;
+  `{ value, url }` quando o endereço que toca é outro). **Gravar e Descartar não mudam o valor** (só o salvo conta):
+  `ozi:change` sai só quando o valor muda (salvar, `value()`, `wire:model`) e não leva mais `file`/`duration` (o
+  arquivo segue no `ozi:audio-recorded`). Revê a camada 2 (o Descartar emitia `ozi:change` null). No player e no full
+  o `data-ozi-audio-url` é o valor inicial e trocar o valor carrega o áudio. Resposta ok sem `value`: "Salvo", valor
+  igual, aviso de dev. No full, salvar consome a gravação (o Descartar some).
+- **Campo pelo core:** a raiz responde a `el.value` e emite `input`/`change` na mudança do usuário
+  (`OZI.integrations.control`); valor gravado antes de montar vira o inicial. API `value(ref, v?)`. **Sai a ficha
+  `integrations/plugins/ozi-audio.plugin.js`** (mandava o `File` ao `wire:model`, não funcionava): a chave
+  `audio-plugin` do `@oziScripts` avisa (OZI-W002, removida na 3.0); o grupo `livewire` traz o `audio`.
+- **AU-h, gate:** gravando, o validate barra o envio (obrigatório ou não) com "Pare a gravação antes de enviar"
+  (`audio.stopBeforeSubmit`) abaixo do widget, com ARIA; parar limpa (e volta a mensagem do obrigatório, se for o caso).
+  `data-ozi-audio-required` e `-required-message` (o `data-ozi-required` genérico também vale); `isRequired` no
+  adapter (B26), `selector` para a raiz entrar na coleta. **A coleta leva o valor (texto), não mais o `File`.**
+- **Skin clarity:** o Concluir envia com `source: 'user'` (o valor salvo chega ao `wire:model`).
+- Aceite `aceite-audio-controle.html` (29 verificações; 14 provas negativas); aceites antigos ajustados à regra nova.
+
+---
+
 ## [3.x] — 2026-12-11 · porte, camada 2: comportamento (#50 AU-c, AU-d, AU-e, AU-f; autor 11/12)
 
 - **AU-c, uma mensagem por causa:** permissão negada (`audio.micDenied`), sem microfone (`audio.micNotFound`),

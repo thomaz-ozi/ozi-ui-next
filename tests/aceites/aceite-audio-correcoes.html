@@ -136,8 +136,9 @@ asserção falha no ozi-audio 4.3.0 / ozi-attrs 1.1.4. Gravação com <code>Medi
             var r4 = last('ozi:audio-recorded', 'a4'), c4 = last('ozi:change', 'a4');
             todos = check('[4] stopRecord() pela API: ozi:audio-recorded com source "api"',
                 !!r4 && r4.d.source === 'api', 'source=' + (r4 && r4.d.source)) && todos;
-            todos = check('[4] stopRecord() pela API: ozi:change com source "api"',
-                !!c4 && c4.d.source === 'api', 'source=' + (c4 && c4.d.source)) && todos;
+            // [3.x AU-a] gravar não muda o valor: sem ozi:change no stop (o valor é o que o servidor responde ao salvar)
+            todos = check('[4] stopRecord() pela API: sem ozi:change (3.x: gravar não muda o valor)',
+                !c4, c4 ? 'source=' + c4.d.source : '') && todos;
             OZI.modules.load.send = function () { return Promise.resolve({ ok: true, status: 200 }); };   // 3.x: envio pelo ozi-load
             api.save('a4'); await wait(100);
             var s4 = last('ozi:audio-saved', 'a4');

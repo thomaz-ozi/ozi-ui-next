@@ -35,6 +35,7 @@
             recorderUnsupported: 'Grabación no soportada en este navegador',
             stopError:      'Error al detener la grabación',
             maxReached:     'Límite de tiempo alcanzado',
+            stopBeforeSubmit: 'Detenga la grabación antes de enviar',
             player:         'Reproductor de audio',
             recorder:       'Grabador de audio'
         }

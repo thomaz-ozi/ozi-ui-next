@@ -20,6 +20,7 @@
  *    - (2026-12-11, porte do ozi-autocomplete) saiu o pluginConf.autocomplete (autoObserve, nunca lido): os
  *      padrões moram no manifesto do autocomplete.
  *    - (2026-12-11, camada 3 do autocomplete) saiu a entrada 'autocomplete-plugin' (a ficha), como a do select.
+ *    - (2026-12-11, camada 3 do audio) saiu a entrada 'audio-plugin' (a ficha), como a do select e a do autocomplete.
  *
  *  v3.2.1 — [FIX] guarda de singleton (`if (window.OziConf) return`), como os demais arquivos do
  *    core. No `wire:navigate` o Livewire reexecuta os scripts do <body>, e a ordem de execução
@@ -298,12 +299,7 @@
             lang: null
         },
 
-        'audio-plugin': {
-            deps: ['audio'],
-            js:   'integrations/plugins/ozi-audio.plugin.js',
-            css:  null,
-            lang: null
-        },
+        // 'audio-plugin' saiu na 3.x (#50, camada 3 do porte): o mesmo controle genérico do core
 
         'auth-plugin': {
             deps: ['auth'],
@@ -350,7 +346,6 @@
         'search',
         'toggle',
         'editor-plugin',
-        'audio-plugin',
         'auth-plugin',
         'search-plugin',
         'livewire'

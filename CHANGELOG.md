@@ -327,6 +327,21 @@ listed where they changed.
     in 4.0; set `oziConf({ core: { urlBase } })` instead.
   - `window.OziAudio` still works as an alias and warns once (removed in 4.0); `refresh()` warns and calls
     `init()`. The `clarity` skin now uses `OZI.components.audio`.
+- **ozi-audio** (3.x, third part: form control and Livewire):
+  - **The value is the text the server answers when saving** (`{ "value": "audios/123.webm" }`, or `{ value, url }` when
+    the address that plays is another one). **Breaking:** recording and discarding no longer change the value nor fire
+    `ozi:change` (only a saved value counts), and `ozi:change` no longer carries `file`/`duration` (the file is still in
+    `ozi:audio-recorded`). In `player` and `full`, `data-ozi-audio-url` is the initial value, and setting the value
+    loads that audio. An ok response without `value` saves, keeps the value and warns in development.
+  - **The root is a form field through the core:** `el.value` and `input`/`change` on user changes, so
+    `wire:model` works directly on the `<div>`; new API `value(ref, v?)`. **Breaking:** the
+    `integrations/plugins/ozi-audio.plugin.js` file is gone; the `audio-plugin` key in `@oziScripts` warns (OZI-W002,
+    removed in 3.0) and the `livewire` group now brings `audio`.
+  - **Submitting while recording is blocked** by ozi-validate (required or not), with "Pare a gravação antes de enviar"
+    below the widget (`audio.stopBeforeSubmit`, with ARIA); stopping clears it. New `data-ozi-audio-required` and
+    `data-ozi-audio-required-message` (the generic `data-ozi-required` works too). **Breaking:** the validate
+    collection sends the value (text), no longer the `File`.
+  - The `clarity` Conclude button sends as a user action, so the saved value reaches `wire:model`.
 - **ozi-audio** (3.x, second part: behavior):
   - **One message per cause** when recording fails: permission denied, no microphone, recording not supported in
     this browser, error stopping (new keys `audio.micDenied`, `micNotFound`, `recorderUnsupported`, `stopError`);

@@ -54,7 +54,6 @@ class OziAssets
         'search'              => 'components/ozi-search/js/ozi-search.js',
         'audio'               => 'components/ozi-audio/js/ozi-audio.js',
         'toggle'              => 'behaviors/ozi-toggle/js/ozi-toggle.js',
-        'audio-plugin'        => 'integrations/plugins/ozi-audio.plugin.js',
         'auth-plugin'         => 'integrations/plugins/ozi-auth.plugin.js',
         'editor-plugin'       => 'integrations/plugins/ozi-editor.plugin.js',
         'search-plugin'       => 'integrations/plugins/ozi-search.plugin.js',
@@ -116,7 +115,6 @@ class OziAssets
         'audio'               => ['load'],
         'auth'                => ['password'],
         'editor-plugin'       => ['editor'],
-        'audio-plugin'        => ['audio'],
         'auth-plugin'         => ['auth'],
         'search-plugin'       => ['search'],
     ];
@@ -124,7 +122,7 @@ class OziAssets
     protected array $groups = [
         'auth'     => ['validate', 'password', 'auth', 'check', 'toggle'],
         'forms'    => ['validate', 'actions', 'load', 'select', 'autocomplete'],
-        'livewire' => ['select', 'autocomplete', 'audio-plugin', 'auth-plugin', 'editor-plugin', 'search-plugin', 'livewire-adapter'],
+        'livewire' => ['select', 'autocomplete', 'audio', 'auth-plugin', 'editor-plugin', 'search-plugin', 'livewire-adapter'],
         'shims-v1' => ['change-v1-shim', 'check-v1-shim'], // transição v1→v2; removível no corte
         'full'     => [], // array vazio = todos
     ];
@@ -160,7 +158,7 @@ class OziAssets
     /** @var array<string,string> renomeadas usadas na última chamada: antiga => nova */
     protected array $renamedUsed = [];
 
-    protected array $removedKeys = ['copy' => '2.0', 'paste' => '2.0', 'toggle-plugin' => '3.0', 'check-plugin' => '3.0', 'select-plugin' => '3.0', 'autocomplete-plugin' => '3.0'];
+    protected array $removedKeys = ['copy' => '2.0', 'paste' => '2.0', 'toggle-plugin' => '3.0', 'check-plugin' => '3.0', 'select-plugin' => '3.0', 'autocomplete-plugin' => '3.0', 'audio-plugin' => '3.0'];
 
     protected const W002_TEXT = [
         'pt-BR' => ['unknown' => "OZI-W002 chave desconhecida '%s' em %s.", 'suggest' => "Você quis dizer '%s'?",

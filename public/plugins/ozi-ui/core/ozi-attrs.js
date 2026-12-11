@@ -146,8 +146,8 @@
         // <<< manifest:editor
         // >>> manifest:audio — gerado de components/ozi-audio/ozi-audio.manifest.json por tools/build-manifest.mjs; não editar à mão
         audio: {
-            author: ['', 'bg', 'log', 'max-duration', 'save-field', 'save-url', 'saved', 'speed',
-                'title', 'url', 'volume'],
+            author: ['', 'bg', 'log', 'max-duration', 'required', 'required-message', 'save-field',
+                'save-url', 'saved', 'speed', 'title', 'url', 'volume'],
             internal: []
         },
         // <<< manifest:audio

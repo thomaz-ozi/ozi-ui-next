@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-audio: controle de formulário (camada 3)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    .palco { position: absolute; left: -9999px; top: 0; width: 500px; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-audio</code> — controle de formulário <small>(3.x, #50 AU-a · AU-h · B5 · B26, camada 3)</small></h1>
+<p>Critério: o valor é o texto que o servidor responde ao salvar (<code>{ value }</code> ou <code>{ value, url }</code>);
+gravar e descartar não mudam o valor; a raiz é campo pelo core (<code>el.value</code>, <code>input</code>/<code>change</code>
+só na mudança do usuário, valor gravado antes de montar vira o inicial); no player/full trocar o valor carrega o áudio;
+resposta sem <code>value</code> avisa; gravando, o validate barra o envio com "Pare a gravação antes de enviar" abaixo do
+widget, com ARIA, e parar limpa; <code>-required</code>/<code>-required-message</code> e <code>data-ozi-required</code>;
+a ficha <code>ozi-audio.plugin.js</code> saiu; o Concluir do clarity envia como usuário. Microfone, gravador e envio falsos.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div class="palco" id="palco">
+    <div id="rVal" data-ozi-audio="recorder" data-ozi-audio-save-url="/audios"></div>
+    <div id="pVal" data-ozi-audio="player" data-ozi-audio-url="/media/inicial.webm"></div>
+    <div id="fVal" data-ozi-audio="full" data-ozi-audio-url="/media/inicial.webm" data-ozi-audio-save-url="/audios"></div>
+    <form id="fmGate"><div id="rGate" data-ozi-audio="recorder"></div></form>
+    <form id="fmReq"><div id="rReq" data-ozi-audio="recorder" data-ozi-audio-required data-ozi-audio-required-message="Grave e salve o recado"
+         data-ozi-audio-save-url="/audios"></div></form>
+    <form id="fmReq2"><div id="rReq2" data-ozi-audio="recorder" data-ozi-required></div></form>
+    <div id="fCla" data-ozi-audio="full" data-ozi-audio-save-url="/audios"></div>
+</div>
+
+<script>
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).join(' ')); return _warn.apply(console, arguments); };
+
+    window.MediaRecorder = function (stream, opts) { this.stream = stream; this.mimeType = (opts && opts.mimeType) || 'audio/webm'; this.state = 'inactive'; this._l = {}; };
+    window.MediaRecorder.isTypeSupported = function () { return true; };
+    window.MediaRecorder.prototype.addEventListener = function (t, f) { (this._l[t] = this._l[t] || []).push(f); };
+    window.MediaRecorder.prototype._fire = function (t, e) { (this._l[t] || []).forEach(function (f) { f(e); }); };
+    window.MediaRecorder.prototype.start = function () {
+        var self = this; self.state = 'recording';
+        setTimeout(function () { self._fire('dataavailable', { data: new Blob([new Uint8Array([1, 2, 3, 4])], { type: self.mimeType }) }); }, 0);
+    };
+    window.MediaRecorder.prototype.pause = function () { this.state = 'paused'; };
+    window.MediaRecorder.prototype.resume = function () { this.state = 'recording'; };
+    window.MediaRecorder.prototype.stop = function () { var self = this; self.state = 'inactive'; setTimeout(function () { self._fire('stop', {}); }, 0); };
+    if (!navigator.mediaDevices) navigator.mediaDevices = {};
+    navigator.mediaDevices.getUserMedia = function () {
+        return new Promise(function (r) { setTimeout(r, 30); }).then(function () { return { getTracks: function () { return [{ stop: function () {} }]; } }; });
+    };
+</script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['validate', 'audio'], lang: 'pt-BR' });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+    window.addEventListener('unhandledrejection', function (ev) { erros.push('promise: ' + (ev.reason && ev.reason.message || ev.reason)); });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $id = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var js = function (o) { return JSON.stringify(o); };
+    var avisosDe = function (t) { return avisos.filter(function (a) { return a.indexOf(t) > -1; }); };
+    function ouvir(id, nome) { var arr = []; $id(id).addEventListener(nome, function (e) { arr.push(e.detail); }); return arr; }
+    function carregar(src) {
+        return new Promise(function (ok, falha) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = falha; document.body.appendChild(s); });
+    }
+    var vered = $id('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 12s'; vered.className = 'fail'; }, 12000);
+
+    // envio falso pelo ozi-load: a próxima resposta é configurável
+    var resposta = { ok: true, status: 200, data: null }, enviados = 0;
+
+    OZI.ready(async function () {
+        var todos = true;
+        try {
+            var A = OZI.components.audio, V = OZI.modules.validate;
+            await wait(120);
+            OZI.modules.load.send = function () { enviados++; return Promise.resolve(resposta); };
+            var gravar = async function (id) { A.record(id); await wait(60); };
+            var parar  = async function (id) { A.stopRecord(id); await wait(20); };
+            var salvar = async function (id, data) { resposta = { ok: true, status: 200, data: data }; A.get(id).save.click(); await wait(20); };
+            var fb = function (id) { var n = $id(id).nextElementSibling; return n && n.hasAttribute('data-ozi-validate-feedback') ? n : null; };
+            var fbVisivel = function (id) { var f = fb(id); return !!f && f.style.display !== 'none' ? f.textContent : null; };
+
+            // 1. manifesto
+            var rt = OZI.attrs.runtime('audio');
+            var attr = function (n) { return (rt.attributes || []).filter(function (a) { return a.name === n; })[0] || {}; };
+            var ev = function (n) { return (rt.events || []).filter(function (e) { return e.name === n; })[0] || {}; };
+            todos = check('1a fatia: -required (bool), -required-message, api value, ozi:change sem file/duration, value "string | null"',
+                attr('data-ozi-audio-required').type === 'bool' && attr('data-ozi-audio-required-message').type === 'string' &&
+                rt.api.indexOf('value') > -1 && !('file' in (ev('ozi:change').detail || {})) && !('duration' in (ev('ozi:change').detail || {})) &&
+                rt.value === 'string | null' && OZI.lang.t('audio.stopBeforeSubmit') === 'Pare a gravação antes de enviar', js(ev('ozi:change').detail)) && todos;
+
+            // 2. controle pelo core
+            todos = check('2a el.value: recorder null; player e full = o data-ozi-audio-url (valor inicial)',
+                $id('rVal').value === null && $id('pVal').value === '/media/inicial.webm' && $id('fVal').value === '/media/inicial.webm' &&
+                A.value('fVal') === '/media/inicial.webm' && $id('fVal').__oziControl === 'audio') && todos;
+            var chF = ouvir('fVal', 'ozi:change'), inF = ouvir('fVal', 'input');
+            $id('fVal').value = 'audios/outro.webm';
+            var iF = A.get('fVal');
+            todos = check('2b el.value = x no full: carrega o áudio, ozi:change source api, sem input (anti-laço)',
+                iF.value === 'audios/outro.webm' && /audios\/outro\.webm$/.test(iF.audio.src) && iF.play.disabled === false &&
+                chF.length === 1 && chF[0].source === 'api' && chF[0].value === 'audios/outro.webm' && inF.length === 0, iF.audio.src) && todos;
+            $id('fVal').value = 'audios/outro.webm';
+            A.value('fVal', 'audios/outro.webm');
+            todos = check('2c mesmo valor de novo (el.value e API value()): nada (nenhum evento)', chF.length === 1) && todos;
+            $id('fVal').value = '';
+            todos = check('2d el.value = "" → null: player vazio e desabilitado, ozi:change null', iF.value === null && $id('fVal').value === null &&
+                iF.play.disabled === true && chF.length === 2 && chF[1].value === null) && todos;
+            A.value('pVal', '/media/b.webm');
+            todos = check('2e API value() no player: troca e carrega', A.value('pVal') === '/media/b.webm' && /media\/b\.webm$/.test(A.get('pVal').audio.src)) && todos;
+            var pre = document.createElement('div');
+            pre.id = 'fPre'; pre.setAttribute('data-ozi-audio', 'full'); pre.value = '/media/pre.webm';
+            $id('palco').appendChild(pre); A.init(pre);
+            todos = check('2f valor gravado antes de montar (Livewire/Alpine) vira o inicial', pre.value === '/media/pre.webm' && /media\/pre\.webm$/.test(A.get(pre).audio.src), String(pre.value)) && todos;
+
+            // 3. AU-a: valor = resposta do servidor
+            var chR = ouvir('rVal', 'ozi:change'), inR = ouvir('rVal', 'input'), cgR = ouvir('rVal', 'change');
+            await gravar('rVal'); await parar('rVal');
+            todos = check('3a gravar não muda o valor (null) nem emite ozi:change/input', $id('rVal').value === null && chR.length === 0 && inR.length === 0) && todos;
+            await salvar('rVal', { value: 'audios/1.webm' });
+            todos = check('3b salvar (clique) com { value }: el.value = o texto, ozi:change source user, input e change na raiz com o valor',
+                $id('rVal').value === 'audios/1.webm' && chR.length === 1 && chR[0].source === 'user' && chR[0].value === 'audios/1.webm' &&
+                inR.length === 1 && inR[0] === 'audios/1.webm' && cgR.length === 1, js(chR[0])) && todos;
+            todos = check('3c recorder volta ao início e o valor fica', !A.get('rVal').recordedFile && $id('rVal').classList.contains('is-empty') && $id('rVal').value === 'audios/1.webm') && todos;
+            await gravar('rVal'); await parar('rVal'); A.discard('rVal');
+            todos = check('3d gravar e descartar depois de salvo: o valor segue o salvo, sem ozi:change', $id('rVal').value === 'audios/1.webm' && chR.length === 1) && todos;
+            await gravar('rVal'); await parar('rVal');
+            await salvar('rVal', { value: 'audios/1.webm' });
+            todos = check('3e servidor devolve o mesmo valor: sem ozi:change', chR.length === 1) && todos;
+            await gravar('rVal'); await parar('rVal');
+            await salvar('rVal', { ok: 1 });
+            todos = check('3f resposta sem value: "Salvo", valor igual e aviso de dev (uma vez) pedindo { value }',
+                A.get('rVal').status.textContent === 'Salvo' && $id('rVal').value === 'audios/1.webm' && chR.length === 1 &&
+                avisosDe('{ value }').length === 1, avisosDe('{ value }').join(' | ')) && todos;
+
+            $id('fVal').value = '/media/inicial.webm';
+            await gravar('fVal'); await parar('fVal');
+            todos = check('3g full: gravou (blob no player), valor ainda o inicial', iF.audio.src.indexOf('blob:') === 0 && $id('fVal').value === '/media/inicial.webm') && todos;
+            await salvar('fVal', { value: 'audios/2.webm', url: '/media/2.webm' });
+            todos = check('3h full salva com { value, url }: el.value = value, toca a url, não há mais o que descartar',
+                $id('fVal').value === 'audios/2.webm' && /media\/2\.webm$/.test(iF.audio.src) && !iF.recordedFile && iF.discard.hidden === true, iF.audio.src) && todos;
+
+            // 4. AU-h: gate do validate gravando
+            await gravar('rGate');
+            var g1 = V.container({ $container: $id('fmGate'), focusOnError: false });
+            todos = check('4a gravando (campo não obrigatório): o envio é barrado', g1.isValid === false && g1.invalidFields.length === 1 && g1.invalidFields[0].el === $id('rGate')) && todos;
+            todos = check('4b mensagem abaixo do widget + ARIA + classe',
+                fbVisivel('rGate') === 'Pare a gravação antes de enviar' && $id('rGate').getAttribute('aria-invalid') === 'true' &&
+                $id('rGate').getAttribute('aria-describedby') === (fb('rGate') && fb('rGate').id) && $id('rGate').classList.contains('ozi-audio--invalid'),
+                String(fbVisivel('rGate'))) && todos;
+            await parar('rGate');
+            todos = check('4c parar limpa a mensagem, o ARIA e a classe', fbVisivel('rGate') === null && !$id('rGate').hasAttribute('aria-invalid') &&
+                !$id('rGate').classList.contains('ozi-audio--invalid')) && todos;
+            var g2 = V.container({ $container: $id('fmGate'), focusOnError: false });
+            todos = check('4d parado, não obrigatório: passa; a gravação sem salvar não vai na coleta (sem File)', g2.isValid === true && !('rGate' in g2.data) && g2.formData.get('rGate') === null, js(Object.keys(g2.data))) && todos;
+
+            // 5. obrigatório
+            todos = check('5a isRequired: -required e data-ozi-required; o comum não', V.isRequired($id('rReq')) && V.isRequired($id('rReq2')) && !V.isRequired($id('rGate'))) && todos;
+            var q1 = V.container({ $container: $id('fmReq'), focusOnError: false });
+            todos = check('5b obrigatório vazio: barrado com a -required-message', q1.isValid === false && fbVisivel('rReq') === 'Grave e salve o recado', String(fbVisivel('rReq'))) && todos;
+            var q2 = V.container({ $container: $id('fmReq2'), focusOnError: false });
+            todos = check('5c data-ozi-required sem mensagem própria: a do validate', q2.isValid === false && !!fbVisivel('rReq2') && fbVisivel('rReq2') !== 'Grave e salve o recado', String(fbVisivel('rReq2'))) && todos;
+            await gravar('rReq');
+            var q3 = V.container({ $container: $id('fmReq'), focusOnError: false });
+            todos = check('5d obrigatório gravando: a mensagem é a de parar (vem antes)', q3.isValid === false && fbVisivel('rReq') === 'Pare a gravação antes de enviar') && todos;
+            await parar('rReq');
+            todos = check('5e parou sem salvar: volta a mensagem do obrigatório', fbVisivel('rReq') === 'Grave e salve o recado', String(fbVisivel('rReq'))) && todos;
+            await salvar('rReq', { value: 'audios/9.webm' });
+            var q4 = V.container({ $container: $id('fmReq'), focusOnError: false });
+            todos = check('5f salvou: válido sem reenviar (mensagem some) e a coleta leva o texto, não o File',
+                fbVisivel('rReq') === null && q4.isValid === true && q4.data.rReq === 'audios/9.webm' && typeof q4.formData.get('rReq') === 'string', js(q4.data)) && todos;
+
+            // 6. destroy, ficha
+            A.destroy('fPre');
+            todos = check('6a desmontado: el.value null; montado de novo: o inicial de novo', pre.value === null && (A.init(pre), pre.value === null)) && todos;
+            var ficha = performance.getEntriesByType('resource').filter(function (r) { return /ozi-audio\.plugin\.js/.test(r.name); });
+            todos = check('6b a ficha ozi-audio.plugin.js saiu (nada pedido, nenhum plugin "audio" registrado)',
+                ficha.length === 0 && !(OZI.integrations.getPlugin && OZI.integrations.getPlugin('audio'))) && todos;
+
+            // 7. clarity: Concluir é do usuário
+            await carregar('../plugins/ozi-ui/themes/clarity/js/ozi-audio-clarity.js');
+            await wait(30);
+            var inC = ouvir('fCla', 'input'), chC = ouvir('fCla', 'ozi:change');
+            resposta = { ok: true, status: 200, data: { value: 'audios/c.webm' } };
+            $id('fCla').querySelector('.ozi-audio__clarity-rec').click();
+            await wait(60);
+            $id('fCla').querySelector('.ozi-audio__clarity-ctrl .ozi-audio__save').click();
+            await wait(60);
+            todos = check('7a Concluir do clarity: envia, valor = resposta, ozi:change source user e input na raiz (chega ao wire:model)',
+                $id('fCla').value === 'audios/c.webm' && chC.length === 1 && chC[0].source === 'user' && inC.length === 1, js(chC[0])) && todos;
+
+            await wait(30);
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            todos = false;
+        }
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE ozi-audio controle: PASSOU' : '✗ ACEITE ozi-audio controle: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>
