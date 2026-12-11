@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-audio: interface e acessibilidade (camada 4)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    .palco { position: absolute; left: -9999px; top: 0; width: 600px; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-audio</code> — interface e acessibilidade <small>(3.x, #50 AU-b · B22 · B40, camada 4)</small></h1>
+<p>Critério: linha do tempo e volume são <code>role="slider"</code> com teclado (setas ±5 s, PageUp/PageDown ±30 s,
+Home/End; volume ±10%, Home/End), <code>aria-valuetext</code> "0:05 de 1:00" e "60%"; sem áudio, fora do Tab e
+<code>aria-disabled</code>; mudo com <code>aria-pressed</code>; velocidade anuncia a atual; status <code>aria-live</code>;
+volume é um grupo rotulado; medidas seguem o <code>--ozi-rem</code>; foco visível; <code>prefers-reduced-motion</code>;
+11 partes públicas no manifesto. Áudio WAV de 60 s gerado no próprio teste.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div class="palco">
+    <div id="pKey" data-ozi-audio="player" data-ozi-audio-title="Teclado"></div>
+    <div id="pVazio" data-ozi-audio="player"></div>
+    <div id="rSt" data-ozi-audio="recorder"></div>
+    <div id="fSt" data-ozi-audio="full"></div>
+</div>
+
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['audio'], lang: 'pt-BR' });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+    window.addEventListener('unhandledrejection', function (ev) { erros.push('promise: ' + (ev.reason && ev.reason.message || ev.reason)); });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $id = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var js = function (o) { return JSON.stringify(o); };
+    var vered = $id('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 10s'; vered.className = 'fail'; }, 10000);
+
+    // WAV PCM 8 kHz, 8 bits, mono, 60 s (silêncio)
+    function wav(seg) {
+        var n = 8000 * seg, buf = new ArrayBuffer(44 + n), v = new DataView(buf);
+        var s = function (o, t) { for (var i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+        s(0, 'RIFF'); v.setUint32(4, 36 + n, true); s(8, 'WAVE'); s(12, 'fmt '); v.setUint32(16, 16, true);
+        v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true);
+        v.setUint16(32, 1, true); v.setUint16(34, 8, true); s(36, 'data'); v.setUint32(40, n, true);
+        new Uint8Array(buf, 44).fill(128);
+        return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+    }
+    function tecla(el, key) {
+        var e = new KeyboardEvent('keydown', { key: key, bubbles: true, cancelable: true });
+        el.dispatchEvent(e);
+        return e.defaultPrevented;
+    }
+    function regraCss(teste) {
+        var achou = false;
+        Array.prototype.forEach.call(document.styleSheets, function (sh) {
+            var rules; try { rules = sh.cssRules; } catch (e) { return; }
+            (function varre(list) {
+                Array.prototype.forEach.call(list || [], function (r) { if (teste(r)) achou = true; if (r.cssRules) varre(r.cssRules); });
+            })(rules);
+        });
+        return achou;
+    }
+
+    OZI.ready(async function () {
+        var todos = true;
+        try {
+            var A = OZI.components.audio;
+            await wait(150);
+
+            // 1. manifesto
+            var man = await OZI.manifest('audio');
+            var parts = (man && man.parts) || [];
+            var nomes = parts.map(function (p) { return p.name; }).join(',');
+            todos = check('1a 11 partes públicas, com as classes do widget (BEM)', nomes === 'root,play,timeline,progress,time,volume,speed,record,save,discard,status' &&
+                parts[1]['class'] === 'ozi-audio__play' && parts[0].states.indexOf('is-empty') > -1, nomes) && todos;
+            var t = function (k) { return OZI.lang.t(k); };
+            todos = check('1b chaves novas (seek, volumeLevel, mute, timeOf)', t('audio.seek') === 'Posição do áudio' && t('audio.volumeLevel') === 'Nível do volume' &&
+                t('audio.mute') === 'Silenciar' && t('audio.timeOf') === '{current} de {total}') && todos;
+
+            // 2. linha do tempo como slider
+            var iK = A.get('pKey'), tl = iK.timeline;
+            todos = check('2a linha do tempo: role slider rotulado (sai o progressbar)', tl.getAttribute('role') === 'slider' && tl.getAttribute('aria-label') === 'Posição do áudio' &&
+                !$id('pKey').querySelector('[role="progressbar"]')) && todos;
+            todos = check('2b sem áudio: fora do Tab e aria-disabled (linha do tempo e volume)', tl.getAttribute('tabindex') === '-1' && tl.getAttribute('aria-disabled') === 'true' &&
+                iK.volumeBar.getAttribute('tabindex') === '-1' && iK.volumeBar.getAttribute('aria-disabled') === 'true') && todos;
+            todos = check('2c sem áudio, a tecla não faz nada (nem segura o padrão)', tecla(tl, 'ArrowRight') === false) && todos;
+            var meta = new Promise(function (r) { var pr = setInterval(function () { if (iK.audio && iK.audio.duration > 0) { clearInterval(pr); r(); } }, 20); });
+            A.value('pKey', wav(60));
+            await meta; await wait(20);
+            todos = check('2d com áudio: no Tab, aria-valuemax 60, texto "0:00 de 1:00"', tl.getAttribute('tabindex') === '0' && !tl.hasAttribute('aria-disabled') &&
+                tl.getAttribute('aria-valuemax') === '60' && tl.getAttribute('aria-valuetext') === '0:00 de 1:00', tl.getAttribute('aria-valuetext')) && todos;
+            var p1 = tecla(tl, 'ArrowRight');
+            todos = check('2e seta direita: +5 s (valuenow 5, "0:05 de 1:00"), padrão segurado', p1 && Math.round(iK.audio.currentTime) === 5 && tl.getAttribute('aria-valuenow') === '5' &&
+                tl.getAttribute('aria-valuetext') === '0:05 de 1:00', tl.getAttribute('aria-valuetext')) && todos;
+            tecla(tl, 'PageUp');
+            todos = check('2f PageUp: +30 s (35)', Math.round(iK.audio.currentTime) === 35 && tl.getAttribute('aria-valuenow') === '35') && todos;
+            tecla(tl, 'ArrowDown'); tecla(tl, 'PageDown');
+            todos = check('2g seta baixo e PageDown: −5 e −30 (0)', Math.round(iK.audio.currentTime) === 0) && todos;
+            tecla(tl, 'End');
+            todos = check('2h End: o fim (60, "1:00 de 1:00")', Math.round(iK.audio.currentTime) === 60 && tl.getAttribute('aria-valuetext') === '1:00 de 1:00') && todos;
+            tecla(tl, 'PageUp');
+            todos = check('2i não passa do fim (tempo, ARIA e a barra em 100%)', Math.round(iK.audio.currentTime) === 60 && tl.getAttribute('aria-valuenow') === '60' && iK.progress.style.width === '100%', iK.progress.style.width) && todos;
+            tecla(tl, 'Home'); tecla(tl, 'ArrowLeft');
+            todos = check('2j Home e não passa do início (0)', Math.round(iK.audio.currentTime) === 0 && tl.getAttribute('aria-valuenow') === '0') && todos;
+            todos = check('2k outras teclas passam (Tab, letras)', tecla(tl, 'Tab') === false && tecla(tl, 'a') === false) && todos;
+
+            // 3. volume
+            var vb = iK.volumeBar, vbtn = iK.volumeBtn;
+            todos = check('3a volume: grupo "Volume" com slider "Nível do volume" (50%)', iK.volumeWrap.getAttribute('role') === 'group' && iK.volumeWrap.getAttribute('aria-label') === 'Volume' &&
+                vb.getAttribute('role') === 'slider' && vb.getAttribute('aria-label') === 'Nível do volume' && vb.getAttribute('aria-valuenow') === '50' && vb.getAttribute('aria-valuetext') === '50%') && todos;
+            tecla(vb, 'ArrowUp');
+            todos = check('3b seta acima: 60% (volume do áudio e ARIA)', Math.abs(iK.audio.volume - 0.6) < 0.001 && vb.getAttribute('aria-valuenow') === '60' && vb.getAttribute('aria-valuetext') === '60%') && todos;
+            tecla(vb, 'End'); var fim = vb.getAttribute('aria-valuenow');
+            tecla(vb, 'ArrowRight'); var acima = vb.getAttribute('aria-valuenow');
+            tecla(vb, 'Home');
+            todos = check('3c End 100%, não passa de 100, Home 0%', fim === '100' && acima === '100' && iK.audio.volume === 0 && vb.getAttribute('aria-valuetext') === '0%') && todos;
+            todos = check('3d mudo: "Silenciar" com aria-pressed false', vbtn.getAttribute('aria-label') === 'Silenciar' && vbtn.getAttribute('aria-pressed') === 'false') && todos;
+            vbtn.click();
+            var pressed = vbtn.getAttribute('aria-pressed');
+            tecla(vb, 'ArrowUp');
+            todos = check('3e clique: aria-pressed true; mexer no volume pelo teclado tira o mudo', pressed === 'true' && iK.audio.muted === false && vbtn.getAttribute('aria-pressed') === 'false') && todos;
+
+            // 4. velocidade e status
+            todos = check('4a velocidade anuncia a atual ("Velocidade: 1x")', iK.speed.getAttribute('aria-label') === 'Velocidade: 1x') && todos;
+            iK.speed.click();
+            todos = check('4b clique: "Velocidade: 1.25x"', iK.speed.getAttribute('aria-label') === 'Velocidade: 1.25x' && iK.speed.textContent === '1.25x') && todos;
+            A.value('pKey', wav(2)); await wait(30);
+            todos = check('4c áudio novo: volta a "Velocidade: 1x"', iK.speed.getAttribute('aria-label') === 'Velocidade: 1x') && todos;
+            todos = check('4d status com aria-live="polite" (recorder e full)', A.get('rSt').status.getAttribute('aria-live') === 'polite' && A.get('fSt').status.getAttribute('aria-live') === 'polite') && todos;
+            var iV = A.get('pVazio');
+            todos = check('4e player sem url: sliders fora do Tab desde o início', iV.timeline.getAttribute('tabindex') === '-1' && iV.timeline.getAttribute('aria-valuetext') === '0:00 de 0:00') && todos;
+
+            // 5. CSS
+            var raiz = $id('pKey');
+            var largura = function () { return parseFloat(getComputedStyle(raiz).minWidth); };
+            var play = function () { return parseFloat(getComputedStyle(iK.play).width); };
+            var w16 = largura(), p16 = play();
+            document.documentElement.style.setProperty('--ozi-rem', '20px');
+            var w20 = largura(), p20 = play();
+            document.documentElement.style.removeProperty('--ozi-rem');
+            todos = check('5a medidas seguem o --ozi-rem (250 → 312,5; play 30 → 37,5)', w16 === 250 && Math.abs(w20 - 312.5) < 0.1 && p16 === 30 && Math.abs(p20 - 37.5) < 0.1, w16 + '→' + w20 + ' / ' + p16 + '→' + p20) && todos;
+            todos = check('5b foco visível nos sliders e botões', regraCss(function (r) { return r.selectorText && /ozi-audio__timeline:focus-visible/.test(r.selectorText) && /ozi-audio__volume-bar:focus-visible/.test(r.selectorText) && /ozi-audio__play:focus-visible/.test(r.selectorText); })) && todos;
+            todos = check('5c prefers-reduced-motion tira a transição da barra e do volume', regraCss(function (r) {
+                return r.media && /prefers-reduced-motion/.test(r.media.mediaText) && /ozi-audio__progress/.test(r.cssText) && /ozi-audio__volume-fill/.test(r.cssText) && /transition:\s*none/.test(r.cssText);
+            })) && todos;
+
+            await wait(30);
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            todos = false;
+        }
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE ozi-audio interface: PASSOU' : '✗ ACEITE ozi-audio interface: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

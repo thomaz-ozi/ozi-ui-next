@@ -61,7 +61,7 @@
   { "name": "ozi:audio-save-error", "detail": {"component":"'ozi-audio'","name":"string","value":"string | null","source":"'user' | 'api'","response":"object","error":"Error"} },
   { "name": "ozi:destroy", "detail": {"component":"'ozi-audio'","name":"string","value":"string | null","source":"'user' | 'api'"} }
  ],
- "lang": ["audio.conclude", "audio.discard", "audio.maxReached", "audio.micDenied", "audio.micNotFound", "audio.micUnavailable", "audio.noDestiny", "audio.noRecording", "audio.pause", "audio.paused", "audio.play", "audio.player", "audio.processing", "audio.ready", "audio.record", "audio.recorder", "audio.recorderUnsupported", "audio.recording", "audio.resume", "audio.save", "audio.saveError", "audio.saved", "audio.sending", "audio.speed", "audio.stopBeforeSubmit", "audio.stopError", "audio.stopRecord", "audio.stopped", "audio.volume"],
+ "lang": ["audio.conclude", "audio.discard", "audio.maxReached", "audio.micDenied", "audio.micNotFound", "audio.micUnavailable", "audio.mute", "audio.noDestiny", "audio.noRecording", "audio.pause", "audio.paused", "audio.play", "audio.player", "audio.processing", "audio.ready", "audio.record", "audio.recorder", "audio.recorderUnsupported", "audio.recording", "audio.resume", "audio.save", "audio.saveError", "audio.saved", "audio.seek", "audio.sending", "audio.speed", "audio.stopBeforeSubmit", "audio.stopError", "audio.stopRecord", "audio.stopped", "audio.timeOf", "audio.volume", "audio.volumeLevel"],
  "api": [
   { "name": "init", "args": ["scope?: Element | Document | string"], "returns": "object",
     "desc": {"pt-BR":"Monta os áudios do escopo (sem escopo, a página). Idempotente; o `OZI.hooks.afterRender` já chama","en":"Mounts the audio widgets in the scope (no scope: the page). Idempotent; `OZI.hooks.afterRender` already calls it","es":"Monta los audios del ámbito (sin ámbito, la página). Idempotente; `OZI.hooks.afterRender` ya lo llama"} },
@@ -91,6 +91,19 @@
     "desc": {"pt-BR":"Desmonta e devolve o `<div>` vazio","en":"Unmounts and gives the empty `<div>` back","es":"Desmonta y devuelve el `<div>` vacío"} },
   { "name": "inspect", "args": ["el: Element"], "returns": "object",
     "desc": {"pt-BR":"Estado para o `OZI.inspect()` (só leitura)","en":"State for `OZI.inspect()` (read-only)","es":"Estado para `OZI.inspect()` (solo lectura)"} }
+ ],
+ "parts": [
+  {"name":"root","class":"ozi-audio","states":["ozi-audio-player","ozi-audio-recorder","ozi-audio-full","is-empty","is-paused","ozi-audio--invalid"],"desc":{"pt-BR":"O `<div>` do widget depois de montado: o modo (`ozi-audio-player`, `-recorder`, `-full`), `is-empty` (recorder sem gravação: só o Gravar), `is-paused` (gravação pausada) e `ozi-audio--invalid` (o validate barrou)","en":"The widget `<div>` once mounted: the mode (`ozi-audio-player`, `-recorder`, `-full`), `is-empty` (recorder with no recording: only Record), `is-paused` (recording paused) and `ozi-audio--invalid` (ozi-validate blocked it)","es":"El `<div>` del widget una vez montado: el modo (`ozi-audio-player`, `-recorder`, `-full`), `is-empty` (recorder sin grabación: solo Grabar), `is-paused` (grabación en pausa) y `ozi-audio--invalid` (ozi-validate lo bloqueó)"}},
+  {"name":"play","class":"ozi-audio__play","states":["is-play","is-pause"],"desc":{"pt-BR":"Botão tocar/pausar (`is-pause`: tocando)","en":"Play/pause button (`is-pause`: playing)","es":"Botón reproducir/pausar (`is-pause`: reproduciendo)"}},
+  {"name":"timeline","class":"ozi-audio__timeline","states":["is-disabled"],"desc":{"pt-BR":"A linha do tempo (slider; `is-disabled`: sem áudio)","en":"The timeline (slider; `is-disabled`: no audio)","es":"La línea de tiempo (slider; `is-disabled`: sin audio)"}},
+  {"name":"progress","class":"ozi-audio__progress","states":[],"desc":{"pt-BR":"O preenchimento da linha do tempo","en":"The timeline fill","es":"El relleno de la línea de tiempo"}},
+  {"name":"time","class":"ozi-audio__time","states":[],"desc":{"pt-BR":"O tempo \"0:12 / 1:05\"","en":"The \"0:12 / 1:05\" time","es":"El tiempo \"0:12 / 1:05\""}},
+  {"name":"volume","class":"ozi-audio__volume","states":[],"desc":{"pt-BR":"O bloco do volume (botão de mudo e slider)","en":"The volume block (mute button and slider)","es":"El bloque del volumen (botón de silencio y slider)"}},
+  {"name":"speed","class":"ozi-audio__speed","states":[],"desc":{"pt-BR":"O botão de velocidade","en":"The speed button","es":"El botón de velocidad"}},
+  {"name":"record","class":"ozi-audio__record","states":["is-idle","is-recording"],"desc":{"pt-BR":"Botão gravar/parar (`is-recording`: gravando)","en":"Record/stop button (`is-recording`: recording)","es":"Botón grabar/detener (`is-recording`: grabando)"}},
+  {"name":"save","class":"ozi-audio__save","states":[],"desc":{"pt-BR":"Botão Salvar (só com `save-url`)","en":"Save button (only with `save-url`)","es":"Botón Guardar (solo con `save-url`)"}},
+  {"name":"discard","class":"ozi-audio__discard","states":[],"desc":{"pt-BR":"Botão Descartar (só com gravação não salva)","en":"Discard button (only with an unsaved recording)","es":"Botón Descartar (solo con grabación no guardada)"}},
+  {"name":"status","class":"ozi-audio__status","states":[],"desc":{"pt-BR":"O texto de estado (Pronto, Gravando..., Salvo, erros)","en":"The status text (Ready, Recording..., Saved, errors)","es":"El texto de estado (Listo, Grabando..., Guardado, errores)"}}
  ],
  "slots": [],
  "value": "string | null"

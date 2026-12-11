@@ -42,6 +42,14 @@
  *     `-required-message` (o `data-ozi-required` genérico também vale); `isRequired` no adapter (B26). O validate
  *     coleta o valor (texto), não mais o `File`.
  *
+ * 3.x (2026-12-11) — porte, camada 4: interface (#50 AU-b; #40 B22, B40; autor 11/12):
+ *   - AU-b: linha do tempo e volume viram `role="slider"` com teclado (sai o `progressbar`). Linha do tempo: setas ±5 s,
+ *     PageUp/PageDown ±30 s, Home/End início/fim, `aria-valuetext` "1:23 de 4:05". Volume: setas ±10%, Home/End 0/100%,
+ *     "50%". Sem áudio carregado, os dois saem do Tab (`aria-disabled`).
+ *   - mudo com `aria-pressed` (rótulo "Silenciar"); a velocidade anuncia a atual ("Velocidade: 1.5x"); o status é
+ *     `aria-live="polite"`. Chaves novas: `audio.seek`, `audio.volumeLevel`, `audio.mute`, `audio.timeOf`.
+ *   - CSS em `--ozi-rem`, foco visível, `prefers-reduced-motion`; partes públicas no manifesto (B22).
+ *
  * Changelog (linha 2.x):
  *   - v4.4.1: correções da análise externa de 01/12 (pacote 2.13.2):
  *       - [FIX] Gravação webm do Chrome sai com `duration = Infinity` (o MediaRecorder não grava a
@@ -320,6 +328,12 @@
         return fallback || key;
     }
 
+    // [3.x AU-b] "1:23 de 4:05" (aria-valuetext da linha do tempo) e "Velocidade: 1.5x"
+    function _timeOf(current, total) {
+        return _t('audio.timeOf', '{current} de {total}').replace('{current}', current).replace('{total}', total);
+    }
+    function _speedLabel(rate) { return _t('audio.speed', 'Velocidade') + ': ' + rate + 'x'; }
+
     /* ─────────────────────────────────────────────
      * [4] ÍCONES — só pelo OZI.helpers.icon (3.x, D10: saiu a busca própria do SVG)
      * ───────────────────────────────────────────── */
@@ -570,7 +584,7 @@
         this.audio.src = src;
         this.audio.load();
 
-        if (this.speed) { this.audio.playbackRate = 1; this.speed.textContent = '1x'; }
+        if (this.speed) { this.audio.playbackRate = 1; this.speed.textContent = '1x'; this.speed.setAttribute('aria-label', _speedLabel(1)); }
 
         this._updateProgress(0);
         this._updateTime(0, 0);
@@ -584,6 +598,12 @@
         if (this.timeline)  this.timeline.classList.toggle('is-disabled', !enabled);
         if (this.volumeBtn) this.volumeBtn.disabled = !enabled;
         if (this.volumeBar) this.volumeBar.classList.toggle('is-disabled', !enabled);
+        // [3.x AU-b] sem áudio, os sliders saem do Tab
+        [this.timeline, this.volumeBar].forEach(function (s) {
+            if (!s) return;
+            s.setAttribute('tabindex', enabled ? '0' : '-1');
+            if (enabled) s.removeAttribute('aria-disabled'); else s.setAttribute('aria-disabled', 'true');
+        });
         if (this.speed)     this.speed.disabled = !enabled;
     };
 
@@ -595,7 +615,9 @@
         _setIcon(playIcon,  'icon-play.svg',  '▶');
         _setIcon(pauseIcon, 'icon-pause.svg', '❚❚');
 
-        this.timeline = _el('div', { class: 'ozi-audio__timeline', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': '0' });
+        // [3.x AU-b] slider com teclado (era progressbar num controle que se mexe); valores em segundos
+        this.timeline = _el('div', { class: 'ozi-audio__timeline', role: 'slider', tabindex: '0', 'aria-label': _t('audio.seek', 'Posição do áudio'),
+            'aria-valuemin': '0', 'aria-valuemax': '0', 'aria-valuenow': '0', 'aria-valuetext': _timeOf('0:00', '0:00') });
         this.progress = _el('div', { class: 'ozi-audio__progress' });
         this.timeline.appendChild(this.progress);
 
@@ -607,14 +629,15 @@
         meta.appendChild(time);
 
         if (this.showVolume) {
-            this.volumeWrap = _el('div', { class: 'ozi-audio__volume' });
-            this.volumeBtn  = _el('button', { type: 'button', class: 'ozi-audio__volume-btn is-on', 'aria-label': _t('audio.volume', 'Volume') });
+            this.volumeWrap = _el('div', { class: 'ozi-audio__volume', role: 'group', 'aria-label': _t('audio.volume', 'Volume') });
+            this.volumeBtn  = _el('button', { type: 'button', class: 'ozi-audio__volume-btn is-on', 'aria-label': _t('audio.mute', 'Silenciar'), 'aria-pressed': 'false' });
             var volOn  = _el('span', { class: 'ozi-audio__volume-on',  'aria-hidden': 'true' });
             var volOff = _el('span', { class: 'ozi-audio__volume-off', 'aria-hidden': 'true' });
             _append(this.volumeBtn, volOn, volOff);
             _setIcon(volOn,  'icon-volume-on.svg',  '🔊');
             _setIcon(volOff, 'icon-volume-off.svg', '🔇');
-            this.volumeBar  = _el('div', { class: 'ozi-audio__volume-bar' });
+            this.volumeBar  = _el('div', { class: 'ozi-audio__volume-bar', role: 'slider', tabindex: '0', 'aria-label': _t('audio.volumeLevel', 'Nível do volume'),
+                'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': '50', 'aria-valuetext': '50%' });
             this.volumeFill = _el('div', { class: 'ozi-audio__volume-fill' });
             this.volumeBar.appendChild(this.volumeFill);
             _append(this.volumeWrap, this.volumeBtn, this.volumeBar);
@@ -625,7 +648,7 @@
         _append(this.ui, this.play, this.box);
 
         if (this.showSpeed) {
-            this.speed = _el('button', { type: 'button', class: 'ozi-audio__speed', 'aria-label': _t('audio.speed', 'Velocidade'), text: '1x' });
+            this.speed = _el('button', { type: 'button', class: 'ozi-audio__speed', 'aria-label': _speedLabel(1), text: '1x' });
             this.ui.appendChild(this.speed);
         }
     };
@@ -719,7 +742,7 @@
         this.box = this._appendTitleBox(this.ui);
         this._buildPlayerControls();            // skin próprio (play/timeline/volume/speed) — igual ao `full`
 
-        this.status = _el('div', { class: 'ozi-audio__status', text: _t('audio.ready', 'Pronto') });
+        this.status = _el('div', { class: 'ozi-audio__status', 'aria-live': 'polite', text: _t('audio.ready', 'Pronto') });   // [3.x] o leitor de tela fala a mudança
         var meta = this.box.querySelector('.ozi-audio__meta');
         if (meta) meta.appendChild(this.status);
 
@@ -741,7 +764,7 @@
         this.box = this._appendTitleBox(this.ui);
         this._buildPlayerControls();
 
-        this.status = _el('div', { class: 'ozi-audio__status', text: _t('audio.ready', 'Pronto') });
+        this.status = _el('div', { class: 'ozi-audio__status', 'aria-live': 'polite', text: _t('audio.ready', 'Pronto') });   // [3.x] o leitor de tela fala a mudança
         var meta = this.box.querySelector('.ozi-audio__meta');
         if (meta) meta.appendChild(this.status);
 
@@ -766,6 +789,8 @@
         var self = this;
         if (this.play)     this._on(this.play,     'click', function (e) { e.preventDefault(); if (self.audio) self._togglePlay(); });
         if (this.timeline) this._on(this.timeline, 'click', function (e) { if (self.audio) self._seekTo(e); });
+        if (this.timeline) this._on(this.timeline, 'keydown', function (e) { self._timelineKey(e); });
+        if (this.volumeBar) this._on(this.volumeBar, 'keydown', function (e) { self._volumeKey(e); });
 
         if (this.showVolume && this.volumeBar && this.volumeBtn) {
             this._on(this.volumeBar, 'click', function (e) { if (self.audio) self._setVolumeFromEvent(e); });
@@ -879,12 +904,63 @@
         if (!this.progress || !this.timeline) return;
         pct = isNaN(pct) ? 0 : pct;
         this.progress.style.width = pct + '%';
-        this.timeline.setAttribute('aria-valuenow', Math.round(pct));
     };
 
     OziAudio.prototype._updateTime = function (current, duration) {
         if (this.timeCurrent) this.timeCurrent.textContent = this._getTimeCode(current);
         if (this.timeLength)  this.timeLength.textContent  = this._getTimeCode(duration);
+        if (this.timeline) {
+            var d = Number.isFinite(Number(duration)) ? Math.max(0, Math.round(duration)) : 0;
+            var c = Number.isFinite(Number(current))  ? Math.max(0, Math.min(d, Math.round(current))) : 0;
+            this.timeline.setAttribute('aria-valuemax', String(d));
+            this.timeline.setAttribute('aria-valuenow', String(c));
+            this.timeline.setAttribute('aria-valuetext', _timeOf(this._getTimeCode(current), this._getTimeCode(duration)));
+        }
+    };
+
+    // [3.x AU-b] teclado da linha do tempo: setas ±5 s, PageUp/PageDown ±30 s, Home/End
+    var SEEK_STEP = 5, SEEK_PAGE = 30, VOL_STEP = 0.1;
+    OziAudio.prototype._timelineKey = function (e) {
+        var d = this._duration();
+        if (!this.audio || !d || (this.timeline && this.timeline.getAttribute('aria-disabled') === 'true')) return;
+        var c = this.audio.currentTime || 0, t = null;
+        switch (e.key) {
+            case 'ArrowRight': case 'ArrowUp':   t = c + SEEK_STEP; break;
+            case 'ArrowLeft':  case 'ArrowDown': t = c - SEEK_STEP; break;
+            case 'PageUp':   t = c + SEEK_PAGE; break;
+            case 'PageDown': t = c - SEEK_PAGE; break;
+            case 'Home': t = 0; break;
+            case 'End':  t = d; break;
+            default: return;
+        }
+        e.preventDefault();
+        this._seekToTime(t);
+    };
+
+    OziAudio.prototype._seekToTime = function (t) {
+        var d = this._duration();
+        if (!this.audio || !d) return;
+        t = Math.max(0, Math.min(d, t));
+        this.audio.currentTime = t;
+        this._updateProgress((t / d) * 100);
+        this._updateTime(t, d);
+    };
+
+    // [3.x AU-b] teclado do volume: setas ±10%, Home/End 0/100%
+    OziAudio.prototype._volumeKey = function (e) {
+        if (!this.audio || (this.volumeBar && this.volumeBar.getAttribute('aria-disabled') === 'true')) return;
+        var v = this.audio.volume, n = null;
+        switch (e.key) {
+            case 'ArrowRight': case 'ArrowUp':   n = v + VOL_STEP; break;
+            case 'ArrowLeft':  case 'ArrowDown': n = v - VOL_STEP; break;
+            case 'Home': n = 0; break;
+            case 'End':  n = 1; break;
+            default: return;
+        }
+        e.preventDefault();
+        this.audio.volume = Math.max(0, Math.min(1, Math.round(n * 10) / 10));
+        this.audio.muted  = false;
+        this._syncVolumeUI();
     };
 
     OziAudio.prototype._seekTo = function (e) {
@@ -921,6 +997,13 @@
         this.volumeFill.style.width = (v * 100) + '%';
         this.volumeBtn.classList.toggle('is-off', !!this.audio.muted);
         this.volumeBtn.classList.toggle('is-on', !this.audio.muted);
+        // [3.x AU-b] mudo como botão de alternância; o slider anuncia o nível (o próprio volume, não o efeito do mudo)
+        this.volumeBtn.setAttribute('aria-pressed', this.audio.muted ? 'true' : 'false');
+        if (this.volumeBar) {
+            var lv = Math.round(this.audio.volume * 100);
+            this.volumeBar.setAttribute('aria-valuenow', String(lv));
+            this.volumeBar.setAttribute('aria-valuetext', lv + '%');
+        }
     };
 
     OziAudio.prototype._toggleSpeed = function () {
@@ -933,6 +1016,7 @@
         else if (c === 2)    n = 0.5;
         this.audio.playbackRate = n;
         this.speed.textContent = n + 'x';
+        this.speed.setAttribute('aria-label', _speedLabel(n));
     };
 
     /* ─────────────────────────────────────────────

@@ -168,7 +168,8 @@ function validate(m) {
                 for (const p of d.parts) {
                     if (!p || !/^[a-z][a-z-]*$/.test(p.name || '') || pn.has(p.name)) fail(`${where}: parte sem nome, inválida ou repetida (${p && p.name})`);
                     else pn.add(p.name);
-                    if (!/^ozi-[a-z][a-z0-9-]*$/.test((p && p.class) || '')) fail(`${where}: parte "${p && p.name}" sem "class" .ozi-*`);
+                    // o ozi-audio usa BEM (.ozi-audio__play): aceito na parte (autor 11/12, camada 4 do audio; sem renomear)
+                    if (!/^ozi-[a-z][a-z0-9-]*(__[a-z][a-z0-9-]*)?$/.test((p && p.class) || '')) fail(`${where}: parte "${p && p.name}" sem "class" .ozi-*`);
                     if (p && p.states !== undefined && !(Array.isArray(p.states) && p.states.every((x) => /^[a-z][a-z-]*$/.test(x)))) fail(`${where}: parte "${p.name}": "states" é uma lista de classes`);
                     for (const l of LANGS) if (!p || !p.desc || !String(p.desc[l] || '').trim()) fail(`${where}: parte "${p && p.name}" sem descrição ${l}`);
                 }

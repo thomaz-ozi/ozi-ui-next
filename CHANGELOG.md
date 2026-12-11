@@ -327,6 +327,14 @@ listed where they changed.
     in 4.0; set `oziConf({ core: { urlBase } })` instead.
   - `window.OziAudio` still works as an alias and warns once (removed in 4.0); `refresh()` warns and calls
     `init()`. The `clarity` skin now uses `OZI.components.audio`.
+- **ozi-audio** (3.x, fourth part: interface and accessibility):
+  - **The timeline and the volume are keyboard sliders** (`role="slider"`; the `progressbar` role is gone). Timeline:
+    arrows ±5 s, PageUp/PageDown ±30 s, Home/End, `aria-valuetext` like "1:23 de 4:05". Volume: arrows ±10%, Home/End.
+    Without audio both leave the Tab order (`aria-disabled`).
+  - The mute button has `aria-pressed`, the speed button announces the current rate, the status is `aria-live`, and
+    the volume block is a labelled group (new keys `audio.seek`, `audio.volumeLevel`, `audio.mute`, `audio.timeOf`).
+  - Sizes follow `--ozi-rem`; visible keyboard focus; `prefers-reduced-motion` turns the bar transitions off; 11 public
+    CSS parts in the manifest (the class names keep their `.ozi-audio__*` form).
 - **ozi-audio** (3.x, third part: form control and Livewire):
   - **The value is the text the server answers when saving** (`{ "value": "audios/123.webm" }`, or `{ value, url }` when
     the address that plays is another one). **Breaking:** recording and discarding no longer change the value nor fire

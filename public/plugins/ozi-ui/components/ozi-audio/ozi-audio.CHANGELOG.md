@@ -5,6 +5,23 @@ A partir da 3.x o plugin não tem número próprio: a versão é a do pacote (ta
 
 ---
 
+## [3.x] — 2026-12-11 · porte, camada 4: interface e acessibilidade (#50 AU-b; #40 B22, B40; autor 11/12)
+
+- **AU-b, sliders com teclado:** a linha do tempo e o volume viram `role="slider"` (sai o `progressbar`). Linha do tempo:
+  setas ±5 s, PageUp/PageDown ±30 s, Home/End, valores em segundos e `aria-valuetext` "1:23 de 4:05". Volume: setas
+  ±10%, Home/End 0/100%, "50%" (mexer pelo teclado tira o mudo). Sem áudio carregado, os dois saem do Tab (`aria-disabled`).
+- **Mais acessibilidade (autor):** o mudo é botão de alternância ("Silenciar", `aria-pressed`); a velocidade anuncia a
+  atual ("Velocidade: 1.5x"); o status é `aria-live="polite"`; o bloco do volume é um grupo rotulado "Volume". Chaves
+  novas `audio.seek`, `audio.volumeLevel`, `audio.mute`, `audio.timeOf` (pt-BR/en/es).
+- **CSS:** medidas em `calc(N * var(--ozi-rem, 1rem))` (B40; borda, sombra e a media query seguem em px); foco visível
+  (`:focus-visible`) nos botões e nos dois sliders; `prefers-reduced-motion` tira a transição da barra e do volume.
+- **Partes públicas (B22):** root, play, timeline, progress, time, volume, speed, record, save, discard, status; as outras
+  classes são internas. As classes seguem em BEM (`.ozi-audio__play`), sem renomear (autor); o `build-manifest` passa a
+  aceitar `ozi-x__y` numa parte.
+- Aceite `aceite-audio-interface.html` (27 verificações, com um WAV de 60 s gerado no teste; 13 provas negativas).
+
+---
+
 ## [3.x] — 2026-12-11 · porte, camada 3: controle de formulário e Livewire (#50 AU-a, AU-h; #29 B5; #40 B26; autor 11/12)
 
 - **AU-a, valor = resposta do servidor:** o valor é o texto que o servidor responde ao salvar (`{ "value": "audios/123.webm" }`;

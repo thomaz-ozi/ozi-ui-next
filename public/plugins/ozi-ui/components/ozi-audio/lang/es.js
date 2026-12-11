@@ -36,6 +36,10 @@
             stopError:      'Error al detener la grabación',
             maxReached:     'Límite de tiempo alcanzado',
             stopBeforeSubmit: 'Detenga la grabación antes de enviar',
+            seek:           'Posición del audio',
+            volumeLevel:    'Nivel del volumen',
+            mute:           'Silenciar',
+            timeOf:         '{current} de {total}',
             player:         'Reproductor de audio',
             recorder:       'Grabador de audio'
         }

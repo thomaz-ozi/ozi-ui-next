@@ -36,6 +36,10 @@
             stopError:      'Error stopping the recording',
             maxReached:     'Time limit reached',
             stopBeforeSubmit: 'Stop the recording before sending',
+            seek:           'Audio position',
+            volumeLevel:    'Volume level',
+            mute:           'Mute',
+            timeOf:         '{current} of {total}',
             player:         'Audio player',
             recorder:       'Audio recorder'
         }

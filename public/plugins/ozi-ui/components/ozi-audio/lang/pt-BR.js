@@ -36,6 +36,10 @@
             stopError:      'Erro ao parar a gravação',
             maxReached:     'Limite de tempo atingido',
             stopBeforeSubmit: 'Pare a gravação antes de enviar',
+            seek:           'Posição do áudio',
+            volumeLevel:    'Nível do volume',
+            mute:           'Silenciar',
+            timeOf:         '{current} de {total}',
             player:         'Player de áudio',
             recorder:       'Gravador de áudio'
         }
