@@ -5,6 +5,21 @@ A partir da 3.x o plugin não tem número próprio: a versão é a do pacote (ta
 
 ---
 
+## [3.x] — 2026-12-11 · porte, camada 5: demo e bancadas (#50; autor 11/12) — porte concluído
+
+- **Player sem url que recebe o valor logo depois de montar** (`wire:model`, `el.value` do app): o aviso de
+  desenvolvimento "sem data-ozi-audio-url" passa a sair só se, passada a carga, o player continua sem áudio e sem valor
+  (antes avisava no init mesmo quando o valor chegava em seguida).
+- **Skin clarity:** o widget que chega depois (ozi-load, `wire:navigate`) é decorado mesmo quando o hook da skin roda
+  antes do `component:audio` montar o conteúdo novo (2º scan no fim da fila); a skin chama o próprio `scan()` no
+  `OZI.ready` (a página não precisa mais); sem o ozi-audio carregado, o aviso é o de desenvolvimento (uma vez), não um
+  `console.warn` a cada scan.
+- Demo do `-hard` refeita (8 cenários, Informações pelo manifesto, changeLog deste arquivo; `?skin=nativo` mostra o
+  visual sem a clarity) e bancadas `-bs`/`-tw` em `/tools/audio` com `wire:model` direto na raiz.
+- `aceite-audio-controle.html`: +2 verificações (conteúdo novo decorado pela clarity; aviso do player sem url).
+
+---
+
 ## [3.x] — 2026-12-11 · porte, camada 4: interface e acessibilidade (#50 AU-b; #40 B22, B40; autor 11/12)
 
 - **AU-b, sliders com teclado:** a linha do tempo e o volume viram `role="slider"` (sai o `progressbar`). Linha do tempo:

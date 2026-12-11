@@ -723,11 +723,17 @@
         this._updateTime(0, 0);
 
         if (!this.url) {
-            _devWarn('no-url:' + this.uid, {
-                'pt-BR': 'o player #' + this.uid + ' está sem data-ozi-audio-url: os controles ficam desabilitados.',
-                en:      'player #' + this.uid + ' has no data-ozi-audio-url: the controls stay disabled.',
-                es:      'el player #' + this.uid + ' no tiene data-ozi-audio-url: los controles quedan deshabilitados.'
-            });
+            // [3.x camada 5] o valor pode chegar logo depois da montagem (wire:model, el.value do app): só avisa se,
+            // passada a carga, o player continua sem áudio
+            var self = this;
+            setTimeout(function () {
+                if (self.url || self.value !== null || !self.root || !self.root.isConnected) return;
+                _devWarn('no-url:' + self.uid, {
+                    'pt-BR': 'o player #' + self.uid + ' está sem data-ozi-audio-url (nem valor): os controles ficam desabilitados.',
+                    en:      'player #' + self.uid + ' has no data-ozi-audio-url (nor a value): the controls stay disabled.',
+                    es:      'el player #' + self.uid + ' no tiene data-ozi-audio-url (ni valor): los controles quedan deshabilitados.'
+                });
+            }, 0);
             this._syncPlayerAvailability(false);
             return;
         }

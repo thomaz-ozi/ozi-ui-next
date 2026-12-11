@@ -327,6 +327,12 @@ listed where they changed.
     in 4.0; set `oziConf({ core: { urlBase } })` instead.
   - `window.OziAudio` still works as an alias and warns once (removed in 4.0); `refresh()` warns and calls
     `init()`. The `clarity` skin now uses `OZI.components.audio`.
+- **ozi-audio** (3.x, fifth part: demo and benches; the port is complete):
+  - A `player` without `data-ozi-audio-url` that gets its value right after mounting (`wire:model`, `el.value`) no
+    longer warns; the development warning only fires if the player still has no audio and no value after loading.
+  - The `clarity` skin now decorates widgets that arrive later (`ozi-load`, `wire:navigate`) even when its hook runs
+    before `component:audio` mounts them, and scans on `OZI.ready` itself. Without `ozi-audio` on the page it warns
+    once in development instead of calling `console.warn` on every scan.
 - **ozi-audio** (3.x, fourth part: interface and accessibility):
   - **The timeline and the volume are keyboard sliders** (`role="slider"`; the `progressbar` role is gone). Timeline:
     arrows ±5 s, PageUp/PageDown ±30 s, Home/End, `aria-valuetext` like "1:23 de 4:05". Volume: arrows ±10%, Home/End.

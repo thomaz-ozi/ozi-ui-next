@@ -29,6 +29,10 @@
  *   o valor volta a null); parada sem pedido do clarity (limite de `max-duration`, `stopRecord` de fora) volta ao
  *   ocioso em vez de ficar "gravando"; o Descartar nativo fica escondido como os outros botões.
  * 3.x, camada 3 (#50 AU-a): o Concluir envia com source 'user' (o valor salvo chega ao wire:model).
+ * 3.x, camada 5 (#50): o afterRender decora também o que acabou de chegar (o hook da skin roda antes do
+ *   component:audio montar o conteúdo novo: um 2º scan no fim da fila pega as instâncias); a página não precisa mais
+ *   chamar scan() no OZI.ready (a skin faz); sem o ozi-audio carregado, o aviso é o de desenvolvimento (uma vez, só
+ *   com log), não um console.warn a cada scan.
  */
 
 (function (window, document) {
@@ -411,7 +415,7 @@
         var mode = String(el.getAttribute('data-ozi-audio') || '').toLowerCase();
         if (mode !== 'recorder' && mode !== 'full') return;   // player = só skin CSS
         var A = api();
-        if (!A) { console.warn('[OZI:clarity] OziAudio não encontrado; carregue ozi-audio.js antes.'); return; }
+        if (!A) { _devWarn(); return; }
         // a instância do ozi-audio precisa existir (init do plugin já rodou);
         // se ainda não, NÃO marca — um scan posterior (OZI.ready/afterRender) decora.
         if (!A.get(el)) return;
@@ -419,6 +423,15 @@
         var c = new Ctrl(el);
         _ctrls[el.id || (el.id = 'ozi-audio-clarity-' + Date.now())] = c;
         c.build();
+    }
+
+    function _devWarn() {
+        var h = window.OZI && window.OZI.helpers;
+        if (h && typeof h._devWarn === 'function') h._devWarn('clarity:no-audio', {
+            'pt-BR': 'a skin clarity do áudio está na página, mas o ozi-audio não está carregado.',
+            en:      'the clarity audio skin is on the page, but ozi-audio is not loaded.',
+            es:      'la skin clarity del audio está en la página, pero ozi-audio no está cargado.'
+        }, 'clarity');
     }
 
     function scan(scope) {
@@ -438,8 +451,14 @@
     function boot() {
         scan(document);
         var OZI = window.OZI;
+        if (OZI && typeof OZI.ready === 'function') OZI.ready(function () { scan(document); });
         if (OZI && OZI.hooks && OZI.hooks.afterRender && typeof OZI.hooks.afterRender.register === 'function') {
-            OZI.hooks.afterRender.register('skin:clarity-audio', function (root) { scan(root || document); });
+            OZI.hooks.afterRender.register('skin:clarity-audio', function (root) {
+                var r = root || document;
+                scan(r);
+                // [3.x camada 5] este hook pode rodar antes do component:audio montar o conteúdo novo
+                setTimeout(function () { scan(r); }, 0);
+            });
         }
     }
 

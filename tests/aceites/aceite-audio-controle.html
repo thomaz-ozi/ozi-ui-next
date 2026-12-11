@@ -206,6 +206,30 @@ a ficha <code>ozi-audio.plugin.js</code> saiu; o Concluir do clarity envia como 
             todos = check('7a Concluir do clarity: envia, valor = resposta, ozi:change source user e input na raiz (chega ao wire:model)',
                 $id('fCla').value === 'audios/c.webm' && chC.length === 1 && chC[0].source === 'user' && inC.length === 1, js(chC[0])) && todos;
 
+            // 7b. conteúdo que chega depois (ozi-load, wire:navigate): na página real a skin carrega antes dos plugins e o
+            // hook dela roda ANTES do component:audio montar o novo; aqui a ordem é refeita (audio por último)
+            OZI.hooks.afterRender.unregister('component:audio');
+            OZI.hooks.afterRender.register('component:audio', function (root) { A.init(root); });
+            var novo = document.createElement('div');
+            novo.innerHTML = '<div id="fNovo" data-ozi-audio="recorder"></div>';
+            document.body.appendChild(novo);
+            OZI.hooks.afterRender.run(novo);
+            var montouAntes = !!A.get('fNovo');
+            await wait(30);
+            todos = check('7b conteúdo novo pelo afterRender: decorado mesmo com o hook da skin antes do component:audio',
+                montouAntes && !!$id('fNovo').querySelector('.ozi-audio__clarity-mic')) && todos;
+
+            // 8. player sem url: o valor que chega logo depois da montagem (wire:model, el.value) não gera o aviso
+            var p8 = document.createElement('div');
+            p8.innerHTML = '<div id="pSemUrlComValor" data-ozi-audio="player"></div><div id="pSemUrlVazio" data-ozi-audio="player"></div>';
+            document.body.appendChild(p8);
+            A.init(p8);
+            $id('pSemUrlComValor').value = '/media/do-servidor.webm';
+            await wait(30);
+            todos = check('8a player sem url com o valor logo após montar: sem aviso; vazio: avisa, uma vez',
+                avisosDe('#pSemUrlComValor').length === 0 && avisosDe('#pSemUrlVazio').length === 1 &&
+                /do-servidor\.webm$/.test(A.get('pSemUrlComValor').audio.src), avisos.join(' | ')) && todos;
+
             await wait(30);
             todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
         } catch (err) {
