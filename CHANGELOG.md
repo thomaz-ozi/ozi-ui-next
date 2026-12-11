@@ -316,6 +316,23 @@ listed where they changed.
 - **Livewire `wire:navigate`:** the remaining integration files (`audio-plugin`, `auth-plugin`, `editor-plugin`,
   `search-plugin`) no longer register a second time on each navigation (the console showed
   `registerPlugin: "audio" já registrado` after every `wire:navigate`).
+- **One instance per element (ozi-select and ozi-autocomplete; B9).** The key (`data-ozi-select="x"`,
+  `data-ozi-autocomplete="x"`) is now the field name and a lookup shortcut, and **it may repeat on the page**: every
+  element mounts its own instance (in 2.x the second one did not mount and only warned). API:
+  - `get(el)` is that element's instance; `get('key')` is the **first** one on the page (then a CSS selector, as
+    before); `getAll('key')` lists every instance with that key and `getAll()` every mounted one, in document order.
+  - **Breaking:** with a repeated key, `get('key')`, `value('key')` and the other key-based calls act on the first
+    element only. Use the element (or `getAll('key')`) to reach the others.
+  - A key repeated **inside the same `<form>`** still mounts, but warns once in development (on submit both look like
+    the same field), and `OZI.inspect()` reports `duplicate-key-form`. The page-wide `duplicate-key` and the
+    plugin's `stale-instance` are gone for these two (ozi-editor keeps `duplicate-key` until its port).
+  - An element removed without `destroy()` (re-render, `wire:navigate`) is destroyed on the next `init()`, so its
+    window/document listeners are released.
+  - ozi-autocomplete `unique`: fields with the same key in the same group are now compared with each other.
+  - ozi-select: `setOptions()` on one select no longer rewrites the options `<script>` shared with another select
+    of the same key, and a footer `<template>` shows in every select of its key.
+- **New `OZI.helpers.registry(attr, tag)`:** the shared instance registry behind the above (WeakMap per element,
+  document order, sweep, same-form warning).
 - **ozi-search:** the highlight is now a **`<mark>`** with the same class (it was a `<span>`). It looks the same: the
   browser's yellow `<mark>` background is reset, so a custom class without a background still has none.
 - **`OZI.integrations.control()`:** a root that is already a field (`<input>`) falls back to its native `value` when

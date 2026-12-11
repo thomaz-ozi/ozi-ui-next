@@ -4,6 +4,26 @@ A partir da 3.x o plugin não tem número próprio: a versão é a do pacote (ta
 
 ---
 
+## [3.x] — 2026-12-11 · rodada transversal da B9: instância por elemento
+
+- **A chave pode repetir na página:** cada elemento tem a sua instância, no registro do core
+  (`OZI.helpers.registry`, WeakMap por elemento). Antes o 2º select da mesma chave não montava e só avisava ([OZI-14]).
+- **API:** `get(el)` = a do elemento; `get('chave')` = a **1ª** da página (senão seletor CSS, como antes);
+  `getAll('chave')` = todas dessa chave; `getAll()` = todas as montadas. Ordem do documento. **Quebra:** com chave
+  repetida, `value('chave')` e as outras chamadas pela chave agem só no 1º.
+- **Mesmo `<form>`:** a chave repetida monta, mas avisa uma vez (desenvolvimento) e o `OZI.inspect` aponta
+  `duplicate-key-form`. Fora de form, ou em forms diferentes, não avisa (autor 11/12).
+- **Varredura:** o init destrói antes a instância cujo elemento saiu do DOM sem destroy (re-render, `wire:navigate`),
+  o que solta o ouvinte de clique do document.
+- **Script de opções:** `setOptions` num select não reescreve o `<script>` que outro da mesma chave também usa (cria
+  o próprio ao lado), e a leitura pula o script que outro select criou para si.
+- **Rodapé `<template>`:** o 1º da chave move o conteúdo (como antes); os outros copiam o rodapé do 1º.
+- O gancho do inspect perde `stale-instance` e `duplicate-key`.
+- Aceite `aceite-b9-instancia.html` (com o autocomplete); `aceite-select-check`, `aceite-select-estrutura` e
+  `aceite-inspect` passam a cobrir o comportamento novo.
+
+---
+
 ## [3.x] — 2026-12-10 · porte, camada 5: demo e bancadas
 
 - Demo do `-hard` (`ozi-select.php`, 12 cenários; roteiro `tools/demo-select.mjs`) e `/tools/select` nas bancadas com

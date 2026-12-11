@@ -6,6 +6,9 @@
  * 2026-12-08
  *
  * Changelog:
+ *   - 3.x (2026-12-11) — B9 (instância por elemento): select e autocomplete montam com a chave repetida; a
+ *       chave repetida na página deixa de ser problema neles e vira `duplicate-key-form` só quando repete no
+ *       MESMO <form> (no envio parecem o mesmo campo). O editor segue com `duplicate-key` na página até o porte (E3).
  *   - 3.x (2026-12-08, versão = a do pacote, #57) — piloto ozi-toggle, etapa 2:
  *       - manifesto: a fatia embutida no plugin (formato 2, OZI.attrs.runtime) vem primeiro, sem rede; o
  *         completo vem do OZI.manifest() (ozi-attrs.js), e saiu daqui o cálculo da URL (#41 B36);
@@ -97,6 +100,7 @@
             eventsProd:  'gravado só em desenvolvimento',
             staleInstance: 'a instância da chave "{key}" está presa a um elemento que saiu do DOM (re-render sem destroy)',
             duplicateKey: 'a chave "{key}" aparece em {n} elementos: só um monta (use chaves únicas)',
+            duplicateKeyForm: 'a chave "{key}" se repete no mesmo <form> ({n} elementos): todos montam, mas no envio parecem o mesmo campo',
             noItems:     'o seletor de itens não achou nada',
             noContent:   'nenhum conteúdo com este nome',
             cssMissing:  'ozi-{plugin}.css não está entre as folhas de estilo da página: falta o @oziStyles(["{plugin}"])? (se o CSS vem num bundle do app, ignore)',
@@ -122,6 +126,7 @@
             eventsProd:  'recorded only in development',
             staleInstance: 'the instance for key "{key}" is bound to an element no longer in the DOM (re-render without destroy)',
             duplicateKey: 'key "{key}" is on {n} elements: only one mounts (use unique keys)',
+            duplicateKeyForm: 'key "{key}" repeats in the same <form> ({n} elements): all of them mount, but on submit they look like the same field',
             noItems:     'the item selector found nothing',
             noContent:   'no content with this name',
             cssMissing:  'ozi-{plugin}.css is not among the page stylesheets: missing @oziStyles(["{plugin}"])? (ignore if the CSS comes in an app bundle)',
@@ -147,6 +152,7 @@
             eventsProd:  'grabado solo en desarrollo',
             staleInstance: 'la instancia de la clave "{key}" está atada a un elemento que salió del DOM (re-render sin destroy)',
             duplicateKey: 'la clave "{key}" está en {n} elementos: solo uno se monta (use claves únicas)',
+            duplicateKeyForm: 'la clave "{key}" se repite en el mismo <form> ({n} elementos): todos se montan, pero al enviar parecen el mismo campo',
             noItems:     'el selector de ítems no encontró nada',
             noContent:   'ningún contenido con este nombre',
             cssMissing:  'ozi-{plugin}.css no está entre las hojas de estilo de la página: ¿falta @oziStyles(["{plugin}"])? (si el CSS viene en un bundle de la app, ignore)',
@@ -576,18 +582,25 @@
         }
     }
 
-    /* chave de instância repetida (o 2º não monta: select avisa desde a 6.6.0) */
+    /* chave de instância repetida. [3.x B9] select e autocomplete: instância por elemento, todos montam; só
+       a repetição no MESMO <form> é problema. Editor: até o porte (E3), o 2º não monta, então vale a página. */
     var KEYED = { select: 'data-ozi-select', autocomplete: 'data-ozi-autocomplete',
                   editor: ['data-ozi-editor-html', 'data-ozi-editor-md'] };
+    var KEYED_BY_FORM = { select: true, autocomplete: true };
 
     function _duplicateProblems(root, ns, key, problems) {
         if (!KEYED[ns] || !key) return;
+        var byForm = !!KEYED_BY_FORM[ns];
+        var scope  = byForm ? (root && root.closest ? root.closest('form') : null) : document;
+        if (!scope) return;   // fora de form, repetir a chave é permitido
         var attrs = [].concat(KEYED[ns]), n = 0;
         attrs.forEach(function (a) {
-            var list = document.querySelectorAll('[' + a + ']');
+            var list = scope.querySelectorAll('[' + a + ']');
             for (var i = 0; i < list.length; i++) if (String(list[i].getAttribute(a)).trim() === key) n++;
         });
-        if (n > 1) problems.push({ code: 'duplicate-key', key: key, count: n, message: _t('duplicateKey', { key: key, n: n }) });
+        if (n < 2) return;
+        if (byForm) problems.push({ code: 'duplicate-key-form', key: key, count: n, message: _t('duplicateKeyForm', { key: key, n: n }) });
+        else        problems.push({ code: 'duplicate-key', key: key, count: n, message: _t('duplicateKey', { key: key, n: n }) });
     }
 
     /* tema ativo, modo e tokens; CSS do componente carregado (sinal forte de "funciona mas aparece quebrado") */

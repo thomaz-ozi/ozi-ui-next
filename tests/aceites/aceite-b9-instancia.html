@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite B9: instância por elemento (select e autocomplete)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    .palco { position: absolute; left: -9999px; top: 0; width: 400px; }
+</style>
+</head>
+<body>
+<h1>Aceite B9 — instância por elemento <small>(3.x, biblioteca §2 B9 · A3 · autor 01/12 e 11/12)</small></h1>
+<p>Critério: registro do core (<code>OZI.helpers.registry</code>, WeakMap por elemento); a chave pode repetir na
+página e todos montam; <code>get(el)</code> exato, <code>get('chave')</code> = o 1º da página,
+<code>getAll('chave')</code> = todos na ordem do DOM, <code>getAll()</code> = todos; valores independentes; chave
+repetida no MESMO <code>&lt;form&gt;</code> avisa uma vez (fora de form ou em forms diferentes, não);
+<code>setOptions</code> num não muda a lista do outro; rodapé <code>&lt;template&gt;</code> nos dois; reload e destroy
+por elemento; o init destrói quem saiu do DOM sem destroy; A3: <code>unique</code> compara campos de mesma chave.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div class="palco">
+    <!-- 1. select com a chave repetida, fora de form, script de opções compartilhado -->
+    <div id="sA1" data-ozi-select="cor"></div>
+    <div id="sA2" data-ozi-select="cor"></div>
+    <script type="application/json" data-ozi-select-options="cor">[{"value":"a","label":"Azul"},{"value":"b","label":"Branco"}]</script>
+
+    <!-- 2. a mesma chave no mesmo form (avisa) e em forms diferentes (não avisa) -->
+    <form id="fP"><div id="sP1" data-ozi-select="pessoa"></div><div id="sP2" data-ozi-select="pessoa"></div></form>
+    <script type="application/json" data-ozi-select-options="pessoa">[{"value":"1","label":"Ana"}]</script>
+    <form id="fQ1"><div data-ozi-select="solo"></div></form>
+    <form id="fQ2"><div data-ozi-select="solo"></div></form>
+    <script type="application/json" data-ozi-select-options="solo">[{"value":"1","label":"Um"}]</script>
+    <form id="fT"><input id="aT1" data-ozi-autocomplete="fone"><input id="aT2" data-ozi-autocomplete="fone"></form>
+    <script type="application/json" data-ozi-autocomplete-options="fone">[{"value":"1","label":"Um"}]</script>
+
+    <!-- 3. rodapé <template> com a chave repetida -->
+    <div id="sC1" data-ozi-select="conta"></div>
+    <div id="sC2" data-ozi-select="conta"></div>
+    <script type="application/json" data-ozi-select-options="conta">[{"value":"1","label":"Corrente"}]</script>
+    <template data-ozi-select-footer="conta"><button type="button" class="pe">Gerenciar contas</button></template>
+
+    <!-- 4. A3: unique entre dois campos de mesma chave -->
+    <input id="aU1" data-ozi-autocomplete="tel" data-ozi-autocomplete-unique="g">
+    <input id="aU2" data-ozi-autocomplete="tel" data-ozi-autocomplete-unique="g">
+    <script type="application/json" data-ozi-autocomplete-options="tel">[{"value":"1","label":"Um"},{"value":"2","label":"Dois"}]</script>
+
+    <!-- 5. saem do DOM sem destroy -->
+    <div id="caixaV"><div id="sV" data-ozi-select="vai"></div></div>
+    <script type="application/json" data-ozi-select-options="vai">[{"value":"1","label":"Um"}]</script>
+    <div id="caixaAV"><input id="aV" data-ozi-autocomplete="vai2"></div>
+    <input id="aW" data-ozi-autocomplete="vai3">
+    <script type="application/json" data-ozi-autocomplete-options="vai2">[{"value":"1","label":"Um"}]</script>
+</div>
+
+<link rel="stylesheet" href="../plugins/ozi-ui/themes/default/tokens.css">
+<script>
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).join(' ')); return _warn.apply(console, arguments); };
+</script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['select', 'autocomplete', 'validate'], lang: 'pt-BR', theme: 'default' });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $id = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var js = function (o) { return JSON.stringify(o); };
+    var NATIVO = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    function digitar(el, t) { NATIVO.set.call(el, t); el.dispatchEvent(new Event('input', { bubbles: true })); }
+    function escolher(el, valor) {
+        var i = OZI.components.autocomplete.get(el);
+        digitar(el, '');
+        var idx = i.filteredOptions.findIndex(function (o) { return String(o.value) === String(valor); });
+        var op = el.parentElement.querySelectorAll('.ozi-autocomplete-option')[idx];
+        if (op) op.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    }
+    function sair(el) { el.dispatchEvent(new Event('blur')); return wait(160); }
+    function avisosDe(txt) { return avisos.filter(function (m) { return m.indexOf(txt) !== -1; }); }
+    var vered = $id('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 10s'; vered.className = 'fail'; }, 10000);
+
+    OZI.ready(async function () {
+        var todos = true;
+        try {
+            var S = OZI.components.select, A = OZI.components.autocomplete;
+            await wait(150);
+
+            // 0. o registro é do core
+            todos = check('0 OZI.helpers.registry existe (registro único no core)', typeof OZI.helpers.registry === 'function') && todos;
+
+            // 1. chave repetida: os dois montam; get/getAll
+            var i1 = S.get($id('sA1')), i2 = S.get($id('sA2'));
+            todos = check('1a select: as duas raízes de "cor" montam, cada uma com a sua instância',
+                !!i1 && !!i2 && i1 !== i2 && !!$id('sA1').querySelector('.ozi-select-ui') && !!$id('sA2').querySelector('.ozi-select-ui')) && todos;
+            var ga = S.getAll('cor');
+            todos = check('1b get("cor") = a 1ª da página; getAll("cor") = as duas na ordem do DOM',
+                S.get('cor') === i1 && ga.length === 2 && ga[0] === i1 && ga[1] === i2, ga.length) && todos;
+            todos = check('1c get("#sA2") (seletor) = a do elemento; get(document) = null',
+                S.get('#sA2') === i2 && S.get(document) === null) && todos;
+            var raizes = document.querySelectorAll('[data-ozi-select]').length;
+            todos = check('1d getAll() = todas as montadas da página', S.getAll().length === raizes, S.getAll().length + ' de ' + raizes) && todos;
+
+            // valores independentes
+            $id('sA2').value = 'b';
+            todos = check('1e valor no 2º não mexe no 1º; value("cor") lê o 1º',
+                $id('sA2').value === 'b' && $id('sA1').value !== 'b' && S.value('cor') !== 'b' && S.value($id('sA2')) === 'b',
+                js([$id('sA1').value, $id('sA2').value])) && todos;
+
+            // 2. mesmo form avisa, uma vez; forms diferentes não
+            todos = check('2a select: a mesma chave no mesmo <form> avisa uma vez, e os dois montam',
+                avisosDe('a chave "pessoa" se repete no mesmo <form>').length === 1 && !!S.get($id('sP1')) && !!S.get($id('sP2')),
+                avisosDe('"pessoa"').join(' | ') || 'nenhum aviso') && todos;
+            todos = check('2b a mesma chave em forms diferentes e fora de form: nenhum aviso',
+                avisosDe('"solo"').length === 0 && avisosDe('"cor"').length === 0 && S.getAll('solo').length === 2) && todos;
+            todos = check('2c autocomplete: a mesma chave no mesmo <form> avisa uma vez ([OZI:autocomplete])',
+                avisosDe('a chave "fone" se repete no mesmo <form>').length === 1 && avisosDe('"fone"')[0].indexOf('[OZI:autocomplete]') === 0 &&
+                A.getAll('fone').length === 2, avisosDe('"fone"').join(' | ') || 'nenhum aviso') && todos;
+            OZI.hooks.afterRender.run(document.body);
+            todos = check('2d re-render: não remonta nem repete o aviso',
+                avisosDe('"pessoa"').length === 1 && $id('sP2').querySelectorAll('.ozi-select-ui').length === 1 && S.get($id('sA1')) === i1) && todos;
+            var rf = await OZI.inspect('#sP2');
+            var rcor = await OZI.inspect('#sA2');
+            var codigos = function (r) { return (r.problems || []).map(function (p) { return p.code; }); };
+            todos = check('2e inspect: duplicate-key-form no mesmo form; nada de chave fora dele; os dois "mounted"',
+                codigos(rf).indexOf('duplicate-key-form') > -1 && rf.mounted === true &&
+                !codigos(rcor).some(function (c) { return /duplicate|stale/.test(c); }) && rcor.mounted === true,
+                js([codigos(rf), codigos(rcor)])) && todos;
+
+            // 3. setOptions num não muda a lista do outro (nem no reload)
+
+            S.setOptions($id('sA2'), [{ value: 'z', label: 'Zinco' }]);
+            var r1 = S.reload($id('sA1'));
+            var listaCompart = JSON.parse(document.querySelectorAll('script[data-ozi-select-options="cor"]')[document.querySelectorAll('script[data-ozi-select-options="cor"]').length - 1].textContent);
+            todos = check('3a setOptions no 2º: o 1º (e o reload dele) segue com Azul/Branco; o 2º com Zinco',
+                r1.options.length === 2 && r1.options[0].value === 'a' && S.get($id('sA2')).options.length === 1 &&
+                S.get($id('sA2')).options[0].value === 'z' && listaCompart.length === 2,
+                js([r1.options.map(function (o) { return o.value; }), S.get($id('sA2')).options.map(function (o) { return o.value; })])) && todos;
+            var r2 = S.reload($id('sA2'));
+            todos = check('3b reload do 2º relê a lista dele (Zinco), não a compartilhada',
+                r2.options.length === 1 && r2.options[0].value === 'z', js(r2.options.map(function (o) { return o.value; }))) && todos;
+            todos = check('3c reload: a instância nova entra no lugar (get(el) = a nova; getAll("cor") segue com 2)',
+                S.get($id('sA2')) === r2 && r2 !== i2 && S.getAll('cor').length === 2 && S.get('cor') === r1) && todos;
+
+            // 4. rodapé <template>
+            var tpl = document.querySelector('template[data-ozi-select-footer="conta"]');
+            var pe1 = $id('sC1').querySelector('.ozi-select-footer .pe'), pe2 = $id('sC2').querySelector('.ozi-select-footer .pe');
+            todos = check('4a rodapé: os dois selects de "conta" têm o botão', !!pe1 && !!pe2 && pe1 !== pe2) && todos;
+            S.destroy($id('sC2'));
+            var aposCopia = tpl.content.querySelectorAll('.pe').length;
+            S.destroy($id('sC1'));
+            todos = check('4b destroy da cópia não devolve nada; o do 1º devolve o conteúdo ao <template> (1 botão)',
+                aposCopia === 0 && tpl.content.querySelectorAll('.pe').length === 1, aposCopia + ' / ' + tpl.content.querySelectorAll('.pe').length) && todos;
+            todos = check('4c destroy por elemento: getAll("conta") vazio; init() remonta os dois',
+                S.getAll('conta').length === 0 && (S.init(), S.getAll('conta').length === 2) && !!$id('sC2').querySelector('.ozi-select-footer .pe')) && todos;
+
+            // 5. A3: unique entre campos de mesma chave
+            escolher($id('aU1'), '1');
+            escolher($id('aU2'), '1');
+            await sair($id('aU2'));
+            todos = check('5a A3: "tel" repetido no grupo g — o 2º com o mesmo valor fica inválido',
+                $id('aU2').classList.contains('ozi-invalid') && $id('aU2').getAttribute('aria-invalid') === 'true' &&
+                A.get($id('aU1')) !== A.get($id('aU2')), js([$id('aU1').value, $id('aU2').value])) && todos;
+            escolher($id('aU1'), '2');
+            todos = check('5b corrigir o 1º tira o erro do 2º; valores independentes; value("tel") = o 1º',
+                !$id('aU2').classList.contains('ozi-invalid') && A.value('tel') === '2' && $id('aU2').value === '1') && todos;
+
+            // 6. saíram do DOM sem destroy: o próximo init destrói
+            var iv = S.get($id('sV')), av = A.get($id('aV')), aw = A.get($id('aW'));
+            $id('caixaV').remove();
+            $id('caixaAV').remove();
+            $id('aW').parentElement.remove();   // o próprio invólucro do autocomplete (sem pai depois)
+            S.init(); A.init();
+            todos = check('6a select fora do DOM: o init destruiu (sem flag, get(el) null, fora do getAll)',
+                !!iv && $id('sV') === null && S.getAll('vai').length === 0 && S.get(iv.root) === null && !iv.root.__oziSelectInitialized) && todos;
+            todos = check('6b autocomplete fora do DOM (caixa e o próprio invólucro): destruídos, sem erro',
+                !!av && !!aw && av._destroyed === true && aw._destroyed === true && !aw.input.__oziAutocompleteInitialized && A.getAll('vai2').length === 0 && A.getAll('vai3').length === 0) && todos;
+
+            await wait(80);
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            todos = false;
+        }
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE B9 instância por elemento: PASSOU' : '✗ ACEITE B9 instância por elemento: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

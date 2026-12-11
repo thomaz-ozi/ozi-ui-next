@@ -52,9 +52,9 @@ com aviso; <code>oziAutocompleteInitFetched</code> e o <code>pluginConf.autocomp
 <input id="aJson" data-ozi-autocomplete="json">
 <script type="application/json" data-ozi-autocomplete-options="json">[{"value":"1",</script>
 
-<!-- chave repetida -->
-<input id="aDup1" data-ozi-autocomplete="dup">
-<input id="aDup2" data-ozi-autocomplete="dup">
+<!-- chave repetida no mesmo form (3.x B9: os dois montam, avisa uma vez) -->
+<form id="fDup"><input id="aDup1" data-ozi-autocomplete="dup">
+<input id="aDup2" data-ozi-autocomplete="dup"></form>
 </div>
 
 <script>
@@ -190,9 +190,9 @@ com aviso; <code>oziAutocompleteInitFetched</code> e o <code>pluginConf.autocomp
             todos = check('7a JSON de opções inválido avisa pelo core ([OZI:autocomplete], uma vez) e a lista fica vazia',
                 avisos.filter(function (a) { return a.indexOf('[OZI:autocomplete]') === 0 && a.indexOf('"json"') > -1 && /JSON/.test(a); }).length === 1 &&
                 A.get('json').options.length === 0) && todos;
-            todos = check('7b chave repetida avisa pelo core ([OZI:autocomplete], uma vez) e o 2º não monta',
+            todos = check('7b chave repetida no mesmo form avisa pelo core ([OZI:autocomplete], uma vez) e os dois montam (B9)',
                 avisos.filter(function (a) { return a.indexOf('[OZI:autocomplete]') === 0 && a.indexOf('"dup"') > -1; }).length === 1 &&
-                !$id('aDup2').__oziAutocompleteInitialized) && todos;
+                !!$id('aDup1').__oziAutocompleteInitialized && !!$id('aDup2').__oziAutocompleteInitialized) && todos;
 
             // 8. B37 e o que saiu
             var semEnum = Object.keys(window).indexOf('OziAutocomplete') === -1;

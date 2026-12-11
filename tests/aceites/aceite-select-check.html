@@ -62,7 +62,7 @@ nada muda; no single é ignorado; nó novo nasce tudo marcado; reset do form vol
 [{"value":"1","label":"A"},{"value":"2","label":"B"}]
 </script>
 
-<!-- [OZI-14]: duas raízes com a mesma chave -->
+<!-- [OZI-14] / 3.x B9: duas raízes com a mesma chave (fora de form: as duas montam, sem aviso) -->
 <div id="dup-1" data-ozi-select="dup"></div>
 <div id="dup-2" data-ozi-select="dup"></div>
 <script type="application/json" data-ozi-select-options="dup">[{"value":"1","label":"A"}]</script>
@@ -171,13 +171,15 @@ nada muda; no single é ignorado; nó novo nasce tudo marcado; reset do form vol
             todos = check('8. nó novo com chave nova nasce tudo marcado, com caixinhas',
                 val('perfis-v2') === '["a","b"]' && caixas('perfis-v2') === 2, val('perfis-v2')) && todos;
 
-            // ── [OZI-14] chave repetida: avisa, uma vez ──
-            var dup = window.__avisos.filter(function (m) { return m.indexOf('a chave "dup"') !== -1; });
-            todos = check('[OZI-14] 2ª raiz com a mesma chave: não inicia e AVISA no console',
-                dup.length === 1 && !document.getElementById('dup-2').querySelector('.ozi-select-ui'), dup.length + ' aviso(s)') && todos;
+            // ── [OZI-14] → 3.x B9: chave repetida fora de form monta as duas, sem aviso ──
+            var dup = window.__avisos.filter(function (m) { return m.indexOf('"dup"') !== -1; });
+            todos = check('[OZI-14→B9] 2ª raiz com a mesma chave: as duas montam, sem aviso (fora de form)',
+                dup.length === 0 && !!document.getElementById('dup-1').querySelector('.ozi-select-ui') &&
+                !!document.getElementById('dup-2').querySelector('.ozi-select-ui'), dup.length + ' aviso(s)') && todos;
             OZI.hooks.afterRender.run(document.body);
-            dup = window.__avisos.filter(function (m) { return m.indexOf('a chave "dup"') !== -1; });
-            todos = check('[OZI-14] re-render não repete o aviso', dup.length === 1, dup.length + ' aviso(s)') && todos;
+            dup = window.__avisos.filter(function (m) { return m.indexOf('"dup"') !== -1; });
+            todos = check('[OZI-14→B9] re-render não remonta nem avisa',
+                dup.length === 0 && document.getElementById('dup-2').querySelectorAll('.ozi-select-ui').length === 1, dup.length + ' aviso(s)') && todos;
 
             await wait(80);
             todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;

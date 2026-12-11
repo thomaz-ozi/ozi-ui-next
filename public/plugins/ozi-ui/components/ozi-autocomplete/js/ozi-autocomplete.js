@@ -4,6 +4,18 @@
  * ------------------------------------------
  * Pacote ozi-ui/core 3.x — sem número próprio: a versão é a do pacote (tag, #56/#57).
  *
+ * 3.x (2026-12-11) — rodada transversal da B9: instância por elemento (decidido 01/12; A3; autor 11/12):
+ *   - o mapa por chave saiu: a instância fica no registro do core (`OZI.helpers.registry`, WeakMap por elemento).
+ *     A chave pode repetir na página: todos montam (antes o 2º não montava e só avisava).
+ *   - `get(el)` = a do elemento; `get('chave')` = a 1ª da página; `getAll('chave')` = todas dessa chave;
+ *     `getAll()` = todas as montadas. Tudo na ordem do documento.
+ *   - A3: o `unique` procura os outros campos do GRUPO entre as instâncias montadas, inclusive os de mesma chave
+ *     (antes a mesma chave era a mesma instância e ficava de fora).
+ *   - chave repetida no MESMO <form> avisa (desenvolvimento) e o OZI.inspect aponta `duplicate-key-form`.
+ *   - o init destrói antes a instância cujo elemento saiu do DOM sem destroy (solta os ouvintes da window).
+ *     O destroy de um campo já fora do DOM não quebra mais (o invólucro sem pai lançava erro).
+ *   - o inspect do plugin perde `stale-instance`/`duplicate-key` (não existem mais por elemento).
+ *
  * 3.x (2026-12-11) — porte, camada 1: estrutura e nomes (#49, #40 B25/B26/B37, #41, #35 item 9):
  *   - manifesto formato 2 embutido (fatia abaixo); a configuração vem do core (atributo → pluginConf.autocomplete
  *     → padrão do manifesto; valor inválido avisa e usa o padrão). Sem o core, os mesmos padrões lidos daqui.
@@ -135,8 +147,17 @@
     // [3.x] hasOwnProperty, não window.OziAutocomplete: o apelido é getter e avisaria
     if (Object.prototype.hasOwnProperty.call(window, 'OziAutocomplete')) return;
 
-    var _instances       = {};
     var _instanceCounter = 0;
+
+    // [3.x B9] registro do core: instância por elemento (criado na 1ª vez que o helper existe)
+    var _registry = null;
+    function _reg() {
+        if (_registry) return _registry;
+        var h = window.OziHelpers || (window.OZI && window.OZI.helpers);
+        if (h && typeof h.registry === 'function') _registry = h.registry('data-ozi-autocomplete', 'autocomplete');
+        return _registry;
+    }
+    function _all() { var reg = _reg(); return reg ? reg.getAll() : []; }
 
     // >>> manifest:runtime — fatia de execução de components/ozi-autocomplete/ozi-autocomplete.manifest.json, gerada por tools/build-manifest.mjs; não editar à mão
     var MANIFEST = {
@@ -507,9 +528,9 @@
     OziAutocomplete.prototype._isUniqueViolation = function (value) {
         var self = this, group = self.uniqueGroup;
         if (!group || value == null || value === '') return false;
-        return Object.keys(_instances).some(function (k) {
-            var inst = _instances[k];
-            if (inst === self || inst.key === self.key || inst.uniqueGroup !== group) return false;
+        // [3.x A3] os outros do grupo, por instância: a mesma chave em outro elemento é outro campo
+        return _all().some(function (inst) {
+            if (inst === self || inst.uniqueGroup !== group) return false;
             var other = inst.getValue();
             return other != null && String(other) === String(value);
         });
@@ -536,8 +557,7 @@
     OziAutocomplete.prototype._recheckGroup = function () {
         var self = this;
         if (!this.uniqueGroup) return;
-        Object.keys(_instances).forEach(function (k) {
-            var inst = _instances[k];
+        _all().forEach(function (inst) {
             if (inst !== self && inst.uniqueGroup === self.uniqueGroup && inst._uniqueShown) inst._validateUnique();
         });
     };
@@ -1340,7 +1360,7 @@
         this._clearInvalid();
         this._restoreAria();   // [3.x A5] o input volta com os atributos que tinha
         if (this.feedback) this.feedback.remove();
-        if (this.wrap && this.input.parentElement === this.wrap) {
+        if (this.wrap && this.input.parentElement === this.wrap && this.wrap.parentNode) {
             this.wrap.parentNode.insertBefore(this.input, this.wrap);
             this.wrap.remove();
         }
@@ -1350,32 +1370,24 @@
         _classListOp(this.input, clsValid,   'remove');
         _classListOp(this.input, clsInvalid, 'remove');
         delete this.input.__oziAutocompleteInitialized;
-        delete _instances[this.key];
+        var reg = _reg();
+        if (reg) reg.remove(this.input, this);
     };
 
     OziAutocomplete.prototype.reload = function () {
         var el = this.input; this.destroy();
         var fresh = new OziAutocomplete(el); fresh.init();
-        _instances[fresh.key] = fresh;
+        _reg().set(el, fresh);
         _control(el);   // já ligado no 1º init: o core não liga de novo (o valor segue pela API)
         return fresh;
     };
 
     /* ─── API ESTÁTICA ──────────────────────────── */
 
+    // [3.x B9] elemento → a dele; 'chave' → a 1ª da página; senão seletor CSS
     function _resolve(k) {
-        if (!k) return null;
-        if (typeof k === 'string') {
-            if (_instances[k]) return _instances[k];
-            var found = document.querySelector(k);
-            if (!found) return null;
-            var fkey = found.getAttribute('data-ozi-autocomplete');
-            return fkey ? (_instances[fkey] || null) : null;
-        }
-        var el = (k.nodeType === 1) ? k : null;
-        if (!el) return null;
-        var key = el.getAttribute('data-ozi-autocomplete');
-        return key ? (_instances[key] || null) : null;
+        var reg = _reg();
+        return reg ? reg.get(k) : null;
     }
 
     var autocompleteAPI = {
@@ -1388,31 +1400,22 @@
             var targets = (scope.nodeType === 1 && scope.matches && scope.matches('[data-ozi-autocomplete]')) ? [scope] : [];
             targets = targets.concat(Array.prototype.slice.call(scope.querySelectorAll('[data-ozi-autocomplete]')));
 
-            targets.forEach(function (el) {
-                var key = String(el.getAttribute('data-ozi-autocomplete') || '').trim();
-                if (!key) return;
+            // [3.x B9] instância por elemento: a chave pode repetir na página (todos montam)
+            var reg = _reg();
+            if (!reg) return;
+            // quem saiu do DOM sem destroy (re-render, wire:navigate) é destruído antes
+            reg.sweep(function (inst) { inst.destroy(); });
 
-                var ex = _instances[key];
-                if (ex) {
-                    var same  = ex.input === el;
-                    var inDom = ex.input && document.contains(ex.input);
-                    if (same && el.__oziAutocompleteInitialized) return;
-                    if (!same && !inDom) ex.destroy();
-                    else if (!same && inDom) {
-                        // [3.x] era um return calado: o 2º campo não montava e ninguém sabia por quê (como o select)
-                        _devWarn('duplicate-key:' + key, {
-                            'pt-BR': 'a chave "' + key + '" já está em uso por outro elemento na página; este autocomplete NÃO foi iniciado. Use chaves únicas em data-ozi-autocomplete.',
-                            en:      'the key "' + key + '" is already used by another element on the page; this autocomplete was NOT started. Use unique keys in data-ozi-autocomplete.',
-                            es:      'la clave "' + key + '" ya la usa otro elemento de la página; este autocomplete NO se inició. Use claves únicas en data-ozi-autocomplete.'
-                        });
-                        return;
-                    }
-                }
+            targets.forEach(function (el) {
+                var key = reg.keyOf(el);
+                if (!key) return;
+                if (reg.of(el) && el.__oziAutocompleteInitialized) return;
 
                 try {
-                    _instances[key] = new OziAutocomplete(el);
-                    _instances[key].init();
+                    var inst = reg.set(el, new OziAutocomplete(el));
+                    inst.init();
                     _control(el);   // depois de entrar no registro (o core lê o valor pela API)
+                    reg.warnSameForm(el);   // mesma chave no mesmo <form>: monta, mas avisa
                 } catch (e) {
                     _devWarn('init:' + key, {
                         'pt-BR': 'o autocomplete "' + key + '" não iniciou: ' + e.message,
@@ -1425,15 +1428,9 @@
         get:        function (k)       { return _resolve(k); },
         /* [4.2.0, N8] ganchos do OZI.inspect (core/ozi-inspect.js): só leitura */
         inspect:    function (el) {
-            var i = _resolve(el);
-            // instância da chave presa a outro elemento: fora do DOM = morph sem destroy; no DOM = chave duplicada
-            var probs = [];
-            if (i && i.input !== el) {
-                var gone = !document.documentElement.contains(i.input);
-                probs.push(gone ? { code: 'stale-instance', message: 'a instância da chave "' + i.key + '" está presa a um elemento que saiu do DOM (re-render sem destroy)' }
-                                : { code: 'duplicate-key', message: 'a chave "' + i.key + '" já pertence a outro elemento: este não montou' });
-            }
-            if (!i || i.input !== el) return { mounted: !!(el && el.__oziAutocompleteInitialized) && !probs.length, problems: probs };
+            // [3.x B9] a instância é a do próprio elemento (chave repetida no mesmo form: a parte genérica aponta)
+            var reg = _reg(), i = reg ? reg.of(el) : null;
+            if (!i) return { mounted: false, problems: [] };
             var item = i.getItem();
             return {
                 mounted: true,
@@ -1449,12 +1446,10 @@
         inspectRoot: function (el) {
             var dd = el && el.closest ? el.closest('.ozi-autocomplete-dropdown') : null;
             if (!dd) return null;
-            for (var k in _instances) {
-                if (_instances[k] && _instances[k].dropdown === dd) return _instances[k].input;
-            }
-            return null;
+            var hit = _all().filter(function (i) { return i.dropdown === dd; })[0];
+            return hit ? hit.input : null;
         },
-        getAll:     function ()        { return Object.keys(_instances).map(function (k) { return _instances[k]; }); },
+        getAll:     function (k)       { var reg = _reg(); return reg ? reg.getAll(k) : []; },
         destroy:    function (k)       { var i = _resolve(k); if (i) i.destroy(); },
         reload:     function (k)       { var i = _resolve(k); return i ? i.reload() : null; },
         value:      function (k, v)    { var i = _resolve(k); if (!i) return undefined; return v === undefined ? i.getValue() : i.setValue(v); },

@@ -4,6 +4,24 @@ A partir da 3.x o plugin não tem número próprio: a versão é a do pacote (ta
 
 ---
 
+## [3.x] — 2026-12-11 · rodada transversal da B9: instância por elemento (B9, A3)
+
+- **A chave pode repetir na página:** cada `<input>` tem a sua instância, no registro do core
+  (`OZI.helpers.registry`, WeakMap por elemento). Antes o 2º da mesma chave não montava e só avisava.
+- **API:** `get(el)` = a do elemento; `get('chave')` = a **1ª** da página (senão seletor CSS); `getAll('chave')` =
+  todas dessa chave; `getAll()` = todas as montadas. Ordem do documento. **Quebra:** com chave repetida,
+  `value('chave')` e as outras chamadas pela chave agem só no 1º.
+- **A3 — `unique` por grupo:** os campos do grupo são procurados entre as instâncias montadas, inclusive os de mesma
+  chave (antes a mesma chave era a mesma instância e ficava de fora da comparação).
+- **Mesmo `<form>`:** a chave repetida monta, mas avisa uma vez (desenvolvimento) e o `OZI.inspect` aponta
+  `duplicate-key-form`. Fora de form, ou em forms diferentes, não avisa (autor 11/12).
+- **Varredura:** o init destrói antes a instância cujo campo saiu do DOM sem destroy (solta os ouvintes de
+  `resize`/`scroll` da window). O destroy de um campo cujo invólucro já saiu da página não lança mais erro.
+- O gancho do inspect perde `stale-instance` e `duplicate-key`.
+- Aceite `aceite-b9-instancia.html`; `aceite-autocomplete-estrutura` passa a cobrir o comportamento novo.
+
+---
+
 ## [3.x] — 2026-12-11 · porte, camada 5: demo e bancadas (fecha o porte)
 
 - Demo do `-hard` reescrita (`ozi-autocomplete.php`, 8 cenários: simples com destaque, o input como campo, busca no

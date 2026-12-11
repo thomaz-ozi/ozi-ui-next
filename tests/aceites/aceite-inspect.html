@@ -29,6 +29,9 @@ duplicada, instância presa fora do DOM, seção de tema e CSS faltando.</p>
     <div id="dup1" data-ozi-select="dup"></div>
     <div id="dup2" data-ozi-select="dup"></div>
     <script type="application/json" data-ozi-select-options="dup">[{"value":"a","label":"A"}]</script>
+    <!-- 3.x B9: a mesma chave no mesmo <form> -->
+    <form id="fdup"><div id="fdup1" data-ozi-select="fd"></div><div id="fdup2" data-ozi-select="fd"></div></form>
+    <script type="application/json" data-ozi-select-options="fd">[{"value":"a","label":"A"}]</script>
 
     <textarea id="ed" data-ozi-editor-html="corpo" data-ozi-editor-tools="bold,classes"
               data-ozi-editor-class="destaque:Destaque"><p>oi</p></textarea>
@@ -151,10 +154,13 @@ duplicada, instância presa fora do DOM, seção de tema e CSS faltando.</p>
             var rc = await OZI.inspect(child);
             todos = check('1n filho do select -> raiz do select', rc.plugin === 'select' && rc.key === 'uf', rc.root) && todos;
 
-            // 2. chave duplicada
+            // 2. chave repetida (3.x B9: instância por elemento, as duas montam)
             var rd = await OZI.inspect('#dup2');
-            todos = check('2a chave duplicada: duplicate-key (uma vez) e mounted false no 2º',
-                codes(rd).filter(function (c) { return c === 'duplicate-key'; }).length === 1 && rd.mounted === false, rd.problems) && todos;
+            todos = check('2a chave repetida fora de form: o 2º monta e não há problema de chave (B9)',
+                codes(rd).filter(function (c) { return /duplicate-key/.test(c); }).length === 0 && rd.mounted === true, rd.problems) && todos;
+            var rf = await OZI.inspect('#fdup2');
+            todos = check('2b mesma chave no mesmo <form>: duplicate-key-form (uma vez), e monta',
+                codes(rf).filter(function (c) { return c === 'duplicate-key-form'; }).length === 1 && codes(rf).indexOf('duplicate-key') === -1 && rf.mounted === true, rf.problems) && todos;
 
             // 3. editor: gancho, inspectRoot pela toolbar, origem default do uicolor (D9)
             var re = await OZI.inspect('#ed');

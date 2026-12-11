@@ -4,6 +4,18 @@
  * ------------------------------------------
  * Pacote ozi-ui/core 3.x — sem número próprio: a versão é a do pacote (tag, #56/#57).
  *
+ * 3.x (2026-12-11) — rodada transversal da B9: instância por elemento (decidido 01/12; autor 11/12):
+ *   - o mapa por chave saiu: a instância fica no registro do core (`OZI.helpers.registry`, WeakMap por elemento).
+ *     A chave pode repetir na página: todos montam (antes o 2º não montava e só avisava).
+ *   - `get(el)` = a do elemento; `get('chave')` = a 1ª da página; `getAll('chave')` = todas dessa chave;
+ *     `getAll()` = todas as montadas. Tudo na ordem do documento.
+ *   - chave repetida no MESMO <form> avisa (desenvolvimento) e o OZI.inspect aponta `duplicate-key-form`.
+ *   - o init destrói antes a instância cujo elemento saiu do DOM sem destroy (solta os ouvintes do document).
+ *   - o inspect do plugin perde `stale-instance`/`duplicate-key` (não existem mais por elemento).
+ *   - script de opções: a escrita (setOptions) vai para o script que a leitura achou; se outro select da mesma
+ *     chave também o usa, este cria o próprio ao lado (e a busca pula o script que outro criou para si).
+ *     Rodapé `<template>`: o 1º da chave move o conteúdo (como antes), os outros copiam o rodapé do 1º.
+ *
  * 3.x (2026-12-10) — porte, camada 1: estrutura e nomes (#48 S1/S4/S5, #40 B25/B26/B37, #41, #35 item 9):
  *   - manifesto formato 2 embutido (fatia abaixo); a configuração vem do core (atributo → pluginConf.select →
  *     padrão do manifesto; valor inválido avisa e usa o padrão). Sem o core, os mesmos padrões lidos daqui.
@@ -255,8 +267,16 @@
     // [3.x] hasOwnProperty, não window.OziSelect: o apelido é getter e avisaria
     if (Object.prototype.hasOwnProperty.call(window, 'OziSelect')) return;
 
-    var instances       = {};
     var instanceCounter = 0;
+
+    // [3.x B9] registro do core: instância por elemento (criado na 1ª vez que o helper existe)
+    var _registry = null;
+    function _reg() {
+        if (_registry) return _registry;
+        var h = window.OziHelpers || (window.OZI && window.OZI.helpers);
+        if (h && typeof h.registry === 'function') _registry = h.registry('data-ozi-select', 'select');
+        return _registry;
+    }
 
     // >>> manifest:runtime — fatia de execução de components/ozi-select/ozi-select.manifest.json, gerada por tools/build-manifest.mjs; não editar à mão
     var MANIFEST = {
@@ -720,14 +740,8 @@
         var key      = this.key;
         var selector = 'script[data-ozi-select-options="' + key + '"]';
 
-        var script = null;
-        var sib = this.root.nextElementSibling;
-        while (sib) {
-            if (sib.matches(selector)) { script = sib; break; }
-            sib = sib.nextElementSibling;
-        }
-        if (!script && this.root.parentElement) script = this.root.parentElement.querySelector(selector);
-        if (!script) script = document.querySelector(selector);
+        var script = this._findOptionsScript(selector);
+        this._optionsScript = script;   // [3.x B9] a escrita volta para o mesmo script
         if (!script) return [];
 
         try {
@@ -743,15 +757,40 @@
         }
     };
 
+    /**
+     * [3.x B9] Script de opções da chave: o irmão seguinte, depois o do pai, depois o da página (como antes),
+     * pulando o que outro select CRIOU para si (marcado com a raiz dona, enquanto ela estiver na página).
+     */
+    OziSelect.prototype._findOptionsScript = function (selector) {
+        var root = this.root;
+        function free(s) { var o = s.__oziSelectOwnerRoot; return !o || o === root || !o.isConnected; }
+        for (var sib = root.nextElementSibling; sib; sib = sib.nextElementSibling) {
+            if (sib.matches(selector) && free(sib)) return sib;
+        }
+        var scopes = root.parentElement ? [root.parentElement, document] : [document];
+        for (var i = 0; i < scopes.length; i++) {
+            var list = scopes[i].querySelectorAll(selector);
+            for (var j = 0; j < list.length; j++) if (free(list[j])) return list[j];
+        }
+        return null;
+    };
+
     OziSelect.prototype.ensureOptionsScript = function () {
-        var selector = 'script[data-ozi-select-options="' + this.key + '"]';
-        var script   = document.querySelector(selector);
+        // [3.x B9] o script que a leitura achou; se outro select da mesma chave também o usa, este cria o seu
+        // ao lado (escrever no compartilhado mudaria a lista dos outros no próximo reload)
+        var self = this, reg = _reg();
+        var script = this._optionsScript && this._optionsScript.isConnected ? this._optionsScript : null;
+        if (script && reg && reg.getAll(this.key).some(function (o) { return o !== self && o._optionsScript === script; })) {
+            script = null;
+        }
         if (!script) {
             script = document.createElement('script');
             script.type = 'application/json';
             script.setAttribute('data-ozi-select-options', this.key);
+            script.__oziSelectOwnerRoot = this.root;
             this.root.after(script);
         }
+        this._optionsScript = script;
         return script;
     };
 
@@ -980,7 +1019,16 @@
             // <template> é inerte; ao entrar no DOM vivo o wire:click do host passa a valer
             // (o Livewire delega o clique no document). O <template> fica FORA do root, então
             // sobrevive ao root.innerHTML='' — no destroy devolvemos o conteúdo p/ ele.
-            this.footer.appendChild(this.footerSlot.content);
+            // [3.x B9] chave repetida: só o 1º da chave move; os outros copiam o rodapé dele (nós novos, o
+            // wire:click delegado vale igual) e não devolvem nada ao <template> no destroy
+            var owner = this.footerSlot.__oziSelectFooterOwner;
+            if (owner && owner !== this && owner.footer && owner.root && owner.root.isConnected) {
+                for (var n = owner.footer.firstChild; n; n = n.nextSibling) this.footer.appendChild(n.cloneNode(true));
+                this._footerCopy = true;
+            } else {
+                this.footer.appendChild(this.footerSlot.content);
+                this.footerSlot.__oziSelectFooterOwner = this;
+            }
         } else {
             // modo DECLARATIVO: botão gerado a partir de label + ícone opcional.
             var btn = _make('button', { type: 'button', class: 'ozi-select-footer-btn' });
@@ -2111,8 +2159,9 @@
         }
         // rodapé slot (v6.2.0): devolve o conteúdo ao <template> antes de limpar o root,
         // p/ reload() reencontrar (no re-render do Livewire o template já vem recriado).
-        if (this.footerSlot && this.footer) {
+        if (this.footerSlot && this.footer && !this._footerCopy) {
             while (this.footer.firstChild) this.footerSlot.content.appendChild(this.footer.firstChild);
+            if (this.footerSlot.__oziSelectFooterOwner === this) delete this.footerSlot.__oziSelectFooterOwner;
         }
         if (this.ui)              this.ui.remove();
         if (this.feedback)        this.feedback.remove();
@@ -2120,15 +2169,17 @@
         delete this.root.__oziSelectInitialized;
         this.root.classList.remove('ozi-select-root');
         this.root.innerHTML = '';
-        delete instances[this.key];
+        var reg = _reg();
+        if (reg) reg.remove(this.root, this);
     };
 
     OziSelect.prototype.reload = function () {
         var root = this.root;
         this.destroy();
-        instances[this.key] = new OziSelect(root);
+        var fresh = new OziSelect(root);
+        _reg().set(root, fresh);
         _control(root);
-        return instances[this.key];
+        return fresh;
     };
 
     /* ─── API pública ──────────────────────────────────────────────── */
@@ -2148,31 +2199,21 @@
                 targets = targets.concat(Array.prototype.slice.call(root.querySelectorAll('[data-ozi-select]')));
             }
 
-            targets.forEach(function (el) {
-                var key = String(el.getAttribute('data-ozi-select') || '').trim();
-                if (!key) return;
+            // [3.x B9] instância por elemento: a chave pode repetir na página (todos montam)
+            var reg = _reg();
+            if (!reg) return this;
+            // quem saiu do DOM sem destroy (re-render, wire:navigate) é destruído antes
+            reg.sweep(function (inst) { inst.destroy(); });
 
-                var existing = instances[key];
-                if (existing) {
-                    var sameEl   = existing.root === el;
-                    var oldInDom = existing.root && document.contains(existing.root);
-                    if (sameEl && el.__oziSelectInitialized) return;
-                    if (!sameEl && !oldInDom) { existing.destroy(); }
-                    else if (!sameEl && oldInDom) {
-                        // v6.6.0 ([OZI-14]): era um return SILENCIOSO — o 2º select não iniciava e
-                        // ninguém sabia por quê. [3.x] aviso pelo core, uma vez por chave
-                        _devWarn('duplicate-key:' + key, {
-                            'pt-BR': 'a chave "' + key + '" já está em uso por outro elemento na página; este select NÃO foi iniciado. Use chaves únicas em data-ozi-select.',
-                            en:      'the key "' + key + '" is already used by another element on the page; this select was NOT started. Use unique keys in data-ozi-select.',
-                            es:      'la clave "' + key + '" ya la usa otro elemento de la página; este select NO se inició. Use claves únicas en data-ozi-select.'
-                        });
-                        return;
-                    }
-                }
+            targets.forEach(function (el) {
+                var key = reg.keyOf(el);
+                if (!key) return;
+                if (reg.of(el) && el.__oziSelectInitialized) return;
 
                 try {
-                    instances[key] = new OziSelect(el);
+                    reg.set(el, new OziSelect(el));
                     _control(el);
+                    reg.warnSameForm(el);   // mesma chave no mesmo <form>: monta, mas avisa
                 } catch (e) {
                     _devWarn('init:' + key, {
                         'pt-BR': 'o select "' + key + '" não iniciou: ' + e.message,
@@ -2195,26 +2236,14 @@
             return this;
         },
 
-        get: function (s) {
-            if (!s) return null;
-            if (typeof s === 'string' && s.charAt(0) !== '#' && s.charAt(0) !== '.') return instances[s] || null;
-            var el = (typeof s === 'string') ? document.querySelector(s)
-                   : (s.nodeType === 1 ? s : null);
-            if (!el) return null;
-            return instances[String(el.getAttribute('data-ozi-select') || '').trim()] || null;
-        },
+        // [3.x B9] elemento → a dele; 'chave' → a 1ª da página; senão seletor CSS
+        get: function (s) { var reg = _reg(); return reg ? reg.get(s) : null; },
 
         /* [6.7.0, N8] gancho do OZI.inspect (core/ozi-inspect.js): só leitura, dado serializável */
         inspect: function (el) {
-            var i = this.get(el);
-            // instância da chave presa a outro elemento: fora do DOM = morph sem destroy; no DOM = chave duplicada
-            var probs = [];
-            if (i && i.root !== el) {
-                var gone = !document.documentElement.contains(i.root);
-                probs.push(gone ? { code: 'stale-instance', message: 'a instância da chave "' + i.key + '" está presa a um elemento que saiu do DOM (re-render sem destroy)' }
-                                : { code: 'duplicate-key', message: 'a chave "' + i.key + '" já pertence a outro elemento: este não montou' });
-            }
-            if (!i || i.root !== el) return { mounted: !!(el && el.__oziSelectInitialized) && !probs.length, problems: probs };
+            // [3.x B9] a instância é a do próprio elemento (chave repetida no mesmo form: a parte genérica aponta)
+            var reg = _reg(), i = reg ? reg.of(el) : null;
+            if (!i) return { mounted: false, problems: [] };
             var items = i.getSelectedItems();
             // origem da dimensão das imagens quando não há atributo (D9: o gancho confirma o pluginConf).
             // [3.x] a origem vem da configuração resolvida (pluginConf.select['image-dimension'] ou o nome da 2.x)
@@ -2238,7 +2267,7 @@
             };
         },
 
-        getAll:  function () { return Object.values(instances); },
+        getAll:  function (key) { var reg = _reg(); return reg ? reg.getAll(key) : []; },
         destroy: function (s) { var i = this.get(s); if (i) i.destroy(); },
         reload:  function (s) { var i = this.get(s); return i ? i.reload() : null; },
         value:   function (s, v) { var i = this.get(s); if (!i) return null; if (v === undefined) return i.getValue(); i.setValue(v); return i.getValue(); },

@@ -67,9 +67,9 @@ envio padrão <code>value</code>, <code>legacy</code>/<code>submit-fields</code>
 <div id="sDimConf" data-ozi-select="dimconf"></div>
 <script type="application/json" data-ozi-select-options="dimconf">[{"value":"1","label":"Um","image":"data:image/gif;base64,R0lGODlhAQABAAAAACw=","selected":true}]</script>
 
-<!-- chave repetida -->
-<div id="sDup1" data-ozi-select="dup"></div>
-<div id="sDup2" data-ozi-select="dup"></div>
+<!-- chave repetida no mesmo form (3.x B9: os dois montam, avisa uma vez) -->
+<form id="fDup"><div id="sDup1" data-ozi-select="dup"></div>
+<div id="sDup2" data-ozi-select="dup"></div></form>
 </div>
 
 <script>
@@ -217,8 +217,9 @@ envio padrão <code>value</code>, <code>legacy</code>/<code>submit-fields</code>
             var a1 = window.OziSelect, a2 = window.OziSelect;
             todos = check('9a window.OziSelect === OZI.components.select, avisa uma vez e não é enumerável',
                 a1 === S && a2 === S && semEnum && renomeados('window.OziSelect').length === 1) && todos;
-            todos = check('9b chave repetida avisa pelo core ([OZI:select], uma vez)',
-                avisos.filter(function (a) { return a.indexOf('[OZI:select]') === 0 && a.indexOf('"dup"') > -1; }).length === 1 && !$id('sDup2').__oziSelectInitialized) && todos;
+            todos = check('9b chave repetida no mesmo form avisa pelo core ([OZI:select], uma vez) e os dois montam (B9)',
+                avisos.filter(function (a) { return a.indexOf('[OZI:select]') === 0 && a.indexOf('"dup"') > -1; }).length === 1 &&
+                !!$id('sDup1').__oziSelectInitialized && !!$id('sDup2').__oziSelectInitialized) && todos;
             var r9 = S.observe();
             todos = check('9c observe() avisa que saiu e não quebra', r9 === S && avisos.some(function (a) { return a.indexOf('observe()') > -1; })) && todos;
 

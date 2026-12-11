@@ -25,6 +25,10 @@
  * Usado por: todos os plugins
  *
  * Changelog:
+ *   - 3.x (2026-12-11): registry(attr, tag) — instância por elemento (B9, decidido 01/12): WeakMap
+ *       elemento → instância, o DOM dá a ordem (get('chave') = a 1ª, getAll('chave') = todas, getAll() = todas
+ *       as montadas); sweep() destrói a instância cujo elemento saiu do DOM sem destroy; warnSameForm() avisa
+ *       chave repetida no mesmo <form> (autor 11/12). Usado pelo select e pelo autocomplete; o editor entra no porte.
  *   - 3.x (2026-12-11): highlight(root, terms, { className }) e unhighlight(root) — destaque do termo comum
  *       (#49 A9, D10): <mark data-ozi-mark> montado por nós de texto (nunca innerHTML), sem acento e sem
  *       maiúscula, o mais longo primeiro; o unhighlight só desembrulha as próprias marcas. Veio do search
@@ -399,6 +403,116 @@
             if (textNode.parentNode) textNode.parentNode.replaceChild(frag, textNode);
         });
         return count;
+    }
+
+
+    // ---------------------------------------------
+    // [5c] REGISTRO DE INSTÂNCIAS — 3.x (B9, decidido 01/12; A3, E3)
+    // ---------------------------------------------
+    // Instância por ELEMENTO (WeakMap), não por chave. A chave (data-ozi-x="chave") vira nome do campo e atalho
+    // de busca, e pode repetir na página. O DOM é a fonte da ordem: get('chave') = a 1ª montada da página,
+    // getAll('chave') = todas dessa chave, getAll() = todas as montadas, sempre na ordem do documento.
+    // A lista forte `live` existe só para a varredura: instância cujo elemento saiu do DOM sem destroy
+    // (re-render, wire:navigate) é destruída no próximo init, o que solta os ouvintes da window que a
+    // prenderiam viva. Chave repetida no MESMO <form> monta, mas avisa (em desenvolvimento): no envio os
+    // dois parecem o mesmo campo.
+
+    var REG_MSG = {
+        'pt-BR': 'a chave "{key}" se repete no mesmo <form> ({n} elementos): todos montam, mas no envio parecem o mesmo campo. Use chaves diferentes dentro do form.',
+        en:      'key "{key}" repeats in the same <form> ({n} elements): all of them mount, but on submit they look like the same field. Use different keys inside the form.',
+        es:      'la clave "{key}" se repite en el mismo <form> ({n} elementos): todos se montan, pero al enviar parecen el mismo campo. Use claves distintas dentro del form.'
+    };
+
+    /**
+     * registry(attr, tag) — registro de instâncias de um plugin.
+     * @param {string} attr  atributo da chave (ex.: 'data-ozi-select')
+     * @param {string} tag   nome do plugin nos avisos (ex.: 'select')
+     * @returns {{ keyOf, set, remove, of, get, getAll, sweep, sameForm, warnSameForm }}
+     */
+    function registry(attr, tag) {
+        var map  = new WeakMap();
+        var live = [];   // [{ el, inst }]
+
+        function keyOf(el) {
+            return String((el && el.getAttribute && el.getAttribute(attr)) || '').trim();
+        }
+        function of(el) {
+            return (el && el.nodeType === 1 && map.get(el)) || null;
+        }
+        /** Montadas na ordem do documento; com chave, só as dessa chave. */
+        function getAll(key, scope) {
+            var k = key == null ? null : String(key).trim();
+            var list = (scope || document).querySelectorAll('[' + attr + ']'), out = [];
+            for (var i = 0; i < list.length; i++) {
+                var inst = map.get(list[i]);
+                if (inst && (k === null || keyOf(list[i]) === k)) out.push(inst);
+            }
+            return out;
+        }
+        /** Outras montadas com a mesma chave no mesmo <form> (0 = nenhuma ou fora de form). */
+        function sameForm(el) {
+            var form = el && el.closest ? el.closest('form') : null;
+            if (!form) return 0;
+            var key = keyOf(el), n = 0;
+            getAll(key, form).forEach(function (inst) { if (inst !== map.get(el)) n++; });
+            return n;
+        }
+
+        return {
+            keyOf: keyOf,
+            of:    of,
+            getAll: function (key) { return getAll(key); },
+
+            set: function (el, inst) {
+                map.set(el, inst);
+                for (var i = 0; i < live.length; i++) {
+                    if (live[i].el === el) { live[i].inst = inst; return inst; }
+                }
+                live.push({ el: el, inst: inst });
+                return inst;
+            },
+
+            /** Tira o elemento; com `inst`, só se ainda for a dele (o reload já pode ter posto a nova). */
+            remove: function (el, inst) {
+                if (inst && map.get(el) !== inst) return;
+                map.delete(el);
+                live = live.filter(function (r) { return r.el !== el; });
+            },
+
+            /** Elemento → a dele; texto → a 1ª da chave na página, senão o seletor CSS; o resto → null. */
+            get: function (ref) {
+                if (!ref) return null;
+                if (typeof ref !== 'string') return of(ref);
+                var byKey = getAll(ref)[0];
+                if (byKey) return byKey;
+                var el = null;
+                try { el = document.querySelector(ref); } catch (e) { el = null; }
+                return of(el);
+            },
+
+            /** Destrói (pelo `destroy` do plugin) as instâncias cujo elemento saiu do DOM. */
+            sweep: function (destroy) {
+                live.slice().forEach(function (r) {
+                    if (r.el.isConnected) return;
+                    try { destroy(r.inst, r.el); } catch (e) { /* elemento solto: o que der para soltar, soltou */ }
+                    map.delete(r.el);
+                    live = live.filter(function (x) { return x !== r; });
+                });
+            },
+
+            sameForm: sameForm,
+
+            /** Aviso de desenvolvimento, uma vez por chave, se a chave repete no mesmo <form>. */
+            warnSameForm: function (el) {
+                var n = sameForm(el);
+                if (!n) return false;
+                var key = keyOf(el), text = {};
+                Object.keys(REG_MSG).forEach(function (l) {
+                    text[l] = REG_MSG[l].replace('{key}', key).replace('{n}', String(n + 1));
+                });
+                return devWarn(tag + ':same-form:' + key, text, tag);
+            }
+        };
     }
 
 
@@ -834,6 +948,9 @@
         // [5b] destaque do termo (3.x, #49 A9)
         highlight:      highlight,
         unhighlight:    unhighlight,
+
+        // [5c] registro de instâncias por elemento (3.x, B9)
+        registry:       registry,
 
         // [6] eventos — contrato v2
         emit:           emit,
