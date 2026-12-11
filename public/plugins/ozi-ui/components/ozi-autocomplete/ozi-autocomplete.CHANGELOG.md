@@ -4,6 +4,22 @@ A partir da 3.x o plugin não tem número próprio: a versão é a do pacote (ta
 
 ---
 
+## [3.x] — 2026-12-11 · porte, camada 2: busca pelo ozi-suggest (#49 A6; #48 S3, S6, S16, S17)
+
+- **A busca remota vai pelo `ozi-suggest`/`ozi-load`** (S17): saem o `fetch`, o CSRF e as `actions` próprios. CSRF só
+  para a mesma origem, timeout, `X-OZI-Load`, `actions` da resposta e os `ozi:load-*` saindo do `<input>`. Erro do
+  servidor deixa a lista como estava.
+- **O servidor manda:** o resultado do termo aparece como veio, sem o filtro de texto local (quem foi achado pelo CPF
+  aparece). Durante o debounce de um termo novo, a lista na tela continua filtrada como antes.
+- **Páginas (S6/A6):** rolar até o fim da lista traz a próxima ("Carregando mais...", chave `autocomplete.loadingMore`);
+  página curta pede a seguinte sozinha. Resposta `{ options, hasMore }`, `->paginate()`/`->simplePaginate()` ou API
+  Resource paginado. Atributos novos, com os nomes do select: `data-ozi-autocomplete-load-page-param` (padrão `page`) e
+  `data-ozi-autocomplete-load-cache` (ligado; `="false"` desliga o cache por termo, S16).
+- **`data-ozi-autocomplete-load-item-name`** (novo, como o do select): `name` de um campo do form (outro autocomplete ou
+  select também serve) ou `chave:valor` fixo, enviados com o termo; trocar o valor faz outra busca.
+- **`setOptions()` (S3, autor 11/12, igual ao select):** a escolha que continua na lista nova fica (com o rótulo novo); a
+  que saiu é limpa, com `ozi:change` `source: 'api'`. Esvazia o cache da busca. Na 2.x limpava sempre, sem evento.
+
 ## [3.x] — 2026-12-11 · porte, camada 1: estrutura e nomes (#49 A2; #40 B25, B26, B37; #41)
 
 - **`-zld-*` → `-load-*` (A2):** `-url`, `-method`, `-param`, `-min`, `-delay`. Os antigos valem e avisam; com os dois

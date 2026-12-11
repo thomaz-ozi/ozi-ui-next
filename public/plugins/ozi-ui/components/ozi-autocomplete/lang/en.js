@@ -12,7 +12,8 @@
         autocomplete: {
             searching:         'Searching...',
             empty:             'No results found',
-            uniqueMessage:     'This item is already selected.'
+            uniqueMessage:     'This item is already selected.',
+            loadingMore:       'Loading more...'
         }
     });
 })(window);

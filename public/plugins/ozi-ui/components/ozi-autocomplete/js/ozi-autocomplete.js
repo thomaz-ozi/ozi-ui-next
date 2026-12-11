@@ -19,6 +19,18 @@
  *   - avisos pelo core (`_devWarn`/`_renamed`), em pt-BR/en/es, só em desenvolvimento: JSON de opções inválido,
  *     chave repetida (era um return calado) e erro de init.
  *
+ * 3.x (2026-12-11) — porte, camada 2: busca pelo ozi-suggest (#49 A6, #48 S3/S6/S16/S17; modelo: camada 2 do select):
+ *   - S17: a busca remota vai pelo `OZI.modules.suggest` (sobre o ozi-load): saem o fetch, o CSRF e as `actions`
+ *     próprios. Os ozi:load-* saem do <input>; erro do servidor deixa a lista como estava.
+ *   - S6/A6: rolar até o fim da lista com mais páginas pede a próxima (`more()`), com "Carregando mais..."
+ *     (`autocomplete.loadingMore`); página curta (sem barra de rolagem) pede a seguinte sozinha.
+ *     `data-ozi-autocomplete-load-page-param` (padrão `page`) e `-load-cache` (`="false"` desliga), nomes do select.
+ *   - o servidor manda: o resultado do termo aparece como veio, sem o filtro de texto local (só no debounce).
+ *   - `data-ozi-autocomplete-load-item-name` (novo, como o do select): `name` de campo do form ou `chave:valor`,
+ *     lidos a cada busca e enviados com o termo; os valores entram na chave do cache do suggest.
+ *   - S3/S16 (autor 11/12, igual ao select): setOptions mantém a escolha que continua na lista nova; a que saiu é
+ *     limpa, com ozi:change `source: 'api'`. Esvazia o cache da busca. Antes limpava sempre, sem evento.
+ *
  * Changelog (linha 2.x):
  *   - v4.2.1: correções da análise externa de 01/12 (pacote 2.13.2):
  *       - [FIX] `destroy()` só removia o listener do document: os de focus/click/input/keydown/blur
@@ -120,6 +132,9 @@
             {"name": "data-ozi-autocomplete-load-param", "type": "string", "default": "search"},
             {"name": "data-ozi-autocomplete-load-min", "type": "int", "default": 1, "min": 0},
             {"name": "data-ozi-autocomplete-load-delay", "type": "int", "default": 300, "min": 0},
+            {"name": "data-ozi-autocomplete-load-item-name", "type": "list"},
+            {"name": "data-ozi-autocomplete-load-page-param", "type": "string", "default": "page"},
+            {"name": "data-ozi-autocomplete-load-cache", "type": "bool", "default": true},
             {"name": "data-ozi-autocomplete-zld-url", "type": "url"},
             {"name": "data-ozi-autocomplete-zld-method", "type": "enum", "values": ["GET", "POST"]},
             {"name": "data-ozi-autocomplete-zld-param", "type": "string"},
@@ -262,10 +277,13 @@
         return _t('common.required', 'Campo obrigatório');
     }
 
-    // [4.1.1, SEGURANCA] mesma origem da pagina? URL invalida = outra origem: sem token.
-    function _sameOrigin(url) {
-        try { return new URL(String(url || ''), window.location.href).origin === window.location.origin; }
-        catch (e) { return false; }
+    // [3.x] o _sameOrigin (CSRF só na mesma origem, 4.1.1) saiu: a busca vai pelo ozi-load, que tem a mesma regra
+
+    /** Lista de um atributo `list` (o core já entrega array; sem o core, texto separado por vírgula). */
+    function _list(raw) {
+        if (Array.isArray(raw)) return raw.map(function (s) { return String(s).trim(); }).filter(Boolean);
+        var s = String(raw == null ? '' : raw).trim();
+        return s ? s.split(',').map(function (i) { return i.trim(); }).filter(Boolean) : [];
     }
 
     // texto do dicionário (OZI.lang) com fallback pt-BR embutido (regra R11)
@@ -328,6 +346,9 @@
         this.loadParam  = String(v['load-param'] || 'search').trim();
         this.loadMin    = v['load-min'];
         this.loadDelay  = v['load-delay'];
+        this.loadItemName  = _list(v['load-item-name']);
+        this.loadPageParam = String(v['load-page-param'] || 'page').trim() || 'page';
+        this.loadCache     = v['load-cache'] !== false;
         // [3.x] um log só: init, destroy e a busca no histórico do OZI.inspect (`-zld-log` é apelido)
         this.debug      = !!v.log;
 
@@ -343,9 +364,10 @@
         this.isOpen           = false;
         this.isLoading        = false;
 
-        this.remoteRequestTimer    = null;
-        this.remoteAbortController = null;
-        this.remoteRequestSeq      = 0;
+        this._searcher       = null;    // buscador do ozi-suggest (3.x), criado na 1ª busca
+        this.remoteResultFor = null;    // termo cujo resultado remoto está na lista (aparece sem refiltro)
+        this.remoteHasMore   = false;   // o servidor tem mais páginas para esse termo
+        this.loadingMore     = false;
 
         this.wrap     = null;
         this.dropdown = null;
@@ -612,6 +634,9 @@
             if (item) self._selectItem(item);
         });
 
+        // [3.x S6] fim da lista com mais páginas no servidor: a próxima (quem rola é o dropdown)
+        this._on(this.dropdown, 'scroll', function () { self._onListScroll(); });
+
         this._onDocumentClick = function (e) {
             if (!self.wrap.contains(e.target)) {
                 self._syncInputToSelectionOrExactMatch();
@@ -624,23 +649,113 @@
     /* ─── HANDLE INPUT ──────────────────────────── */
 
     OziAutocomplete.prototype._handleInput = function (text) {
+        var self = this;
         this._filterAndRender(text);
         this._openDropdown();
         if (!this.isRemoteEnabled()) return;
-        if (this.remoteRequestTimer) { clearTimeout(this.remoteRequestTimer); this.remoteRequestTimer = null; }
-        if (!text.length || text.length < this.loadMin) { this._abortRemote(); this._resetToInitialOptions(); return; }
-        var self = this;
-        this.remoteRequestTimer = setTimeout(function () { self._fetchRemote(text); }, this.loadDelay);
+        var query = String(text || '').trim();
+        if (!query.length || query.length < this.loadMin) { this._abortRemote(); this._resetToInitialOptions(); return; }
+        var sr = this._searcherOf();
+        if (!sr) return;
+        this.loadingMore = false;
+        this._setMoreIndicator(false);
+        this._log('autocomplete:search', { query: query, method: this.loadMethod });
+        sr.fetch(query).then(function (res) {
+            if (!res || self._destroyed) return;                            // substituída por outra busca, ou desmontado
+            if (res.error) { self._log('autocomplete:search-error', { query: query, error: String(res.error) }); return; }
+            self.remoteHasMore   = !!res.hasMore;
+            self.options         = self._cloneOptions(self._normalizeOptions(res.options));
+            // [3.x] o servidor manda (como o select, 10/12): o resultado deste termo aparece como veio, sem o filtro local
+            self.remoteResultFor = query;
+            self._filterAndRender(self.input.value || '');
+            self._log('autocomplete:search-done', { query: query, options: res.options.length, hasMore: !!res.hasMore });
+            self._fillIfShort();
+        });
     };
 
-    /* ─── BUSCA REMOTA ──────────────────────────── */
+    /* ─── BUSCA REMOTA (3.x: pelo ozi-suggest, #48 S17) ─── */
+    // Um fetch só na biblioteca: o suggest busca pelo ozi-load (CSRF só na mesma origem, timeout, X-OZI-Load,
+    // `actions` da resposta, ozi:load-* saindo do <input>). O autocomplete cuida só da tela: lista, rolagem
+    // (S6, `more()`), carregando. Cache por termo no suggest (S16), esvaziado no setOptions.
+
+    /** Buscador do suggest, criado na 1ª busca (o suggest é dependência: carrega antes). */
+    OziAutocomplete.prototype._searcherOf = function () {
+        if (this._searcher) return this._searcher;
+        var sg = window.OZI && window.OZI.modules && window.OZI.modules.suggest;
+        if (!sg || typeof sg.createRemoteSearcher !== 'function') {
+            _devWarn('no-suggest', {
+                'pt-BR': 'busca remota sem o ozi-suggest carregado: a busca não roda (o autocomplete depende dele).',
+                en:      'remote search without ozi-suggest loaded: the search does not run (the autocomplete depends on it).',
+                es:      'búsqueda remota sin ozi-suggest cargado: la búsqueda no se ejecuta (el autocomplete depende de él).'
+            });
+            return null;
+        }
+        var self = this;
+        this._searcher = sg.createRemoteSearcher({
+            url:       this.loadUrl,
+            method:    this.loadMethod,
+            param:     this.loadParam,
+            pageParam: this.loadPageParam,
+            min:       this.loadMin,
+            delay:     this.loadDelay,
+            cache:     this.loadCache,
+            trigger:   this.input,
+            fields:    function () { return self._extraFields(); }
+        });
+        // a página seguinte tem o indicador próprio no fim da lista: o "Pesquisando..." é só da 1ª página
+        this._searcher.onLoadingChange(function (state) { if (!self.loadingMore && !self._destroyed) self._setLoading(state); });
+        return this._searcher;
+    };
+
+    /**
+     * Campos extras da busca (`data-ozi-autocomplete-load-item-name`, como o do select): `chave:valor` fixo, ou o
+     * `name` de um campo do form (o valor dele agora; outro autocomplete ou select também serve, pelos ocultos
+     * deles). Lido a cada busca.
+     */
+    OziAutocomplete.prototype._extraFields = function () {
+        var out = {}, self = this;
+        this.loadItemName.forEach(function (entry) {
+            var i = entry.indexOf(':');
+            if (i > 0) { out[entry.slice(0, i).trim()] = entry.slice(i + 1).trim(); return; }
+            var v = self._fieldValue(entry);
+            if (v !== null) out[entry] = v;
+        });
+        return out;
+    };
+
+    /** Valor atual de um campo pelo `name` (no form do input, senão na página); lista para `name[]` e múltiplos. */
+    OziAutocomplete.prototype._fieldValue = function (name) {
+        var scope = this.input.form || document;
+        var sel = function (n) { return scope.querySelectorAll('[name="' + _cssEscape(n) + '"]'); };
+        var els = Array.prototype.slice.call(sel(name));
+        var list = !els.length;
+        if (list) els = Array.prototype.slice.call(sel(name + '[]'));
+        if (!els.length) return null;
+        var vals = [];
+        els.forEach(function (el) {
+            if (el.disabled) return;
+            var t = (el.type || '').toLowerCase();
+            if ((t === 'checkbox' || t === 'radio') && !el.checked) return;
+            if (el.tagName === 'SELECT' && el.multiple) {
+                Array.prototype.forEach.call(el.selectedOptions, function (o) { vals.push(o.value); });
+                list = true;
+                return;
+            }
+            vals.push(el.value);
+        });
+        if (list || vals.length > 1) return vals;
+        return vals.length ? vals[0] : '';
+    };
 
     OziAutocomplete.prototype._abortRemote = function () {
-        if (this.remoteRequestTimer) { clearTimeout(this.remoteRequestTimer); this.remoteRequestTimer = null; }
-        if (this.remoteAbortController) { this.remoteAbortController.abort(); this.remoteAbortController = null; }
+        this.loadingMore = false;
+        if (this._searcher) this._searcher.abort();
+        this._setMoreIndicator(false);
     };
 
     OziAutocomplete.prototype._resetToInitialOptions = function () {
+        this.remoteResultFor = null;
+        this.remoteHasMore   = false;
         this.options = this._cloneOptions(this.initialOptions);
         this._filterAndRender(this.input.value || '');
     };
@@ -650,65 +765,67 @@
         // [FIX-C] usa _classMap para consistência com o sistema de temas
         var clsLoading = this._classMap('loading', 'ozi-loading');
         this.input.classList.toggle('ozi-autocomplete-loading', this.isLoading);
-        if (clsLoading) this.input.classList.toggle(clsLoading, this.isLoading);
+        if (clsLoading) _classListOp(this.input, clsLoading, this.isLoading ? 'add' : 'remove');
         this._renderList();
     };
 
-    OziAutocomplete.prototype._fetchRemote = function (query) {
-        var self = this;
-        this._abortRemote();
-        this.remoteRequestSeq += 1;
-        var reqId = this.remoteRequestSeq;
-        this.remoteAbortController = typeof AbortController !== 'undefined' ? new AbortController() : null;
-        this._setLoading(true);
+    /* ─── ROLAGEM: PÁGINA SEGUINTE (S6) ─────────── */
 
-        var url      = this.loadUrl;
-        // [4.1.1, SEGURANCA] o token CSRF da sessao so vai para a MESMA ORIGEM
-        var csrfMeta = _sameOrigin(url) ? document.querySelector('meta[name="csrf-token"]') : null;
-        var csrf     = csrfMeta ? csrfMeta.getAttribute('content') : null;
-        var method   = this.loadMethod === 'GET' ? 'GET' : 'POST';
-        var headers  = { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' };
-        if (csrf) headers['X-CSRF-TOKEN'] = csrf;
+    /** Perto do fim da lista (quem rola é o dropdown) e com mais páginas: pede a próxima. */
+    OziAutocomplete.prototype._onListScroll = function () {
+        if (!this.remoteHasMore || this.loadingMore || this.remoteResultFor === null) return;
+        var d = this.dropdown;
+        if (d.scrollTop + d.clientHeight >= d.scrollHeight - 24) this._loadMore();
+    };
 
-        var cfg = { method: method, headers: headers };
-        if (this.remoteAbortController) cfg.signal = this.remoteAbortController.signal;
+    /** A página chegou e a lista ainda não rola: sem rolagem não haveria como pedir a próxima. */
+    OziAutocomplete.prototype._fillIfShort = function () {
+        if (!this.isOpen || !this.remoteHasMore || this.loadingMore || this.remoteResultFor === null) return;
+        if (this.dropdown.scrollHeight <= this.dropdown.clientHeight) this._loadMore();
+    };
 
-        if (method === 'GET') {
-            url += (url.indexOf('?') >= 0 ? '&' : '?') + encodeURIComponent(this.loadParam) + '=' + encodeURIComponent(query);
-        } else {
-            var fd = new FormData();
-            fd.append(this.loadParam, query);
-            if (csrf && !fd.has('_token')) fd.append('_token', csrf);
-            cfg.body = fd;
-        }
+    OziAutocomplete.prototype._setMoreIndicator = function (on) {
+        if (!this.list) return;
+        var old = this.list.querySelector('.ozi-autocomplete-more');
+        if (old) old.remove();
+        if (!on) return;
+        var el = _make('div', { class: 'ozi-autocomplete-more', role: 'status' });
+        el.textContent = _t('autocomplete.loadingMore', 'Carregando mais...');
+        this.list.appendChild(el);
+    };
 
-        this._log('autocomplete:search', { query: query, method: method, url: url });
-
-        return fetch(url, cfg)
-            .then(function (res) { return res.json().then(function (j) { return { res: res, json: j }; }); })
-            .then(function (r) {
-                if (reqId !== self.remoteRequestSeq) return;
-                var json = r.json;
-                self._log('autocomplete:search-done', { query: query, status: r.res.status, options: Array.isArray(json) ? json.length : (json && Array.isArray(json.options) ? json.options.length : 0) });
-                if (json && Array.isArray(json.actions)) {
-                    var act = window.OZI && window.OZI.modules && window.OZI.modules.actions;
-                    if (act && typeof act.run === 'function') act.run(json.actions);
-                    /* 3.x: sem o window.zldActions (apelido da 2.x); o OZI.modules.actions vem pelo deps */
-                }
-                if (!r.res.ok) return;
-                var raw = Array.isArray(json) ? json : (json && Array.isArray(json.options) ? json.options : []);
-                self.options = self._cloneOptions(self._normalizeOptions(raw));
-                self._filterAndRender(String(self.input.value || '').trim());
-            })
-            .catch(function (err) {
-                if (err && err.name === 'AbortError') return;
-                self._log('autocomplete:search-error', { query: query, error: String(err && err.message || err) });
-            })
-            .finally(function () {
-                if (reqId !== self.remoteRequestSeq) return;
-                self._setLoading(false);
-                self.remoteAbortController = null;
+    OziAutocomplete.prototype._loadMore = function () {
+        var self = this, sr = this._searcher, query = this.remoteResultFor;
+        if (!sr || this.loadingMore) return;
+        this.loadingMore = true;
+        this._setMoreIndicator(true);
+        this._log('autocomplete:more', { query: query });
+        sr.more().then(function (res) {
+            self.loadingMore = false;
+            self._setMoreIndicator(false);
+            if (!res || self._destroyed || self.remoteResultFor !== query) return;   // outro termo assumiu
+            if (res.error) { self._log('autocomplete:more-error', { query: query, error: String(res.error) }); return; }
+            var seen = {};
+            self.options.forEach(function (o) { seen[String(o.value)] = true; });
+            var add = self._cloneOptions(self._normalizeOptions(res.options)).filter(function (o) {
+                if (!o || seen[String(o.value)]) return false;
+                seen[String(o.value)] = true;
+                return true;
             });
+            self.remoteHasMore = !!res.hasMore;
+            // a lista cresce sem perder a rolagem nem a opção destacada pelo teclado
+            var top = self.dropdown.scrollTop, hi = self.highlightedIndex;
+            self.options = self.options.concat(add);
+            self.filteredOptions = self._filterOptions(self.input.value || '');
+            self._renderList();
+            if (hi >= 0) {
+                var opt = self.list.querySelectorAll('.ozi-autocomplete-option')[hi];
+                if (opt) { opt.classList.add('is-highlighted'); self.highlightedIndex = hi; }
+            }
+            self.dropdown.scrollTop = top;
+            self._log('autocomplete:more-done', { query: query, options: add.length, hasMore: self.remoteHasMore });
+            self._fillIfShort();
+        });
     };
 
     /* ─── KEYDOWN ───────────────────────────────── */
@@ -744,6 +861,9 @@
     OziAutocomplete.prototype._filterOptions = function (query) {
         var self = this, norm = this._normalize(query);
         if (!norm) return this.options.slice();
+        // [3.x] resultado remoto deste termo: o servidor já filtrou (CPF, código…), aparece como veio. No debounce
+        // de um termo novo, filtra a lista que está na tela, como antes.
+        if (this.remoteResultFor !== null && String(query || '').trim() === this.remoteResultFor) return this.options.slice();
         return this.options.filter(function (o) {
             return self._normalize(o.label || '').indexOf(norm) !== -1 ||
                 self._normalize(String(o.value || '')).indexOf(norm) !== -1;
@@ -978,11 +1098,30 @@
         return found.value;
     };
 
+    /**
+     * [3.x S3/S16, autor 11/12, igual ao select] Lista nova: a escolha que continua fica (com o objeto novo); a que
+     * saiu é limpa, com ozi:change `source: 'api'`. Sem escolha, o texto digitado sai como antes (sem evento).
+     * O cache da busca esvazia.
+     */
     OziAutocomplete.prototype.setOptions = function (options) {
+        var had = this.selectedItem;
+        this._abortRemote();
+        if (this._searcher) this._searcher.clear();
+        this.remoteResultFor = null;
+        this.remoteHasMore   = false;
         this.options         = this._cloneOptions(this._normalizeOptions(Array.isArray(options) ? options : []));
         this.initialOptions  = this._cloneOptions(this.options);
         this.filteredOptions = this.options.slice();
+        var kept = had ? this.options.filter(function (o) { return o && String(o.value) === String(had.value); })[0] : null;
+        if (kept) {
+            this.selectedItem = kept;
+            this.input.value  = kept.label || '';
+            this._syncHidden();
+            this._filterAndRender(this.input.value || '');
+            return;
+        }
         this._clearSelection(false);
+        if (had) this._emit('ozi:change', { value: null, item: null, source: 'api' });
     };
 
     OziAutocomplete.prototype.destroy = function () {

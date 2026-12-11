@@ -11,7 +11,8 @@
         autocomplete: {
             searching:         'Pesquisando...',
             empty:             'Nenhum resultado encontrado',
-            uniqueMessage:     'Este item já foi selecionado.'
+            uniqueMessage:     'Este item já foi selecionado.',
+            loadingMore:       'Carregando mais...'
         }
     });
 })(window);

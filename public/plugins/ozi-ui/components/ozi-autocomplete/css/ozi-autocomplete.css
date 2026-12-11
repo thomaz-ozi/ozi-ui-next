@@ -177,10 +177,16 @@
 /* ─── EMPTY / LOADING ───────────────────────────────── */
 
 .ozi-autocomplete-empty,
-.ozi-autocomplete-loading-msg {
+.ozi-autocomplete-loading-msg,
+.ozi-autocomplete-more {
     padding:   var(--ozi-autocomplete-empty-padding);
     font-size: var(--ozi-autocomplete-empty-font-size);
     color:     var(--ozi-autocomplete-empty-color);
+}
+
+.ozi-autocomplete-more {   /* 3.x S6: "Carregando mais..." no fim da lista, durante a página seguinte */
+    text-align: center;
+    font-style: italic;
 }
 
 

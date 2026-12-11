@@ -271,6 +271,18 @@ listed where they changed.
   - `window.OziAutocomplete` still works with a warning and is now the whole API (`OZI.components.autocomplete`).
   - **`window.oziAutocompleteInitFetched` is gone** (deprecated in 2.x): new content is mounted by
     `OZI.hooks.afterRender`, or call `OZI.components.autocomplete.init(root)`.
+- **ozi-autocomplete** (3.x, second part: remote search):
+  - **Remote search goes through `ozi-suggest`/`ozi-load`:** CSRF only to the same origin, timeout, `X-OZI-Load`,
+    the response `actions` and `ozi:load-*` events from the `<input>`.
+  - **The server's result is shown as it came**, without filtering it again by the option text.
+  - **Pages:** scrolling to the end of the list loads the next page ("Loading more..."); a short page loads the next
+    one on its own. New `data-ozi-autocomplete-load-page-param` (default `page`) and `data-ozi-autocomplete-load-cache`
+    (on by default; `="false"` turns the per-term cache off), named as in the select.
+  - **New `data-ozi-autocomplete-load-item-name`:** a form field `name` (another autocomplete or select works too) or a
+    fixed `key:value`, sent with the term. Changing the value makes a new search.
+  - **`setOptions()` keeps the choice when its value is still in the new list**; otherwise it clears the field and
+    fires `ozi:change` with `source: 'api'` (in 2.x it always cleared, without an event). It also empties the search
+    cache.
 - **Server actions `set-value` / `set-options`** (in an `ozi-load` response) now act directly on a ported component
   such as the select, also on pages without Livewire (in 2.x only the Livewire adapter handled them).
 - **Core:** `OZI.integrations.control(root, name)`, the generic form control built from the manifest.
