@@ -2,13 +2,13 @@
  * ------------------------------------------
  * ozi-password-rules
  * ------------------------------------------
- * Ver: 1.1.1
+ * Ver: 1.1.1 (2.x) · 3.x: a versão é a do pacote
  * 2026-11-27
  *
  * Responsabilidade:
  *   - Motor puro de validacao de regras de senha
  *   - Funcao pura: recebe dados, retorna resultado — sem DOM, sem estado
- *   - Parametrizavel: passMin, passMax, userCaracter via OZI.conf ou argumento
+ *   - Parametrizavel: passMin, passMax, userMin via oziConf (components.auth) ou argumento
  *
  * O que NAO faz:
  *   - Nao manipula DOM — responsabilidade de ozi-auth.js (component)
@@ -19,6 +19,12 @@
  * Expoe: OZI.modules.passwordRules, window.oziPasswordRules (compat)
  *
  * Changelog:
+ *   - 3.x (#51 AT-c, camada 1 do porte do ozi-auth): o único motor de senha (o ozi-auth não tem mais o dele).
+ *     Padrões pelo manifesto do ozi-auth (`data-ozi-auth-pass-min` 12, `-pass-max` 64, `-user-min` 4) e pelo
+ *     `oziConf({ components: { auth: { 'pass-min': … } } })`; `pluginConf.auth.passMin/passMax/userCaracter`
+ *     avisam e valem. Parâmetro `userMin` (`userCaracter` avisa e vale) e `userMin` no resultado (sai
+ *     `userCaracter`). Público: `OZI.modules.passwordRules` (atribuído já no carregamento);
+ *     `window.OziPasswordRules` e `window.oziPasswordRules` avisam (B37) e saem na 4.0.
  *   - v1.1.1: [fix] "nao pode conter partes do email" igual ao ozi-auth 4.1.2: o fim do
  *     dominio (com, net, org, br...) nao conta mais (barrava qualquer senha com "com");
  *     o usuario (inteiro e em pedacos por . _ - +) e o nome do dominio seguem barrados.
@@ -48,7 +54,18 @@
     // [1] GUARD — singleton
     // ---------------------------------------------
 
-    if (window.OziPasswordRules) return;
+    // [3.x] hasOwnProperty: o apelido é getter e avisaria
+    if (Object.prototype.hasOwnProperty.call(window, 'OziPasswordRules')) return;
+
+    function _helpers() {
+        return (window.OZI && window.OZI.helpers && window.OZI.helpers._renamed) ? window.OZI.helpers
+             : (window.OziHelpers && window.OziHelpers._renamed ? window.OziHelpers : null);
+    }
+
+    function _renamed(oldName, newName) {
+        var h = _helpers();
+        if (h) h._renamed(oldName, newName, 'password-rules');
+    }
 
 
     // ---------------------------------------------
@@ -95,13 +112,41 @@
 
 
     // ---------------------------------------------
-    // [2] DEFAULTS — lidos de OZI.conf ou fallback NIST
+    // [2] DEFAULTS — [3.x] oziConf (components.auth) → nome da 2.x (avisa) → manifesto do ozi-auth
     // ---------------------------------------------
 
-    function _getDefault(key, fallback) {
+    // nomes da 2.x no pluginConf.auth
+    var _OLD_CONF = { 'pass-min': 'passMin', 'pass-max': 'passMax', 'user-min': 'userCaracter' };
+    // só quando o módulo roda sem o ozi-auth na página (sem a fatia do manifesto dele)
+    var _NO_MANIFEST = { 'pass-min': 12, 'pass-max': 64, 'user-min': 4 };
+    var _ATTR = { 'pass-min': 'data-ozi-auth-pass-min', 'pass-max': 'data-ozi-auth-pass-max', 'user-min': 'data-ozi-auth-user-min' };
+
+    function _getDefault(key) {
         var conf = window.OZI && window.OZI.conf;
-        var val  = conf && conf.pluginConf && conf.pluginConf.auth && conf.pluginConf.auth[key];
-        return val !== undefined ? val : fallback;
+        var pc   = (conf && conf.pluginConf && conf.pluginConf.auth) || {};
+        if (pc[key] !== undefined && pc[key] !== null && pc[key] !== '') return parseInt(pc[key], 10);
+        var old = _OLD_CONF[key];
+        if (pc[old] !== undefined && pc[old] !== null && pc[old] !== '') {
+            _renamed('pluginConf.auth.' + old, "components.auth['" + key + "']");
+            return parseInt(pc[old], 10);
+        }
+        var a = window.OziAttrs || (window.OZI && window.OZI.attrs);
+        var m = a && typeof a.runtime === 'function' ? a.runtime('auth') : null;
+        var list = (m && m.attributes) || [];
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].name === _ATTR[key] && list[i]['default'] != null) return list[i]['default'];
+        }
+        return _NO_MANIFEST[key];
+    }
+
+    // [3.x] userMin; userCaracter (2.x) avisa e vale
+    function _userMinParam(params) {
+        if (params.userMin !== undefined) return params.userMin;
+        if (params.userCaracter !== undefined) {
+            _renamed('passwordRules.run({ userCaracter })', 'passwordRules.run({ userMin })');
+            return params.userCaracter;
+        }
+        return undefined;
     }
 
 
@@ -117,24 +162,23 @@
         var password = String(params.password || '');
         var confirm  = String(params.confirm  || '');
 
-        var userCaracter = params.userCaracter !== undefined
-            ? window.parseInt(params.userCaracter, 10)
-            : _getDefault('userCaracter', 4);
+        var um = _userMinParam(params);
+        var userMin = um !== undefined ? window.parseInt(um, 10) : _getDefault('user-min');
 
         var passMin = params.passMin !== undefined
             ? window.parseInt(params.passMin, 10)
-            : _getDefault('passMin', 12);
+            : _getDefault('pass-min');
 
         var passMax = params.passMax !== undefined
             ? window.parseInt(params.passMax, 10)
-            : _getDefault('passMax', 64);
+            : _getDefault('pass-max');
 
-        // [1.1.1] sem `user` nos parametros, nao ha regra de usuario (o padrao 4 do pluginConf
+        // [1.1.1] sem `user` nos parametros, nao ha regra de usuario (o padrao 4
         // reprovava quem so validava e-mail e senha)
-        if (params.user === undefined || params.user === null) userCaracter = 0;
+        if (params.user === undefined || params.user === null) userMin = 0;
 
-        var userValid = userCaracter > 0
-            ? user.trim().length >= userCaracter
+        var userValid = userMin > 0
+            ? user.trim().length >= userMin
             : true;
 
         var mailValid = mail.trim() === ''
@@ -210,7 +254,7 @@
             access:           access,
             passMin:          passMin,
             passMax:          passMax,
-            userCaracter:     userCaracter
+            userMin:          userMin
         };
     }
 
@@ -223,11 +267,12 @@
         params = params || {};
         result = result || {};
 
-        var passMin      = params.passMin      !== undefined ? params.passMin      : _getDefault('passMin',      12);
-        var passMax      = params.passMax      !== undefined ? params.passMax      : _getDefault('passMax',      64);
-        var userCaracter = params.userCaracter !== undefined ? params.userCaracter : _getDefault('userCaracter', 4);
+        var passMin = params.passMin !== undefined ? params.passMin : _getDefault('pass-min');
+        var passMax = params.passMax !== undefined ? params.passMax : _getDefault('pass-max');
+        var um      = _userMinParam(params);
+        var userMin = um !== undefined ? um : _getDefault('user-min');
         // [1.1.1] mesma regra do run(): sem `user`, a regra de usuario nao entra na lista
-        if (params.user === undefined || params.user === null) userCaracter = 0;
+        if (params.user === undefined || params.user === null) userMin = 0;
 
         function label(key, fallback, p) {
             var lang = window.OZI && window.OZI.lang;
@@ -281,10 +326,10 @@
             }
         ];
 
-        if (userCaracter > 0) {
+        if (userMin > 0) {
             rules.unshift({
                 key:   'userValid',
-                label: label('auth.userMin', 'Usuario: minimo ' + userCaracter + ' caracteres', { min: userCaracter }),
+                label: label('auth.userMin', 'Usuario: minimo ' + userMin + ' caracteres', { min: userMin }),
                 valid: !!result.userValid
             });
         }
@@ -308,10 +353,21 @@
     // [6] EXPOSICAO
     // ---------------------------------------------
 
-    window.OziPasswordRules = passwordRulesApi;
+    // [3.x] atribuído já no carregamento (o ozi-auth chama na montagem); o DOMReady repete por segurança
+    if (window.OZI && window.OZI.modules) window.OZI.modules.passwordRules = passwordRulesApi;
 
-    // compat v0.x — funcao direta
-    window.oziPasswordRules = passwordRules;
+    // [3.x B37] apelidos com aviso (uma vez, só em desenvolvimento); saem na 4.0
+    (function () {
+        var h = _helpers();
+        function alias(prop, novo, get) {
+            if (h && typeof h._aliasProp === 'function') h._aliasProp(window, prop, 'window.' + prop, novo, get, 'password-rules');
+            else if (!Object.prototype.hasOwnProperty.call(window, prop)) {
+                Object.defineProperty(window, prop, { get: get, enumerable: false, configurable: true });
+            }
+        }
+        alias('OziPasswordRules', 'OZI.modules.passwordRules', function () { return passwordRulesApi; });
+        alias('oziPasswordRules', 'OZI.modules.passwordRules.run', function () { return passwordRules; });
+    })();
 
     // DOMReady — namespace OZI
     // [FIX-B] Removido: hook afterRender vazio ('module:password-rules').

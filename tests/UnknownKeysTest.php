@@ -161,6 +161,22 @@ class UnknownKeysTest extends TestCase
         $this->assertStringContainsString('components/ozi-audio/js/ozi-audio.js', $lw);
     }
 
+    public function test_auth_plugin_was_removed_in_3_0(): void
+    {
+        config(['app.debug' => true]);
+        $this->app->setLocale('en');
+
+        $html = $this->assets()->scripts(['auth', 'auth-plugin']);
+
+        $this->assertStringContainsString("OZI-W002 unknown key &#039;auth-plugin&#039; in @oziScripts. It was removed in 3.0.", $html);
+        $this->assertStringContainsString('components/ozi-auth/js/ozi-auth.js', $html);
+        $this->assertStringContainsString('modules/ozi-password-rules/js/ozi-password-rules.js', $html);
+        $this->assertStringNotContainsString('ozi-auth.plugin.js', $html);
+        $lw = $this->assets()->scripts(['livewire']);
+        $this->assertStringNotContainsString('ozi-auth.plugin.js', $lw);
+        $this->assertStringContainsString('components/ozi-auth/js/ozi-auth.js', $lw);
+    }
+
     public function test_styles_warn_too(): void
     {
         config(['app.debug' => true]);

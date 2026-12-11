@@ -57,7 +57,7 @@ oziConf({
         loadData: { progressBarGlobalClass: 'progress-bar-striped' },
         select:   { imageDimension: '32px' },
         editor:   { uicolor: 'var(--bs-primary)' },
-        auth:     { passMin: 12, passMax: 64 }
+        auth:     { 'pass-min': 12, 'pass-max': 64 }   // 3.x: chave = nome do atributo (passMin avisa)
     },
 
     // — classMap — override pontual (opcional)
@@ -152,13 +152,16 @@ Também dá para declarar no markup, sem JS: `<html data-ozi-theme-mode="app">`.
 | `iconBase` | string | `'auto'` | Sistema de ícones: `'auto'` \| `'svg'` \| `'fa'` |
 | `autoObserve` | boolean | `false` | MutationObserver automático |
 
-### `plugins.auth`
+### `plugins.auth` (3.x: `components: { auth: {…} }`)
+
+A chave é o nome do atributo sem o prefixo. O padrão vem do manifesto do `ozi-auth` (o `ozi-conf` não traz mais
+o bloco `auth`). Os nomes da 2.x (`passMin`, `passMax`, `userCaracter`) avisam em desenvolvimento e valem.
 
 | Opção | Tipo | Default | Descrição |
 |---|---|---|---|
-| `passMin` | number | `12` | Mínimo de caracteres na senha |
-| `passMax` | number | `64` | Máximo de caracteres na senha |
-| `userCaracter` | number | `4` | Mínimo de caracteres no usuário |
+| `'pass-min'` | number | `12` | Mínimo de caracteres na senha |
+| `'pass-max'` | number | `64` | Máximo de caracteres na senha |
+| `'user-min'` | number | `4` | Mínimo de caracteres no usuário (só com o campo `data-ozi-auth-user`) |
 
 ---
 

@@ -88,11 +88,11 @@ asserção falha no ozi-auth 4.1.1 / ozi-password-rules 1.1.0.</p>
             var pr = OZI.modules && OZI.modules.passwordRules;
             todos = check('motor puro OZI.modules.passwordRules presente', !!(pr && pr.run)) && todos;
 
-            // ---- [1] os dois motores, mesmas respostas ----
+            // ---- [1] um motor só (3.x, #51 AT-c): o window.oziAuth da 2.x é apelido do módulo ----
             CASOS.forEach(function (c) {
                 var a = window.oziAuth({ mail: c[0], password: c[1], confirm: c[1] }).passNoEmailParts;
                 var b = pr ? pr.run({ mail: c[0], password: c[1], confirm: c[1] }).passNoEmailParts : null;
-                todos = check('[1] ozi-auth: ' + c[3] + ' (' + c[0] + ' / ' + c[1] + ')', a === c[2], 'passNoEmailParts=' + a) && todos;
+                todos = check('[1] window.oziAuth (apelido): ' + c[3] + ' (' + c[0] + ' / ' + c[1] + ')', a === c[2], 'passNoEmailParts=' + a) && todos;
                 todos = check('[1] password-rules: ' + c[3], b === c[2], 'passNoEmailParts=' + b) && todos;
             });
 
@@ -101,9 +101,10 @@ asserção falha no ozi-auth 4.1.1 / ozi-password-rules 1.1.0.</p>
             todos = check('[1b] form: "Comunidade#2026" com joao.silva@empresa.com libera o botão',
                 $('s1').disabled === false, 'disabled=' + $('s1').disabled) && todos;
 
-            // ---- [3] regra de usuário só com o campo (padrão pluginConf.auth.userCaracter = 4) ----
-            todos = check('[3] padrão do ozi-conf: userCaracter = 4 (o que travava o form sem usuário)',
-                OZI.conf.pluginConf.auth.userCaracter === 4) && todos;
+            // ---- [3] regra de usuário só com o campo (padrão 4, no manifesto desde a 3.x) ----
+            var umDef = (OZI.attrs.runtime('auth').attributes.filter(function (a) { return a.name === 'data-ozi-auth-user-min'; })[0] || {})['default'];
+            todos = check('[3] padrão do manifesto: data-ozi-auth-user-min = 4 (o que travava o form sem usuário); o ozi-conf não traz mais pluginConf.auth',
+                umDef === 4 && !(OZI.conf.pluginConf && OZI.conf.pluginConf.auth), String(umDef)) && todos;
             todos = check('[3] form sem campo de usuário (o caso do [1b]) não trava pela regra de usuário',
                 $('s1').disabled === false) && todos;
             type($('u3'), 'ab');

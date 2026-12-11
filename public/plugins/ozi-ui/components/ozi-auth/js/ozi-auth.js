@@ -9,10 +9,20 @@
  *   - Validacao de senha/confirmacao/email/usuario aplicada a um <form> inteiro
  *   - Feedback em tempo real: dropdown (focus) e/ou lista estatica em container
  *   - Toggle show/hide senha, badge de comprimento, gestao do botao submit
- *   - Motor de validacao proprio embutido (_oziAuth) — independente do
- *     modulo ozi-password-rules (logica equivalente, sem acoplamento)
+ *   - As regras sao do ozi-password-rules (OZI.modules.passwordRules, em `deps`): um motor so (3.x, #51 AT-c)
  *   - Singleton: escaneia forms, nao cria instancia por <input>. Delegacao
  *     de eventos nativa no document (um unico bind global).
+ *
+ * 3.x (#51; porte em 4 camadas, autor 11/12), camada 1 — estrutura, nomes e motor único:
+ *   - manifesto formato 2 embutido (fatia de execução); padrões no manifesto e configuração pelo core
+ *     (`OZI.attrs.config`): atributo → `oziConf({ components: { auth: { 'pass-min': … } } })` → padrão (12/64/4);
+ *     `pluginConf.auth.passMin/passMax/userCaracter` avisam e valem; sai o bloco `auth` do `ozi-conf` do core;
+ *   - AT-c: sai o motor embutido (`_oziAuth`): as regras são as do ozi-password-rules (sem senha, "sem espaços"
+ *     não conta como cumprida, igual ao módulo);
+ *   - `data-ozi-auth-user-min` no lugar de `-user-caracter` (o antigo avisa e vale; sai na 4.0);
+ *   - sai a ficha `integrations/plugins/ozi-auth.plugin.js` (AT-a; chamava `auth.get()`, que não existe);
+ *   - `window.OziAuth`, `window.oziAuth`, `oziAuthInit` e `oziAuthInitFetched` avisam (B37; saem na 4.0);
+ *   - avisos pelo core (D8): token desconhecido em `-disable` e `mail` desligado não são mais `console.warn`.
  *
  * Campos (atributos): data-ozi-auth-{user,mail,pass,confirm}
  * Config no submit:    data-ozi-auth-{submit,list-id,dropdown,check,disable}
@@ -91,7 +101,65 @@
     // [0] GUARD — Singleton
     // ─────────────────────────────────────────────
 
-    if (window.OziAuth) return;
+    // [3.x] hasOwnProperty, não window.OziAuth: o apelido é getter e avisaria
+    if (Object.prototype.hasOwnProperty.call(window, 'OziAuth')) return;
+
+    // >>> manifest:runtime — fatia de execução de components/ozi-auth/ozi-auth.manifest.json, gerada por tools/build-manifest.mjs; não editar à mão
+    var MANIFEST = {
+        "format": 2,
+        "plugin": "ozi-auth",
+        "namespace": "auth",
+        "attributes": [
+            {"name": "data-ozi-auth-mail", "type": "flag"},
+            {"name": "data-ozi-auth-pass", "type": "list"},
+            {"name": "data-ozi-auth-pass-min", "type": "int", "default": 12, "min": 1},
+            {"name": "data-ozi-auth-pass-max", "type": "int", "default": 64, "min": 1},
+            {"name": "data-ozi-auth-confirm", "type": "list"},
+            {"name": "data-ozi-auth-class", "type": "string"},
+            {"name": "data-ozi-auth-user", "type": "flag"},
+            {"name": "data-ozi-auth-user-min", "type": "int", "default": 4, "min": 0},
+            {"name": "data-ozi-auth-user-caracter", "type": "int", "min": 0},
+            {"name": "data-ozi-auth-submit", "type": "flag"},
+            {"name": "data-ozi-auth-list-id", "type": "string"},
+            {"name": "data-ozi-auth-dropdown", "type": "flag"},
+            {"name": "data-ozi-auth-check", "type": "list"},
+            {"name": "data-ozi-auth-disable", "type": "list"}
+        ],
+        "events": [
+            {"name": "ozi:init", "detail": {"component": "'ozi-auth'", "name": "string | null", "value": "boolean | null", "source": "'user' | 'api'"}},
+            {"name": "ozi:auth-change", "detail": {"component": "'ozi-auth'", "name": "string | null", "value": "boolean | null", "source": "'user' | 'api'", "result": "object", "access": "boolean"}},
+            {"name": "ozi:auth-ready", "detail": {"component": "'ozi-auth'", "name": "string | null", "value": "boolean | null", "source": "'user' | 'api'", "result": "object", "access": "boolean"}},
+            {"name": "ozi:auth-broken", "detail": {"component": "'ozi-auth'", "name": "string | null", "value": "boolean | null", "source": "'user' | 'api'", "result": "object", "access": "boolean"}},
+            {"name": "ozi:destroy", "detail": {"component": "'ozi-auth'", "name": "string | null", "value": "boolean | null", "source": "'user' | 'api'"}}
+        ],
+        "api": ["init", "evaluate", "destroy", "inspect"],
+        "slots": [],
+        "value": null
+    };
+    // <<< manifest:runtime
+
+    // registra a fatia no core: config resolvida, W001, inspect e OZI.manifest
+    (function () {
+        var a = window.OziAttrs || (window.OZI && window.OZI.attrs);
+        if (a && typeof a._registerManifest === 'function') a._registerManifest(MANIFEST);
+    })();
+
+    /* ─── avisos pelo core (D8): uma vez por chave, só em desenvolvimento ── */
+
+    function _helpers() {
+        return (window.OZI && window.OZI.helpers && window.OZI.helpers._devWarn) ? window.OZI.helpers
+             : (window.OziHelpers && window.OziHelpers._devWarn ? window.OziHelpers : null);
+    }
+
+    function _devWarn(key, text) {
+        var h = _helpers();
+        if (h) h._devWarn('auth:' + key, text, 'auth');
+    }
+
+    function _renamed(oldName, newName) {
+        var h = _helpers();
+        if (h) h._renamed(oldName, newName, 'auth');
+    }
 
     var FIELD_SEL = '[data-ozi-auth-mail], [data-ozi-auth-pass], [data-ozi-auth-confirm], [data-ozi-auth-user]';
 
@@ -147,9 +215,6 @@
         return null;
     }
 
-    function _warn(msg) {
-        if (window.console && console.warn) console.warn('[ozi-auth] ' + msg);
-    }
 
     // tokens publicos de data-ozi-auth-disable -> chave interna do resultado.
     // 'mail' intencionalmente ausente: email e sempre obrigatorio (v4.1.0).
@@ -187,10 +252,17 @@
             if (Object.prototype.hasOwnProperty.call(_DISABLE_TOKENS, t)) {
                 disabled[_DISABLE_TOKENS[t]] = true;
             } else if (t === 'mail') {
-                _warn('data-ozi-auth-disable: "mail" nao pode ser desabilitado ' +
-                      '(email sempre obrigatorio) — ignorado.');
+                _devWarn('disable-mail', {
+                    'pt-BR': 'data-ozi-auth-disable: "mail" não pode ser desligado (o e-mail é sempre obrigatório); ignorado.',
+                    en:      'data-ozi-auth-disable: "mail" cannot be turned off (the e-mail is always required); ignored.',
+                    es:      'data-ozi-auth-disable: "mail" no se puede desactivar (el e-mail siempre es obligatorio); ignorado.'
+                });
             } else {
-                _warn('data-ozi-auth-disable: token desconhecido "' + t + '" — ignorado.');
+                _devWarn('disable:' + t, {
+                    'pt-BR': 'data-ozi-auth-disable: regra desconhecida "' + t + '"; ignorada.',
+                    en:      'data-ozi-auth-disable: unknown rule "' + t + '"; ignored.',
+                    es:      'data-ozi-auth-disable: regla desconocida "' + t + '"; ignorada.'
+                });
             }
         });
         return disabled;
@@ -198,72 +270,34 @@
 
 
     // ─────────────────────────────────────────────
-    // [2] MOTOR DE VALIDACAO (puro — access filtra data.disabled)
+    // [2] MOTOR — o ozi-password-rules (3.x, #51 AT-c: um motor só)
     // ─────────────────────────────────────────────
 
-    function _oziAuth(data) {
-        data = data || {};
-
-        var result = {
-            userValid:        true,
-            mailValid:        false,
-            passLength:       false,
-            passLowercase:    false,
-            passUppercase:    false,
-            passNumber:       false,
-            passSpecial:      false,
-            passNoSpace:      false,
-            passNoEmailParts: true,
-            passConfirm:      false,
-            access:           false
-        };
-
-        var user         = String(data.user     || '').trim();
-        var mail         = String(data.mail     || '').trim().toLowerCase();
-        var pass         = String(data.password || '');
-        var confirm      = String(data.confirm  || '');
-        var userCaracter = Number(data.userCaracter || 0);
-        var passMin      = Number(data.passMin  || 8);
-        var passMax      = Number(data.passMax  || 64);
-
-        if (userCaracter > 0) result.userValid = user.length >= userCaracter;
-
-        result.mailValid      = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail);
-        result.passLength     = pass.length >= passMin && pass.length <= passMax;
-        result.passLowercase  = /[a-z]/.test(pass);
-        result.passUppercase  = /[A-Z]/.test(pass);
-        result.passNumber     = /\d/.test(pass);
-        result.passSpecial    = /[!@#$%^&*()_\-+=[\]{};:'",.<>/?\\|`~]/.test(pass);
-        result.passNoSpace    = !/\s/.test(pass);
-
-        if (mail && mail.indexOf('@') > -1) {
-            var mailParts  = mail.split('@');
-            var localPart  = mailParts[0] || '';
-            var domainPart = mailParts[1] || '';
-            // [4.1.2] depois do 1o pedaco do dominio, partes com ate 3 letras (com, net, org,
-            // br...) nao contam: com elas, qualquer senha com "com" era barrada
-            var domainLabels = domainPart.split(/[.\-]/).filter(function (v, i) {
-                return i === 0 || String(v || '').trim().length > 3;
-            });
-            var parts = [localPart, domainPart]
-                .concat(localPart.split(/[._\-+]/))
-                .concat(domainLabels)
-                .map(function (v) { return String(v || '').trim(); })
-                .filter(function (v) { return v.length >= 3; });
-
-            result.passNoEmailParts = !parts.some(function (part) {
-                return pass.toLowerCase().indexOf(part.toLowerCase()) !== -1;
-            });
-        }
-
-        result.passConfirm = confirm.length > 0 && confirm === pass;
-
-        var disabled = data.disabled || {};
-        result.access = _ACCESS_KEYS.every(function (k) {
-            return disabled[k] ? true : result[k];
+    function _engine() {
+        var m = window.OZI && window.OZI.modules && window.OZI.modules.passwordRules;
+        if (m && typeof m.run === 'function') return m;
+        _devWarn('no-rules', {
+            'pt-BR': 'o ozi-password-rules não está carregado (dependência do ozi-auth): os formulários ficam sem as regras.',
+            en:      'ozi-password-rules is not loaded (an ozi-auth dependency): the forms have no rules.',
+            es:      'ozi-password-rules no está cargado (dependencia de ozi-auth): los formularios quedan sin las reglas.'
         });
+        return null;
+    }
 
-        return result;
+    // resultado das regras pelo módulo; null sem o módulo (o form não é barrado)
+    function _run(p, disabled) {
+        var eng = _engine();
+        if (!eng) return null;
+        return eng.run({
+            user:     p.user ? _val(p.user) : undefined,   // sem campo de usuário, sem regra de usuário
+            userMin:  p.userMin,
+            mail:     _val(p.mail),
+            password: _val(p.pass),
+            confirm:  _val(p.confirm),
+            passMin:  p.passMin,
+            passMax:  p.passMax,
+            disabled: Object.keys(disabled || {})
+        });
     }
 
 
@@ -679,54 +713,70 @@
     // [11] AVALIACAO DO FORM
     // ─────────────────────────────────────────────
 
+    /* [3.x] padrão de um atributo pela fatia do manifesto (sem o core de atributos, só por segurança) */
+    // chave da configuração → nome do atributo (escrito inteiro: o build-manifest confere a deriva)
+    var ATTR = { 'pass-min': 'data-ozi-auth-pass-min', 'pass-max': 'data-ozi-auth-pass-max', 'user-min': 'data-ozi-auth-user-min' };
+
+    function _default(key) {
+        var name = ATTR[key], list = (MANIFEST && MANIFEST.attributes) || [];
+        for (var i = 0; i < list.length; i++) if (list[i].name === name) return list[i]['default'];
+        return null;
+    }
+
     /* [4.2.0] os parametros da avaliacao, num lugar so: o _evaluateForm e o gancho do OZI.inspect
        (que precisa dizer DE ONDE veio cada numero, sem repetir a conta). `from` por parametro:
-       'attribute' | 'pluginConf' | 'default'. */
+       'attribute' | 'pluginConf' | 'default'.
+       [3.x] pela configuração do core (OZI.attrs.config: atributo → components.auth[chave] → padrão do manifesto).
+       Os nomes da 2.x (`-user-caracter`; `pluginConf.auth.passMin/passMax/userCaracter`) avisam e valem
+       quando o nome novo não foi dado. */
     function _authParams(form) {
         var mail    = form.querySelector('[data-ozi-auth-mail]');
         var pass    = form.querySelector('[data-ozi-auth-pass]');
         var confirm = form.querySelector('[data-ozi-auth-confirm]');
         var user    = form.querySelector('[data-ozi-auth-user]');
-        var pluginConf = window.OZI && window.OZI.conf && window.OZI.conf.pluginConf && window.OZI.conf.pluginConf.auth;
-        var from = {};
+        var pc   = (window.OZI && window.OZI.conf && window.OZI.conf.pluginConf && window.OZI.conf.pluginConf.auth) || {};
+        var core = window.OziAttrs || (window.OZI && window.OZI.attrs);
+        var from = {}, path = {};
 
-        function pick(el, attr, confKey, fallback) {
-            var v = parseInt(_attr(el, attr) || '', 10);
-            if (v) { from[confKey] = 'attribute'; return v; }
-            if (pluginConf && pluginConf[confKey]) { from[confKey] = 'pluginConf'; return pluginConf[confKey]; }
-            from[confKey] = 'default';
-            return fallback;
+        function num(el, key, oldAttr, oldConf) {
+            var c = (core && typeof core.config === 'function') ? core.config(el || form, 'auth', true) : null;
+            var v = c ? c.values[key] : _default(key);
+            var o = c ? c.origin[key] : 'default';
+            if (el && oldAttr && el.hasAttribute(oldAttr)) {
+                _renamed(oldAttr, ATTR[key]);
+                var na = parseInt(el.getAttribute(oldAttr), 10);
+                if (o !== 'attribute' && !isNaN(na) && na >= 0) { v = na; o = 'attribute'; }
+            }
+            if (o === 'default' && pc[oldConf] !== undefined && pc[oldConf] !== null && pc[oldConf] !== '') {
+                _renamed('pluginConf.auth.' + oldConf, "components.auth['" + key + "']");
+                var nc = parseInt(pc[oldConf], 10);
+                if (!isNaN(nc)) { v = nc; o = 'pluginConf'; path[key] = 'auth.' + oldConf; }
+            }
+            from[key] = o;
+            if (o === 'pluginConf' && !path[key]) path[key] = 'auth.' + key;
+            return v;
         }
 
-        var passMin      = pick(pass, 'data-ozi-auth-pass-min', 'passMin', 8);
-        var passMax      = pick(pass, 'data-ozi-auth-pass-max', 'passMax', 64);
-        var userCaracter = pick(user, 'data-ozi-auth-user-caracter', 'userCaracter', 0);
-        // [4.1.2] sem campo de usuario nao ha regra de usuario (o padrao do pluginConf e 4, e
-        // o usuario vazio travava o botao sem aparecer em lista nenhuma)
-        if (!user) { userCaracter = 0; from.userCaracter = 'default'; }
+        var passMin = num(pass, 'pass-min', null, 'passMin');
+        var passMax = num(pass, 'pass-max', null, 'passMax');
+        // [4.1.2] sem campo de usuario nao ha regra de usuario
+        var userMin = user ? num(user, 'user-min', 'data-ozi-auth-user-caracter', 'userCaracter') : 0;
+        if (!user) from['user-min'] = 'default';
 
         return { mail: mail, pass: pass, confirm: confirm, user: user,
-                 passMin: passMin, passMax: passMax, userCaracter: userCaracter, from: from };
+                 passMin: passMin, passMax: passMax, userMin: userMin, from: from, path: path };
     }
 
     function _evaluateForm(form, source) {
         var mode     = _getMode(form);
         var disabled = mode.disabled || {};
 
-        var p            = _authParams(form);
-        var mail         = p.mail, pass = p.pass, confirm = p.confirm, user = p.user;
-        var passMin      = p.passMin, passMax = p.passMax, userCaracter = p.userCaracter;
+        var p       = _authParams(form);
+        var mail    = p.mail, pass = p.pass, confirm = p.confirm;
+        var passMin = p.passMin, passMax = p.passMax;
 
-        var result = _oziAuth({
-            user:         _val(user),
-            userCaracter: userCaracter,
-            mail:         _val(mail),
-            password:     _val(pass),
-            confirm:      _val(confirm),
-            passMin:      passMin,
-            passMax:      passMax,
-            disabled:     disabled
-        });
+        var result = _run(p, disabled);
+        if (!result) return null;
 
         result.passLen = _val(pass).length;
         result.passMin = passMin;
@@ -763,7 +813,7 @@
         var form = e.target;
         if (!form || form.nodeName !== 'FORM' || !_inited.has(form)) return;
         var result = _evaluateForm(form, 'user');
-        if (!result || !result.access) {
+        if (result && !result.access) {
             e.preventDefault();
             _emit(form, 'ozi:auth-broken', { result: result, access: false }, 'user');
         }
@@ -789,11 +839,9 @@
         if (!hasAuth || _inited.has(form)) return;
         _inited.add(form);
 
-        var mode       = _getMode(form);
-        var pass       = form.querySelector('[data-ozi-auth-pass]');
-        var pluginConf = window.OZI && window.OZI.conf && window.OZI.conf.pluginConf && window.OZI.conf.pluginConf.auth;
-        var passMin    = parseInt(_attr(pass, 'data-ozi-auth-pass-min') || '', 10) || (pluginConf && pluginConf.passMin) || 8;
-        var passMax    = parseInt(_attr(pass, 'data-ozi-auth-pass-max') || '', 10) || (pluginConf && pluginConf.passMax) || 64;
+        var mode    = _getMode(form);
+        var p       = _authParams(form);
+        var passMin = p.passMin, passMax = p.passMax;
 
         _initPasswordToggle(form);
         _ensureList(form, mode, passMin, passMax);
@@ -844,7 +892,7 @@
             var el = _toEl(formEl);
             if (!el) return;
             var form = el.nodeName === 'FORM' ? el : (el.closest ? el.closest('form') : null);
-            if (form) _evaluateForm(form, 'api');
+            return form ? (_evaluateForm(form, 'api') || undefined) : undefined;
         },
         destroy: function (root) {
             _destroyScope(_toEl(root) || (root ? null : document));
@@ -857,18 +905,14 @@
             var form = el && el.nodeName === 'FORM' ? el : (el && el.closest ? el.closest('form') : null);
             if (!form) return { mounted: false };
             var p = _authParams(form), mode = _getMode(form);
-            var r = _oziAuth({
-                user: _val(p.user), userCaracter: p.userCaracter, mail: _val(p.mail),
-                password: _val(p.pass), confirm: _val(p.confirm),
-                passMin: p.passMin, passMax: p.passMax, disabled: mode.disabled || {}
-            });
+            var r = _run(p, mode.disabled) || {};
             var rules = {};
             Object.keys(r).forEach(function (k) { if (typeof r[k] === 'boolean') rules[k] = r[k]; });
-            var cfg = {}, map = { passMin: 'pass-min', passMax: 'pass-max', userCaracter: 'user-caracter' };
+            var cfg = {}, map = { 'pass-min': 'passMin', 'pass-max': 'passMax', 'user-min': 'userMin' };
             Object.keys(map).forEach(function (k) {
-                var e = { value: p[k], from: p.from[k] };
-                if (p.from[k] === 'pluginConf') e.path = 'auth.' + k;
-                cfg[map[k]] = e;
+                var e = { value: p[map[k]], from: p.from[k] };
+                if (p.from[k] === 'pluginConf') e.path = p.path[k];
+                cfg[k] = e;
             });
             return {
                 mounted: _inited.has(form),
@@ -901,16 +945,26 @@
     // [16] EXPOSICAO + BOOT
     // ─────────────────────────────────────────────
 
-    // compat v0.x — atribuidos sincronamente
-    window.oziAuth            = _oziAuth; // motor puro
-    window.oziAuthInit        = function (scope) { _initScope(_toEl(scope) || (scope ? null : document)); };
-    window.oziAuthInitFetched = function (root)  { _initScope(_toEl(root)  || (root  ? null : document)); };
+    // [3.x] atribuído já no carregamento; o _boot repete por segurança
+    if (window.OZI && window.OZI.components) window.OZI.components.auth = authAPI;
 
-    window.OziAuth = {
-        init:     authAPI.init,
-        evaluate: authAPI.evaluate,
-        destroy:  authAPI.destroy
-    };
+    // [3.x B37] apelidos com aviso (uma vez, só em desenvolvimento); saem na 4.0
+    (function () {
+        var h = _helpers();
+        function alias(prop, novo, get) {
+            if (h && typeof h._aliasProp === 'function') h._aliasProp(window, prop, 'window.' + prop, novo, get, 'auth');
+            else if (!Object.prototype.hasOwnProperty.call(window, prop)) {
+                Object.defineProperty(window, prop, { get: get, enumerable: false, configurable: true });
+            }
+        }
+        var init = function (scope) { authAPI.init(scope); };
+        alias('OziAuth', 'OZI.components.auth', function () { return authAPI; });
+        alias('oziAuth', 'OZI.modules.passwordRules.run', function () {
+            return function (data) { var e = _engine(); return e ? e.run(data) : null; };
+        });
+        alias('oziAuthInit', 'OZI.components.auth.init', function () { return init; });
+        alias('oziAuthInitFetched', 'OZI.components.auth.init', function () { return init; });
+    })();
 
     function _boot() {
         _initScope(document);

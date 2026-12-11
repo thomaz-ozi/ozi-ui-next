@@ -327,6 +327,20 @@ listed where they changed.
     in 4.0; set `oziConf({ core: { urlBase } })` instead.
   - `window.OziAudio` still works as an alias and warns once (removed in 4.0); `refresh()` warns and calls
     `init()`. The `clarity` skin now uses `OZI.components.audio`.
+- **ozi-auth** (3.x, first part of its port: structure, names and a single rules engine):
+  - **One engine:** the rules come from `ozi-password-rules` (`OZI.modules.passwordRules`, a declared dependency); the
+    engine embedded in `ozi-auth` is gone. With an empty password, "no spaces" no longer shows as met.
+  - **Configuration through the core:** attribute → `oziConf({ components: { auth: { 'pass-min', 'pass-max', 'user-min' } } })`
+    → manifest default (12 / 64 / 4). The `pluginConf.auth` block left the core's `ozi-conf`; the 2.x keys
+    `passMin`, `passMax` and `userCaracter` still work and warn in development.
+  - **`data-ozi-auth-user-min`** replaces `data-ozi-auth-user-caracter` (the old name still works and warns; removed in 4.0).
+    `ozi-password-rules` takes `userMin` and returns `userMin` (`userCaracter` warns as a parameter and is no longer
+    in the result).
+  - **Breaking:** `integrations/plugins/ozi-auth.plugin.js` is gone (it called `auth.get()`, which does not exist); the
+    `auth-plugin` key in `@oziScripts` warns (OZI-W002, removed in 3.0) and the `livewire` group brings `auth`.
+    The fields are native inputs, so `wire:model` works on them; "can save?" is `detail.access` of `ozi:auth-change`.
+  - `window.OziAuth`, `window.oziAuth`, `window.oziAuthInit`, `window.oziAuthInitFetched`, `window.OziPasswordRules` and
+    `window.oziPasswordRules` still work and warn once each (removed in 4.0). `evaluate()` returns the rule result.
 - **ozi-audio** (3.x, fifth part: demo and benches; the port is complete):
   - A `player` without `data-ozi-audio-url` that gets its value right after mounting (`wire:model`, `el.value`) no
     longer warns; the development warning only fires if the player still has no audio and no value after loading.

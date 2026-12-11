@@ -97,14 +97,10 @@
         pluginConf: {
             // [3.x] sem select: o padrão das imagens é o do manifesto (data-ozi-select-image-dimension, 24px) e o
             // autoObserve nunca foi lido (o select não tem mais MutationObserver). Sem autocomplete (11/12): o
-            // autoObserve dele também nunca foi lido; os padrões moram no manifesto. Sem audio (11/12): idem
+            // autoObserve dele também nunca foi lido; os padrões moram no manifesto. Sem audio (11/12): idem.
+            // Sem auth (11/12, #51): 12/64/4 moram no manifesto (data-ozi-auth-pass-min/-pass-max/-user-min)
             editor: {
                 uicolor: 'var(--ozi-color-primary, #3b82f6)'
-            },
-            auth: {
-                passMin:       12,
-                passMax:       64,
-                userCaracter:  4
             }
         },
 
@@ -301,12 +297,8 @@
 
         // 'audio-plugin' saiu na 3.x (#50, camada 3 do porte): o mesmo controle genérico do core
 
-        'auth-plugin': {
-            deps: ['auth'],
-            js:   'integrations/plugins/ozi-auth.plugin.js',
-            css:  null,
-            lang: null
-        },
+        // 'auth-plugin' saiu na 3.x (#51 AT-a, camada 1 do porte): chamava auth.get(), que não existe; os campos
+        // do auth são inputs nativos (o wire:model funciona neles) e o "pode salvar?" é o detail.access do ozi:auth-change
 
         // 'check-plugin' saiu na 3.x (#47, camada 1): nunca funcionou; o Livewire liga pelos itens (C1)
 
@@ -346,7 +338,6 @@
         'search',
         'toggle',
         'editor-plugin',
-        'auth-plugin',
         'search-plugin',
         'livewire'
     ];

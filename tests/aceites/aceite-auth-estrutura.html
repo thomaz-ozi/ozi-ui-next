@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-auth: estrutura, nomes e motor único (camada 1)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    .palco { position: absolute; left: -9999px; top: 0; width: 500px; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-auth</code> — estrutura, nomes e motor único <small>(3.x, #51 AT-a/AT-c · #41 · #40 B37 · D8, camada 1)</small></h1>
+<p>Critério: manifesto formato 2 embutido (12/64/4 no manifesto, <code>value: null</code>, api); configuração pelo core
+(atributo → <code>components.auth</code> → padrão; <code>pluginConf.auth.passMin</code> avisa e vale); <code>-user-min</code>
+(o <code>-user-caracter</code> avisa e vale); um motor só (o <code>ozi-password-rules</code>; o <code>window.oziAuth</code> é
+apelido dele); <code>userMin</code> no módulo (<code>userCaracter</code> avisa); apelidos globais com aviso e não enumeráveis;
+a ficha <code>ozi-auth.plugin.js</code> saiu; avisos pelo core; o <code>ozi-conf</code> não traz mais <code>pluginConf.auth</code>.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div class="palco">
+    <form id="fDef"><input id="mDef" data-ozi-auth-mail><input id="pDef" type="password" data-ozi-auth-pass>
+        <input id="cDef" type="password" data-ozi-auth-confirm><button id="sDef" data-ozi-auth-submit>Ok</button></form>
+    <form id="fMin"><input id="mMin" data-ozi-auth-mail><input id="pMin" type="password" data-ozi-auth-pass data-ozi-auth-pass-min="8">
+        <input id="cMin" type="password" data-ozi-auth-confirm><button id="sMin" data-ozi-auth-submit>Ok</button></form>
+    <form id="fUser"><input id="uUser" data-ozi-auth-user data-ozi-auth-user-min="6"><input id="mUser" data-ozi-auth-mail>
+        <input id="pUser" type="password" data-ozi-auth-pass><input id="cUser" type="password" data-ozi-auth-confirm>
+        <button id="sUser" data-ozi-auth-submit>Ok</button></form>
+    <form id="fOld"><input id="uOld" data-ozi-auth-user data-ozi-auth-user-caracter="6"><input id="mOld" data-ozi-auth-mail>
+        <input id="pOld" type="password" data-ozi-auth-pass><input id="cOld" type="password" data-ozi-auth-confirm>
+        <button id="sOld" data-ozi-auth-submit>Ok</button></form>
+    <form id="fDis"><input id="mDis" data-ozi-auth-mail><input id="pDis" type="password" data-ozi-auth-pass>
+        <input id="cDis" type="password" data-ozi-auth-confirm>
+        <button id="sDis" data-ozi-auth-submit data-ozi-auth-disable="mail, sem-regra">Ok</button></form>
+</div>
+
+<script>
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).join(' ')); return _warn.apply(console, arguments); };
+</script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['auth'], lang: 'pt-BR', components: { auth: { 'pass-max': 40 } } });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+    window.addEventListener('unhandledrejection', function (ev) { erros.push('promise: ' + (ev.reason && ev.reason.message || ev.reason)); });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $id = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var js = function (o) { return JSON.stringify(o); };
+    var avisosDe = function (t) { return avisos.filter(function (a) { return a.indexOf(t) > -1; }); };
+    function type(el, v) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }
+    function preenche(f, mail, senha) { type($id('m' + f), mail); type($id('p' + f), senha); type($id('c' + f), senha); }
+    var vered = $id('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 10s'; vered.className = 'fail'; }, 10000);
+
+    OZI.ready(async function () {
+        var todos = true;
+        try {
+            var A = OZI.components.auth, PR = OZI.modules.passwordRules;
+            await wait(100);
+
+            // 1. manifesto formato 2
+            var rt = OZI.attrs.runtime && OZI.attrs.runtime('auth');
+            var attr = function (n) { return (rt && rt.attributes || []).filter(function (a) { return a.name === n; })[0] || null; };
+            todos = check('1a fatia formato 2: pass-min 12, pass-max 64, user-min 4 (números), -user-caracter sem padrão, value null',
+                !!rt && rt.format === 2 && attr('data-ozi-auth-pass-min')['default'] === 12 && attr('data-ozi-auth-pass-max')['default'] === 64 &&
+                attr('data-ozi-auth-user-min')['default'] === 4 && !!attr('data-ozi-auth-user-caracter') &&
+                attr('data-ozi-auth-user-caracter')['default'] === undefined && rt.value === null, rt ? js(attr('data-ozi-auth-pass-min')) : 'sem fatia') && todos;
+            var evc = (rt.events || []).filter(function (e) { return e.name === 'ozi:auth-change'; })[0] || {};
+            todos = check('1b eventos com tipos (auth-change: access boolean, result object) e api (init, evaluate, destroy, inspect)',
+                evc.detail && evc.detail.access === 'boolean' && evc.detail.result === 'object' &&
+                js(rt.api) === '["init","evaluate","destroy","inspect"]', js(rt.api)) && todos;
+            todos = check('1c o ozi-conf do core não traz mais pluginConf.auth (12/64/4 moram no manifesto)',
+                !OZI.conf.pluginConf || !OZI.conf.pluginConf.auth || OZI.conf.pluginConf.auth.passMin === undefined,
+                js(OZI.conf.pluginConf && OZI.conf.pluginConf.auth)) && todos;
+
+            // 2. configuração pelo core
+            var cfg = function (f) { return A.inspect($id(f)).config; };
+            todos = check('2a sem atributo: pass-min 12 do manifesto; pass-max 40 do oziConf({ components: { auth } })',
+                js(cfg('fDef')['pass-min']) === '{"value":12,"from":"default"}' && cfg('fDef')['pass-max'].value === 40 && cfg('fDef')['pass-max'].from === 'pluginConf',
+                js(cfg('fDef'))) && todos;
+            preenche('Def', 'ana@empresa.com', 'Abcdef#2026');   // 11 caracteres
+            todos = check('2b 11 caracteres com mínimo 12: o botão segue travado', $id('sDef').disabled === true) && todos;
+            type($id('pDef'), 'Abcdef#20261'); type($id('cDef'), 'Abcdef#20261');
+            todos = check('2c 12 caracteres: libera', $id('sDef').disabled === false) && todos;
+            todos = check('2d -pass-min="8" no campo: vale o atributo (8 caracteres liberam)',
+                (preenche('Min', 'ana@empresa.com', 'Abc#2026'), $id('sMin').disabled === false) && cfg('fMin')['pass-min'].from === 'attribute', js(cfg('fMin')['pass-min'])) && todos;
+            OZI.conf.pluginConf.auth.passMin = 10;   // nome da 2.x, escrito pelo app
+            var r10 = A.evaluate($id('fDef'));
+            todos = check('2e pluginConf.auth.passMin (2.x) avisa e vale, com o caminho no inspect',
+                r10 && r10.passMin === 10 && cfg('fDef')['pass-min'].path === 'auth.passMin' && avisosDe('pluginConf.auth.passMin').length === 1,
+                js(cfg('fDef')['pass-min']) + ' | ' + avisosDe('passMin').join(' | ')) && todos;
+            delete OZI.conf.pluginConf.auth.passMin;
+            A.evaluate($id('fDef'));
+
+            // 3. -user-min
+            preenche('User', 'ana@empresa.com', 'Abcdef#20261');
+            type($id('uUser'), 'abcde');
+            var b5 = $id('sUser').disabled;
+            type($id('uUser'), 'abcdef');
+            todos = check('3a -user-min="6": 5 letras barram, 6 liberam; sem aviso', b5 === true && $id('sUser').disabled === false &&
+                avisosDe('user-min').filter(function (x) { return x.indexOf('user-caracter') === -1; }).length === 0 && cfg('fUser')['user-min'].value === 6) && todos;
+            preenche('Old', 'ana@empresa.com', 'Abcdef#20261');
+            type($id('uOld'), 'abcde');
+            var o5 = $id('sOld').disabled;
+            type($id('uOld'), 'abcdef');
+            todos = check('3b -user-caracter="6" (2.x): vale igual e avisa o nome novo, uma vez',
+                o5 === true && $id('sOld').disabled === false && avisosDe('data-ozi-auth-user-caracter').length === 1 &&
+                avisosDe('data-ozi-auth-user-caracter')[0].indexOf('data-ozi-auth-user-min') > -1, avisosDe('user-caracter').join(' | ')) && todos;
+            todos = check('3c sem campo de usuário: nenhuma regra de usuário (user-min 0)', cfg('fDef')['user-min'].value === 0) && todos;
+
+            // 4. um motor só
+            var entrada = { mail: 'joao@empresa.com', password: 'Comunidade#2026', confirm: 'Comunidade#2026' };
+            var viaApelido = window.oziAuth(entrada), viaModulo = PR.run(entrada);
+            todos = check('4a window.oziAuth (2.x) é apelido do módulo: mesma resposta, e avisa',
+                js(viaApelido) === js(viaModulo) && avisosDe('window.oziAuth').length === 1, avisosDe('oziAuth').join(' | ')) && todos;
+            type($id('pDef'), ''); type($id('cDef'), '');
+            var vazio = A.evaluate($id('fDef'));
+            todos = check('4b o form usa o módulo: senha vazia não cumpre "sem espaços" (como o módulo); 12 vem do manifesto',
+                vazio && vazio.passNoSpace === false && vazio.passMin === 12 && vazio.access === false, js(vazio && { s: vazio.passNoSpace, m: vazio.passMin })) && todos;
+            var rUm = PR.run({ user: 'abc', userMin: 2, mail: 'a@b.com', password: 'x' });
+            var rOld = PR.run({ user: 'abc', userCaracter: 5, mail: 'a@b.com', password: 'x' });
+            todos = check('4c módulo: userMin no parâmetro e no resultado; userCaracter (2.x) avisa e vale',
+                rUm.userMin === 2 && rUm.userValid === true && rOld.userMin === 5 && rOld.userValid === false && !('userCaracter' in rUm) &&
+                avisosDe('userCaracter').length === 1, avisosDe('userCaracter').join(' | ')) && todos;
+            var semPar = PR.run({ mail: 'a@b.com', password: 'x' });
+            var dm = attr('data-ozi-auth-pass-min'); dm['default'] = 11;   // o módulo lê o padrão da fatia, não um número próprio
+            var doManifesto = PR.run({ mail: 'a@b.com', password: 'x' }).passMin; dm['default'] = 12;
+            OZI.conf.pluginConf.auth['pass-min'] = 9;
+            var comConf = PR.run({ mail: 'a@b.com', password: 'x' });
+            delete OZI.conf.pluginConf.auth['pass-min'];
+            todos = check('4d módulo sem parâmetros: 12 do manifesto do ozi-auth; components.auth[\'pass-min\'] vale; pass-max 40 do oziConf',
+                semPar.passMin === 12 && doManifesto === 11 && semPar.passMax === 40 && comConf.passMin === 9, js({ a: semPar.passMin, m: doManifesto, b: semPar.passMax, c: comConf.passMin })) && todos;
+
+            // 5. apelidos, ficha, avisos pelo core
+            var nomes = ['OziAuth', 'oziAuthInit', 'oziAuthInitFetched', 'OziPasswordRules', 'oziPasswordRules'];
+            var antes = avisos.length;
+            var funcionam = window.OziAuth === A && typeof window.oziAuthInit === 'function' && typeof window.oziAuthInitFetched === 'function' &&
+                window.OziPasswordRules === PR && window.oziPasswordRules === PR.run;
+            window.OziAuth; window.OziPasswordRules;   // segunda leitura: sem aviso novo
+            todos = check('5a apelidos da 2.x funcionam, avisam uma vez cada e não são enumeráveis',
+                funcionam && avisos.length - antes === 5 && nomes.every(function (n) { return Object.keys(window).indexOf(n) === -1; }),
+                (avisos.length - antes) + ' avisos') && todos;
+            var ficha = performance.getEntriesByType('resource').filter(function (r) { return /ozi-auth\.plugin\.js/.test(r.name); });
+            todos = check('5b a ficha ozi-auth.plugin.js saiu (nada pedido, nenhum plugin "auth" registrado)',
+                ficha.length === 0 && !(OZI.integrations.getPlugin && OZI.integrations.getPlugin('auth'))) && todos;
+            todos = check('5c -disable com "mail" e regra desconhecida: avisos pelo core ([OZI:auth]), não console.warn solto ([ozi-auth])',
+                avisosDe('[OZI:auth]').filter(function (a) { return a.indexOf('"mail"') > -1 || a.indexOf('sem-regra') > -1; }).length === 2 &&
+                avisosDe('[ozi-auth]').length === 0, avisosDe('disable').join(' | ')) && todos;
+
+            await wait(30);
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            todos = false;
+        }
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE ozi-auth estrutura: PASSOU' : '✗ ACEITE ozi-auth estrutura: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

@@ -1,9 +1,11 @@
 # ozi-password-rules.js
 
-**Versão:** 1.1.0 · **Camada:** `modules/ozi-password-rules/`
+**Versão:** a do pacote (3.x; 1.1.1 na 2.x) · **Camada:** `modules/ozi-password-rules/`
 
 Motor puro de avaliação de regras de senha — sem DOM, sem estado, sem dependência. Conformidade
-NIST SP 800-63B (default `passMin: 12`). Consumido pelo `ozi-auth`.
+NIST SP 800-63B (padrão 12, do manifesto do `ozi-auth`). Na 3.x é o único motor de senha: o `ozi-auth` usa este
+módulo (`OZI.modules.passwordRules`). Parâmetros `passMin`, `passMax`, `userMin` (`userCaracter` avisa);
+`window.OziPasswordRules`/`window.oziPasswordRules` avisam e saem na 4.0.
 
 ---
 
