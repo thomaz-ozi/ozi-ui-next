@@ -17,6 +17,8 @@
  *      padrão mora no manifesto do select; `pluginConf.select.imageDimension` do app avisa e vale.
  *    - (2026-12-10, camada 3 do select) saiu a entrada 'select-plugin' (a ficha): o controle de formulário é
  *      genérico no core (OZI.integrations.control) e o adapter Livewire liga o resto.
+ *    - (2026-12-11, porte do ozi-autocomplete) saiu o pluginConf.autocomplete (autoObserve, nunca lido): os
+ *      padrões moram no manifesto do autocomplete.
  *
  *  v3.2.1 — [FIX] guarda de singleton (`if (window.OziConf) return`), como os demais arquivos do
  *    core. No `wire:navigate` o Livewire reexecuta os scripts do <body>, e a ordem de execução
@@ -92,10 +94,8 @@
         // configurações por plugin — sobrescritas via oziConf({ plugins: { select: {} } })
         pluginConf: {
             // [3.x] sem select: o padrão das imagens é o do manifesto (data-ozi-select-image-dimension, 24px) e o
-            // autoObserve nunca foi lido (o select não tem mais MutationObserver)
-            autocomplete: {
-                autoObserve: false
-            },
+            // autoObserve nunca foi lido (o select não tem mais MutationObserver). Sem autocomplete (11/12): o
+            // autoObserve dele também nunca foi lido; os padrões moram no manifesto
             editor: {
                 uicolor: 'var(--ozi-color-primary, #3b82f6)'
             },

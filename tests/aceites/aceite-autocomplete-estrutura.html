@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-autocomplete: estrutura e nomes (camada 1)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    .palco { position: absolute; left: -9999px; top: 0; width: 400px; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-autocomplete</code> — estrutura e nomes <small>(3.x, #49 A2 · #40 B25/B26/B37 · #41, camada 1)</small></h1>
+<p>Critério: manifesto formato 2 com a configuração resolvida pelo core; <code>-zld-*</code> → <code>-load-*</code>
+(antigos avisam e valem; com os dois, vale o novo); obrigatório pelo vocabulário comum (<code>data-ozi-required</code>,
+<code>-required-message</code>; os nomes do autocomplete avisam e valem, sem cópia no input); <code>data-ozi-autocomplete-log</code>
+no histórico do <code>OZI.inspect</code>; avisos pelo core (JSON inválido, chave repetida); <code>window.OziAutocomplete</code>
+com aviso; <code>oziAutocompleteInitFetched</code> e o <code>pluginConf.autocomplete</code> padrão saíram.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div class="palco">
+<!-- -load-* e nomes antigos -->
+<input id="aNovo"  data-ozi-autocomplete="novo"  data-ozi-autocomplete-load-url="/busca-nova" data-ozi-autocomplete-load-min="2" data-ozi-autocomplete-load-delay="0" data-ozi-autocomplete-load-method="GET">
+<input id="aVelho" data-ozi-autocomplete="velho" data-ozi-autocomplete-zld-url="/busca-velha" data-ozi-autocomplete-zld-min="2" data-ozi-autocomplete-zld-delay="0" data-ozi-autocomplete-zld-method="get" data-ozi-autocomplete-zld-param="q">
+<input id="aAmbos" data-ozi-autocomplete="ambos" data-ozi-autocomplete-load-url="/vence-o-novo" data-ozi-autocomplete-zld-url="/perde-o-velho" data-ozi-autocomplete-load-delay="0">
+<input id="aMinRuim" data-ozi-autocomplete="minruim" data-ozi-autocomplete-load-url="/b" data-ozi-autocomplete-load-min="abc">
+
+<!-- B26: obrigatório -->
+<form id="fReq" onsubmit="return false">
+    <input id="aReq"    data-ozi-autocomplete="req"    data-ozi-required data-ozi-required-message="Escolha o cliente">
+    <script type="application/json" data-ozi-autocomplete-options="req">[{"value":"a","label":"A"}]</script>
+    <input id="aReqOld" data-ozi-autocomplete="reqold" data-ozi-autocomplete-required data-ozi-autocomplete-required-message="Mensagem antiga">
+    <script type="application/json" data-ozi-autocomplete-options="reqold">[{"value":"a","label":"A"}]</script>
+    <input id="aReqF"   data-ozi-autocomplete="reqf"   data-ozi-required="false">
+    <script type="application/json" data-ozi-autocomplete-options="reqf">[{"value":"a","label":"A"}]</script>
+</form>
+
+<!-- histórico -->
+<input id="aLog"    data-ozi-autocomplete="log" data-ozi-autocomplete-log data-ozi-autocomplete-load-url="/busca-log" data-ozi-autocomplete-load-delay="0">
+<input id="aLogOld" data-ozi-autocomplete="logold" data-ozi-autocomplete-zld-log>
+<input id="aSemLog" data-ozi-autocomplete="semlog">
+
+<!-- mensagens: padrão pelo dicionário, atributo vence -->
+<input id="aMsgPad" data-ozi-autocomplete="msgpad">
+<input id="aMsgAttr" data-ozi-autocomplete="msgattr" data-ozi-autocomplete-msg-empty="Nada aqui">
+
+<!-- JSON inválido -->
+<input id="aJson" data-ozi-autocomplete="json">
+<script type="application/json" data-ozi-autocomplete-options="json">[{"value":"1",</script>
+
+<!-- chave repetida -->
+<input id="aDup1" data-ozi-autocomplete="dup">
+<input id="aDup2" data-ozi-autocomplete="dup">
+</div>
+
+<script>
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).join(' ')); return _warn.apply(console, arguments); };
+    // o log da 2.x ia para o console: a 3.x não usa mais console.log/trace no -log
+    var logsConsole = [];
+    var _log = console.log, _trace = console.trace;
+    console.log = function () { var t = Array.prototype.slice.call(arguments).join(' '); if (t.indexOf('OZI:autocomplete') > -1) logsConsole.push(t); return _log.apply(console, arguments); };
+    console.trace = function () { var t = Array.prototype.slice.call(arguments).join(' '); if (t.indexOf('OZI:autocomplete') > -1) logsConsole.push(t); return _trace.apply(console, arguments); };
+    // servidor simulado: guarda cada pedido da busca remota
+    var pedidos = [];
+    window.fetch = function (url, cfg) {
+        pedidos.push({ url: String(url), method: cfg && cfg.method, param: cfg && cfg.body && cfg.body.get ? cfg.body.get('search') : null });
+        return Promise.resolve(new Response('[{"value":"x","label":"X"}]', { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    };
+</script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['autocomplete', 'validate'], lang: 'pt-BR' });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $id = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var renomeados = function (trecho) { return avisos.filter(function (a) { return a.indexOf(trecho) > -1 && /renomead|renamed/.test(a); }); };
+    function digitar(input, texto) {
+        input.value = texto;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    var vered = $id('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 10s'; vered.className = 'fail'; }, 10000);
+
+    OZI.ready(async function () {
+        var todos = true;
+        try {
+            var A = OZI.components.autocomplete;
+
+            // 1. manifesto formato 2
+            var rt = OZI.attrs.runtime && OZI.attrs.runtime('autocomplete');
+            var attr = function (n) { return (rt && rt.attributes || []).filter(function (a) { return a.name === n; })[0] || {}; };
+            todos = check('1a fatia formato 2 (load-min int 1 ≥ 0; load-method enum GET|POST, padrão POST; log bool false; value string | null)',
+                !!rt && rt.format === 2 && attr('data-ozi-autocomplete-load-min')['default'] === 1 && attr('data-ozi-autocomplete-load-min').min === 0 &&
+                JSON.stringify(attr('data-ozi-autocomplete-load-method').values) === '["GET","POST"]' &&
+                attr('data-ozi-autocomplete-load-method')['default'] === 'POST' && attr('data-ozi-autocomplete-log')['default'] === false &&
+                rt.value === 'string | null', rt ? JSON.stringify(attr('data-ozi-autocomplete-load-method')) : 'sem fatia') && todos;
+            todos = check('1b o W001 conhece os nomes novos (-load-url, -log)',
+                OZI.attrs.isKnown('data-ozi-autocomplete-load-url') && OZI.attrs.isKnown('data-ozi-autocomplete-load-delay')) && todos;
+
+            // 2. valor inválido avisa e usa o padrão
+            todos = check('2 -load-min="abc": avisa pelo core e usa 1',
+                A.get('minruim').loadMin === 1 && avisos.some(function (a) { return a.indexOf('data-ozi-autocomplete-load-min="abc"') > -1; }),
+                String(A.get('minruim').loadMin)) && todos;
+
+            // 3. -load-* e os nomes antigos
+            digitar($id('aNovo'), 'a');
+            await wait(30);
+            todos = check('3a -load-min="2": 1 letra não busca', pedidos.length === 0, JSON.stringify(pedidos)) && todos;
+            digitar($id('aNovo'), 'ab');
+            await wait(30);
+            todos = check('3b -load-url/-load-method="GET"/-load-param padrão: GET /busca-nova?search=ab',
+                pedidos.length === 1 && pedidos[0].method === 'GET' && pedidos[0].url.indexOf('/busca-nova?search=ab') === 0, JSON.stringify(pedidos)) && todos;
+            pedidos.length = 0;
+            digitar($id('aVelho'), 'ab');
+            await wait(30);
+            todos = check('3c nomes antigos -zld-* valem (método "get" em minúscula, param q)',
+                pedidos.length === 1 && pedidos[0].method === 'GET' && pedidos[0].url.indexOf('/busca-velha?q=ab') === 0, JSON.stringify(pedidos)) && todos;
+            todos = check('3d ... e avisam uma vez cada, com o nome novo',
+                renomeados('data-ozi-autocomplete-zld-url').length === 1 && renomeados('data-ozi-autocomplete-zld-min').length === 1 &&
+                renomeados('data-ozi-autocomplete-zld-method').length === 1 && renomeados('data-ozi-autocomplete-zld-param').length === 1 &&
+                renomeados('data-ozi-autocomplete-zld-delay').length === 1 &&
+                renomeados('data-ozi-autocomplete-zld-url')[0].indexOf('data-ozi-autocomplete-load-url') > -1, renomeados('zld-').join(' | ')) && todos;
+            pedidos.length = 0;
+            digitar($id('aAmbos'), 'ab');
+            await wait(30);
+            todos = check('3e com os dois nomes, vale o novo (POST padrão)',
+                pedidos.length === 1 && pedidos[0].url === '/vence-o-novo' && pedidos[0].method === 'POST' && pedidos[0].param === 'ab', JSON.stringify(pedidos)) && todos;
+
+            // 4. B26: obrigatório pelo vocabulário comum
+            var V = OZI.modules.validate;
+            todos = check('4a data-ozi-required: isRequired pelo adapter', V.isRequired($id('aReq')) === true) && todos;
+            todos = check('4b data-ozi-required="false": opcional', V.isRequired($id('aReqF')) === false) && todos;
+            todos = check('4c nome antigo data-ozi-autocomplete-required: obrigatório, avisa, e o input NÃO ganha data-ozi-required',
+                V.isRequired($id('aReqOld')) === true && renomeados('data-ozi-autocomplete-required').length >= 1 &&
+                !$id('aReqOld').hasAttribute('data-ozi-required'), avisos.filter(function (a) { return a.indexOf('autocomplete-required') > -1; }).join(' | ')) && todos;
+            todos = check('4d o input com data-ozi-required não é reescrito (fica vazio, sem "true")', $id('aReq').getAttribute('data-ozi-required') === '') && todos;
+            var r = V.container({ container: $id('fReq'), silent: true });
+            var inval = r.invalidFields.map(function (f) { return f.name; }).sort().join(',');
+            todos = check('4e o gate acha os dois obrigatórios vazios pelo selector do adapter (sem a cópia no input)',
+                r.isValid === false && inval === 'aReq,aReqOld', inval) && todos;
+            A.get('req').validate(false); A.get('reqold').validate(false);
+            var fb = function (id) { var w = $id(id).closest('.ozi-autocomplete-wrap'); var f = w && w.querySelector('.ozi-autocomplete-feedback'); return f ? f.textContent : null; };
+            todos = check('4f mensagem: data-ozi-required-message; o nome antigo vale e avisa',
+                fb('aReq') === 'Escolha o cliente' && fb('aReqOld') === 'Mensagem antiga' &&
+                renomeados('data-ozi-autocomplete-required-message').length === 1, fb('aReq') + ' | ' + fb('aReqOld')) && todos;
+
+            // 5. histórico do OZI.inspect
+            pedidos.length = 0;
+            digitar($id('aLog'), 'ab');
+            await wait(30);
+            A.reload('log');
+            var insLog = await OZI.inspect($id('aLog'));
+            var ev = (insLog.events || []).map(function (e) { return e.name; });
+            var dest = (insLog.events || []).filter(function (e) { return e.name === 'autocomplete:destroy'; })[0];
+            todos = check('5a -log: init, busca (pedido e resposta), destroy (com quem chamou) e init de novo no histórico',
+                ev.join(',').indexOf('autocomplete:init') > -1 && ev.indexOf('autocomplete:search') > -1 && ev.indexOf('autocomplete:search-done') > -1 &&
+                ev.join(',').indexOf('autocomplete:destroy,autocomplete:init') > -1 && !!dest && !!dest.caller, ev.join(',')) && todos;
+            var evOld = ((await OZI.inspect($id('aLogOld'))).events || []).map(function (e) { return e.name; });
+            todos = check('5b -zld-log (nome antigo) liga o mesmo histórico e avisa',
+                evOld.indexOf('autocomplete:init') > -1 && renomeados('data-ozi-autocomplete-zld-log').length === 1, evOld.join(',')) && todos;
+            var semLog = ((await OZI.inspect($id('aSemLog'))).events || []).filter(function (e) { return /^autocomplete:/.test(e.name); });
+            todos = check('5c sem -log, nada no histórico', semLog.length === 0, JSON.stringify(semLog)) && todos;
+            todos = check('5d nada do -log no console (era console.log/trace na 2.x)', logsConsole.length === 0, logsConsole.join(' | ')) && todos;
+
+            // 6. mensagens pelo dicionário e pelo atributo
+            var vazio = function (id) { $id(id).dispatchEvent(new Event('focus')); var e = $id(id).closest('.ozi-autocomplete-wrap').querySelector('.ozi-autocomplete-empty'); return e ? e.textContent : null; };
+            todos = check('6 lista vazia: padrão do dicionário (pt-BR); o atributo -msg-empty vence',
+                vazio('aMsgPad') === 'Nenhum resultado encontrado' && vazio('aMsgAttr') === 'Nada aqui', vazio('aMsgPad') + ' | ' + vazio('aMsgAttr')) && todos;
+
+            // 7. avisos pelo core
+            todos = check('7a JSON de opções inválido avisa pelo core ([OZI:autocomplete], uma vez) e a lista fica vazia',
+                avisos.filter(function (a) { return a.indexOf('[OZI:autocomplete]') === 0 && a.indexOf('"json"') > -1 && /JSON/.test(a); }).length === 1 &&
+                A.get('json').options.length === 0) && todos;
+            todos = check('7b chave repetida avisa pelo core ([OZI:autocomplete], uma vez) e o 2º não monta',
+                avisos.filter(function (a) { return a.indexOf('[OZI:autocomplete]') === 0 && a.indexOf('"dup"') > -1; }).length === 1 &&
+                !$id('aDup2').__oziAutocompleteInitialized) && todos;
+
+            // 8. B37 e o que saiu
+            var semEnum = Object.keys(window).indexOf('OziAutocomplete') === -1;
+            var a1 = window.OziAutocomplete, a2 = window.OziAutocomplete;
+            todos = check('8a window.OziAutocomplete === OZI.components.autocomplete, avisa uma vez e não é enumerável',
+                a1 === A && a2 === A && semEnum && renomeados('window.OziAutocomplete').length === 1) && todos;
+            todos = check('8b window.oziAutocompleteInitFetched saiu', typeof window.oziAutocompleteInitFetched === 'undefined') && todos;
+            var pc = OZI.conf && OZI.conf.pluginConf;
+            todos = check('8c sem pluginConf.autocomplete padrão no ozi-conf', !(pc && pc.autocomplete), JSON.stringify(pc && pc.autocomplete)) && todos;
+
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            todos = false;
+        }
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE ozi-autocomplete estrutura: PASSOU' : '✗ ACEITE ozi-autocomplete estrutura: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

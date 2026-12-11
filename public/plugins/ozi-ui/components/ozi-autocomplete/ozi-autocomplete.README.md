@@ -1,6 +1,6 @@
 # ozi-autocomplete.js
 
-**Versão:** 4.1.0 · **Camada:** `components/ozi-autocomplete/`
+**Versão:** a do pacote (3.x; histórico em `ozi-autocomplete.CHANGELOG.md`) · **Camada:** `components/ozi-autocomplete/`
 
 Input com sugestões filtradas — variante simplificada do `ozi-select`: single-select, sem grupos,
 sem imagens. O usuário digita diretamente no input.

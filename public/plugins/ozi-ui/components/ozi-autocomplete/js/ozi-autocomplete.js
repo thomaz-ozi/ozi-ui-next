@@ -2,10 +2,24 @@
  * ------------------------------------------
  * ozi-autocomplete
  * ------------------------------------------
- * Ver: 4.2.1
- * 2026-12-01
+ * Pacote ozi-ui/core 3.x — sem número próprio: a versão é a do pacote (tag, #56/#57).
  *
- * Changelog:
+ * 3.x (2026-12-11) — porte, camada 1: estrutura e nomes (#49, #40 B25/B26/B37, #41, #35 item 9):
+ *   - manifesto formato 2 embutido (fatia abaixo); a configuração vem do core (atributo → pluginConf.autocomplete
+ *     → padrão do manifesto; valor inválido avisa e usa o padrão). Sem o core, os mesmos padrões lidos daqui.
+ *   - B25: os atributos de ligar e desligar valem pela presença (`="false"` desliga).
+ *   - A2: `-zld-*` → `-load-*` (url, method, param, min, delay). Os antigos avisam e valem; com os dois, vale o novo.
+ *   - obrigatório pelo vocabulário comum do validate (como o select): `data-ozi-required` e
+ *     `data-ozi-required-message`; `data-ozi-autocomplete-required` e `-required-message` avisam e valem. O adapter
+ *     ganha `isRequired` e `selector` (B26) e o autocomplete para de copiar o `data-ozi-required` no input.
+ *   - um log só (como o select): `data-ozi-autocomplete-log` grava init, destroy (com quem chamou) e a busca no
+ *     histórico do OZI.inspect (sai o console); `-zld-log` avisa e vale.
+ *   - B37: `window.OziAutocomplete` vira apelido com aviso (sai na 4.0); `OZI.components.autocomplete` no carregamento.
+ *   - `window.oziAutocompleteInitFetched` (depreciado na 2.x) saiu (autor 11/12, rampa B2).
+ *   - avisos pelo core (`_devWarn`/`_renamed`), em pt-BR/en/es, só em desenvolvimento: JSON de opções inválido,
+ *     chave repetida (era um return calado) e erro de init.
+ *
+ * Changelog (linha 2.x):
  *   - v4.2.1: correções da análise externa de 01/12 (pacote 2.13.2):
  *       - [FIX] `destroy()` só removia o listener do document: os de focus/click/input/keydown/blur
  *         ficavam no <input>, que continua na página, presos à instância velha. Depois de `reload()`
@@ -79,8 +93,174 @@
 (function () {
     'use strict';
 
+    // [3.x] hasOwnProperty, não window.OziAutocomplete: o apelido é getter e avisaria
+    if (Object.prototype.hasOwnProperty.call(window, 'OziAutocomplete')) return;
+
     var _instances       = {};
     var _instanceCounter = 0;
+
+    // >>> manifest:runtime — fatia de execução de components/ozi-autocomplete/ozi-autocomplete.manifest.json, gerada por tools/build-manifest.mjs; não editar à mão
+    var MANIFEST = {
+        "format": 2,
+        "plugin": "ozi-autocomplete",
+        "namespace": "autocomplete",
+        "attributes": [
+            {"name": "data-ozi-autocomplete", "type": "string"},
+            {"name": "data-ozi-autocomplete-options", "type": "string", "on": "script"},
+            {"name": "data-ozi-autocomplete-hidden-name", "type": "string"},
+            {"name": "data-ozi-autocomplete-as", "type": "map"},
+            {"name": "data-ozi-autocomplete-msg-empty", "type": "string", "default": "lang:autocomplete.empty"},
+            {"name": "data-ozi-autocomplete-msg-search", "type": "string", "default": "lang:autocomplete.searching"},
+            {"name": "data-ozi-autocomplete-required", "type": "bool"},
+            {"name": "data-ozi-autocomplete-required-message", "type": "string"},
+            {"name": "data-ozi-autocomplete-unique", "type": "string"},
+            {"name": "data-ozi-autocomplete-unique-message", "type": "string", "default": "lang:autocomplete.uniqueMessage"},
+            {"name": "data-ozi-autocomplete-load-url", "type": "url"},
+            {"name": "data-ozi-autocomplete-load-method", "type": "enum", "default": "POST", "values": ["GET", "POST"]},
+            {"name": "data-ozi-autocomplete-load-param", "type": "string", "default": "search"},
+            {"name": "data-ozi-autocomplete-load-min", "type": "int", "default": 1, "min": 0},
+            {"name": "data-ozi-autocomplete-load-delay", "type": "int", "default": 300, "min": 0},
+            {"name": "data-ozi-autocomplete-zld-url", "type": "url"},
+            {"name": "data-ozi-autocomplete-zld-method", "type": "enum", "values": ["GET", "POST"]},
+            {"name": "data-ozi-autocomplete-zld-param", "type": "string"},
+            {"name": "data-ozi-autocomplete-zld-min", "type": "int", "min": 0},
+            {"name": "data-ozi-autocomplete-zld-delay", "type": "int", "min": 0},
+            {"name": "data-ozi-autocomplete-zld-log", "type": "bool"},
+            {"name": "data-ozi-autocomplete-log", "type": "bool", "default": false}
+        ],
+        "events": [
+            {"name": "ozi:change", "detail": {"component": "'ozi-autocomplete'", "name": "string", "value": "string | null", "items": "object[]", "source": "'user' | 'api'"}},
+            {"name": "ozi:unique-invalid", "detail": {"component": "'ozi-autocomplete'", "name": "string", "value": "string | null", "items": "object[]", "source": "'user' | 'api'", "group": "string"}}
+        ],
+        "api": ["init", "get", "getAll", "value", "item", "clear", "setOptions", "reload", "destroy", "inspect"],
+        "slots": [],
+        "value": "string | null"
+    };
+    // <<< manifest:runtime
+
+    // registra a fatia no core: config resolvida, W001, inspect e OZI.manifest
+    (function () {
+        var a = window.OziAttrs || (window.OZI && window.OZI.attrs);
+        if (a && typeof a._registerManifest === 'function') a._registerManifest(MANIFEST);
+    })();
+
+    /* ─── avisos pelo core (D8): uma vez por chave, só em desenvolvimento ── */
+
+    function _helpers() {
+        return (window.OZI && window.OZI.helpers && window.OZI.helpers._devWarn) ? window.OZI.helpers
+             : (window.OziHelpers && window.OziHelpers._devWarn ? window.OziHelpers : null);
+    }
+
+    function _devWarn(key, text) {
+        var h = _helpers();
+        if (h) h._devWarn('autocomplete:' + key, text, 'autocomplete');
+    }
+
+    function _renamed(oldName, newName) {
+        var h = _helpers();
+        if (h) h._renamed(oldName, newName, 'autocomplete');
+    }
+
+    /* ─── configuração (lista de porte, item 2) ─────────────────────── */
+
+    var BASE = 'data-ozi-autocomplete';
+
+    // [3.x] nomes antigos: [antigo, chave nova na config, nome novo]. Valem quando o novo não está no elemento.
+    var LEGACY = [
+        ['data-ozi-autocomplete-zld-url',    'load-url',    'data-ozi-autocomplete-load-url'],
+        ['data-ozi-autocomplete-zld-method', 'load-method', 'data-ozi-autocomplete-load-method'],
+        ['data-ozi-autocomplete-zld-param',  'load-param',  'data-ozi-autocomplete-load-param'],
+        ['data-ozi-autocomplete-zld-min',    'load-min',    'data-ozi-autocomplete-load-min'],
+        ['data-ozi-autocomplete-zld-delay',  'load-delay',  'data-ozi-autocomplete-load-delay'],
+        ['data-ozi-autocomplete-zld-log',    'log',         'data-ozi-autocomplete-log']
+    ];
+
+    var FALSE_WORDS = { 'false': 1, '0': 1, 'no': 1, 'off': 1 };
+
+    function _attrDef(name) {
+        var list = MANIFEST.attributes || [];
+        for (var i = 0; i < list.length; i++) if (list[i].name === name) return list[i];
+        return null;
+    }
+
+    function _keyOf(name) { return name === BASE ? 'autocomplete' : name.slice(BASE.length + 1); }
+
+    /** Valor de um atributo pelo tipo do manifesto (sem o core, ou para os nomes antigos). */
+    function _typedLocal(a, raw) {
+        var v = String(raw == null ? '' : raw).trim();
+        var fb = a['default'] === undefined ? null : a['default'];
+        switch (a.type) {
+            case 'bool': return !FALSE_WORDS[v.toLowerCase()];
+            case 'flag': return true;
+            case 'int':
+                if (!/^-?\d+$/.test(v)) return fb;
+                var n = parseInt(v, 10);
+                return (a.min !== undefined && n < a.min) ? fb : n;
+            case 'enum': return (a.values || []).indexOf(v) > -1 ? v : fb;
+            default:     return v;
+        }
+    }
+
+    /**
+     * Configuração do autocomplete: core (atributo → pluginConf.autocomplete[nome do atributo] → padrão; inválido
+     * avisa). Sem o core (carga avulsa), lê os atributos com os mesmos padrões. Depois, os nomes antigos.
+     * @returns {{ values: object, origin: object }}
+     */
+    function _config(el) {
+        var a = window.OziAttrs || (window.OZI && window.OZI.attrs);
+        var c = (a && typeof a.config === 'function') ? a.config(el, 'autocomplete', true) : null;
+        if (!c) {
+            c = { values: {}, origin: {} };
+            (MANIFEST.attributes || []).forEach(function (d) {
+                var key = _keyOf(d.name);
+                if (el.hasAttribute(d.name)) { c.values[key] = _typedLocal(d, el.getAttribute(d.name)); c.origin[key] = 'attribute'; return; }
+                c.values[key] = d['default'] === undefined ? (d.type === 'bool' ? false : null) : d['default'];
+                c.origin[key] = 'default';
+            });
+        }
+        LEGACY.forEach(function (l) {
+            if (!el.hasAttribute(l[0])) return;
+            _renamed(l[0], l[2]);
+            if (el.hasAttribute(l[2])) return;
+            var raw = el.getAttribute(l[0]);
+            if (l[1] === 'load-method') raw = String(raw || '').toUpperCase();   // a 2.x aceitava "get"
+            c.values[l[1]] = _typedLocal(_attrDef(l[2]), raw);
+            c.origin[l[1]] = 'attribute';
+        });
+        return c;
+    }
+
+    /** Padrão "lang:chave" do manifesto → texto do dicionário (a chave vem literal: o build-manifest confere). */
+    function _text(value, key, fallback) {
+        var v = value == null ? '' : String(value).trim();
+        if (!v || v.indexOf('lang:') === 0) return _t(key, fallback);
+        return v;
+    }
+
+    /** Atributo de ligar pela presença (B25): sem valor liga, `="false"` desliga. */
+    function _on(el, name) {
+        if (!el.hasAttribute(name)) return false;
+        return !FALSE_WORDS[String(el.getAttribute(name) || '').trim().toLowerCase()];
+    }
+
+    /** Obrigatório (B26): `data-ozi-required`; o nome antigo `data-ozi-autocomplete-required` avisa e vale. */
+    function _requiredOf(el) {
+        if (el.hasAttribute('data-ozi-required')) return _on(el, 'data-ozi-required');
+        if (el.hasAttribute('data-ozi-autocomplete-required')) {
+            _renamed('data-ozi-autocomplete-required', 'data-ozi-required');
+            return _on(el, 'data-ozi-autocomplete-required');
+        }
+        return false;
+    }
+
+    /** Mensagem do obrigatório: `data-ozi-required-message` → nome antigo (avisa) → `common.required`. */
+    function _requiredMessageOf(el) {
+        var m = el.getAttribute('data-ozi-required-message');
+        if (m) return m;
+        m = el.getAttribute('data-ozi-autocomplete-required-message');
+        if (m) { _renamed('data-ozi-autocomplete-required-message', 'data-ozi-required-message'); return m; }
+        return _t('common.required', 'Campo obrigatório');
+    }
 
     // [4.1.1, SEGURANCA] mesma origem da pagina? URL invalida = outra origem: sem token.
     function _sameOrigin(url) {
@@ -133,29 +313,26 @@
 
         this.uid = 'ozi-autocomplete-' + (++_instanceCounter);
 
-        this.hiddenName  = String(this.input.getAttribute('data-ozi-autocomplete-hidden-name') || this.key).trim();
-        // [4.1.2] textos padrão pelo dicionário (R11); o atributo do app continua vencendo
-        this.msgEmpty    = String(this.input.getAttribute('data-ozi-autocomplete-msg-empty')   || _t('autocomplete.empty', 'Nenhum resultado encontrado')).trim();
-        this.msgSearch   = String(this.input.getAttribute('data-ozi-autocomplete-msg-search')  || _t('autocomplete.searching', 'Pesquisando...')).trim();
-        // [4.1.2] o genérico `data-ozi-required` (o que a doc do validate ensina) também vale, e um
-        // campo obrigatório espelha `data-ozi-required="true"` para o gate do validate enxergá-lo:
-        // sem isso o gate deixava o form ir vazio nos dois jeitos (mesmo caso do select 6.5.1)
-        this.isRequired  = this._parseBoolAttr('data-ozi-autocomplete-required') || this._parseBoolAttr('data-ozi-required');
-        if (this.isRequired) this.input.setAttribute('data-ozi-required', 'true');
-        this.requiredMsg = String(this.input.getAttribute('data-ozi-autocomplete-required-message') || _t('common.required', 'Campo obrigatório')).trim();
+        // [3.x] configuração resolvida pelo manifesto (lista de porte, item 2)
+        var c = _config(this.input), v = c.values;
+        this.config = c;
 
-        this.zldUrl    = String(this.input.getAttribute('data-ozi-autocomplete-zld-url')    || '').trim();
-        this.zldMethod = String(this.input.getAttribute('data-ozi-autocomplete-zld-method') || 'POST').trim().toUpperCase();
-        this.zldParam  = String(this.input.getAttribute('data-ozi-autocomplete-zld-param')  || 'search').trim();
-        this.zldMin    = this._parseIntAttr('data-ozi-autocomplete-zld-min',   1);
-        this.zldDelay  = this._parseIntAttr('data-ozi-autocomplete-zld-delay', 300);
-        this.zldLog    = this._parseBoolAttr('data-ozi-autocomplete-zld-log');
-        // debug local de ciclo de vida (convenção `data-ozi-{plugin}-log`, espelha o zldLog do
-        // ozi-loaddata). Complementa o `data-ozi-autocomplete-zld-log` (esse é só do fetch ZLD).
-        this.debug     = this._parseBoolAttr('data-ozi-autocomplete-log');
+        this.hiddenName  = String(v['hidden-name'] || this.key).trim();
+        // textos padrão pelo dicionário (R11); o atributo do app continua vencendo
+        this.msgEmpty    = _text(v['msg-empty'],  'autocomplete.empty',     'Nenhum resultado encontrado');
+        this.msgSearch   = _text(v['msg-search'], 'autocomplete.searching', 'Pesquisando...');
+        // [3.x B26] obrigatório e mensagem lidos na hora (isRequired()/_requiredMessageOf), sem cópia no input
 
-        this.uniqueGroup   = String(this.input.getAttribute('data-ozi-autocomplete-unique') || '').trim();
-        this.uniqueMessage = String(this.input.getAttribute('data-ozi-autocomplete-unique-message') || _t('autocomplete.uniqueMessage', 'Este item já foi selecionado.')).trim();
+        this.loadUrl    = String(v['load-url'] || '').trim();
+        this.loadMethod = v['load-method'] === 'GET' ? 'GET' : 'POST';
+        this.loadParam  = String(v['load-param'] || 'search').trim();
+        this.loadMin    = v['load-min'];
+        this.loadDelay  = v['load-delay'];
+        // [3.x] um log só: init, destroy e a busca no histórico do OZI.inspect (`-zld-log` é apelido)
+        this.debug      = !!v.log;
+
+        this.uniqueGroup   = String(v.unique || '').trim();
+        this.uniqueMessage = _text(v['unique-message'], 'autocomplete.uniqueMessage', 'Este item já foi selecionado.');
         this.uniqueToast   = null;
 
         this.options          = [];
@@ -181,29 +358,23 @@
 
     /* ─── HELPERS ───────────────────────────────── */
 
-    // Log de debug local (só quando `data-ozi-autocomplete-log` está ligado neste widget).
-    // `trace:true` usa console.trace p/ capturar QUEM chamou (ex.: destroy vindo do host).
-    OziAutocomplete.prototype._dbg = function (msg, data, trace) {
+    // [3.x] `data-ozi-autocomplete-log` grava no histórico único do OZI.inspect (OziInspect._record, só em
+    // desenvolvimento), no lugar do console da 2.x. `withCaller` guarda quem chamou (o destroy vindo do host).
+    OziAutocomplete.prototype._log = function (name, data, withCaller) {
         if (!this.debug) return;
-        var prefix = '[OZI:autocomplete#' + this.uid + ']';
-        var fn = trace ? console.trace : console.log;
-        if (data !== undefined) fn.call(console, prefix, msg, data);
-        else                    fn.call(console, prefix, msg);
+        var ins = (window.OZI && window.OZI.inspect) || window.OziInspect;
+        if (!ins || typeof ins._record !== 'function') return;
+        var entry = { name: name };
+        if (data) Object.keys(data).forEach(function (k) { entry[k] = data[k]; });
+        if (withCaller) {
+            var stack = String((new Error()).stack || '').split('\n').slice(2, 5).map(function (l) { return l.trim(); });
+            entry.caller = stack.join(' | ');
+        }
+        ins._record(this.input, entry);
     };
 
-    OziAutocomplete.prototype._parseBoolAttr = function (a) {
-        if (!this.input.hasAttribute(a)) return false;
-        var r = this.input.getAttribute(a);
-        if (r === null || r === '') return true;
-        r = String(r).trim().toLowerCase();
-        return !(r === 'false' || r === '0' || r === 'no' || r === 'off');
-    };
-
-    OziAutocomplete.prototype._parseIntAttr = function (a, fb) {
-        if (!this.input.hasAttribute(a)) return fb;
-        var n = parseInt(String(this.input.getAttribute(a) || '').trim(), 10);
-        return isNaN(n) ? fb : n;
-    };
+    // [3.x B26] obrigatório lido na hora do atributo (sem cópia no input)
+    OziAutocomplete.prototype.isRequired = function () { return !this.input.disabled && _requiredOf(this.input); };
 
     OziAutocomplete.prototype._classMap = function (key, fb) {
         var conf = window.OZI && window.OZI.conf;
@@ -214,7 +385,7 @@
         return String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     };
 
-    OziAutocomplete.prototype.isRemoteEnabled = function () { return !!this.zldUrl; };
+    OziAutocomplete.prototype.isRemoteEnabled = function () { return !!this.loadUrl; };
 
     /* ─── ALIAS MAP ─────────────────────────────── */
 
@@ -322,7 +493,7 @@
         if (this.input.__oziAutocompleteInitialized) return;
         this.input.__oziAutocompleteInitialized = true;
 
-        this._dbg('init()' + (this.zldUrl ? ' (zld=' + this.zldUrl + ')' : ''));
+        this._log('autocomplete:init', { key: this.key, remote: this.loadUrl || null });
         this.aliasMap        = this._parseAliasMap();
         this.options         = this._normalizeOptions(this._loadOptions());
         this.initialOptions  = this._cloneOptions(this.options);
@@ -354,7 +525,11 @@
             var p = JSON.parse((script.textContent || '').trim() || '[]');
             return Array.isArray(p) ? p : [];
         } catch (e) {
-            console.error('[OZI:autocomplete] JSON inválido "' + key + '"', e);
+            _devWarn('options-json:' + key, {
+                'pt-BR': 'o JSON de opções do autocomplete "' + key + '" é inválido (' + e.message + '): a lista fica vazia.',
+                en:      'the options JSON of autocomplete "' + key + '" is invalid (' + e.message + '): the list stays empty.',
+                es:      'el JSON de opciones del autocomplete "' + key + '" no es válido (' + e.message + '): la lista queda vacía.'
+            });
             return [];
         }
     };
@@ -453,9 +628,9 @@
         this._openDropdown();
         if (!this.isRemoteEnabled()) return;
         if (this.remoteRequestTimer) { clearTimeout(this.remoteRequestTimer); this.remoteRequestTimer = null; }
-        if (!text.length || text.length < this.zldMin) { this._abortRemote(); this._resetToInitialOptions(); return; }
+        if (!text.length || text.length < this.loadMin) { this._abortRemote(); this._resetToInitialOptions(); return; }
         var self = this;
-        this.remoteRequestTimer = setTimeout(function () { self._fetchRemote(text); }, this.zldDelay);
+        this.remoteRequestTimer = setTimeout(function () { self._fetchRemote(text); }, this.loadDelay);
     };
 
     /* ─── BUSCA REMOTA ──────────────────────────── */
@@ -487,11 +662,11 @@
         this.remoteAbortController = typeof AbortController !== 'undefined' ? new AbortController() : null;
         this._setLoading(true);
 
-        var url      = this.zldUrl;
+        var url      = this.loadUrl;
         // [4.1.1, SEGURANCA] o token CSRF da sessao so vai para a MESMA ORIGEM
         var csrfMeta = _sameOrigin(url) ? document.querySelector('meta[name="csrf-token"]') : null;
         var csrf     = csrfMeta ? csrfMeta.getAttribute('content') : null;
-        var method   = this.zldMethod === 'GET' ? 'GET' : 'POST';
+        var method   = this.loadMethod === 'GET' ? 'GET' : 'POST';
         var headers  = { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' };
         if (csrf) headers['X-CSRF-TOKEN'] = csrf;
 
@@ -499,22 +674,22 @@
         if (this.remoteAbortController) cfg.signal = this.remoteAbortController.signal;
 
         if (method === 'GET') {
-            url += (url.indexOf('?') >= 0 ? '&' : '?') + encodeURIComponent(this.zldParam) + '=' + encodeURIComponent(query);
+            url += (url.indexOf('?') >= 0 ? '&' : '?') + encodeURIComponent(this.loadParam) + '=' + encodeURIComponent(query);
         } else {
             var fd = new FormData();
-            fd.append(this.zldParam, query);
+            fd.append(this.loadParam, query);
             if (csrf && !fd.has('_token')) fd.append('_token', csrf);
             cfg.body = fd;
         }
 
-        if (this.zldLog) console.log('[OZI:autocomplete] remote request', { key: this.key, url: url, query: query });
+        this._log('autocomplete:search', { query: query, method: method, url: url });
 
         return fetch(url, cfg)
             .then(function (res) { return res.json().then(function (j) { return { res: res, json: j }; }); })
             .then(function (r) {
                 if (reqId !== self.remoteRequestSeq) return;
                 var json = r.json;
-                if (self.zldLog) console.log('[OZI:autocomplete] remote json', json);
+                self._log('autocomplete:search-done', { query: query, status: r.res.status, options: Array.isArray(json) ? json.length : (json && Array.isArray(json.options) ? json.options.length : 0) });
                 if (json && Array.isArray(json.actions)) {
                     var act = window.OZI && window.OZI.modules && window.OZI.modules.actions;
                     if (act && typeof act.run === 'function') act.run(json.actions);
@@ -527,7 +702,7 @@
             })
             .catch(function (err) {
                 if (err && err.name === 'AbortError') return;
-                if (self.zldLog) console.error('[OZI:autocomplete] remote error', err);
+                self._log('autocomplete:search-error', { query: query, error: String(err && err.message || err) });
             })
             .finally(function () {
                 if (reqId !== self.remoteRequestSeq) return;
@@ -724,11 +899,11 @@
 
     /* ─── VALIDAÇÃO ─────────────────────────────── */
 
-    OziAutocomplete.prototype.isValid = function () { return !this.isRequired || !!this.selectedItem; };
+    OziAutocomplete.prototype.isValid = function () { return !this.isRequired() || !!this.selectedItem; };
 
     OziAutocomplete.prototype._markInvalid = function (msg) {
         _classListOp(this.input, this._classMap('invalid', 'ozi-invalid'), 'add');
-        if (this.feedback) { this.feedback.textContent = msg || this.requiredMsg; this.feedback.style.display = ''; }
+        if (this.feedback) { this.feedback.textContent = msg || _requiredMessageOf(this.input); this.feedback.style.display = ''; }
     };
 
     OziAutocomplete.prototype._clearInvalid = function () {
@@ -747,7 +922,7 @@
         } else {
             this._clearInvalid();
             // [FIX-B] fallback neutro OZI em vez de 'is-valid' (BS5)
-            if (this.isRequired) _classListOp(this.input, this._classMap('valid', 'ozi-valid'), 'add');
+            if (this.isRequired()) _classListOp(this.input, this._classMap('valid', 'ozi-valid'), 'add');
         }
         return valid;
     };
@@ -811,7 +986,7 @@
     };
 
     OziAutocomplete.prototype.destroy = function () {
-        this._dbg('destroy() chamado — trace de quem chamou:', undefined, true);
+        this._log('autocomplete:destroy', { key: this.key }, true);
         this._destroyed = true;
         this._abortRemote();
         if (this.uniqueToast) { this.uniqueToast.remove(); this.uniqueToast = null; }
@@ -881,14 +1056,26 @@
                     var inDom = ex.input && document.contains(ex.input);
                     if (same && el.__oziAutocompleteInitialized) return;
                     if (!same && !inDom) ex.destroy();
-                    else if (!same && inDom) return;
+                    else if (!same && inDom) {
+                        // [3.x] era um return calado: o 2º campo não montava e ninguém sabia por quê (como o select)
+                        _devWarn('duplicate-key:' + key, {
+                            'pt-BR': 'a chave "' + key + '" já está em uso por outro elemento na página; este autocomplete NÃO foi iniciado. Use chaves únicas em data-ozi-autocomplete.',
+                            en:      'the key "' + key + '" is already used by another element on the page; this autocomplete was NOT started. Use unique keys in data-ozi-autocomplete.',
+                            es:      'la clave "' + key + '" ya la usa otro elemento de la página; este autocomplete NO se inició. Use claves únicas en data-ozi-autocomplete.'
+                        });
+                        return;
+                    }
                 }
 
                 try {
                     _instances[key] = new OziAutocomplete(el);
                     _instances[key].init();
                 } catch (e) {
-                    console.warn('[OZI:autocomplete] erro "' + key + '":', e.message);
+                    _devWarn('init:' + key, {
+                        'pt-BR': 'o autocomplete "' + key + '" não iniciou: ' + e.message,
+                        en:      'autocomplete "' + key + '" did not start: ' + e.message,
+                        es:      'el autocomplete "' + key + '" no se inició: ' + e.message
+                    });
                 }
             });
         },
@@ -935,16 +1122,19 @@
 
     /* ─── BOOT ──────────────────────────────────── */
 
+    // [3.x B26] `isRequired` (o validate pergunta ao adapter) e `selector` (o input entra na coleta do gate sem
+    // precisar do data-ozi-required copiado). O adapter recebe sempre o Element (sem `nativeElement`).
     function _registerAdapter() {
         var validate = window.OZI && window.OZI.modules && window.OZI.modules.validate;
         if (!validate || typeof validate.registerAdapter !== 'function') return;
         validate.registerAdapter({
-            name:          'ozi-autocomplete',
-            nativeElement: true, // v2 — recebe Element puro, sem envelopar em jQuery
-            match:    function (el) { return el.hasAttribute('data-ozi-autocomplete'); },
-            isValid:  function (el) { var i = _resolve(el); return i ? i.isValid() : true; },
-            getValue: function (el) { var i = _resolve(el); return i ? i.getValue() : null; },
-            setState: function (el, state) { var i = _resolve(el); if (i) i.setState(state); }
+            name:       'ozi-autocomplete',
+            selector:   '[data-ozi-autocomplete]',
+            match:      function (el) { return el.hasAttribute('data-ozi-autocomplete'); },
+            isRequired: function (el) { var i = _resolve(el); return i ? i.isRequired() : (!el.disabled && _requiredOf(el)); },
+            isValid:    function (el) { var i = _resolve(el); return i ? i.isValid() : true; },
+            getValue:   function (el) { var i = _resolve(el); return i ? i.getValue() : null; },
+            setState:   function (el, state) { var i = _resolve(el); if (i) i.setState(state); }
         });
     }
 
@@ -956,6 +1146,7 @@
             if (!OZI.components) OZI.components = {};
             OZI.components.autocomplete = autocompleteAPI;
         }
+        // re-init do conteúdo novo (Livewire, ozi-load): o OZI.hooks, com replay no core (#44 T-a)
         if (OZI && OZI.hooks && OZI.hooks.afterRender &&
             typeof OZI.hooks.afterRender.register === 'function') {
             OZI.hooks.afterRender.register('component:autocomplete', function (root) {
@@ -964,20 +1155,21 @@
         }
     }
 
-    window.OziAutocomplete = {
-        init:    function (root) { autocompleteAPI.init(root); },
-        get:     autocompleteAPI.get,
-        value:   autocompleteAPI.value,
-        item:    autocompleteAPI.item,
-        clear:   autocompleteAPI.clear,
-        destroy: autocompleteAPI.destroy,
-        reload:  autocompleteAPI.reload
-    };
+    // [3.x] atribuído já no carregamento (a ficha e o OZI.inspect não caem mais no window.OziAutocomplete);
+    // o _boot repete por segurança
+    if (window.OZI && window.OZI.components) window.OZI.components.autocomplete = autocompleteAPI;
 
-    window.oziAutocompleteInitFetched = function (root) {
-        console.warn('[OZI] oziAutocompleteInitFetched depreciado.');
-        autocompleteAPI.init(root);
-    };
+    // [3.x B37] apelido com aviso (uma vez, só em desenvolvimento); sai na 4.0.
+    // [3.x] window.oziAutocompleteInitFetched (depreciado na 2.x) saiu (autor 11/12, rampa B2)
+    (function () {
+        var h = _helpers();
+        var get = function () { return autocompleteAPI; };
+        if (h && typeof h._aliasProp === 'function') {
+            h._aliasProp(window, 'OziAutocomplete', 'window.OziAutocomplete', 'OZI.components.autocomplete', get, 'autocomplete');
+        } else if (!Object.prototype.hasOwnProperty.call(window, 'OziAutocomplete')) {
+            Object.defineProperty(window, 'OziAutocomplete', { get: get, enumerable: false, configurable: true });
+        }
+    })();
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', _boot);

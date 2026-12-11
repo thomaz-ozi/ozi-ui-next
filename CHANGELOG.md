@@ -256,6 +256,21 @@ listed where they changed.
     with `prefers-reduced-motion`.
   - **Public parts** in the manifest: `root`, `control`, `dropdown`, `search`, `option`, `tag`, `footer`, `feedback`.
     Other `.ozi-select-*` classes are internal and may change.
+- **ozi-autocomplete** (3.x, first part of its port: structure and names):
+  - **Remote search attributes:** `data-ozi-autocomplete-zld-*` → `data-ozi-autocomplete-load-*` (`-url`, `-method`,
+    `-param`, `-min`, `-delay`). The old names still work with a warning; when both are present, the new one wins.
+  - **Required uses the common attributes** of `ozi-validate`: `data-ozi-required` and `data-ozi-required-message`.
+    `data-ozi-autocomplete-required` and `-required-message` still work with a warning. The autocomplete no longer
+    writes `data-ozi-required="true"` onto the input: `ozi-validate` asks the autocomplete.
+  - Settings come from the manifest: an invalid value warns and uses the default, and a site-wide default works
+    (`oziConf({ components: { autocomplete: { 'load-delay': 500 } } })`).
+  - **`data-ozi-autocomplete-log`** records `init`, `destroy` (with the caller) and each remote search in the
+    `OZI.inspect()` history instead of the console; `data-ozi-autocomplete-zld-log` turns on the same.
+  - A second autocomplete with a key already in use on the page now **warns** (in 2.x it silently did not mount).
+    An invalid options JSON warns too.
+  - `window.OziAutocomplete` still works with a warning and is now the whole API (`OZI.components.autocomplete`).
+  - **`window.oziAutocompleteInitFetched` is gone** (deprecated in 2.x): new content is mounted by
+    `OZI.hooks.afterRender`, or call `OZI.components.autocomplete.init(root)`.
 - **Server actions `set-value` / `set-options`** (in an `ozi-load` response) now act directly on a ported component
   such as the select, also on pages without Livewire (in 2.x only the Livewire adapter handled them).
 - **Core:** `OZI.integrations.control(root, name)`, the generic form control built from the manifest.
