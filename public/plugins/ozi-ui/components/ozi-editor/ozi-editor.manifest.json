@@ -1,6 +1,6 @@
 {
  "_": "Fonte única dos atributos do ozi-editor (HTML e Markdown; roadmap pronto-para-ia, N3). Lido por tools/build-manifest.mjs (gera o registro do core/ozi-attrs.js e confere a deriva com o código) e pelo site (tabela de atributos e llms-full.txt). Atributo novo = entrada aqui na mesma mudança, senão o CI reprova.",
- "manifest": 1,
+ "format": 2,
  "plugin": "ozi-editor",
  "namespace": "editor",
  "type": "component",
@@ -15,6 +15,11 @@
     "pt-BR": "Identificação e modo",
     "en": "Identification and mode",
     "es": "Identificación y modo"
+   },
+   "note": {
+    "pt-BR": "Vai no `<textarea>`, que continua sendo o campo: `el.value` lê e troca o conteúdo, e o `wire:model` vai direto nele. A chave é o nome da instância (`OZI.components.editor.get('descricao')`); repetida na página monta em todos, e no mesmo `<form>` avisa.",
+    "en": "Goes on the `<textarea>`, which stays the field: `el.value` reads and changes the content, and `wire:model` goes straight on it. The key is the instance name (`OZI.components.editor.get('descricao')`); repeated on the page it mounts on all of them, and inside the same `<form>` it warns.",
+    "es": "Va en el `<textarea>`, que sigue siendo el campo: `el.value` lee y cambia el contenido, y el `wire:model` va directo en él. La clave es el nombre de la instancia (`OZI.components.editor.get('descricao')`); repetida en la página se monta en todos, y en el mismo `<form>` avisa."
    }
   },
   {
@@ -25,9 +30,9 @@
     "es": "Toolbar"
    },
    "note": {
-    "pt-BR": "Prioridade da toolbar: `data-ozi-editor-theme` → `data-ozi-editor-tools` → `defaultTheme`/`defaultTools` do `oziConf` → padrão do modo. Os atributos por breakpoint são lidos sempre do elemento.",
-    "en": "Toolbar priority: `data-ozi-editor-theme` → `data-ozi-editor-tools` → `defaultTheme`/`defaultTools` in `oziConf` → the mode default. Breakpoint attributes are always read from the element.",
-    "es": "Prioridad de la toolbar: `data-ozi-editor-theme` → `data-ozi-editor-tools` → `defaultTheme`/`defaultTools` del `oziConf` → el valor por defecto del modo. Los atributos por breakpoint se leen siempre del elemento."
+    "pt-BR": "Prioridade da toolbar: `data-ozi-editor-theme` → `data-ozi-editor-tools` → `theme`/`tools` do `oziConf({ components: { editor } })` → padrão do modo. Temas seus em `oziConf({ components: { editor: { themes: { html: {…}, md: {…} } } } })`. Os atributos por breakpoint são lidos sempre do elemento.",
+    "en": "Toolbar priority: `data-ozi-editor-theme` → `data-ozi-editor-tools` → `theme`/`tools` in `oziConf({ components: { editor } })` → the mode default. Your own themes in `oziConf({ components: { editor: { themes: { html: {…}, md: {…} } } } })`. Breakpoint attributes are always read from the element.",
+    "es": "Prioridad de la toolbar: `data-ozi-editor-theme` → `data-ozi-editor-tools` → `theme`/`tools` del `oziConf({ components: { editor } })` → el valor por defecto del modo. Temas propios en `oziConf({ components: { editor: { themes: { html: {…}, md: {…} } } } })`. Los atributos por breakpoint se leen siempre del elemento."
    }
   },
   {
@@ -46,9 +51,9 @@
     "es": "Estado, validación y envío"
    },
    "note": {
-    "pt-BR": "Os atributos de liga/desliga do editor precisam de valor: `=\"true\"`. Escritos vazios, são ignorados (na 3.0 a presença passa a ligar, como no select).",
-    "en": "The editor on/off attributes need a value: `=\"true\"`. Written empty, they are ignored (in 3.0 presence alone will turn them on, as in the select).",
-    "es": "Los atributos de encendido/apagado del editor necesitan valor: `=\"true\"`. Escritos vacíos, se ignoran (en la 3.0 la presencia los activará, como en el select)."
+    "pt-BR": "Liga/desliga pela presença: `data-ozi-editor-counter` sozinho liga, `=\"false\"` desliga.",
+    "en": "On/off by presence: `data-ozi-editor-counter` alone turns it on, `=\"false\"` turns it off.",
+    "es": "Encendido/apagado por presencia: `data-ozi-editor-counter` solo lo activa, `=\"false\"` lo desactiva."
    }
   },
   {
@@ -175,9 +180,9 @@
    "default": "var(--ozi-color-primary, #3b82f6)",
    "example": "#9AB8F3",
    "desc": {
-    "pt-BR": "Cor principal do editor (foco e botões ativos); aceita `var(--minha-cor)`. Sem o atributo: `pluginConf.editor.uicolor` do `oziConf()` (2.13.1+)",
-    "en": "Main editor color (focus and active buttons); accepts `var(--my-color)`. Without the attribute: `pluginConf.editor.uicolor` from `oziConf()` (2.13.1+)",
-    "es": "Color principal del editor (foco y botones activos); acepta `var(--mi-color)`. Sin el atributo: `pluginConf.editor.uicolor` de `oziConf()` (2.13.1+)"
+    "pt-BR": "Cor principal do editor (foco e botões ativos); aceita `var(--minha-cor)`. Sem o atributo: `uicolor` do `oziConf({ components: { editor } })`",
+    "en": "Main editor color (focus and active buttons); accepts `var(--my-color)`. Without the attribute: `uicolor` in `oziConf({ components: { editor } })`",
+    "es": "Color principal del editor (foco y botones activos); acepta `var(--mi-color)`. Sin el atributo: `uicolor` del `oziConf({ components: { editor } })`"
    }
   },
   {
@@ -211,7 +216,8 @@
     "pt-BR": "Mostra o contador de palavras e caracteres",
     "en": "Shows the word and character counter",
     "es": "Muestra el contador de palabras y caracteres"
-   }
+   },
+   "default": false
   },
   {
    "name": "data-ozi-editor-disabled",
@@ -221,17 +227,19 @@
     "pt-BR": "Desabilita o editor e toda a toolbar",
     "en": "Disables the editor and the whole toolbar",
     "es": "Deshabilita el editor y toda la toolbar"
-   }
+   },
+   "default": false
   },
   {
    "name": "data-ozi-editor-required",
    "group": "state",
    "type": "bool",
    "desc": {
-    "pt-BR": "Marca como obrigatório (o genérico `data-ozi-required=\"true\"` também vale, 2.11.3+)",
-    "en": "Marks as required (the generic `data-ozi-required=\"true\"` works too, 2.11.3+)",
-    "es": "Marca como obligatorio (el genérico `data-ozi-required=\"true\"` también vale, 2.11.3+)"
-   }
+    "pt-BR": "Campo obrigatório: o envio do formulário (ozi-validate) exige texto. O `data-ozi-required` genérico também vale",
+    "en": "Required field: the form submit (ozi-validate) needs text. The generic `data-ozi-required` also works",
+    "es": "Campo obligatorio: el envío del formulario (ozi-validate) exige texto. El `data-ozi-required` genérico también vale"
+   },
+   "since": "2.11"
   },
   {
    "name": "data-ozi-editor-required-message",
@@ -239,9 +247,9 @@
    "type": "string",
    "default": "lang:common.required",
    "desc": {
-    "pt-BR": "Mensagem de validação customizada",
-    "en": "Custom validation message",
-    "es": "Mensaje de validación personalizado"
+    "pt-BR": "Mensagem do obrigatório vazio (sem ela, a do ozi-validate)",
+    "en": "Message for an empty required field (without it, the ozi-validate one)",
+    "es": "Mensaje del obligatorio vacío (sin él, el de ozi-validate)"
    }
   },
   {
@@ -255,9 +263,9 @@
    "default": "default",
    "since": "2.9",
    "desc": {
-    "pt-BR": "Perfil do sanitizador. `email` mantém os estilos inline de corpo de e-mail. Valor desconhecido avisa no console e usa `default`. Sanitize de novo no servidor antes de exibir",
-    "en": "Sanitizer profile. `email` keeps the inline styles of an email body. An unknown value warns in the console and uses `default`. Sanitize again on the server before rendering",
-    "es": "Perfil del sanitizador. `email` conserva los estilos en línea de un cuerpo de correo. Un valor desconocido avisa en la consola y usa `default`. Vuelva a sanitizar en el servidor antes de mostrar"
+    "pt-BR": "Perfil do sanitizador. `email` mantém os estilos inline de corpo de e-mail. Valor desconhecido avisa (em desenvolvimento) e usa `default`. Sanitize de novo no servidor antes de exibir",
+    "en": "Sanitizer profile. `email` keeps the inline styles of an email body. An unknown value warns (in development) and uses `default`. Sanitize again on the server before rendering",
+    "es": "Perfil del sanitizador. `email` conserva los estilos en línea de un cuerpo de correo. Un valor desconocido avisa (en desarrollo) y usa `default`. Vuelva a sanitizar en el servidor antes de mostrar"
    }
   },
   {
@@ -266,10 +274,11 @@
    "type": "bool",
    "since": "2.3",
    "desc": {
-    "pt-BR": "Registra `init()`, `destroy()` e o relatório do sanitizador no console",
-    "en": "Logs `init()`, `destroy()` and the sanitizer report to the console",
-    "es": "Registra `init()`, `destroy()` y el informe del sanitizador en la consola"
-   }
+    "pt-BR": "Grava no histórico do `OZI.inspect()` o ciclo deste editor (`init()`, o relatório do sanitizador e o `destroy()` com quem chamou). Só em desenvolvimento",
+    "en": "Records in the `OZI.inspect()` history this editor's lifecycle (`init()`, the sanitizer report and `destroy()` with the caller). Development only",
+    "es": "Graba en el historial de `OZI.inspect()` el ciclo de este editor (`init()`, el informe del sanitizador y el `destroy()` con quién lo llamó). Solo en desarrollo"
+   },
+   "default": false
   }
  ],
  "shared": [
@@ -317,43 +326,48 @@
  "events": [
   {
    "name": "ozi:init",
-   "detail": [
-    "component",
-    "name",
-    "value",
-    "type",
-    "source"
-   ]
+   "detail": {
+    "component": "'ozi-editor'",
+    "name": "string",
+    "value": "string",
+    "type": "'html' | 'md'",
+    "source": "'user' | 'api'"
+   }
   },
   {
    "name": "ozi:change",
-   "detail": [
-    "component",
-    "name",
-    "value",
-    "type",
-    "source"
-   ]
-  },
-  {
-   "name": "ozi:destroy",
-   "detail": [
-    "component",
-    "name",
-    "value",
-    "type",
-    "source"
-   ]
+   "detail": {
+    "component": "'ozi-editor'",
+    "name": "string",
+    "value": "string",
+    "type": "'html' | 'md'",
+    "source": "'user' | 'api'"
+   }
   },
   {
    "name": "ozi:editor-sanitized",
-   "detail": [
-    "component",
-    "name",
-    "value",
-    "sanitized",
-    "removed"
-   ]
+   "detail": {
+    "component": "'ozi-editor'",
+    "name": "string",
+    "value": "string",
+    "type": "'html' | 'md'",
+    "source": "'user' | 'api'",
+    "input": "string",
+    "sanitized": "string",
+    "removed": "string[]",
+    "renamed": "string[]",
+    "profile": "'default' | 'email'"
+   }
+  },
+  {
+   "name": "ozi:destroy",
+   "detail": {
+    "component": "'ozi-editor'",
+    "name": "string",
+    "value": "string",
+    "type": "'html' | 'md'",
+    "source": "'user' | 'api'"
+   }
   }
  ],
  "lang": [
@@ -435,5 +449,140 @@
   "editor.unknown",
   "editor.incompatible",
   "editor.placeholder"
- ]
+ ],
+ "api": [
+  {
+   "name": "init",
+   "args": [
+    "scope?: Element | Document | string"
+   ],
+   "returns": "void",
+   "desc": {
+    "pt-BR": "Monta os editores do escopo (sem escopo, a página). Idempotente; o `OZI.hooks.afterRender` já chama",
+    "en": "Mounts the editors in the scope (no scope: the page). Idempotent; `OZI.hooks.afterRender` already calls it",
+    "es": "Monta los editores del ámbito (sin ámbito, la página). Idempotente; `OZI.hooks.afterRender` ya lo llama"
+   }
+  },
+  {
+   "name": "get",
+   "args": [
+    "ref: string | Element"
+   ],
+   "returns": "object | null",
+   "desc": {
+    "pt-BR": "Instância pelo `<textarea>` ou pela chave (a 1ª da página com ela); senão, por um seletor CSS",
+    "en": "Instance by the `<textarea>` or by the key (the first one on the page); otherwise by CSS selector",
+    "es": "Instancia por el `<textarea>` o por la clave (la primera de la página); si no, por un selector CSS"
+   }
+  },
+  {
+   "name": "getAll",
+   "args": [
+    "key?: string"
+   ],
+   "returns": "object[]",
+   "desc": {
+    "pt-BR": "Instâncias montadas, na ordem do documento; com a chave, só as dela",
+    "en": "Mounted instances, in document order; with the key, only its ones",
+    "es": "Instancias montadas, en el orden del documento; con la clave, solo las suyas"
+   }
+  },
+  {
+   "name": "value",
+   "args": [
+    "ref: string | Element",
+    "v?: string"
+   ],
+   "returns": "string | void",
+   "desc": {
+    "pt-BR": "Lê o conteúdo (HTML ou Markdown, conforme o modo); com `v`, troca (passa pelo sanitizador) e emite `ozi:change` com `source: 'api'`",
+    "en": "Reads the content (HTML or Markdown, by mode); with `v`, changes it (through the sanitizer) and fires `ozi:change` with `source: 'api'`",
+    "es": "Lee el contenido (HTML o Markdown, según el modo); con `v`, lo cambia (pasa por el sanitizador) y dispara `ozi:change` con `source: 'api'`"
+   }
+  },
+  {
+   "name": "disable",
+   "args": [
+    "ref: string | Element"
+   ],
+   "returns": "void",
+   "desc": {
+    "pt-BR": "Desabilita o editor e a toolbar",
+    "en": "Disables the editor and the toolbar",
+    "es": "Deshabilita el editor y la toolbar"
+   }
+  },
+  {
+   "name": "enable",
+   "args": [
+    "ref: string | Element"
+   ],
+   "returns": "void",
+   "desc": {
+    "pt-BR": "Habilita de novo",
+    "en": "Enables it again",
+    "es": "Lo habilita de nuevo"
+   }
+  },
+  {
+   "name": "reload",
+   "args": [
+    "ref: string | Element"
+   ],
+   "returns": "object | null",
+   "desc": {
+    "pt-BR": "Desmonta e monta de novo (relê os atributos)",
+    "en": "Unmounts and mounts again (rereads the attributes)",
+    "es": "Desmonta y vuelve a montar (relee los atributos)"
+   }
+  },
+  {
+   "name": "destroy",
+   "args": [
+    "ref: string | Element"
+   ],
+   "returns": "void",
+   "desc": {
+    "pt-BR": "Desmonta e devolve o `<textarea>` com o conteúdo",
+    "en": "Unmounts and gives the `<textarea>` back with the content",
+    "es": "Desmonta y devuelve el `<textarea>` con el contenido"
+   }
+  },
+  {
+   "name": "registerConverters",
+   "args": [
+    "c: { mdToHtml(md: string): string, htmlToMd(html: string): string }"
+   ],
+   "returns": "void",
+   "desc": {
+    "pt-BR": "Liga os conversores do modo Markdown (o `editor-md` chama sozinho) e monta os editores `-md` que esperavam",
+    "en": "Plugs in the Markdown converters (`editor-md` calls it by itself) and mounts the waiting `-md` editors",
+    "es": "Conecta los conversores del modo Markdown (`editor-md` lo llama solo) y monta los editores `-md` que esperaban"
+   }
+  },
+  {
+   "name": "md",
+   "args": [],
+   "returns": "{ toHtml(md: string): string, fromHtml(html: string): string }",
+   "desc": {
+    "pt-BR": "Objeto (não função) com o conversor Markdown: `OZI.components.editor.md.toHtml(md)` e `.fromHtml(html)`. Existe com o `editor-md` carregado",
+    "en": "Object (not a function) with the Markdown converter: `OZI.components.editor.md.toHtml(md)` and `.fromHtml(html)`. Present when `editor-md` is loaded",
+    "es": "Objeto (no función) con el conversor Markdown: `OZI.components.editor.md.toHtml(md)` y `.fromHtml(html)`. Existe con `editor-md` cargado"
+   }
+  },
+  {
+   "name": "inspect",
+   "args": [
+    "el: Element"
+   ],
+   "returns": "object",
+   "desc": {
+    "pt-BR": "Estado para o `OZI.inspect()` (só leitura)",
+    "en": "State for `OZI.inspect()` (read-only)",
+    "es": "Estado para `OZI.inspect()` (solo lectura)"
+   }
+  }
+ ],
+ "slots": [],
+ "value": "string"
 }

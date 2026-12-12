@@ -21,6 +21,8 @@
  *      padrões moram no manifesto do autocomplete.
  *    - (2026-12-11, camada 3 do autocomplete) saiu a entrada 'autocomplete-plugin' (a ficha), como a do select.
  *    - (2026-12-11, camada 3 do audio) saiu a entrada 'audio-plugin' (a ficha), como a do select e a do autocomplete.
+ *    - (2026-12-12, camada 1 do editor, #52) saiu a entrada 'editor-plugin' (a ficha) e o pluginConf.editor.uicolor
+ *      (o padrão mora no manifesto do editor; o do app segue valendo).
  *
  *  v3.2.1 — [FIX] guarda de singleton (`if (window.OziConf) return`), como os demais arquivos do
  *    core. No `wire:navigate` o Livewire reexecuta os scripts do <body>, e a ordem de execução
@@ -98,10 +100,8 @@
             // [3.x] sem select: o padrão das imagens é o do manifesto (data-ozi-select-image-dimension, 24px) e o
             // autoObserve nunca foi lido (o select não tem mais MutationObserver). Sem autocomplete (11/12): o
             // autoObserve dele também nunca foi lido; os padrões moram no manifesto. Sem audio (11/12): idem.
-            // Sem auth (11/12, #51): 12/64/4 moram no manifesto (data-ozi-auth-pass-min/-pass-max/-user-min)
-            editor: {
-                uicolor: 'var(--ozi-color-primary, #3b82f6)'
-            }
+            // Sem auth (11/12, #51): 12/64/4 moram no manifesto (data-ozi-auth-pass-min/-pass-max/-user-min).
+            // Sem editor (12/12, #52): o padrão do uicolor mora no manifesto (data-ozi-editor-uicolor)
         },
 
         // classMap — tokens semânticos → classes do framework UI
@@ -288,12 +288,7 @@
 
         // 'autocomplete-plugin' saiu na 3.x (#49, camada 3 do porte): o mesmo controle genérico do core
 
-        'editor-plugin': {
-            deps: ['editor'],
-            js:   'integrations/plugins/ozi-editor.plugin.js',
-            css:  null,
-            lang: null
-        },
+        // 'editor-plugin' saiu na 3.x (#52 E1, camada 1 do porte): o mesmo controle genérico do core
 
         // 'audio-plugin' saiu na 3.x (#50, camada 3 do porte): o mesmo controle genérico do core
 
@@ -337,7 +332,6 @@
         'check',
         'search',
         'toggle',
-        'editor-plugin',
         'search-plugin',
         'livewire'
     ];

@@ -155,8 +155,10 @@ script). No perfil padrão nada muda, mas a perda no carregamento deixa de ser s
                 has(salvo, ESPERADO).length === 0 && salvo.indexOf('mais') > -1, 'faltou: ' + has(salvo, ESPERADO).join(', ')) && todos;
 
             var evPadrao = eventos.filter(function (d) { return d.name === 'corpoPadrao'; });
-            todos = check('4c padrão: init emite ozi:editor-sanitized com removed, value cru e source api',
-                evPadrao.length === 1 && evPadrao[0].removed.length > 0 && evPadrao[0].value === CORPO &&
+            // [3.x, autor 12/12] value = o valor do campo (já limpo, contrato comum); o cru que entrou vai em `input`
+            todos = check('4c padrão: init emite ozi:editor-sanitized com removed, input cru, value = o campo limpo e source api',
+                evPadrao.length === 1 && evPadrao[0].removed.length > 0 && evPadrao[0].input === CORPO &&
+                evPadrao[0].value !== CORPO && evPadrao[0].value.indexOf('<div') === -1 && evPadrao[0].type === 'html' &&
                 evPadrao[0].component === 'ozi-editor' && evPadrao[0].source === 'api' && evPadrao[0].profile === 'default',
                 JSON.stringify(evPadrao.map(function (d) { return [d.removed.length, d.source]; }))) && todos;
             todos = check('4d email e conteúdo limpo: nenhum evento de perda',

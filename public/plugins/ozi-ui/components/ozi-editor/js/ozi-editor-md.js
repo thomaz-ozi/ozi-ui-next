@@ -2,10 +2,13 @@
  * ------------------------------------------
  * ozi-editor-md
  * ------------------------------------------
- * Ver: 2.4.0
- * 2026-09-21
+ * Pacote ozi-ui/core 3.x — sem número próprio: a versão é a do pacote (tag, #56/#57).
  *
- * Changelog:
+ * 3.x (2026-12-12) — porte do editor, camada 1 (#40 B37; autor 12/12): o conversor público fica em
+ *   `OZI.components.editor.md.toHtml(md)` e `.fromHtml(html)`; `window.OziEditorMd` vira apelido com aviso
+ *   (sai na 4.0). O registro no editor segue pelo `registerConverters`.
+ *
+ * Changelog (linha 2.x):
  *   - v2.4.0: [FEAT] LISTA ANINHADA nos dois sentidos (acompanha
  *       ozi-editor 4.9.0, que ganhou indent/outdent).
  *       `_listToMd` recebe `depth` e emite 2 espacos por nivel; antes ele
@@ -654,9 +657,17 @@
      * window.OziEditorMd.htmlToMd(html) → string Markdown
      * ───────────────────────────────────────────── */
 
-    window.OziEditorMd = {
-        mdToHtml: mdToHtml,
-        htmlToMd: htmlToMd
-    };
+    // [3.x B37] window.OziEditorMd: apelido com aviso (uma vez, só em desenvolvimento); sai na 4.0. O público é
+    // OZI.components.editor.md.toHtml(md) / .fromHtml(html) (autor 12/12), ligado pelo registerConverters.
+    (function () {
+        var legacy = { mdToHtml: mdToHtml, htmlToMd: htmlToMd };
+        var get = function () { return legacy; };
+        var h = window.OziHelpers || (window.OZI && window.OZI.helpers);
+        if (h && typeof h._aliasProp === 'function') {
+            h._aliasProp(window, 'OziEditorMd', 'window.OziEditorMd', 'OZI.components.editor.md', get, 'editor');
+        } else if (!Object.prototype.hasOwnProperty.call(window, 'OziEditorMd')) {
+            Object.defineProperty(window, 'OziEditorMd', { get: get, enumerable: false, configurable: true });
+        }
+    })();
 
 })(window);

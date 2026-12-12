@@ -2,8 +2,10 @@
  * ------------------------------------------
  * ozi-editor-sanitize
  * ------------------------------------------
- * Ver: 1.3.0
- * 2026-11-29
+ * Pacote ozi-ui/core 3.x — sem número próprio: a versão é a do pacote (tag, #56/#57).
+ *
+ * 3.x (2026-12-12) — porte do editor, camada 1 (#40 B37): `OZI.modules.editorSanitize` no carregamento;
+ *   `window.OziEditorSanitize` vira apelido com aviso (sai na 4.0).
  *
  * Responsabilidade:
  *   - Motor puro de sanitizacao de HTML para o ozi-editor (whitelist de tags,
@@ -26,7 +28,7 @@
  *   unica adicao real desta versao.
  *
  * Dependencias: nenhuma (modulo puro, mesmo perfil de ozi-password-rules)
- * Expoe: OZI.modules.editorSanitize, window.OziEditorSanitize (compat)
+ * Expoe: OZI.modules.editorSanitize (window.OziEditorSanitize: apelido com aviso)
  *
  * Changelog:
  *   - v1.3.0: [SEGURANCA] `class` deixa de passar sem validacao. Ate a 1.2.2 o
@@ -132,7 +134,8 @@
     // [1] GUARD — singleton
     // ---------------------------------------------
 
-    if (window.OziEditorSanitize) return;
+    // [3.x] hasOwnProperty: o apelido é getter e avisaria
+    if (Object.prototype.hasOwnProperty.call(window, 'OziEditorSanitize')) return;
 
 
     // ---------------------------------------------
@@ -672,13 +675,21 @@
         ALLOWED_TAGS:       ALLOWED_TAGS
     };
 
-    // compat — alias direto, sempre disponivel de forma sincrona (o
-    // ozi-editor.js consome por aqui, nao espera DOMReady/OZI.modules)
-    window.OziEditorSanitize = api;
+    // [3.x] público no carregamento, de forma síncrona (o ozi-editor.js consome por aqui)
+    if (window.OZI && window.OZI.modules) window.OZI.modules.editorSanitize = api;
 
-    // namespace OZI — registrado assim que possivel, mesmo padrao de
-    // ozi-password-rules (nao critico pro consumo interno do editor, que usa
-    // o alias direto acima)
+    // [3.x B37] window.OziEditorSanitize: apelido com aviso (uma vez, só em desenvolvimento); sai na 4.0
+    (function () {
+        var h = window.OziHelpers || (window.OZI && window.OZI.helpers);
+        var get = function () { return api; };
+        if (h && typeof h._aliasProp === 'function') {
+            h._aliasProp(window, 'OziEditorSanitize', 'window.OziEditorSanitize', 'OZI.modules.editorSanitize', get, 'editor-sanitize');
+        } else if (!Object.prototype.hasOwnProperty.call(window, 'OziEditorSanitize')) {
+            Object.defineProperty(window, 'OziEditorSanitize', { get: get, enumerable: false, configurable: true });
+        }
+    })();
+
+    // o _boot repete por segurança (OZI criado depois deste arquivo)
     if (typeof document !== 'undefined') {
         var _ready = function () {
             if (window.OZI && window.OZI.modules) {

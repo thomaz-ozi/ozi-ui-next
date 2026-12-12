@@ -97,15 +97,15 @@ duplicada, instância presa fora do DOM, seção de tema e CSS faltando.</p>
             await wait(400);
             todos = check('OZI.inspect existe (e window.OziInspect)', typeof OZI.inspect === 'function' && window.OziInspect === OZI.inspect) && todos;
 
-            // manifesto indisponível: o 1º pedido do editor falha (cache por plugin). 3.x: era o search e depois o
-            // audio, que agora têm a fatia embutida (formato 2) e não buscam o manifesto pela rede. O editor é o
-            // último do porte: quando ele ganhar a fatia, este teste passa a usar uma ficha de fora.
-            var realFetch = window.fetch;
-            window.fetch = function (u) { if (/ozi-editor\.manifest\.json/.test(String(u))) return Promise.reject(new Error('rede')); return realFetch.apply(this, arguments); };
+            // [3.x, camada 1 do editor] o editor era o último componente no formato 1 (o manifesto vinha pela rede, e
+            // este teste provava o "manifesto indisponível" com ele). Agora todos têm a fatia embutida: a rede bloqueada
+            // não muda nada. O caminho manifest-unavailable fica para plugin sem fatia (nenhum no pacote).
+            var realFetch = window.fetch, pediu = [];
+            window.fetch = function (u) { if (/\.manifest\.json/.test(String(u))) { pediu.push(String(u)); return Promise.reject(new Error('rede')); } return realFetch.apply(this, arguments); };
             var rmu = await OZI.inspect('#ed');
             window.fetch = realFetch;
-            todos = check('manifesto indisponível: não quebra, problema manifest-unavailable, config com o atributo presente',
-                codes(rmu).indexOf('manifest-unavailable') > -1 && !!cfg(rmu, 'data-ozi-editor-html'), rmu) && todos;
+            todos = check('editor: config pela fatia embutida (sem pedido de manifesto pela rede, formato 2)',
+                pediu.length === 0 && codes(rmu).indexOf('manifest-unavailable') === -1 && !!cfg(rmu, 'data-ozi-editor-html'), pediu.join(' | ') || rmu) && todos;
             var rau0 = await OZI.inspect('#au');
             todos = check('audio: config pela fatia embutida (sem rede, formato 2)',
                 codes(rau0).indexOf('manifest-unavailable') === -1 && !!cfg(rau0, 'data-ozi-audio') && cfg(rau0, 'data-ozi-audio-volume').value === true, rau0.config) && todos;
@@ -175,14 +175,19 @@ duplicada, instância presa fora do DOM, seção de tema e CSS faltando.</p>
             var rb = btn ? await OZI.inspect(btn) : {};
             todos = check('3c botão da toolbar -> textarea do editor (inspectRoot)', rb.plugin === 'editor' && rb.key === 'corpo', rb.root || rb.error) && todos;
 
-            // 4. instância presa fora do DOM (morph sem destroy)
+            // 4. morph sem destroy. [3.x E3] instância por elemento: o init varre a que saiu do DOM e monta a nova
+            // (saiu o problema stale-instance)
             var ed = document.getElementById('ed');
+            var velha = OZI.components.editor.get(ed);
             var clone = ed.cloneNode(true); clone.id = 'ed2';
             var wrap = document.querySelector('.ozi-editor-wrap');
             ed.parentNode.removeChild(ed); if (wrap) wrap.parentNode.removeChild(wrap);
             document.querySelector('.palco').appendChild(clone);
+            OZI.components.editor.init(clone);
             var rst = await OZI.inspect(clone);
-            todos = check('4a elemento novo com a chave de uma instância fora do DOM: stale-instance', codes(rst).indexOf('stale-instance') > -1, rst.problems) && todos;
+            todos = check('4a elemento novo com a chave de uma instância fora do DOM: monta, a velha foi varrida, sem stale-instance',
+                rst.mounted === true && codes(rst).indexOf('stale-instance') === -1 && !!velha && velha._mounted === false &&
+                OZI.components.editor.get('corpo') === OZI.components.editor.get(clone), rst.problems) && todos;
 
             // 5. os demais ganchos
             var ra = await OZI.inspect('#ac');

@@ -143,19 +143,20 @@
             todos = check('3f editor sem atributo: cor da UI do pluginConf', cor === 'rgb(255, 0, 0)', cor) && todos;
             var re = await OZI.inspect('#ed');
             var uc = cfg(re, 'data-ozi-editor-uicolor');
-            todos = check('3g inspect: origem pluginConf, path editor.uicolor', !!uc && uc.from === 'pluginConf' && uc.path === 'editor.uicolor', uc) && todos;
+            // [3.x, camada 1 do editor] a config vem do core (formato 2): a origem é a do OZI.attrs.config, sem `path`
+            todos = check('3g inspect: origem pluginConf', !!uc && uc.from === 'pluginConf' && uc.value === 'rgb(255, 0, 0)', uc) && todos;
 
-            // padrão antigo do ozi-conf (sem o #3b82f6, cópia publicada velha) conta como não configurado
-            oziConf({ pluginConf: { editor: { uicolor: 'var(--ozi-color-primary)' } } });
+            // [3.x] oziConf({ components: { editor } }) = pluginConf.editor (#41 B27); o padrão mora no manifesto
+            oziConf({ components: { editor: { uicolor: '#123456' } } });
             document.getElementById('dinamico').innerHTML = '<textarea id="ed2" data-ozi-editor-html="ed2"></textarea>';
             OZI.components.editor.init(document.getElementById('dinamico'));
             await wait(100);
             var wrap2 = document.querySelector('#dinamico .ozi-editor-wrap');
             var cor2 = wrap2 ? wrap2.style.getPropertyValue('--ozi-editor-uicolor').trim() : '';
-            todos = check('3h padrão antigo vira o fallback com #3b82f6', cor2 === 'var(--ozi-color-primary, #3b82f6)', cor2) && todos;
+            todos = check('3h components.editor.uicolor vale no editor novo', cor2 === '#123456', cor2) && todos;
             var re2 = await OZI.inspect('#ed2');
             var uc2 = cfg(re2, 'data-ozi-editor-uicolor');
-            todos = check('3i inspect do padrão antigo: origem default', !!uc2 && uc2.from === 'default', uc2) && todos;
+            todos = check('3i inspect: origem pluginConf', !!uc2 && uc2.from === 'pluginConf' && uc2.value === '#123456', uc2) && todos;
 
             // 4. [3.x B25] data-ozi-required="" liga em todo campo: a divergência da 2.x (problema A2) acabou
             var rq = await OZI.inspect('#apelido');
@@ -165,8 +166,10 @@
                 !!ca && !ca.note && rq.state && rq.state.required === true, ca && ca.note) && todos;
 
             // por último: init() zera a configuração aplicada pela página
-            todos = check('3j padrão do ozi-conf é o mesmo fallback do editor',
-                (function () { OziConf.init(); var v = OziConf.get().pluginConf.editor.uicolor; return v === 'var(--ozi-color-primary, #3b82f6)'; })()) && todos;
+            // [3.x] o padrão saiu do ozi-conf e mora no manifesto do editor
+            todos = check('3j sem pluginConf.editor padrão no ozi-conf; o padrão do manifesto tem o fallback #3b82f6',
+                (function () { OziConf.init(); return !OziConf.get().pluginConf.editor; })() &&
+                OZI.attrs.runtime('editor').attributes.filter(function (a) { return a.name === 'data-ozi-editor-uicolor'; })[0]['default'] === 'var(--ozi-color-primary, #3b82f6)') && todos;
 
             await wait(100);
             todos = check('zero erros JS', erros.length === 0, erros.join(' | ')) && todos;

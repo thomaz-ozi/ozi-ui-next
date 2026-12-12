@@ -389,6 +389,26 @@ listed where they changed.
     before, `destroy('missing')` turned off every form on the page.
   - A field with a dropdown and buttons no longer leaves the buttons detached outside Bootstrap. The `default` theme
     no longer ships `.ozi-auth-rules`, `.ozi-auth-rule*` and `.ozi-auth-dropdown`, which the plugin never used.
+- **ozi-editor** (3.x, first part of its port: structure and names):
+  - **The `<textarea>` is the field.** `el.value` reads and changes the editor content (a change goes through the
+    sanitizer), and each user edit fires `input`/`change` on the textarea, so `wire:model` goes straight on it.
+    **Breaking:** `integrations/plugins/ozi-editor.plugin.js` is gone (`editor-plugin` in `@oziScripts` is a removed
+    name; the `livewire` group loads the editor itself). After loading content, the textarea holds what the editor
+    shows, already sanitized (in 2.x it kept the raw HTML until the first keystroke).
+  - **One instance per element:** a repeated key now mounts on every textarea (in 2.x the second one did not mount);
+    inside the same `<form>` it warns in development. `get('key')` returns the first one, `getAll('key')` all of them.
+  - **Site settings** go in `oziConf({ components: { editor: { theme, tools, uicolor, themes } } })`. In 3.x the old
+    `OZI.conf.components.editor` path no longer existed, so custom toolbar themes and the default theme were ignored
+    since the cut. `defaultTheme`/`defaultTools` still work and warn.
+  - On/off attributes (`-counter`, `-disabled`, `-required`, `-log`) turn on by **presence**; `="false"` turns them off.
+    An unknown `data-ozi-editor-sanitize` warns in development and uses `default`.
+  - Required: `data-ozi-editor-required` or `data-ozi-required` (empty turns it on, `"false"` off). The editor no longer
+    adds `data-ozi-required="true"` to the textarea.
+  - `ozi:editor-sanitized`: `detail.value` is now the field value, like every other event; the HTML that went into the
+    sanitizer is in `detail.input`. `ozi:destroy` carries the value (it was `null`).
+  - `data-ozi-editor-log` records in the `OZI.inspect()` history instead of the console.
+  - The Markdown converter is `OZI.components.editor.md.toHtml(md)` / `.fromHtml(html)`. `window.OziEditor`,
+    `window.OziEditorMd` and `window.OziEditorSanitize` still work and warn once; they are removed in 4.0.
 - **ozi-audio** (3.x, fifth part: demo and benches; the port is complete):
   - A `player` without `data-ozi-audio-url` that gets its value right after mounting (`wire:model`, `el.value`) no
     longer warns; the development warning only fires if the player still has no audio and no value after loading.

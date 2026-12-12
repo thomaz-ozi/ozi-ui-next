@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-editor: estrutura e nomes (camada 1)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    .palco { position: absolute; left: -9999px; top: 0; width: 700px; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-editor</code> — estrutura e nomes <small>(3.x, #52 E1/E2/E3 · #41 · #40 B25/B26/B37 · #29 B5, camada 1)</small></h1>
+<p>Critério: manifesto formato 2 embutido (api, value, eventos com tipos); configuração pelo core (atributo →
+<code>oziConf({ components: { editor } })</code> → padrão; <code>theme</code>/<code>tools</code>/<code>uicolor</code>/<code>themes</code>
+do site; <code>defaultTheme</code>/<code>defaultTools</code> avisam; sanitize inválido avisa pelo core); liga pela presença;
+instância por elemento (chave em <code>-html</code> ou <code>-md</code>, repetida monta, no mesmo form avisa, varredura);
+o <code>&lt;textarea&gt;</code> é o campo (<code>el.value</code>, <code>input</code>/<code>change</code>, sem ficha); obrigatório pelo
+adapter sem espelhar a marca; <code>ozi:editor-sanitized</code> com o valor do campo; <code>-log</code> no histórico do
+<code>OZI.inspect</code>; <code>window.OziEditor</code>, <code>OziEditorMd</code> e <code>OziEditorSanitize</code> com aviso;
+<code>OZI.components.editor.md</code>.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div class="palco">
+    <textarea id="ePadrao" data-ozi-editor-html="padrao"><p>oi</p></textarea>
+    <textarea id="eCor" data-ozi-editor-html="cor" data-ozi-editor-uicolor="#ff0000"></textarea>
+    <textarea id="eTools" data-ozi-editor-html="tools" data-ozi-editor-tools="bold,italic"></textarea>
+    <textarea id="eMeu" data-ozi-editor-html="meu" data-ozi-editor-theme="meu"></textarea>
+    <textarea id="eCont" data-ozi-editor-html="cont" data-ozi-editor-counter></textarea>
+    <textarea id="eSemCont" data-ozi-editor-html="semcont" data-ozi-editor-counter="false"></textarea>
+    <textarea id="eSan" data-ozi-editor-html="san" data-ozi-editor-sanitize="xyz"></textarea>
+    <textarea id="eLog" data-ozi-editor-html="log" data-ozi-editor-log></textarea>
+    <textarea id="eDis" data-ozi-editor-html="dis" data-ozi-editor-disabled></textarea>
+
+    <textarea id="eRep1" data-ozi-editor-html="rep"><p>um</p></textarea>
+    <textarea id="eRep2" data-ozi-editor-html="rep"><p>dois</p></textarea>
+    <form id="fRep">
+        <textarea id="eForm1" data-ozi-editor-html="noform"></textarea>
+        <textarea id="eForm2" data-ozi-editor-html="noform"></textarea>
+    </form>
+    <textarea id="eMd" data-ozi-editor-md="nota">**forte**</textarea>
+    <div id="caixa"><textarea id="eVai" data-ozi-editor-html="vai"></textarea></div>
+
+    <form id="fReq">
+        <textarea id="eReq" data-ozi-editor-html="req" data-ozi-editor-required></textarea>
+        <textarea id="eReqG" data-ozi-editor-html="reqg" data-ozi-required></textarea>
+        <textarea id="eReqF" data-ozi-editor-html="reqf" data-ozi-required="false"></textarea>
+    </form>
+    <textarea id="eCampo" data-ozi-editor-html="campo"><p>antes</p></textarea>
+</div>
+
+<script>
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).join(' ')); return _warn.apply(console, arguments); };
+    // o log da 2.x ia para o console ([OZI:editor#id]): a 3.x grava no OZI.inspect
+    var logsConsole = [];
+    var _log = console.log, _trace = console.trace;
+    console.log = function () { var t = Array.prototype.slice.call(arguments).join(' '); if (t.indexOf('OZI:editor') > -1) logsConsole.push(t); return _log.apply(console, arguments); };
+    console.trace = function () { var t = Array.prototype.slice.call(arguments).join(' '); if (t.indexOf('OZI:editor') > -1) logsConsole.push(t); return _trace.apply(console, arguments); };
+</script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['editor', 'editor-md'], lang: 'pt-BR',
+              components: { editor: { uicolor: '#00aa00', theme: 'minimal', defaultTools: 'bold',
+                                      themes: { html: { meu: 'underline' } } } } });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+    window.addEventListener('unhandledrejection', function (ev) { erros.push('promise: ' + (ev.reason && ev.reason.message || ev.reason)); });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $id = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var js = function (o) { return JSON.stringify(o); };
+    var avisosDe = function (t) { return avisos.filter(function (a) { return a.indexOf(t) > -1; }); };
+    var ferramentas = function (id) {
+        var i = OZI.components.editor.get($id(id));
+        if (!i) return '';
+        var vistos = {};
+        return Array.prototype.map.call(i.toolbar.querySelectorAll('[data-ozi-editor-tool]'), function (b) { return b.getAttribute('data-ozi-editor-tool'); })
+            .filter(function (t) { if (vistos[t]) return false; vistos[t] = 1; return true; }).join(',');
+    };
+    var vered = $id('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 10s'; vered.className = 'fail'; }, 10000);
+
+    OZI.ready(async function () {
+        var todos = true;
+        try {
+            await wait(250);   // editor-md (registerConverters no OZI.ready), ícones e CSS
+            var E = OZI.components.editor;
+            var sanAntes = avisosDe('OziEditorSanitize').length;
+
+            // 1. manifesto formato 2
+            var rt = OZI.attrs.runtime && OZI.attrs.runtime('editor');
+            var attr = function (n) { return (rt && rt.attributes || []).filter(function (a) { return a.name === n; })[0] || {}; };
+            var ev = function (n) { return (rt && rt.events || []).filter(function (e) { return e.name === n; })[0] || {}; };
+            todos = check('1a fatia formato 2 (counter/disabled/log bool false, sanitize enum padrão default, uicolor com fallback, value string)',
+                !!rt && rt.format === 2 && attr('data-ozi-editor-counter')['default'] === false && attr('data-ozi-editor-log')['default'] === false &&
+                attr('data-ozi-editor-sanitize')['default'] === 'default' && attr('data-ozi-editor-uicolor')['default'] === 'var(--ozi-color-primary, #3b82f6)' &&
+                rt.value === 'string', rt ? js(attr('data-ozi-editor-counter')) : 'sem fatia') && todos;
+            todos = check('1b eventos com tipos (sanitized com input e type) e api pública (11, com md e inspect; constantes fora)',
+                ev('ozi:editor-sanitized').detail && ev('ozi:editor-sanitized').detail.input === 'string' && ev('ozi:editor-sanitized').detail.type === "'html' | 'md'" &&
+                rt.api.length === 11 && rt.api.indexOf('md') > -1 && rt.api.indexOf('inspect') > -1 &&
+                Object.keys(E).indexOf('DEFAULT_TOOLS_HTML') === -1 && typeof E.DEFAULT_TOOLS_HTML === 'string', rt ? js(rt.api) : '') && todos;
+
+            // 2. configuração pelo core e pelo site
+            var cor = function (id) { var i = E.get($id(id)); return i && i.wrap ? i.wrap.style.getPropertyValue('--ozi-editor-uicolor').trim() : null; };
+            todos = check('2a uicolor: o do site (components.editor) sem atributo; o atributo vence',
+                cor('ePadrao') === '#00aa00' && cor('eCor') === '#ff0000', cor('ePadrao') + ' / ' + cor('eCor')) && todos;
+            todos = check('2b toolbar: theme do site (minimal) sem atributo; -tools do elemento vence; tema próprio (themes.html.meu)',
+                ferramentas('ePadrao') === 'bold,italic,underline,source' && ferramentas('eTools') === 'bold,italic' && ferramentas('eMeu') === 'underline',
+                ferramentas('ePadrao') + ' | ' + ferramentas('eTools') + ' | ' + ferramentas('eMeu')) && todos;
+            todos = check('2c defaultTools da 2.x avisa uma vez (nome antigo) e não vence o theme do site',
+                avisosDe('defaultTools').length === 1, avisosDe('defaultTools').join(' | ')) && todos;
+            todos = check('2d contador pela presença; ="false" desliga; -disabled pela presença',
+                !!E.get($id('eCont')).counter && !E.get($id('eSemCont')).counter && E.get($id('eDis')).isDisabled === true) && todos;
+            var san = avisosDe('data-ozi-editor-sanitize');
+            todos = check('2e sanitize inválido: avisa pelo core ([OZI:editor], uma vez) e usa default',
+                san.length === 1 && san[0].indexOf('[OZI:editor]') === 0 && E.get($id('eSan')).sanitizeProfile === 'default', san.join(' | ')) && todos;
+            todos = check('2f sem pluginConf.editor padrão no ozi-conf (só o que o app pôs)',
+                !OZI.conf.pluginConf.editor || OZI.conf.pluginConf.editor.uicolor === '#00aa00', js(OZI.conf.pluginConf.editor)) && todos;
+            var ins = await OZI.inspect('#ePadrao');
+            var cu = (ins.config || []).filter(function (x) { return x.attr === 'data-ozi-editor-uicolor'; })[0];
+            todos = check('2g inspect: uicolor com origem pluginConf', !!cu && cu.from === 'pluginConf' && cu.value === '#00aa00', js(cu)) && todos;
+
+            // 3. instância por elemento
+            var r1 = E.get($id('eRep1')), r2 = E.get($id('eRep2'));
+            todos = check('3a chave repetida fora de form: as duas montam; get("rep") = a 1ª; getAll("rep") = as duas, na ordem',
+                !!r1 && !!r2 && r1 !== r2 && E.get('rep') === r1 && E.getAll('rep').length === 2 && E.getAll('rep')[1] === r2) && todos;
+            var mf = avisosDe('mesmo <form>');
+            var insF = await OZI.inspect('#eForm2');
+            var cf = (insF.problems || []).map(function (p) { return p.code; });
+            todos = check('3b mesma chave no mesmo <form>: as duas montam, avisa uma vez e o inspect diz duplicate-key-form',
+                !!E.get($id('eForm1')) && !!E.get($id('eForm2')) && mf.length === 1 && cf.indexOf('duplicate-key-form') > -1 && cf.indexOf('duplicate-key') === -1,
+                mf.join(' | ') + ' / ' + cf.join(',')) && todos;
+            var md = E.get($id('eMd'));
+            todos = check('3c chave no -md: monta como md e o get pela chave acha', !!md && md.editorType === 'md' && E.get('nota') === md &&
+                /<strong>forte<\/strong>/.test(md.content.innerHTML), md ? md.content.innerHTML : 'sem instância') && todos;
+            var vai = E.get($id('eVai'));
+            $id('caixa').remove();
+            E.init();
+            todos = check('3d saiu do DOM sem destroy: o init destrói (fora do getAll, get(el) null)',
+                !!vai && E.get(vai.textarea) === null && E.getAll().indexOf(vai) === -1 && vai._mounted === false) && todos;
+            var inst = (await OZI.inspect('#ePadrao')).problems.map(function (p) { return p.code; });
+            todos = check('3e inspect sem stale-instance nem duplicate-key', inst.indexOf('stale-instance') === -1 && inst.indexOf('duplicate-key') === -1, inst.join(',')) && todos;
+
+            // 4. o <textarea> é o campo (controle do core)
+            var ta = $id('eCampo'), ci = E.get(ta), evs = [];
+            ['input', 'change', 'ozi:change'].forEach(function (n) { ta.addEventListener(n, function (e) { evs.push(n + (e.detail && e.detail.source ? ':' + e.detail.source : '')); }); });
+            todos = check('4a el.value lê o conteúdo do editor', ta.value === '<p>antes</p>', ta.value) && todos;
+            ta.value = '<p>novo</p>';
+            todos = check('4b el.value = troca o conteúdo; ozi:change api, sem input/change (anti-laço)',
+                ci.content.innerHTML === '<p>novo</p>' && ta.value === '<p>novo</p>' && evs.join(',') === 'ozi:change:api', evs.join(',')) && todos;
+            evs = [];
+            ci.content.innerHTML = '<p>digitado</p>';
+            ci.content.dispatchEvent(new Event('input', { bubbles: true }));
+            await wait(30);
+            todos = check('4c mudança do usuário: ozi:change user + input + change no textarea, com o valor',
+                evs.indexOf('ozi:change:user') > -1 && evs.indexOf('input') > -1 && evs.indexOf('change') > -1 && ta.value === '<p>digitado</p>', evs.join(',')) && todos;
+            todos = check('4d sem ficha: nenhuma integração "editor" registrada e nenhum ozi-editor.plugin.js',
+                !(OZI.integrations.getPlugin && OZI.integrations.getPlugin('editor')) &&
+                !performance.getEntriesByType('resource').some(function (r) { return /ozi-editor\.plugin\.js/.test(r.name); })) && todos;
+            E.destroy(ta);
+            todos = check('4e depois do destroy: o textarea volta com o conteúdo e el.value é o nativo',
+                ta.style.display === '' && ta.value === '<p>digitado</p>' && E.get(ta) === null) && todos;
+            E.init(ta);
+            todos = check('4f init de novo no mesmo textarea: monta com o conteúdo', !!E.get(ta) && E.get(ta).content.innerHTML === '<p>digitado</p>') && todos;
+
+            // 5. obrigatório pelo adapter, sem espelhar a marca
+            var V = OZI.modules.validate;
+            todos = check('5a -required pela presença: obrigatório para o validate, sem data-ozi-required posto no textarea',
+                V.isRequired($id('eReq')) === true && !$id('eReq').hasAttribute('data-ozi-required')) && todos;
+            todos = check('5b data-ozi-required vazio liga; ="false" desliga', V.isRequired($id('eReqG')) === true && V.isRequired($id('eReqF')) === false) && todos;
+            var res = V.container({ container: $id('fReq'), silent: true });
+            var invalidos = (res.invalidFields || []).map(function (f) { return (f.el || f.element || f).id || ''; });
+            todos = check('5c container(): inválido com os dois obrigatórios vazios (o ="false" não conta)',
+                res.isValid === false && invalidos.indexOf('eReqF') === -1, js(invalidos)) && todos;
+
+            // 6. ozi:editor-sanitized com o valor do campo
+            var det = null;
+            ta.addEventListener('ozi:editor-sanitized', function (e) { det = e.detail; });
+            E.value(ta, '<p>x</p><script>1<\/script>');
+            todos = check('6a ozi:editor-sanitized: value = valor do campo (já limpo), input = o que entrou, type, source api',
+                !!det && det.value === '<p>x</p>' && det.value === ta.value && det.input.indexOf('<script>') > -1 && det.type === 'html' && det.source === 'api' && det.removed.length > 0,
+                det ? js({ value: det.value, input: det.input, type: det.type }) : 'sem evento') && todos;
+
+            // 7. histórico do OZI.inspect
+            E.destroy('log'); E.init($id('eLog'));
+            var evLog = ((await OZI.inspect('#eLog')).events || []);
+            var nomes = evLog.map(function (e) { return e.name; });
+            var dest = evLog.filter(function (e) { return e.name === 'editor:destroy'; })[0];
+            todos = check('7a -log: init, destroy (com quem chamou) e init de novo no histórico',
+                nomes.indexOf('editor:init') > -1 && !!dest && !!dest.caller && nomes.lastIndexOf('editor:init') > nomes.indexOf('editor:destroy'), nomes.join(',')) && todos;
+            var semLog = ((await OZI.inspect('#ePadrao')).events || []).filter(function (e) { return /^editor:/.test(e.name); });
+            todos = check('7b sem -log: nada no histórico; e nada no console', semLog.length === 0 && logsConsole.length === 0, logsConsole.join(' | ')) && todos;
+
+            // 8. B37 e o conversor md
+            todos = check('8a o editor usa o sanitizador sem passar pelo global (nenhum aviso até aqui)', sanAntes === 0 && avisosDe('OziEditorSanitize').length === 0) && todos;
+            todos = check('8b OZI.components.editor.md.toHtml / fromHtml',
+                !!E.md && /<strong>a<\/strong>/.test(E.md.toHtml('**a**')) && /\*\*b\*\*/.test(E.md.fromHtml('<p><strong>b</strong></p>')), E.md ? E.md.toHtml('**a**') : 'sem md') && todos;
+            todos = check('8c window.OziEditor = OZI.components.editor, com aviso (uma vez)',
+                window.OziEditor === E && window.OziEditor === E && avisosDe('window.OziEditor').filter(function (a) { return a.indexOf('OziEditorMd') === -1 && a.indexOf('OziEditorSanitize') === -1; }).length === 1) && todos;
+            todos = check('8d window.OziEditorMd segue convertendo, com aviso (uma vez) apontando OZI.components.editor.md',
+                /<em>c<\/em>/.test(window.OziEditorMd.mdToHtml('*c*')) && typeof window.OziEditorMd.htmlToMd === 'function' &&
+                avisosDe('window.OziEditorMd').length === 1 && avisosDe('window.OziEditorMd')[0].indexOf('OZI.components.editor.md') > -1, avisosDe('OziEditorMd').join(' | ')) && todos;
+            todos = check('8e window.OziEditorSanitize = OZI.modules.editorSanitize, com aviso (uma vez)',
+                window.OziEditorSanitize === OZI.modules.editorSanitize && window.OziEditorSanitize === OZI.modules.editorSanitize && avisosDe('window.OziEditorSanitize').length === 1) && todos;
+
+            await wait(50);
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            todos = false;
+        }
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE ozi-editor estrutura: PASSOU' : '✗ ACEITE ozi-editor estrutura: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

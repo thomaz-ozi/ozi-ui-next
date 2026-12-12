@@ -2,23 +2,43 @@
  * ------------------------------------------
  * ozi-editor
  * ------------------------------------------
- * Ver: 4.11.1
- * 2026-11-30
+ * Pacote ozi-ui/core 3.x — sem número próprio: a versão é a do pacote (tag, #56/#57).
  *
  * Editor WYSIWYG (contenteditable) com toolbar declarativa, modos html/md,
  * dropdowns de heading/classes, source view, sanitizacao e validacao.
- * Instance-based (registry por key). Conversores MD via ozi-editor-md.js.
- * Sanitizador via modules/ozi-editor-sanitize.js (ver Fase 3, deps do ozi-conf).
+ * Instância por elemento (registro do core). Conversores MD via ozi-editor-md.js.
+ * Sanitizador via modules/ozi-editor-sanitize.js (OZI.modules.editorSanitize).
  *
- * Dependencias: ozi.js (OZI.helpers, OZI.lang, OZI.hooks, OZI.modules.validate),
- *   OZI.modules.editorSanitize (window.OziEditorSanitize) — zero jQuery (contrato
- *   de camadas v2 §2). O motor (Selection/Range/execCommand/contentEditable)
- *   sempre foi nativo; a migracao trocou o encanamento de DOM/eventos.
- * Expoe: OZI.components.editor, window.OziEditor (compat)
- * Eventos: ozi:init, ozi:change, ozi:destroy (CustomEvent nativos, contrato v2),
- *   ozi:editor-sanitized (4.10.0)
+ * Dependencias: ozi.js (OZI.helpers, OZI.lang, OZI.hooks, OZI.attrs, OZI.integrations,
+ *   OZI.modules.validate), OZI.modules.editorSanitize. O motor (Selection/Range/execCommand/
+ *   contentEditable) sempre foi nativo.
+ * Expoe: OZI.components.editor (window.OziEditor: apelido com aviso, sai na 4.0)
+ * Eventos: ozi:init, ozi:change, ozi:destroy, ozi:editor-sanitized
  *
- * Changelog:
+ * 3.x (2026-12-12) — porte, camada 1: estrutura e nomes (#52, #40 B25/B26/B37, #41, #29 B5, #44; autor 12/12):
+ *   - manifesto formato 2 embutido (fatia abaixo; `api`, `slots`, `value`, eventos com tipos); a configuração vem
+ *     do core (atributo → pluginConf.editor → padrão do manifesto; valor inválido avisa, inclusive o
+ *     `data-ozi-editor-sanitize`). Sem o core, os mesmos padrões lidos daqui.
+ *   - B25: `-counter`, `-disabled`, `-required` e `-log` ligam pela presença; `="false"` desliga.
+ *   - configuração do site em `oziConf({ components: { editor: { … } } })` (= pluginConf.editor, #41 B27): `theme`,
+ *     `tools`, `uicolor` e os temas próprios em `themes`. `defaultTheme`/`defaultTools` da 2.x valem e avisam. O
+ *     `OZI.conf.components.editor` que a 2.x lia não existe mais no 3.x (o oziConf manda tudo ao pluginConf).
+ *   - E3 (B9): instância por elemento pelo registro do core (chave em `-html` ou `-md`); a chave repetida monta em
+ *     todos, e no mesmo <form> avisa (`duplicate-key-form` no OZI.inspect); o init varre quem saiu do DOM sem
+ *     destroy. `get('chave')` = a 1ª da página, `getAll('chave')` = todas.
+ *   - E1 (B5): o <textarea> vira campo pelo core (`OZI.integrations.control`): `el.value` lê e troca o conteúdo, e
+ *     `input`/`change` saem nele a cada mudança do usuário (o `wire:model` vai direto no textarea). Sai a ficha
+ *     `integrations/plugins/ozi-editor.plugin.js`. Por dentro, o editor lê e grava o textarea pelo acessor nativo.
+ *   - obrigatório: `isRequired` no adapter do validate (B26), sem espelhar `data-ozi-required` no textarea; o
+ *     adapter recebe sempre o Element (sem `nativeElement`, D9).
+ *   - `ozi:editor-sanitized`: `value` passa a ser o valor do campo (contrato comum, autor 12/12); o HTML que entrou
+ *     no sanitizador vai em `input`; ganha `type`. `ozi:destroy` leva o valor (era null).
+ *   - um log só: `data-ozi-editor-log` grava no histórico do OZI.inspect (sai o console).
+ *   - B37: `window.OziEditor` vira apelido com aviso (sai na 4.0). O conversor Markdown fica em
+ *     `OZI.components.editor.md.toHtml()`/`.fromHtml()` (autor 12/12; `window.OziEditorMd` avisa).
+ *
+ * Changelog (linha 2.x):
+ *   - v4.11.1 (2026-11-30): ver abaixo.
  *   - v4.11.1: [FIX] `pluginConf.editor.uicolor` (oziConf({ pluginConf: { editor: { uicolor } } })) passa a
  *       valer. O padrão existia no ozi-conf desde a v1 e nunca era lido: o editor só olhava
  *       `OZI.conf.components.editor.uicolor`, que continua valendo e vence (achado 2 do OZI.inspect).
@@ -450,22 +470,148 @@
     // [0] GUARD — singleton
     // ─────────────────────────────────────────────
 
-    if (window.OziEditor) return;
+    // [3.x] hasOwnProperty, não window.OziEditor: o apelido é getter e avisaria
+    if (Object.prototype.hasOwnProperty.call(window, 'OziEditor')) return;
 
     /* ─────────────────────────────────────────────
      * [1] REGISTRY E CONTADOR
      * ───────────────────────────────────────────── */
 
-    var _instances = {};
-    var _counter   = 0;
+    var _counter = 0;
 
-    /* estado de init por-elemento (substitui $.data), por type */
-    var _initState = new WeakMap();
-    function _isInited(el, type)      { var s = _initState.get(el); return !!(s && s[type]); }
-    function _setInited(el, type, on) { var s = _initState.get(el); if (!s) { s = {}; _initState.set(el, s); } s[type] = !!on; }
+    // [3.x E3/B9] registro do core: instância por elemento; a chave vem do -html ou do -md
+    var KEY_ATTRS = ['data-ozi-editor-html', 'data-ozi-editor-md'];
+    var _registry = null;
+    function _reg() {
+        if (_registry) return _registry;
+        var h = window.OziHelpers || (window.OZI && window.OZI.helpers);
+        if (h && typeof h.registry === 'function') _registry = h.registry(KEY_ATTRS, 'editor');
+        return _registry;
+    }
 
     var _booted       = false;
     var _pendingMdInit = false;
+
+    // >>> manifest:runtime — fatia de execução de components/ozi-editor/ozi-editor.manifest.json, gerada por tools/build-manifest.mjs; não editar à mão
+    var MANIFEST = {
+        "format": 2,
+        "plugin": "ozi-editor",
+        "namespace": "editor",
+        "attributes": [
+            {"name": "data-ozi-editor-html", "type": "string"},
+            {"name": "data-ozi-editor-md", "type": "string"},
+            {"name": "data-ozi-editor-theme", "type": "string"},
+            {"name": "data-ozi-editor-tools", "type": "string"},
+            {"name": "data-ozi-editor-tools-{bp}", "type": "string"},
+            {"name": "data-ozi-editor-tools-scroll", "type": "string"},
+            {"name": "data-ozi-editor-tools-scroll-{bp}", "type": "string"},
+            {"name": "data-ozi-editor-class", "type": "map"},
+            {"name": "data-ozi-editor-upload-url", "type": "url"},
+            {"name": "data-ozi-editor-uicolor", "type": "string", "default": "var(--ozi-color-primary, #3b82f6)"},
+            {"name": "data-ozi-editor-placeholder", "type": "string", "default": "lang:editor.placeholder"},
+            {"name": "data-ozi-editor-height", "type": "string", "default": "200px"},
+            {"name": "data-ozi-editor-counter", "type": "bool", "default": false},
+            {"name": "data-ozi-editor-disabled", "type": "bool", "default": false},
+            {"name": "data-ozi-editor-required", "type": "bool"},
+            {"name": "data-ozi-editor-required-message", "type": "string", "default": "lang:common.required"},
+            {"name": "data-ozi-editor-sanitize", "type": "enum", "default": "default", "values": ["default", "email"]},
+            {"name": "data-ozi-editor-log", "type": "bool", "default": false}
+        ],
+        "events": [
+            {"name": "ozi:init", "detail": {"component": "'ozi-editor'", "name": "string", "value": "string", "type": "'html' | 'md'", "source": "'user' | 'api'"}},
+            {"name": "ozi:change", "detail": {"component": "'ozi-editor'", "name": "string", "value": "string", "type": "'html' | 'md'", "source": "'user' | 'api'"}},
+            {"name": "ozi:editor-sanitized", "detail": {"component": "'ozi-editor'", "name": "string", "value": "string", "type": "'html' | 'md'", "source": "'user' | 'api'", "input": "string", "sanitized": "string", "removed": "string[]", "renamed": "string[]", "profile": "'default' | 'email'"}},
+            {"name": "ozi:destroy", "detail": {"component": "'ozi-editor'", "name": "string", "value": "string", "type": "'html' | 'md'", "source": "'user' | 'api'"}}
+        ],
+        "api": ["init", "get", "getAll", "value", "disable", "enable", "reload", "destroy", "registerConverters", "md", "inspect"],
+        "slots": [],
+        "value": "string"
+    };
+    // <<< manifest:runtime
+
+    // registra a fatia no core: config resolvida, W001, inspect e OZI.manifest
+    (function () {
+        var a = window.OziAttrs || (window.OZI && window.OZI.attrs);
+        if (a && typeof a._registerManifest === 'function') a._registerManifest(MANIFEST);
+    })();
+
+    /* ─── avisos pelo core (D8): uma vez por chave, só em desenvolvimento ── */
+
+    function _helpers() {
+        return (window.OZI && window.OZI.helpers && window.OZI.helpers._devWarn) ? window.OZI.helpers
+             : (window.OziHelpers && window.OziHelpers._devWarn ? window.OziHelpers : null);
+    }
+
+    function _devWarn(key, text) {
+        var h = _helpers();
+        if (h) h._devWarn('editor:' + key, text, 'editor');
+    }
+
+    function _renamed(oldName, newName) {
+        var h = _helpers();
+        if (h) h._renamed(oldName, newName, 'editor');
+    }
+
+    /* ─── configuração (lista de porte, item 2) ─────────────────────── */
+
+    var TRUE_WORDS  = { 'true': 1, '1': 1, 'yes': 1, 'on': 1 };
+    var FALSE_WORDS = { 'false': 1, '0': 1, 'no': 1, 'off': 1 };
+
+    // chave da config = nome do atributo sem o prefixo do plugin (como no core)
+    function _keyOf(name) { return name.replace(/^data-ozi-[a-z]+-/, ''); }
+
+    /** Valor de um atributo pelo tipo do manifesto (sem o core). */
+    function _typedLocal(a, raw) {
+        var v = String(raw == null ? '' : raw).trim();
+        var fb = a['default'] === undefined ? null : a['default'];
+        switch (a.type) {
+            case 'bool':
+                if (v === '' || TRUE_WORDS[v.toLowerCase()]) return true;
+                return FALSE_WORDS[v.toLowerCase()] ? false : fb;
+            case 'enum': return (a.values || []).indexOf(v) > -1 ? v : fb;
+            default:     return v;
+        }
+    }
+
+    /** Padrão `lang:chave` do manifesto vira o texto (o core faz o mesmo). */
+    function _langDefault(v) {
+        return (typeof v === 'string' && v.indexOf('lang:') === 0) ? _t(v.slice(5)) : v;
+    }
+
+    /**
+     * Configuração do editor: core (atributo → pluginConf.editor[nome do atributo] → padrão; inválido avisa).
+     * Sem o core (carga avulsa), lê os atributos com os mesmos padrões.
+     * @returns {{ values: object, origin: object }}
+     */
+    function _config(el) {
+        var a = window.OziAttrs || (window.OZI && window.OZI.attrs);
+        var c = (a && typeof a.config === 'function') ? a.config(el, 'editor', true) : null;
+        if (!c) {
+            c = { values: {}, origin: {} };
+            (MANIFEST.attributes || []).forEach(function (d) {
+                if (d.name.indexOf('{') > -1) return;
+                var key = _keyOf(d.name);
+                if (el.hasAttribute(d.name)) { c.values[key] = _typedLocal(d, el.getAttribute(d.name)); c.origin[key] = 'attribute'; return; }
+                c.values[key] = d['default'] === undefined ? (d.type === 'bool' ? false : null) : d['default'];
+                c.origin[key] = 'default';
+            });
+        }
+        Object.keys(c.values).forEach(function (k) { c.values[k] = _langDefault(c.values[k]); });
+        return c;
+    }
+
+    /** pluginConf.editor (oziConf({ components: { editor } })): opções que não são atributo (themes). */
+    function _siteConf() {
+        var c = window.OZI && window.OZI.conf;
+        return (c && c.pluginConf && c.pluginConf.editor) || {};
+    }
+
+    /* ─── o <textarea> pelo acessor nativo ─────────────────────────────
+       [3.x E1] com o controle do core, `textarea.value` passa pela API do editor (get = valor atual, set =
+       setValue). Por dentro, o editor lê e grava o campo pelo acessor do protótipo, sem passar por ela. */
+    var _taValue = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value');
+    function _getRaw(ta) { return String(_taValue.get.call(ta) || ''); }
+    function _setRaw(ta, v) { _taValue.set.call(ta, v == null ? '' : String(v)); }
 
     /* ─────────────────────────────────────────────
      * [2] HELPERS INTERNOS
@@ -603,28 +749,9 @@
         if (typeof CustomEvent === 'function') el.dispatchEvent(new CustomEvent(name, { bubbles: true, detail: detail }));
     }
 
-    /* [4.11.1] cor da UI: padrão (o mesmo do ozi-conf 3.2.1) e o pluginConf.editor.uicolor. O padrão
-       antigo do ozi-conf (sem o #3b82f6) conta como não configurado: com ele, um host sem o
-       tokens.css perdia a cor (ver v4.8.0). */
-    var UICOLOR_DEFAULT     = 'var(--ozi-color-primary, #3b82f6)';
-    var UICOLOR_OLD_DEFAULT = 'var(--ozi-color-primary)';
-    function _confUicolor() {
-        var c  = window.OZI && window.OZI.conf;
-        var v  = c && c.pluginConf && c.pluginConf.editor && c.pluginConf.editor.uicolor;
-        v = v == null ? '' : String(v).trim();
-        return (v && v !== UICOLOR_OLD_DEFAULT && v !== UICOLOR_DEFAULT) ? v : null;
-    }
-
-    function _parseBool(el, attr, fallback) {
-        var h = _h();
-        if (h.parseBool) return h.parseBool(el, attr, fallback);
-        var raw = el ? el.getAttribute(attr) : null;
-        if (raw === undefined || raw === null) return !!fallback;
-        var val = String(raw).trim().toLowerCase();
-        if (val === 'true'  || val === '1' || val === 'yes' || val === 'on')  return true;
-        if (val === 'false' || val === '0' || val === 'no'  || val === 'off') return false;
-        return !!fallback;
-    }
+    /* [3.x] cor da UI: atributo → pluginConf.editor.uicolor → padrão do manifesto
+       (`var(--ozi-color-primary, #3b82f6)`), pelo _config. O fallback `#3b82f6` não é enfeite: o valor é
+       escrito INLINE no wrap (ver v4.8.0). O padrão saiu do ozi-conf e mora no manifesto. */
 
     /* soma profundidade de [ ] E { } num unico contador — nao da pra
        reaproveitar h.splitTopLevel do core aqui (so rastreia um par de
@@ -820,7 +947,8 @@
      * ───────────────────────────────────────────── */
 
     function _sanitizerModule() {
-        var mod = window.OziEditorSanitize;
+        // [3.x B37] pelo OZI.modules (o window.OziEditorSanitize virou apelido com aviso)
+        var mod = window.OZI && window.OZI.modules && window.OZI.modules.editorSanitize;
         if (!mod) {
             throw new Error('[OZI:editor] ozi-editor-sanitize.js nao carregado. ' +
                 'Declare deps:["editor-sanitize"] no ozi-conf ou carregue o script antes do ozi-editor.js.');
@@ -999,32 +1127,45 @@
 
         this.uid = 'ozi-editor-' + (++_counter);
 
-        var pluginConf = window.OZI && window.OZI.conf &&
-            window.OZI.conf.components && window.OZI.conf.components.editor;
+        // [3.x] configuração pelo core: atributo → pluginConf.editor → padrão do manifesto
+        var cfg = _config(this.textarea), cv = cfg.values, co = cfg.origin;
+        this.config = cfg;
+        var site = _siteConf();
 
-        var _devThemesByType = pluginConf && pluginConf.themes;
+        // temas próprios: pluginConf.editor.themes = { html: { nome: 'layout' }, md: { … } }
+        var _devThemesByType = site.themes;
         var _devThemes       = _devThemesByType && _devThemesByType[this.editorType];
         var _builtIn         = this.editorType === 'md' ? BUILT_IN_THEMES_MD : BUILT_IN_THEMES_HTML;
 
-        var _themeName   = this.textarea.getAttribute('data-ozi-editor-theme');
-        var _themeStr    = _resolveTheme(_themeName, _devThemes, _builtIn);
-        var _defTheme    = pluginConf && pluginConf.defaultTheme;
+        // [3.x] defaultTheme/defaultTools da 2.x: valem como theme/tools do site, com aviso
+        var _defTheme = co.theme === 'pluginConf' ? cv.theme : null;
+        var _defTools = co.tools === 'pluginConf' ? cv.tools : null;
+        if (site.defaultTheme != null) {
+            _renamed("oziConf({ components: { editor: { defaultTheme } } })", "oziConf({ components: { editor: { theme } } })");
+            if (_defTheme == null) _defTheme = site.defaultTheme;
+        }
+        if (site.defaultTools != null) {
+            _renamed("oziConf({ components: { editor: { defaultTools } } })", "oziConf({ components: { editor: { tools } } })");
+            if (_defTools == null) _defTools = site.defaultTools;
+        }
+
+        var _themeStr    = co.theme === 'attribute' ? _resolveTheme(cv.theme, _devThemes, _builtIn) : null;
         var _defThemeStr = _resolveTheme(_defTheme, _devThemes, _builtIn);
         var _defaultTools = this.editorType === 'md' ? DEFAULT_TOOLS_MD : DEFAULT_TOOLS_HTML;
 
         this.toolsRaw =
             _themeStr                                          ||  /* 1. theme no elemento */
-            this.textarea.getAttribute('data-ozi-editor-tools') ||  /* 2. tools direto */
-            _defThemeStr                                       ||  /* 3. defaultTheme do conf */
-            (pluginConf && pluginConf.defaultTools)            ||  /* 4. defaultTools (compat) */
+            (co.tools === 'attribute' ? cv.tools : null)       ||  /* 2. tools direto */
+            _defThemeStr                                       ||  /* 3. theme do site */
+            _defTools                                          ||  /* 4. tools do site */
             _defaultTools;                                          /* 5. fallback por type */
 
-        this.height      = this.textarea.getAttribute('data-ozi-editor-height') || '200px';
-        this.placeholder = this.textarea.getAttribute('data-ozi-editor-placeholder') || _t('editor.placeholder');
+        this.height      = cv.height || '200px';
+        this.placeholder = cv.placeholder || _t('editor.placeholder');
         /* image: upload real so existe se o host declarar o endpoint — sem
            isso a secao de upload do popover nem e construida (ver
            _buildImageButton) */
-        this.uploadUrl   = this.textarea.getAttribute('data-ozi-editor-upload-url') || null;
+        this.uploadUrl   = cv['upload-url'] || null;
         /* [v4.8.0 FIX] o fallback `#3b82f6` nao e enfeite: este valor e
            escrito INLINE no wrap (_buildUI), e estilo inline vence a regra do
            CSS — que ja declarava `var(--ozi-color-primary, #3b82f6)` com
@@ -1037,36 +1178,22 @@
            tabela usa essa cor como FUNDO e o botao Inserir a usa com texto
            branco — sem ela, o retangulo aceso nao acende e o botao fica branco
            no branco. Medido num probe headless antes de corrigir. */
-        this.uicolor     = this.textarea.getAttribute('data-ozi-editor-uicolor')
-            || (pluginConf && pluginConf.uicolor)
-            || _confUicolor()                       /* [4.11.1] pluginConf.editor.uicolor */
-            || UICOLOR_DEFAULT;
+        this.uicolor     = cv.uicolor || 'var(--ozi-color-primary, #3b82f6)';
 
-        this.isDisabled      = _parseBool(this.textarea, 'data-ozi-editor-disabled', false);
-        /* [4.10.3] o genérico `data-ozi-required` (o da doc do validate) também vale, e o editor
-           obrigatório espelha `data-ozi-required="true"` no textarea: o gate do validate só enxerga
-           campo com essa marca, e nem o atributo próprio barrava o envio (select 6.5.1, autocomplete 4.1.2) */
-        this.isRequired      = _parseBool(this.textarea, 'data-ozi-editor-required', false)
-            || _parseBool(this.textarea, 'data-ozi-required', false);
-        if (this.isRequired) this.textarea.setAttribute('data-ozi-required', 'true');
-        // debug local por instância (convenção `data-ozi-{plugin}-log`, espelha o zldLog do ozi-loaddata)
-        this.debug           = _parseBool(this.textarea, 'data-ozi-editor-log', false);
-        /* [v4.10.0, OZI-16] perfil do sanitizador. Valor desconhecido avisa
-           SEMPRE (nao so com log ligado): config errada aqui apaga formatacao
-           em silencio, mesma classe de bug que o perfil veio resolver. */
-        var _profRaw = _trim(String(this.textarea.getAttribute('data-ozi-editor-sanitize') || 'default')).toLowerCase();
-        var _profOk  = _sanitizerModule().PROFILES || ['default'];
-        if (_profOk.indexOf(_profRaw) === -1) {
-            console.warn('[OZI:editor] data-ozi-editor-sanitize="' + _profRaw + '" desconhecido (use ' +
-                _profOk.join(' | ') + '); usando "default".');
-            _profRaw = 'default';
-        }
-        this.sanitizeProfile = _profRaw;
+        this.isDisabled      = !!cv.disabled;
+        /* [3.x B26] obrigatório: o próprio atributo ou o genérico `data-ozi-required` (vazio liga, "false"
+           desliga). O adapter do validate pergunta por `isRequired`; nada é espelhado no textarea. */
+        this.required        = !!cv.required;
+        // [3.x] `data-ozi-editor-log` grava no histórico do OZI.inspect (só em desenvolvimento)
+        this.debug           = !!cv.log;
+        /* [v4.10.0, OZI-16] perfil do sanitizador. Valor desconhecido: o core avisa (desenvolvimento) e
+           o padrão do manifesto ("default") vale. */
+        this.sanitizeProfile = cv.sanitize || 'default';
         this.lastSanitize    = null;
-        this.requiredMessage = this.textarea.getAttribute('data-ozi-editor-required-message') || _t('common.required');
+        this.requiredMessage = cv['required-message'] || _t('common.required');
 
-        this.classDefs   = _parseClassDefs(this.textarea.getAttribute('data-ozi-editor-class') || '');
-        this.showCounter = _parseBool(this.textarea, 'data-ozi-editor-counter', false);
+        this.classDefs   = _parseClassDefs(cv['class'] || '');
+        this.showCounter = !!cv.counter;
 
         /* toolbar responsiva — data-ozi-editor-tools-{sm,md,lg,xl,xxl}, cada
            uma uma string de layout COMPLETA e independente (nao um delta da
@@ -1131,21 +1258,42 @@
      * [9] LIFECYCLE
      * ───────────────────────────────────────────── */
 
-    // Log de debug local (só quando `data-ozi-editor-log` está ligado neste widget).
-    // `trace:true` usa console.trace p/ capturar QUEM chamou (ex.: destroy vindo do host).
-    OziEditor.prototype._dbg = function (msg, data, trace) {
+    // [3.x] `data-ozi-editor-log` grava no histórico único do OZI.inspect (OziInspect._record, só em
+    // desenvolvimento), no lugar do console da 2.x. `withCaller` guarda quem chamou (o destroy vindo do host).
+    OziEditor.prototype._log = function (name, data, withCaller) {
         if (!this.debug) return;
-        var prefix = '[OZI:editor#' + this.uid + ']';
-        var fn = trace ? console.trace : console.log;
-        if (data !== undefined) fn.call(console, prefix, msg, data);
-        else                    fn.call(console, prefix, msg);
+        var ins = (window.OZI && window.OZI.inspect) || window.OziInspect;
+        if (!ins || typeof ins._record !== 'function') return;
+        var entry = { name: name };
+        if (data) Object.keys(data).forEach(function (k) { entry[k] = data[k]; });
+        if (withCaller) {
+            var stack = String((new Error()).stack || '').split('\n').slice(2, 5).map(function (l) { return l.trim(); });
+            entry.caller = stack.join(' | ');
+        }
+        ins._record(this.textarea, entry);
+    };
+
+    /** Valor do campo (o <textarea>, pelo acessor nativo). */
+    OziEditor.prototype._raw = function () { return _getRaw(this.textarea); };
+
+    /** detail do contrato comum (+ extra). */
+    OziEditor.prototype._detail = function (source, extra) {
+        var d = { component: 'ozi-editor', name: this.key, value: this._raw(), type: this.editorType, source: source || 'user' };
+        if (extra) Object.keys(extra).forEach(function (k) { d[k] = extra[k]; });
+        return d;
+    };
+
+    OziEditor.prototype.isRequired = function () {
+        if (this.required) return true;
+        var g = this.textarea.getAttribute('data-ozi-required');
+        return g !== null && !FALSE_WORDS[String(g).trim().toLowerCase()];
     };
 
     OziEditor.prototype.init = function () {
-        if (_isInited(this.textarea, this.editorType)) return;
-        _setInited(this.textarea, this.editorType, true);
+        if (this._mounted) return;
+        this._mounted = true;
 
-        this._dbg('init() key=' + this.key + ' type=' + this.editorType);
+        this._log('editor:init', { key: this.key, type: this.editorType });
         this._buildUI();
         this._loadIcons();
         this._syncFromTextarea();
@@ -1162,26 +1310,29 @@
 
         if (this.isDisabled) this._setDisabled(true);
 
-        _instances[this.key] = this;
+        // [3.x E3] instância por elemento
+        var reg = _reg();
+        if (reg) {
+            reg.set(this.textarea, this);
+            reg.warnSameForm(this.textarea);   // mesma chave no mesmo <form>: monta, mas avisa
+        }
+        _control(this.textarea);
 
-        _emitEvent(this.textarea, 'ozi:init', {
-            component: 'ozi-editor', name: this.key,
-            value: this.textarea.value, type: this.editorType, source: 'api'
-        });
+        _emitEvent(this.textarea, 'ozi:init', this._detail('api'));
     };
 
     OziEditor.prototype.destroy = function () {
-        this._dbg('destroy() chamado — trace de quem chamou:', undefined, true);
+        if (!this._mounted) return;
+        this._mounted = false;
+        this._log('editor:destroy', null, true);
+        this._syncToTextarea();   // o textarea volta com o conteúdo
         (this._listeners || []).forEach(function (l) { l.target.removeEventListener(l.type, l.handler, l.opts); });
         this._listeners = [];
         if (this.wrap && this.wrap.parentNode) this.wrap.parentNode.removeChild(this.wrap);
         this.textarea.style.display = '';
-        _setInited(this.textarea, this.editorType, false);
-        delete _instances[this.key];
-        _emitEvent(this.textarea, 'ozi:destroy', {
-            component: 'ozi-editor', name: this.key,
-            value: null, type: this.editorType, source: 'api'
-        });
+        var reg = _reg();
+        if (reg) reg.remove(this.textarea, this);
+        _emitEvent(this.textarea, 'ozi:destroy', this._detail('api'));
     };
 
     OziEditor.prototype.reload = function () {
@@ -2915,7 +3066,7 @@
 
         if (!(window.navigator && navigator.clipboard &&
               (navigator.clipboard.readText || navigator.clipboard.read))) {
-            self._dbg('Clipboard API indisponivel — paste/pasteFmt ignorado');
+            self._log('editor:clipboard-unavailable');
             self._showWarning(_t('editor.clipboardBlocked'));
             return;
         }
@@ -2934,7 +3085,7 @@
         };
 
         var onClipboardError = function (err) {
-            self._dbg('clipboard falhou', err);
+            self._log('editor:clipboard-error', { error: String(err && err.message || err) });
             self._showWarning(_t('editor.clipboardBlocked'));
         };
 
@@ -3060,9 +3211,10 @@
      * ───────────────────────────────────────────── */
 
     OziEditor.prototype._syncFromTextarea = function () {
-        var raw  = this.textarea.value || '';
+        var raw  = this._raw();
         var html = this._convertIn(raw);
         this.content.innerHTML = this._sanitizeLoad(html, 'api');
+        this._afterLoad();
     };
 
     /* [v4.10.0, OZI-16] sanitiza conteudo que ENTRA no editor (init,
@@ -3079,28 +3231,27 @@
     OziEditor.prototype._sanitizeLoad = function (html, source) {
         var res = _sanitizerModule().sanitize(html, { profile: this.sanitizeProfile, classes: this._sanitizeClasses() });
         this.lastSanitize = { removed: res.removed, renamed: res.renamed, profile: res.profile };
-        if (res.removed.length) {
-            if (this.debug) {
-                console.warn('[OZI:editor#' + this.uid + '] sanitizador removeu ' + res.removed.length +
-                    ' item(ns) do conteudo carregado (perfil "' + res.profile + '"):', res.removed);
-            }
-            _emitEvent(this.textarea, 'ozi:editor-sanitized', {
-                component: 'ozi-editor',
-                name:      this.key,
-                value:     html,
-                sanitized: res.html,
-                removed:   res.removed,
-                renamed:   res.renamed,
-                profile:   res.profile,
-                source:    source || 'api'
-            });
-        }
+        // [3.x] o evento sai em _afterLoad, depois que o campo recebe o conteúdo limpo: `value` = o valor do campo
+        // (contrato comum, autor 12/12); o HTML que entrou no sanitizador vai em `input`
+        this._sanPending = res.removed.length ? {
+            source: source || 'api',
+            extra: { input: html, sanitized: res.html, removed: res.removed, renamed: res.renamed, profile: res.profile }
+        } : null;
+        if (res.removed.length) this._log('editor:sanitized', { removed: res.removed, profile: res.profile });
         return res.html;
     };
 
+    /** Depois de carregar o conteúdo: o campo passa a ter o que o editor mostra; avisa se o sanitizador tirou algo. */
+    OziEditor.prototype._afterLoad = function () {
+        this._syncToTextarea();
+        var p = this._sanPending;
+        this._sanPending = null;
+        if (p) _emitEvent(this.textarea, 'ozi:editor-sanitized', this._detail(p.source, p.extra));
+    };
+
     OziEditor.prototype._syncToTextarea = function () {
-        if (this.isSourceMode) { this.textarea.value = this.source.value; return; }
-        this.textarea.value = this._convertOut(this.content.innerHTML);
+        if (this.isSourceMode) { _setRaw(this.textarea, this.source.value); return; }
+        _setRaw(this.textarea, this._convertOut(this.content.innerHTML));
     };
 
     /* ─────────────────────────────────────────────
@@ -3505,7 +3656,7 @@
 
     OziEditor.prototype._enterSourceMode = function () {
         this._syncToTextarea();
-        this.source.value = this.textarea.value;
+        this.source.value = this._raw();
         this.source.style.display = 'block';
         this.content.style.display = 'none';
         this._setToolActive('source', true);
@@ -3520,7 +3671,7 @@
         this.source.style.display = 'none';
         this._setToolActive('source', false);
         this.isSourceMode = false;
-        this._syncToTextarea();
+        this._afterLoad();
     };
 
     /* ─────────────────────────────────────────────
@@ -4228,9 +4379,9 @@
      * ───────────────────────────────────────────── */
 
     OziEditor.prototype.isValid = function () {
-        if (!this.isRequired) return true;
+        if (!this.isRequired()) return true;
         var tmp = document.createElement('div');
-        tmp.innerHTML = this.textarea.value || '';
+        tmp.innerHTML = this.getValue();
         return (tmp.textContent || '').trim().length > 0;
     };
 
@@ -4253,7 +4404,7 @@
             if (focusOnError) this.content.focus();
         } else {
             this._clearInvalid();
-            if (this.isRequired) _classListOp(this.wrap, _classMap('valid', 'ozi-valid'), 'add');
+            if (this.isRequired()) _classListOp(this.wrap, _classMap('valid', 'ozi-valid'), 'add');
         }
         return valid;
     };
@@ -4280,16 +4431,22 @@
      * ───────────────────────────────────────────── */
 
     OziEditor.prototype.getValue = function () {
-        this._syncToTextarea();
-        return this.textarea.value || '';
+        if (this._mounted) this._syncToTextarea();
+        return this._raw();
     };
 
+    /** Troca o conteúdo (API, el.value, wire:model). Passa pelo sanitizador; emite ozi:change com source 'api'. */
     OziEditor.prototype.setValue = function (v) {
-        var html      = this._convertIn(v || '');
+        v = v == null ? '' : String(v);
+        var html      = this._convertIn(v);
         var sanitized = this._sanitizeLoad(html, 'api');
         this.content.innerHTML = sanitized;
-        this.textarea.value = v || '';
-        if (this.isSourceMode) this.source.value = v || '';
+        if (this.isSourceMode) {
+            // no modo código o campo é o texto do código
+            this.source.value = v;
+        }
+        this._afterLoad();   // o campo fica com o que o editor mostra (limpo); ozi:editor-sanitized, se tirou algo
+        this._log('editor:value', { length: v.length });
         this.emitChange('api');
     };
 
@@ -4305,48 +4462,49 @@
 
     OziEditor.prototype.emitChange = function (source) {
         this._updateCounter();
-        _emitEvent(this.textarea, 'ozi:change', {
-            component: 'ozi-editor',
-            name:      this.key,
-            value:     this.textarea.value,
-            type:      this.editorType,
-            source:    source || 'user'
-        });
+        _emitEvent(this.textarea, 'ozi:change', this._detail(source || 'user'));
     };
 
     /* ─────────────────────────────────────────────
      * [26] API ESTATICA — OZI.components.editor
      * ───────────────────────────────────────────── */
 
-    function _resolve(selectorOrKey) {
-        if (!selectorOrKey) return null;
+    // [3.x B9] elemento → a dele; texto → a 1ª instância da chave na página, senão seletor CSS
+    function _resolve(ref) {
+        var reg = _reg();
+        if (!ref || !reg) return null;
+        if (ref.jquery) ref = ref[0];
+        return reg.get(ref);
+    }
 
-        if (typeof selectorOrKey === 'string' && _instances[selectorOrKey]) return _instances[selectorOrKey];
-
-        var el = (selectorOrKey && selectorOrKey.jquery) ? selectorOrKey[0] : selectorOrKey;
-        if (!el || el.nodeType !== 1) return null;
-
-        var key = el.getAttribute('data-ozi-editor-html') || el.getAttribute('data-ozi-editor-md');
-        return key ? (_instances[_trim(String(key))] || null) : null;
+    function _targets(root) {
+        if (!root || root === document) {
+            return Array.prototype.slice.call((document.body || document).querySelectorAll(SELECTOR));
+        }
+        var rootEl = (root && root.jquery) ? root[0] : root;
+        if (typeof rootEl === 'string') {
+            var byId = document.getElementById(rootEl);
+            if (!byId) { try { byId = document.querySelector(rootEl); } catch (e) { byId = null; } }
+            rootEl = byId;
+        }
+        if (!rootEl || !rootEl.querySelectorAll) return [];
+        var list = Array.prototype.slice.call(rootEl.querySelectorAll(SELECTOR));
+        if (rootEl.matches && rootEl.matches(SELECTOR) && list.indexOf(rootEl) === -1) list.unshift(rootEl);
+        return list;
     }
 
     var editorAPI = {
 
         init: function (root, type) {
-            var targets;
-            if (root) {
-                var rootEl = (root && root.jquery) ? root[0] : root;
-                if (!rootEl || !rootEl.querySelectorAll) return;
-                targets = Array.prototype.slice.call(rootEl.querySelectorAll(SELECTOR));
-                if (rootEl.matches && rootEl.matches(SELECTOR) && targets.indexOf(rootEl) === -1) targets.push(rootEl);
-            } else {
-                targets = Array.prototype.slice.call((document.body || document).querySelectorAll(SELECTOR));
-            }
+            var reg = _reg();
+            if (!reg) return;
+            // [3.x B9] quem saiu do DOM sem destroy é destruído antes
+            reg.sweep(function (inst) { inst.destroy(); });
 
-            targets.forEach(function (el) {
-                var elType = el.getAttribute('data-ozi-editor-md') !== null ? 'md' : 'html';
+            _targets(root).forEach(function (el) {
+                var elType = el.getAttribute('data-ozi-editor-md') !== null && el.getAttribute('data-ozi-editor-html') === null ? 'md' : 'html';
 
-                if (_isInited(el, elType)) return;
+                if (reg.of(el)) return;
                 if (type && elType !== type) return;
                 if (elType === 'md' && !_converters.mdToHtml) return;
 
@@ -4354,59 +4512,51 @@
                     var inst = new OziEditor(el);
                     inst.init();
                 } catch (e) {
-                    console.warn('[OZI:editor] init erro:', e.message);
+                    _devWarn('init:' + (el.id || el.name || ''), {
+                        'pt-BR': 'o editor ' + (el.id ? '#' + el.id + ' ' : '') + 'não iniciou: ' + e.message,
+                        en:      'editor ' + (el.id ? '#' + el.id + ' ' : '') + 'did not start: ' + e.message,
+                        es:      'el editor ' + (el.id ? '#' + el.id + ' ' : '') + 'no se inició: ' + e.message
+                    });
                 }
             });
         },
 
         get:     function (k) { return _resolve(k); },
+        getAll:  function (key) { var reg = _reg(); return reg ? reg.getAll(key) : []; },
+
         /* [4.11.0, N8] ganchos do OZI.inspect (core/ozi-inspect.js): só leitura */
         inspect: function (el) {
-            var i = _resolve(el);
-            // instância da chave presa a outro elemento: fora do DOM = morph sem destroy; no DOM = chave duplicada
-            var probs = [];
-            if (i && i.textarea !== el) {
-                var gone = !document.documentElement.contains(i.textarea);
-                probs.push(gone ? { code: 'stale-instance', message: 'a instância da chave "' + i.key + '" está presa a um elemento que saiu do DOM (re-render sem destroy)' }
-                                : { code: 'duplicate-key', message: 'a chave "' + i.key + '" já pertence a outro elemento: este não montou' });
-            }
-            if (!i || i.textarea !== el) return { mounted: false, problems: probs };
+            // [3.x B9] a instância é a do próprio elemento (a chave repetida no <form> sai da parte genérica)
+            var reg = _reg(), i = reg ? reg.of(el) : null;
+            if (!i) return { mounted: false, problems: [] };
             var html = String(i.getValue() || '');
-            var res  = { mounted: true, state: {
+            return { mounted: true, state: {
                 type:       i.editorType,
                 sourceMode: !!i.isSourceMode,
                 disabled:   !!i.isDisabled,
+                required:   i.isRequired(),
                 length:     html.length,
                 empty:      !String(i.content ? i.content.textContent : html).replace(/\s+/g, '').length,
+                toolbar:    i.toolsRaw,
                 classes:    i._sanitizeClasses(),
                 sanitizedLoss: i.lastSanitize ? (i.lastSanitize.removed || []).length : 0
             } };
-            // D9: sem atributo, a cor da UI vem de OZI.conf.components.editor.uicolor (vence) ou do
-            // pluginConf.editor.uicolor (4.11.1); senão é o padrão
-            var oc = window.OZI && window.OZI.conf;
-            var cc = oc && oc.components && oc.components.editor;
-            if (!el.hasAttribute('data-ozi-editor-uicolor')) {
-                var pcc = _confUicolor();
-                res.config = { 'uicolor': cc && cc.uicolor
-                    ? { value: String(cc.uicolor), from: 'pluginConf', path: 'components.editor.uicolor' }
-                    : pcc ? { value: pcc, from: 'pluginConf', path: 'editor.uicolor' }
-                    : { value: String(i.uicolor), from: 'default' } };
-            }
-            return res;
         },
         /* a UI é gerada ao lado do <textarea>: dela, a raiz é o textarea da instância */
         inspectRoot: function (el) {
             var wrap = el && el.closest ? el.closest('.ozi-editor-wrap') : null;
             if (!wrap) return null;
-            for (var k in _instances) {
-                if (_instances[k] && _instances[k].wrap === wrap) return _instances[k].textarea;
+            var all = editorAPI.getAll();
+            for (var k = 0; k < all.length; k++) {
+                if (all[k] && all[k].wrap === wrap) return all[k].textarea;
             }
             return null;
         },
-        getAll:  function ()  { return Object.keys(_instances).map(function (k) { return _instances[k]; }); },
         destroy: function (k) { var i = _resolve(k); if (i) i.destroy(); },
         reload:  function (k) { var i = _resolve(k); return i ? i.reload() : null; },
 
+        // [3.x E1] lê o conteúdo; com v, troca (ozi:change com source 'api'). Sem instância: undefined (o core
+        // devolve o valor nativo do textarea)
         value: function (k, v) {
             var i = _resolve(k);
             if (!i) return undefined;
@@ -4420,32 +4570,53 @@
         registerConverters: function (converters) {
             if (typeof converters.mdToHtml === 'function') _converters.mdToHtml = converters.mdToHtml;
             if (typeof converters.htmlToMd === 'function') _converters.htmlToMd = converters.htmlToMd;
-            /* garante init(md) APOS o _boot() (sem a fila $(fn) do jQuery) */
+            // [3.x B37] o conversor público mora aqui (autor 12/12): OZI.components.editor.md
+            if (_converters.mdToHtml && _converters.htmlToMd) {
+                editorAPI.md = { toHtml: _converters.mdToHtml, fromHtml: _converters.htmlToMd };
+            }
+            /* garante init(md) APOS o _boot() */
             if (_booted) editorAPI.init(null, 'md');
             else _pendingMdInit = true;
         },
 
-        DEFAULT_TOOLS_HTML:   DEFAULT_TOOLS_HTML,
-        DEFAULT_TOOLS_MD:     DEFAULT_TOOLS_MD,
-        BUILT_IN_THEMES_HTML: BUILT_IN_THEMES_HTML,
-        BUILT_IN_THEMES_MD:   BUILT_IN_THEMES_MD,
-        BLOCKED_IN_MD:        BLOCKED_IN_MD
+        // conversor Markdown (com o editor-md carregado): { toHtml(md), fromHtml(html) }
+        md: null
     };
+
+    // constantes da 2.x, fora da doc: seguem legíveis, sem aparecer na API (não enumeráveis)
+    [['DEFAULT_TOOLS_HTML', DEFAULT_TOOLS_HTML], ['DEFAULT_TOOLS_MD', DEFAULT_TOOLS_MD],
+     ['BUILT_IN_THEMES_HTML', BUILT_IN_THEMES_HTML], ['BUILT_IN_THEMES_MD', BUILT_IN_THEMES_MD],
+     ['BLOCKED_IN_MD', BLOCKED_IN_MD]].forEach(function (p) {
+        Object.defineProperty(editorAPI, p[0], { value: p[1], enumerable: false, configurable: true, writable: false });
+    });
 
     /* ─────────────────────────────────────────────
      * [27] BOOT
      * ───────────────────────────────────────────── */
+
+    // [3.x E1, B5/B34b] o <textarea> vira campo pelo core: el.value e input/change (wire:model, Alpine), sem ficha
+    function _control(el) {
+        var integ = window.OZI && window.OZI.integrations;
+        if (integ && typeof integ.control === 'function') integ.control(el, 'editor');
+    }
 
     function _registerAdapter() {
         var validate = window.OZI && window.OZI.modules && window.OZI.modules.validate;
         if (!validate || typeof validate.registerAdapter !== 'function') return;
 
         validate.registerAdapter({
-            name:         'ozi-editor',
-            nativeElement: true,
-            match:    function (el) { return !!(el && el.matches && el.matches(SELECTOR)); },
+            name:  'ozi-editor',
+            match: function (el) { return !!(el && el.matches && el.matches(SELECTOR)); },
+            // [3.x B26] o validate pergunta aqui; sem instância, os atributos (vazio liga, "false" desliga)
+            isRequired: function (el) {
+                var i = _resolve(el);
+                if (i) return i.isRequired();
+                var r = el.getAttribute('data-ozi-editor-required'), g = el.getAttribute('data-ozi-required');
+                var on = function (x) { return x !== null && !FALSE_WORDS[String(x).trim().toLowerCase()]; };
+                return on(r) || on(g);
+            },
             isValid:  function (el) { var i = _resolve(el); return i ? i.isValid()  : true; },
-            getValue: function (el) { var i = _resolve(el); return i ? i.getValue() : ''; },
+            getValue: function (el) { var i = _resolve(el); return i ? i.getValue() : _getRaw(el); },
             setState: function (el, state) { var i = _resolve(el); if (i) i.setState(state); }
         });
     }
@@ -4471,24 +4642,23 @@
         if (_pendingMdInit) editorAPI.init(null, 'md');
     }
 
-    /* namespace legado — compatibilidade */
-    window.OziEditor = {
-        init:    function (root) { editorAPI.init(root); },
-        get:     editorAPI.get,
-        value:   editorAPI.value,
-        destroy: editorAPI.destroy,
-        reload:  editorAPI.reload
-    };
-
     /* expõe a API sincronamente — ozi-editor-md.js encontra OZI.components.editor
      * imediatamente, independente de quando OZI.ready dispara. */
+    if (window.OZI) {
+        if (!window.OZI.components) window.OZI.components = {};
+        window.OZI.components.editor = editorAPI;
+    }
+
+    // [3.x B37] apelido com aviso (uma vez, só em desenvolvimento); sai na 4.0
     (function () {
-        var OZI = window.OZI;
-        if (OZI) {
-            if (!OZI.components) OZI.components = {};
-            OZI.components.editor = editorAPI;
+        var h = _helpers();
+        var get = function () { return editorAPI; };
+        if (h && typeof h._aliasProp === 'function') {
+            h._aliasProp(window, 'OziEditor', 'window.OziEditor', 'OZI.components.editor', get, 'editor');
+        } else if (!Object.prototype.hasOwnProperty.call(window, 'OziEditor')) {
+            Object.defineProperty(window, 'OziEditor', { get: get, enumerable: false, configurable: true });
         }
-    }());
+    })();
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', _boot);

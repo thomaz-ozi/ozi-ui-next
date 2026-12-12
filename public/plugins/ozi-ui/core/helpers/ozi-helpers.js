@@ -25,6 +25,8 @@
  * Usado por: todos os plugins
  *
  * Changelog:
+ *   - 3.x (2026-12-12, porte do editor, E3): registry(attrs, tag) aceita uma lista de atributos de chave (o editor
+ *       tem `data-ozi-editor-html` e `-md`): a chave é a do 1º atributo presente, e a ordem segue o documento.
  *   - 3.x (2026-12-11): registry(attr, tag) — instância por elemento (B9, decidido 01/12): WeakMap
  *       elemento → instância, o DOM dá a ordem (get('chave') = a 1ª, getAll('chave') = todas, getAll() = todas
  *       as montadas); sweep() destrói a instância cujo elemento saiu do DOM sem destroy; warnSameForm() avisa
@@ -425,16 +427,23 @@
 
     /**
      * registry(attr, tag) — registro de instâncias de um plugin.
-     * @param {string} attr  atributo da chave (ex.: 'data-ozi-select')
+     * @param {string|string[]} attr  atributo da chave (ex.: 'data-ozi-select'); lista quando a chave pode vir em
+     *                                mais de um (editor: ['data-ozi-editor-html', 'data-ozi-editor-md'])
      * @param {string} tag   nome do plugin nos avisos (ex.: 'select')
      * @returns {{ keyOf, set, remove, of, get, getAll, sweep, sameForm, warnSameForm }}
      */
     function registry(attr, tag) {
-        var map  = new WeakMap();
-        var live = [];   // [{ el, inst }]
+        var map   = new WeakMap();
+        var live  = [];   // [{ el, inst }]
+        var attrs = [].concat(attr);
+        var sel   = attrs.map(function (a) { return '[' + a + ']'; }).join(', ');
 
         function keyOf(el) {
-            return String((el && el.getAttribute && el.getAttribute(attr)) || '').trim();
+            if (!el || !el.getAttribute) return '';
+            for (var i = 0; i < attrs.length; i++) {
+                if (el.hasAttribute(attrs[i])) return String(el.getAttribute(attrs[i]) || '').trim();
+            }
+            return '';
         }
         function of(el) {
             return (el && el.nodeType === 1 && map.get(el)) || null;
@@ -442,7 +451,7 @@
         /** Montadas na ordem do documento; com chave, só as dessa chave. */
         function getAll(key, scope) {
             var k = key == null ? null : String(key).trim();
-            var list = (scope || document).querySelectorAll('[' + attr + ']'), out = [];
+            var list = (scope || document).querySelectorAll(sel), out = [];
             for (var i = 0; i < list.length; i++) {
                 var inst = map.get(list[i]);
                 if (inst && (k === null || keyOf(list[i]) === k)) out.push(inst);
