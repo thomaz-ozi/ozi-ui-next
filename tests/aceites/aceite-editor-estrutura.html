@@ -111,9 +111,9 @@ adapter sem espelhar a marca; <code>ozi:editor-sanitized</code> com o valor do c
                 !!rt && rt.format === 2 && attr('data-ozi-editor-counter')['default'] === false && attr('data-ozi-editor-log')['default'] === false &&
                 attr('data-ozi-editor-sanitize')['default'] === 'default' && attr('data-ozi-editor-uicolor')['default'] === 'var(--ozi-color-primary, #3b82f6)' &&
                 rt.value === 'string', rt ? js(attr('data-ozi-editor-counter')) : 'sem fatia') && todos;
-            todos = check('1b eventos com tipos (sanitized com input e type) e api pública (11, com md e inspect; constantes fora)',
+            todos = check('1b eventos com tipos (sanitized com input e type) e api pública (14 desde a camada 2, com md e inspect; constantes fora)',
                 ev('ozi:editor-sanitized').detail && ev('ozi:editor-sanitized').detail.input === 'string' && ev('ozi:editor-sanitized').detail.type === "'html' | 'md'" &&
-                rt.api.length === 11 && rt.api.indexOf('md') > -1 && rt.api.indexOf('inspect') > -1 &&
+                rt.api.length === 14 && rt.api.indexOf('md') > -1 && rt.api.indexOf('inspect') > -1 &&
                 Object.keys(E).indexOf('DEFAULT_TOOLS_HTML') === -1 && typeof E.DEFAULT_TOOLS_HTML === 'string', rt ? js(rt.api) : '') && todos;
 
             // 2. configuração pelo core e pelo site

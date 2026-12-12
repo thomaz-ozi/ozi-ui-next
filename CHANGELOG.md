@@ -409,6 +409,16 @@ listed where they changed.
   - `data-ozi-editor-log` records in the `OZI.inspect()` history instead of the console.
   - The Markdown converter is `OZI.components.editor.md.toHtml(md)` / `.fromHtml(html)`. `window.OziEditor`,
     `window.OziEditorMd` and `window.OziEditorSanitize` still work and warn once; they are removed in 4.0.
+- **ozi-editor** (3.x, second part: command engine and API):
+  - New `OZI.components.editor.insert(ref, html)`: inserts at the cursor; with no cursor, at the end; with a
+    selection, right after it (the selected text stays). It goes through the editor's sanitizer, can be undone with
+    the browser's undo, fires `ozi:change` with `source: 'api'` and gives focus back to the caller (e.g. a button
+    outside the editor). Returns `false` with no instance, when disabled, or when nothing is left after sanitizing.
+  - New `getSelection(ref)`: `{ text, html, collapsed }` of the selection in the editor, or of the last one when focus
+    has left; `null` when there is none. `html` is sanitized.
+  - New `registerCommandEngine({ exec, state })`: every formatting command goes through one engine, native
+    (`document.execCommand`) by default. A registered engine applies to all editors and may be partial: returning
+    `undefined` falls back to native. If it throws, the editor warns and uses native; `null` restores native.
 - **ozi-audio** (3.x, fifth part: demo and benches; the port is complete):
   - A `player` without `data-ozi-audio-url` that gets its value right after mounting (`wire:model`, `el.value`) no
     longer warns; the development warning only fires if the player still has no audio and no value after loading.

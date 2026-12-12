@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-editor: motor e API (camada 2)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    .palco { position: absolute; left: -9999px; top: 0; width: 700px; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-editor</code> — motor e API <small>(3.x, #52 E5/E6, camada 2)</small></h1>
+<p>Critério: toda formatação passa pelo motor de comandos (<code>registerCommandEngine</code>, global e parcial:
+<code>undefined</code> cai no nativo; falha avisa e cai no nativo; <code>null</code> volta ao nativo); nenhuma chamada
+nativa fora do motor; <code>insert(ref, html)</code> no cursor, sem cursor no fim, com seleção depois dela, pelo
+sanitizador, no desfazer, com <code>ozi:change</code> <code>source: 'api'</code>, devolvendo o foco a quem chamou;
+<code>getSelection(ref)</code> = <code>{ text, html, collapsed }</code> ou <code>null</code>; modo código e Markdown.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div class="palco">
+    <textarea id="eMot" data-ozi-editor-html="mot" data-ozi-editor-tools="bold,italic,underline,ul"><p>alfa beta</p></textarea>
+    <textarea id="eFim" data-ozi-editor-html="fim"><p>a</p><p>b</p></textarea>
+    <textarea id="eSel" data-ozi-editor-html="sel"><p>um <strong>meio</strong> fim</p></textarea>
+    <textarea id="eDis" data-ozi-editor-html="dis" data-ozi-editor-disabled><p>x</p></textarea>
+    <textarea id="eSrc" data-ozi-editor-html="src"><p>cod</p></textarea>
+    <textarea id="eMd" data-ozi-editor-md="md">texto</textarea>
+    <button id="fora" type="button">fora</button>
+</div>
+
+<script>
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).join(' ')); return _warn.apply(console, arguments); };
+</script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['editor', 'editor-md'], lang: 'pt-BR' });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+    window.addEventListener('unhandledrejection', function (ev) { erros.push('promise: ' + (ev.reason && ev.reason.message || ev.reason)); });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $id = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var js = function (o) { return JSON.stringify(o); };
+    var avisosDe = function (t) { return avisos.filter(function (a) { return a.indexOf(t) > -1; }); };
+    var btn = function (inst, tool) { return inst.toolbar.querySelector('[data-ozi-editor-tool="' + tool + '"]'); };
+    var aperta = function (inst, tool) {
+        btn(inst, tool).dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    };
+    // seleciona [a, b) do primeiro nó de texto que contém `trecho` dentro do conteúdo
+    var seleciona = function (inst, trecho, a, b) {
+        var w = document.createTreeWalker(inst.content, NodeFilter.SHOW_TEXT), n;
+        while ((n = w.nextNode())) if (n.nodeValue.indexOf(trecho) > -1) break;
+        var i = n.nodeValue.indexOf(trecho), r = document.createRange();
+        r.setStart(n, i + (a == null ? 0 : a));
+        r.setEnd(n, i + (b == null ? trecho.length : b));
+        inst.content.focus();
+        var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+        inst.content.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }));   // o editor guarda a seleção
+    };
+    var vered = $id('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 10s'; vered.className = 'fail'; }, 10000);
+
+    OZI.ready(async function () {
+        var todos = true;
+        try {
+            await wait(250);
+            var E = OZI.components.editor;
+            var rt = OZI.attrs.runtime && OZI.attrs.runtime('editor');
+
+            // 1. contrato
+            todos = check('1a api: insert, getSelection e registerCommandEngine no manifesto e no objeto',
+                !!rt && ['insert', 'getSelection', 'registerCommandEngine'].every(function (n) { return rt.api.indexOf(n) > -1 && typeof E[n] === 'function'; }),
+                rt ? js(rt.api) : 'sem fatia') && todos;
+
+            // 2. nenhuma chamada nativa fora do motor (leitura do fonte)
+            var fonte = await (await fetch('../plugins/ozi-ui/components/ozi-editor/js/ozi-editor.js')).text();
+            var semComent = fonte.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+            var conta = function (re) { return (semComent.match(re) || []).length; };
+            todos = check('2a fonte: document.execCommand / queryCommandState aparecem só no motor nativo (1 cada)',
+                conta(/document\.execCommand\(/g) === 1 && conta(/document\.queryCommandState\(/g) === 1,
+                conta(/document\.execCommand\(/g) + ' / ' + conta(/document\.queryCommandState\(/g)) && todos;
+
+            // 3. motor registrado
+            var mot = E.get('mot');
+            var visto = [], nativos = [];
+            var execNativo = document.execCommand;
+            document.execCommand = function (c) { nativos.push(c); return execNativo.apply(document, arguments); };
+
+            // 3a parcial: devolve undefined -> cai no nativo
+            var antes = E.registerCommandEngine({ exec: function (cmd, v, ctx) { visto.push(cmd + '@' + (ctx && ctx.editor === mot && ctx.content === mot.content)); return undefined; } });
+            seleciona(mot, 'alfa');
+            aperta(mot, 'bold');
+            todos = check('3a motor parcial: recebe o comando (com ctx) e, com undefined, o nativo executa',
+                antes === null && visto.indexOf('bold@true') > -1 && nativos.indexOf('bold') > -1 && /<(b|strong)>alfa<\/(b|strong)>/.test(mot.content.innerHTML),
+                js(visto) + ' | ' + js(nativos) + ' | ' + mot.content.innerHTML) && todos;
+
+            // 3b motor completo: nenhum nativo escapa (toolbar e insert)
+            visto = []; nativos = [];
+            var anterior = E.registerCommandEngine({
+                exec:  function (cmd) { visto.push(cmd); return true; },
+                state: function (cmd) { return cmd === 'italic'; }
+            });
+            seleciona(mot, 'beta');
+            ['bold', 'italic', 'underline', 'ul'].forEach(function (t) { aperta(mot, t); });
+            E.insert('mot', '<em>z</em>');
+            todos = check('3b motor completo: bold/italic/underline/lista/insert passam por ele; zero chamadas nativas',
+                typeof anterior.exec === 'function' && nativos.length === 0 &&
+                ['bold', 'italic', 'underline', 'insertUnorderedList', 'insertHTML'].every(function (c) { return visto.indexOf(c) > -1; }),
+                js(visto) + ' | nativos ' + js(nativos)) && todos;
+            mot._updateToolbarState();
+            todos = check('3c state pelo motor: italic ativo, bold não',
+                btn(mot, 'italic').classList.contains('ozi-editor-btn--active') && !btn(mot, 'bold').classList.contains('ozi-editor-btn--active')) && todos;
+
+            // 3d motor que falha: avisa e cai no nativo
+            nativos = [];
+            E.registerCommandEngine({ exec: function () { throw new Error('quebrou'); } });
+            seleciona(mot, 'alfa');
+            aperta(mot, 'italic');
+            todos = check('3d motor que lança: aviso [OZI:editor] e o nativo executa',
+                avisosDe('quebrou').length >= 1 && nativos.indexOf('italic') > -1, avisosDe('quebrou').join(' | ')) && todos;
+
+            // 3e inválido: avisa e mantém; null volta ao nativo
+            var atual = E.registerCommandEngine(null);
+            var nAv = avisosDe('registerCommandEngine').length;
+            var r = E.registerCommandEngine('xyz');
+            todos = check('3e argumento inválido avisa e não troca; null volta ao nativo',
+                typeof atual.exec === 'function' && r === null && avisosDe('registerCommandEngine').length === nAv + 1 && E.registerCommandEngine(null) === null) && todos;
+            document.execCommand = execNativo;
+
+            // 4. insert sem cursor: no fim
+            var fim = E.get('fim'), mudou = null;
+            $id('eFim').addEventListener('ozi:change', function (e) { mudou = e.detail; });
+            window.getSelection().removeAllRanges();
+            $id('fora').focus();
+            var ok = E.insert('fim', '<em>z</em>');
+            todos = check('4a sem cursor: entra no fim do conteúdo; o campo tem o inserido',
+                ok === true && /z$/.test(fim.content.textContent) && fim.content.textContent.indexOf('a') === 0 && $id('eFim').value.indexOf('<em>z</em>') > -1,
+                fim.content.innerHTML) && todos;
+            todos = check('4b ozi:change com source api e o valor do campo',
+                !!mudou && mudou.source === 'api' && mudou.value === $id('eFim').value, mudou ? js(mudou) : 'sem evento') && todos;
+            todos = check('4c o foco volta para quem chamou (botão de fora)', document.activeElement === $id('fora'), document.activeElement && document.activeElement.id) && todos;
+
+            // 4d sanitizador
+            // o ataque só marca window.__xss (um alert prenderia o navegador do runner)
+            E.insert('fim', '<img src="x" onerror="window.__xss=1"><a href="javascript:window.__xss=2">lk</a><span class="intrusa" onclick="x()">limpo</span><script>1<\/script>');
+            await wait(150);
+            todos = check('4d passa pelo sanitizador (onerror não roda; sem javascript:, onclick, classe fora da lista, script)',
+                !window.__xss && !/onerror|onclick|javascript:|intrusa|<script/i.test(fim.content.innerHTML) && fim.content.textContent.indexOf('limpo') > -1,
+                (window.__xss ? '__xss=' + window.__xss + ' | ' : '') + fim.content.innerHTML) && todos;
+            todos = check('4e HTML que vira vazio depois de limpo: false, nada muda',
+                E.insert('fim', '<script>1<\/script>') === false) && todos;
+
+            // 4f desfazer
+            var antesUndo = fim.content.innerHTML;
+            fim.content.focus();
+            E.insert('fim', '<b>desfaz</b>');
+            fim.content.focus();
+            execNativo.call(document, 'undo');
+            todos = check('4f entra no desfazer nativo (undo tira o inserido)',
+                fim.content.textContent.indexOf('desfaz') === -1, fim.content.innerHTML + ' | antes ' + antesUndo) && todos;
+
+            // 5. com seleção: depois dela, sem apagar
+            var sel = E.get('sel');
+            seleciona(sel, 'meio');
+            E.insert('sel', 'X');
+            todos = check('5a com seleção: insere depois dela e não apaga o selecionado',
+                /meio\s*X|meio<\/strong>X|meioX/.test(sel.content.innerHTML) && sel.content.textContent.indexOf('meio') > -1 && sel.content.textContent.indexOf('fim') > -1,
+                sel.content.innerHTML) && todos;
+
+            // 6. getSelection
+            seleciona(sel, 'meio');
+            var g = E.getSelection('sel');
+            todos = check('6a getSelection: { text, html, collapsed } da seleção',
+                !!g && g.text === 'meio' && g.collapsed === false && typeof g.html === 'string' && g.html.indexOf('meio') > -1 && Object.keys(g).sort().join() === 'collapsed,html,text',
+                js(g)) && todos;
+            $id('fora').focus();
+            window.getSelection().removeAllRanges();
+            var g2 = E.getSelection('sel');
+            todos = check('6b foco fora: devolve a última seleção guardada', !!g2 && g2.text === 'meio', js(g2)) && todos;
+            seleciona(sel, 'fim', 1, 1);
+            var g3 = E.getSelection('sel');
+            todos = check('6c só cursor: collapsed true, text vazio', !!g3 && g3.collapsed === true && g3.text === '', js(g3)) && todos;
+            todos = check('6d sem seleção nenhuma no editor: null', E.getSelection('dis') === null) && todos;
+
+            // 7. limites
+            todos = check('7a desabilitado: insert false e conteúdo intacto',
+                E.insert('dis', '<b>n</b>') === false && E.get('dis').content.textContent === 'x') && todos;
+            todos = check('7b sem instância: insert false, getSelection null',
+                E.insert('naoexiste', 'a') === false && E.getSelection('naoexiste') === null) && todos;
+
+            // 8. modo código
+            var src = E.get('src');
+            src._enterSourceMode();
+            var ta = src.source;
+            ta.focus(); ta.setSelectionRange(3, 3);   // "<p>|cod</p>"
+            E.insert('src', '<b>k</b>');
+            todos = check('8a modo código: entra como texto no cursor do código (já limpo: b vira strong)',
+                ta.value === '<p><strong>k</strong>cod</p>', ta.value) && todos;
+            ta.setSelectionRange(3, 21);
+            var gs = E.getSelection('src');
+            todos = check('8b getSelection no modo código: o trecho do código', !!gs && gs.text === '<strong>k</strong>' && gs.collapsed === false, js(gs)) && todos;
+            src._exitSourceMode();
+            todos = check('8c ao sair do modo código, o campo tem o inserido', $id('eSrc').value.indexOf('<strong>k</strong>cod') > -1, $id('eSrc').value) && todos;
+
+            // 9. Markdown
+            window.getSelection().removeAllRanges();
+            E.insert('md', '<strong>q</strong>');
+            todos = check('9a editor -md: o campo recebe Markdown', /\*\*q\*\*/.test($id('eMd').value), $id('eMd').value) && todos;
+
+            await wait(50);
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            todos = false;
+        }
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE ozi-editor motor: PASSOU' : '✗ ACEITE ozi-editor motor: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

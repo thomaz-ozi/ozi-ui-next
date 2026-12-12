@@ -5,6 +5,23 @@ A partir da 3.x o plugin não tem número próprio: a versão é a do pacote (ta
 
 ---
 
+## [3.x] — 2026-12-12 · porte, camada 2: motor e API (#52 E5/E6; autor 12/12)
+
+- **E5, motor de comandos trocável:** toda formatação (toolbar, colar, atalhos, `insert`) passa pelo motor; o fonte só
+  chama `document.execCommand`/`queryCommandState` dentro do motor nativo. `OZI.components.editor.registerCommandEngine({ exec(cmd, value, ctx), state(cmd, ctx) })`
+  vale para **todos** os editores e pode ser **parcial**: devolver `undefined` cai no nativo (troca por partes, ex.:
+  Selection/Range). `ctx = { editor, content }`. Motor que lança avisa (`[OZI:editor]`) e cai no nativo; `null` volta ao
+  nativo; argumento inválido avisa e não troca. Devolve o motor anterior. A 3.0 segue no nativo.
+- **E6, `insert(ref, html)`:** insere onde está o cursor; **sem cursor, no fim** do conteúdo; **com seleção, depois
+  dela** (não apaga o que o usuário selecionou). Passa pelo sanitizador do editor, entra no desfazer nativo, emite
+  `ozi:change` com `source: 'api'` e devolve o foco a quem chamou (ex.: um botão fora do editor). No modo código entra
+  como texto no cursor do código, já convertido para o formato do campo. `false` sem instância, desabilitado ou com
+  HTML vazio depois de limpo.
+- **E6, `getSelection(ref)`:** `{ text, html, collapsed }` da seleção no editor (o `html` sai pelo sanitizador), ou da
+  última guardada quando o foco saiu (o editor passa a guardá-la também no `focusout`); `null` sem instância ou sem
+  seleção. No modo código, o trecho selecionado do código.
+- Manifesto: `insert`, `getSelection` e `registerCommandEngine` na `api` (14 entradas).
+
 ## [3.x] — 2026-12-12 · porte, camada 1: estrutura e nomes (#52 E1/E2/E3; #40 B25/B26/B37; #41; #29 B5; autor 12/12)
 
 - **Manifesto formato 2** embutido no JS (`api`, `slots`, `value: "string"`, eventos com tipos). A configuração vem do

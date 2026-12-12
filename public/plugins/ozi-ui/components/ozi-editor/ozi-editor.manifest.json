@@ -549,6 +549,43 @@
    }
   },
   {
+   "name": "insert",
+   "args": [
+    "ref: string | Element",
+    "html: string"
+   ],
+   "returns": "boolean",
+   "desc": {
+    "pt-BR": "Insere HTML onde está o cursor (sem cursor: no fim; com seleção: depois dela). Passa pelo sanitizador, entra no desfazer e emite `ozi:change` com `source: 'api'`. `false` sem instância, desabilitado ou HTML vazio depois de limpo",
+    "en": "Inserts HTML at the cursor (no cursor: at the end; with a selection: after it). Goes through the sanitizer, joins undo and emits `ozi:change` with `source: 'api'`. `false` with no instance, when disabled or when the HTML is empty after cleaning",
+    "es": "Inserta HTML donde está el cursor (sin cursor: al final; con selección: después de ella). Pasa por el sanitizador, entra en deshacer y emite `ozi:change` con `source: 'api'`. `false` sin instancia, deshabilitado o con HTML vacío tras limpiarlo"
+   }
+  },
+  {
+   "name": "getSelection",
+   "args": [
+    "ref: string | Element"
+   ],
+   "returns": "{ text: string, html: string, collapsed: boolean } | null",
+   "desc": {
+    "pt-BR": "A seleção dentro do editor (ou a última, se o foco saiu): texto, HTML limpo e se é só o cursor. `null` sem instância ou sem seleção",
+    "en": "The selection inside the editor (or the last one, if focus left): text, clean HTML and whether it is just the cursor. `null` with no instance or no selection",
+    "es": "La selección dentro del editor (o la última, si el foco salió): texto, HTML limpio y si es solo el cursor. `null` sin instancia o sin selección"
+   }
+  },
+  {
+   "name": "registerCommandEngine",
+   "args": [
+    "engine: { exec?(cmd: string, value: any, ctx: { editor, content }): boolean | undefined, state?(cmd: string, ctx): boolean | undefined } | null"
+   ],
+   "returns": "object | null",
+   "desc": {
+    "pt-BR": "Troca o motor de comandos de todos os editores (o da 3.0 é o nativo, `document.execCommand`). Pode ser parcial: `undefined` cai no nativo. `null` volta ao nativo. Devolve o motor anterior",
+    "en": "Swaps the command engine of every editor (3.0 uses the native `document.execCommand`). May be partial: `undefined` falls back to native. `null` restores native. Returns the previous engine",
+    "es": "Cambia el motor de comandos de todos los editores (el de la 3.0 es el nativo, `document.execCommand`). Puede ser parcial: `undefined` cae en el nativo. `null` vuelve al nativo. Devuelve el motor anterior"
+   }
+  },
+  {
    "name": "registerConverters",
    "args": [
     "c: { mdToHtml(md: string): string, htmlToMd(html: string): string }"

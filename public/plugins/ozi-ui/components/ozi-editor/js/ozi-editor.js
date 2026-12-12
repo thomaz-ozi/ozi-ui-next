@@ -10,8 +10,8 @@
  * Sanitizador via modules/ozi-editor-sanitize.js (OZI.modules.editorSanitize).
  *
  * Dependencias: ozi.js (OZI.helpers, OZI.lang, OZI.hooks, OZI.attrs, OZI.integrations,
- *   OZI.modules.validate), OZI.modules.editorSanitize. O motor (Selection/Range/execCommand/
- *   contentEditable) sempre foi nativo.
+ *   OZI.modules.validate), OZI.modules.editorSanitize. O motor de comandos é o nativo
+ *   (document.execCommand), trocável por registerCommandEngine (3.x E5).
  * Expoe: OZI.components.editor (window.OziEditor: apelido com aviso, sai na 4.0)
  * Eventos: ozi:init, ozi:change, ozi:destroy, ozi:editor-sanitized
  *
@@ -36,6 +36,16 @@
  *   - um log só: `data-ozi-editor-log` grava no histórico do OZI.inspect (sai o console).
  *   - B37: `window.OziEditor` vira apelido com aviso (sai na 4.0). O conversor Markdown fica em
  *     `OZI.components.editor.md.toHtml()`/`.fromHtml()` (autor 12/12; `window.OziEditorMd` avisa).
+ *
+ * 3.x (2026-12-12) — porte, camada 2: motor e API (#52 E5/E6; autor 12/12):
+ *   - E5: toda formatação passa por `_exec(cmd, value)`/`_state(cmd)` (seção [5c]); `document.execCommand` e
+ *     `queryCommandState` só no motor nativo. `registerCommandEngine({ exec, state })` vale para todos os editores e
+ *     pode ser parcial (`undefined` cai no nativo); motor que lança avisa e cai no nativo; `null` volta ao nativo.
+ *     A escolha hiliteColor/backColor foi para dentro do motor nativo.
+ *   - E6: `insert(ref, html)` — no cursor; sem cursor, no fim; com seleção, depois dela; pelo sanitizador; no undo
+ *     nativo; `ozi:change` com source 'api'; devolve o foco a quem chamou. No modo código entra como texto
+ *     convertido (md/html). `getSelection(ref)` → `{ text, html, collapsed }` ou null (a última seleção guardada
+ *     vale com o foco fora; o editor passa a guardá-la também no focusout).
  *
  * Changelog (linha 2.x):
  *   - v4.11.1 (2026-11-30): ver abaixo.
@@ -523,7 +533,7 @@
             {"name": "ozi:editor-sanitized", "detail": {"component": "'ozi-editor'", "name": "string", "value": "string", "type": "'html' | 'md'", "source": "'user' | 'api'", "input": "string", "sanitized": "string", "removed": "string[]", "renamed": "string[]", "profile": "'default' | 'email'"}},
             {"name": "ozi:destroy", "detail": {"component": "'ozi-editor'", "name": "string", "value": "string", "type": "'html' | 'md'", "source": "'user' | 'api'"}}
         ],
-        "api": ["init", "get", "getAll", "value", "disable", "enable", "reload", "destroy", "registerConverters", "md", "inspect"],
+        "api": ["init", "get", "getAll", "value", "disable", "enable", "reload", "destroy", "insert", "getSelection", "registerCommandEngine", "registerConverters", "md", "inspect"],
         "slots": [],
         "value": "string"
     };
@@ -956,6 +966,48 @@
         return mod;
     }
 
+    /* ─────────────────────────────────────────────
+     * [5c] MOTOR DE COMANDOS (3.x, #52 E5; autor 12/12)
+     * Toda formatação passa por aqui: `exec(cmd, value)` e `state(cmd)`. O motor da 3.0 é o nativo
+     * (`document.execCommand`/`queryCommandState`). Um motor registrado por
+     * `OZI.components.editor.registerCommandEngine({ exec, state })` vale para todos os editores e pode ser
+     * PARCIAL: quando devolve `undefined`, o comando cai no nativo (troca por partes, ex.: Selection/Range).
+     * `ctx` = { editor, content } (a instância e a área editável).
+     * ───────────────────────────────────────────── */
+
+    var _nativeEngine = {
+        exec: function (cmd, value) {
+            // highlight: o Chromium/Safari têm hiliteColor; quem não tem usa backColor
+            if (cmd === 'hiliteColor') {
+                var ok = false;
+                try { ok = document.queryCommandSupported('hiliteColor'); } catch (e) {}
+                if (!ok) cmd = 'backColor';
+            }
+            return document.execCommand(cmd, false, value === undefined ? null : value);
+        },
+        state: function (cmd) {
+            try { return document.queryCommandState(cmd); } catch (e) { return false; }
+        }
+    };
+    var _engine = null;
+
+    function _engineCall(kind, cmd, value, ctx) {
+        if (_engine && typeof _engine[kind] === 'function') {
+            var r;
+            try { r = kind === 'exec' ? _engine.exec(cmd, value, ctx) : _engine.state(cmd, ctx); }
+            catch (e) {
+                _devWarn('engine:' + kind + ':' + cmd, {
+                    'pt-BR': 'o motor de comandos registrado falhou em ' + kind + '("' + cmd + '"): ' + e.message + '. Usando o nativo.',
+                    en:      'the registered command engine failed on ' + kind + '("' + cmd + '"): ' + e.message + '. Using the native one.',
+                    es:      'el motor de comandos registrado falló en ' + kind + '("' + cmd + '"): ' + e.message + '. Usando el nativo.'
+                });
+                r = undefined;
+            }
+            if (r !== undefined) return !!r;
+        }
+        return kind === 'exec' ? !!_nativeEngine.exec(cmd, value) : !!_nativeEngine.state(cmd);
+    }
+
     function _sanitizeHtml(html, profile, classes) { return _sanitizerModule().sanitizeHtml(html, { profile: profile, classes: classes }); }
     function _isSafeUrl(url)     { return _sanitizerModule().isSafeUrl(url); }
 
@@ -1281,6 +1333,16 @@
         var d = { component: 'ozi-editor', name: this.key, value: this._raw(), type: this.editorType, source: source || 'user' };
         if (extra) Object.keys(extra).forEach(function (k) { d[k] = extra[k]; });
         return d;
+    };
+
+    /** [3.x E5] Comando de formatação pelo motor (registrado → nativo). */
+    OziEditor.prototype._exec = function (cmd, value) {
+        return _engineCall('exec', cmd, value, { editor: this, content: this.content });
+    };
+
+    /** [3.x E5] Estado de um comando (negrito ativo etc.) pelo motor. */
+    OziEditor.prototype._state = function (cmd) {
+        return _engineCall('state', cmd, undefined, { editor: this, content: this.content });
     };
 
     OziEditor.prototype.isRequired = function () {
@@ -2149,8 +2211,8 @@
         url = _trim(url);
         if (!_isSafeUrl(url)) return;
         this.content.focus();
-        if (!url) document.execCommand('unlink', false, null);
-        else      document.execCommand('createLink', false, url);
+        if (!url) this._exec('unlink', null);
+        else      this._exec('createLink', url);
         this._saveSelection();
         this._syncToTextarea();
         this._updateToolbarState();
@@ -2171,7 +2233,7 @@
             sel.removeAllRanges();
             sel.addRange(range);
         }
-        document.execCommand('unlink', false, null);
+        this._exec('unlink', null);
         this._saveSelection();
         this._syncToTextarea();
         this._updateToolbarState();
@@ -2695,14 +2757,13 @@
         this.content.focus();
         /* sem isso o Chromium produz <font color> (fora do ALLOWED_TAGS) em
            vez de <span style>, verificado empiricamente antes de implementar */
-        document.execCommand('styleWithCSS', false, true);
+        this._exec('styleWithCSS', true);
 
         if (tool === 'color') {
-            document.execCommand('foreColor', false, value);
+            this._exec('foreColor', value);
         } else if (tool === 'highlight') {
-            var supported = false;
-            try { supported = document.queryCommandSupported('hiliteColor'); } catch (e) {}
-            document.execCommand(supported ? 'hiliteColor' : 'backColor', false, value);
+            // [3.x E5] o motor nativo cai no backColor quando o navegador não tem o hiliteColor
+            this._exec('hiliteColor', value);
         }
 
         this._saveSelection();
@@ -3080,7 +3141,7 @@
 
         var insertPlain = function (text) {
             if (!text) return;
-            document.execCommand('insertText', false, text);
+            self._exec('insertText', text);
             afterInsert();
         };
 
@@ -3103,7 +3164,7 @@
                 if (!htmlItem) return navigator.clipboard.readText().then(insertPlain, onClipboardError);
 
                 return htmlItem.getType('text/html').then(function (blob) { return blob.text(); }).then(function (html) {
-                    document.execCommand('insertHTML', false, _sanitizeHtml(html, self.sanitizeProfile, self._sanitizeClasses()));
+                    self._exec('insertHTML', _sanitizeHtml(html, self.sanitizeProfile, self._sanitizeClasses()));
                     afterInsert();
                 });
             }).catch(onClipboardError);
@@ -3376,7 +3437,7 @@
         this.content.focus();
 
         if (meta.execCmd) {
-            document.execCommand(meta.execCmd, false, null);
+            this._exec(meta.execCmd, null);
             this._saveSelection();
             this._syncToTextarea();
             this._updateToolbarState();
@@ -3481,7 +3542,7 @@
     };
 
     OziEditor.prototype._insertHr = function () {
-        document.execCommand('insertHTML', false, '<hr><p><br></p>');
+        this._exec('insertHTML', '<hr><p><br></p>');
     };
 
     OziEditor.prototype._toggleCodeBlock = function () {
@@ -3560,7 +3621,7 @@
            O fallback cobre o navegador que nao suporte o comando (mesmo
            padrao do insertParagraph no keydown do Enter). */
         try {
-            if (!document.execCommand('insertHTML', false, html)) {
+            if (!this._exec('insertHTML', html)) {
                 this._insertHtmlAtCursor(html);
             }
         } catch (err) {
@@ -3614,7 +3675,7 @@
 
         this.content.focus();
         try {
-            document.execCommand(isIndent ? 'indent' : 'outdent', false, null);
+            this._exec(isIndent ? 'indent' : 'outdent', null);
         } catch (err) {
             return false;
         }
@@ -3628,8 +3689,8 @@
     };
 
     OziEditor.prototype._clearFormat = function () {
-        document.execCommand('removeFormat', false, null);
-        document.execCommand('unlink', false, null);
+        this._exec('removeFormat', null);
+        this._exec('unlink', null);
         var sel = window.getSelection();
         if (sel && sel.rangeCount) {
             var node = sel.getRangeAt(0).commonAncestorContainer;
@@ -3689,13 +3750,13 @@
 
         ['bold', 'italic', 'underline'].forEach(function (cmd) {
             var active = false;
-            try { active = document.queryCommandState(cmd); } catch (e) {}
+            active = self._state(cmd);
             self._setToolActive(cmd, active);
         });
 
         /* strike: nome do tool difere do nome do comando nativo (strikeThrough) */
         var strikeActive = false;
-        try { strikeActive = document.queryCommandState('strikeThrough'); } catch (e) {}
+        strikeActive = self._state('strikeThrough');
         self._setToolActive('strike', strikeActive);
 
         var inCode = false;
@@ -3710,14 +3771,14 @@
 
         ['left', 'center', 'right'].forEach(function (align) {
             var active = false;
-            try { active = document.queryCommandState('justify' + align.charAt(0).toUpperCase() + align.slice(1)); } catch (e) {}
+            active = self._state('justify' + align.charAt(0).toUpperCase() + align.slice(1));
             self._setToolActive(align, active);
         });
 
         /* justifyFull e o nome nativo do "justificado completo" (diferente do
            padrao 'justify'+Cap dos 3 acima) */
         var justifyActive = false;
-        try { justifyActive = document.queryCommandState('justifyFull'); } catch (e) {}
+        justifyActive = self._state('justifyFull');
         self._setToolActive('justify', justifyActive);
 
         /* [v4.9.0] indent/outdent só se aplicam dentro de lista — fora dela
@@ -4302,6 +4363,11 @@
             if (!self._closestIn(e.target, '.ozi-editor-content')) return;
             self._saveSelection();
         });
+        /* [3.x E6] ao sair (ex.: clique num botão de fora que chama insert), a seleção ainda está no conteúdo */
+        self._on(self.wrap, 'focusout', function (e) {
+            if (!self._closestIn(e.target, '.ozi-editor-content')) return;
+            self._saveSelection();
+        });
 
         /* input — content ou source */
         self._on(self.wrap, 'input', function (e) {
@@ -4344,7 +4410,7 @@
                 var inTable = self._getClosestSelectionNode(['TD', 'TH']);
                 if (!inCode && !inList && !inTable) {
                     e.preventDefault();
-                    try { document.execCommand('insertParagraph', false, null); }
+                    try { self._exec('insertParagraph', null); }
                     catch (err) { self._insertHtmlAtCursor('<p><br></p>'); }
                     setTimeout(function () {
                         self._saveSelection();
@@ -4362,8 +4428,8 @@
             var clip = e.clipboardData || window.clipboardData;
             var html = clip ? clip.getData('text/html') : '';
             var text = clip ? clip.getData('text/plain') : '';
-            if (html)      { document.execCommand('insertHTML', false, _sanitizeHtml(html, self.sanitizeProfile, self._sanitizeClasses())); }
-            else if (text) { document.execCommand('insertText', false, text); }
+            if (html)      { self._exec('insertHTML', _sanitizeHtml(html, self.sanitizeProfile, self._sanitizeClasses())); }
+            else if (text) { self._exec('insertText', text); }
             self._saveSelection();
             self._syncToTextarea();
             self.emitChange();
@@ -4448,6 +4514,91 @@
         this._afterLoad();   // o campo fica com o que o editor mostra (limpo); ozi:editor-sanitized, se tirou algo
         this._log('editor:value', { length: v.length });
         this.emitChange('api');
+    };
+
+    /** A seleção dentro da área editável agora, ou a última salva; null se não há. */
+    OziEditor.prototype._currentRange = function () {
+        var sel = window.getSelection();
+        if (sel && sel.rangeCount) {
+            var r = sel.getRangeAt(0);
+            if (this.content.contains(r.commonAncestorContainer)) return r.cloneRange();
+        }
+        if (this._savedRange && this.content.contains(this._savedRange.commonAncestorContainer)) return this._savedRange.cloneRange();
+        return null;
+    };
+
+    /**
+     * [3.x E6, autor 12/12] Insere HTML onde está o cursor. Sem cursor: no fim do conteúdo. Com seleção: DEPOIS
+     * dela (não apaga o que o usuário selecionou). Passa pelo sanitizador (perfil do editor); entra no undo
+     * nativo (insertHTML pelo motor); emite ozi:change com source 'api'. No modo código, entra como texto no
+     * código, convertido para o formato do campo (md/html).
+     */
+    OziEditor.prototype.insert = function (html) {
+        if (!this._mounted || this.isDisabled) return false;
+        var clean = _sanitizeHtml(html == null ? '' : String(html), this.sanitizeProfile, this._sanitizeClasses());
+        if (!clean) return false;
+
+        if (this.isSourceMode) {
+            var src = this.source, text = this._convertOut(clean);
+            var at  = typeof src.selectionEnd === 'number' ? src.selectionEnd : src.value.length;
+            src.value = src.value.slice(0, at) + text + src.value.slice(at);
+            try { src.setSelectionRange(at + text.length, at + text.length); } catch (e) {}
+            this._log('editor:insert', { length: clean.length, mode: 'source' });
+            this.emitChange('api');
+            return true;
+        }
+
+        var range = this._currentRange();
+        if (!range) {
+            range = document.createRange();
+            range.selectNodeContents(this.content);
+        }
+        range.collapse(false);
+
+        var prev = document.activeElement;
+        try { this.content.focus({ preventScroll: true }); } catch (e) { this.content.focus(); }
+        var sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+
+        var before = this.content.innerHTML;
+        var ok = false;
+        try { ok = this._exec('insertHTML', clean); } catch (e) { ok = false; }
+        if (!ok && this.content.innerHTML === before) this._insertHtmlAtCursor(clean);
+
+        this._saveSelection();
+        // quem chamou (um botão fora do editor) recebe o foco de volta
+        if (prev && prev !== document.body && !this.wrap.contains(prev) && typeof prev.focus === 'function') {
+            try { prev.focus({ preventScroll: true }); } catch (e) { prev.focus(); }
+        }
+        this._syncToTextarea();
+        this._updateToolbarState();
+        this._log('editor:insert', { length: clean.length, mode: 'visual' });
+        this.emitChange('api');
+        return true;
+    };
+
+    /**
+     * [3.x E6, autor 12/12] { text, html, collapsed } da seleção dentro do editor (ou da última salva); null se
+     * não há. `html` sai pelo sanitizador. No modo código, text = html = o trecho selecionado do código.
+     */
+    OziEditor.prototype.getSelection = function () {
+        if (!this._mounted) return null;
+        if (this.isSourceMode) {
+            var s = this.source, a = s.selectionStart, b = s.selectionEnd;
+            if (typeof a !== 'number') return null;
+            var part = s.value.slice(a, b);
+            return { text: part, html: part, collapsed: a === b };
+        }
+        var range = this._currentRange();
+        if (!range) return null;
+        var box = document.createElement('div');
+        box.appendChild(range.cloneContents());
+        return {
+            text:      range.toString(),
+            html:      _sanitizeHtml(box.innerHTML, this.sanitizeProfile, this._sanitizeClasses()),
+            collapsed: range.collapsed
+        };
     };
 
     /* opt-in via data-ozi-editor-counter="true" — conta a partir do texto
@@ -4566,6 +4717,28 @@
 
         disable: function (k) { var i = _resolve(k); if (i) i._setDisabled(true); },
         enable:  function (k) { var i = _resolve(k); if (i) i._setDisabled(false); },
+
+        // [3.x E6] HTML onde está o cursor (sem cursor: no fim; com seleção: depois dela). false sem instância
+        insert: function (k, html) { var i = _resolve(k); return i ? i.insert(html) : false; },
+        // [3.x E6] { text, html, collapsed } ou null
+        getSelection: function (k) { var i = _resolve(k); return i ? i.getSelection() : null; },
+
+        // [3.x E5] motor de comandos de todos os editores: { exec(cmd, value, ctx), state(cmd, ctx) }; pode ser
+        // parcial (undefined = cai no nativo). null volta ao nativo. Devolve o motor anterior.
+        registerCommandEngine: function (engine) {
+            if (engine != null && (typeof engine !== 'object' ||
+                (typeof engine.exec !== 'function' && typeof engine.state !== 'function'))) {
+                _devWarn('engine:invalid', {
+                    'pt-BR': 'registerCommandEngine espera { exec, state } (ao menos um) ou null. Ignorado.',
+                    en:      'registerCommandEngine expects { exec, state } (at least one) or null. Ignored.',
+                    es:      'registerCommandEngine espera { exec, state } (al menos uno) o null. Ignorado.'
+                });
+                return _engine;
+            }
+            var prev = _engine;
+            _engine = engine || null;
+            return prev;
+        },
 
         registerConverters: function (converters) {
             if (typeof converters.mdToHtml === 'function') _converters.mdToHtml = converters.mdToHtml;
