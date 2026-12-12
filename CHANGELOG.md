@@ -375,6 +375,20 @@ listed where they changed.
   - The dropdown counter has the new class `ozi-auth-count` beside `ozi-badge-count`; `ozi-badge-count` is removed in 4.0.
   - Sizes follow `--ozi-rem`; visible keyboard focus; `prefers-reduced-motion` turns transitions off; 11 public parts
     in the manifest. `destroy()` removes the ARIA attributes the plugin added.
+- **ozi-auth** (3.x, fourth part: demo and benches; the port is complete):
+  - **Livewire without `wire:ignore`:** after a Livewire response, the morph used to wipe everything ozi-auth adds
+    (buttons, rule list, dropdowns, meter, ARIA), drop the field's focus and leave the **submit button enabled**. This
+    came from 2.x. Now ozi-auth notices it after each response and rebuilds silently: no `ozi:init`/`ozi:destroy`, no
+    repeated `ready`/`broken`, focus and caret back in the field, show/hide kept, submit button locked again. Works with
+    deferred `wire:model` and `.live`, `@error`, `reset()`, and with fields the server adds. You can drop the
+    `wire:ignore` around auth fields.
+  - **A form without an e-mail field no longer stays locked** (password change, reset by link): without
+    `data-ozi-auth-mail` there is no e-mail rule, like the username since 4.1.2. With the field, it stays required.
+    `OZI.modules.passwordRules.run()` without `mail` has no e-mail rule; `mail: ''` still fails.
+  - `init`/`destroy`/`evaluate`/`generate` accept an `id` (else a CSS selector). A scope that does not exist does nothing:
+    before, `destroy('missing')` turned off every form on the page.
+  - A field with a dropdown and buttons no longer leaves the buttons detached outside Bootstrap. The `default` theme
+    no longer ships `.ozi-auth-rules`, `.ozi-auth-rule*` and `.ozi-auth-dropdown`, which the plugin never used.
 - **ozi-audio** (3.x, fifth part: demo and benches; the port is complete):
   - A `player` without `data-ozi-audio-url` that gets its value right after mounting (`wire:model`, `el.value`) no
     longer warns; the development warning only fires if the player still has no audio and no value after loading.

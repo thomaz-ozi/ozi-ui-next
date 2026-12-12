@@ -5,6 +5,30 @@ A partir da 3.x o plugin não tem número próprio: a versão é a do pacote (ta
 
 ---
 
+## [3.x] — 2026-12-12 · porte, camada 4: demo e bancadas; porte concluído (#51; autor 11/12)
+
+- **Livewire sem `wire:ignore` (autor):** depois de cada resposta, o morph deixava o form como o servidor mandou, sem
+  nada do que o auth monta (botões, lista, dropdowns, medidor, avisos, ARIA), com o campo sem foco e o **botão de
+  envio liberado**. Vinha da 2.x (as bancadas usavam `wire:ignore`). Agora o auth percebe, no `OZI.hooks.afterRender`
+  do commit, que o form perdeu as peças e **remonta em silêncio**: sem `ozi:init`/`ozi:destroy` e sem
+  `ready`/`broken` repetidos, com o foco e o cursor de volta ao campo, o mostrar/ocultar mantido e o botão travado de
+  novo. Vale com `wire:model` deferido e `.live`, com `@error` e `reset()`, e para campo que o servidor (ou o app, com
+  `init(form)`) acrescenta.
+- **Sem campo de e-mail, sem regra de e-mail (autor):** um form sem `data-ozi-auth-mail` (troca de senha, redefinição
+  por link) nunca liberava. Agora a regra não aparece e não barra, como o usuário desde a 4.1.2. Com o campo, segue
+  obrigatória e não desliga. No motor: `run()` sem `mail` = sem regra; `mail: ''` segue barrando.
+- **API com texto:** `init`/`destroy`/`evaluate`/`generate` aceitam o `id` (senão seletor CSS), como o audio (B9). Um
+  escopo que não existe **não faz nada**: antes, `destroy('x')` desligava todos os forms da página.
+- **CSS:** campo com dropdown e botões fora do Bootstrap: o campo ficava na largura natural e os botões soltos na ponta
+  do grupo. Saíram do tema `default` as regras `.ozi-auth-rules`, `.ozi-auth-rule(--*)` e `.ozi-auth-dropdown`, que o
+  plugin nunca usou.
+- **Demo do `-hard` refeita** (Exemplos com 8 cenários, Informações pelo manifesto, changeLog do plugin, tema escuro no
+  menu) e `tools/demo-auth.mjs` com prints claro/escuro para conferência a olho. Bancadas `/tools/auth` (`-bs`, `-tw`)
+  sem `wire:ignore`: cadastro deferido com erro do servidor e `reset()`, `.live`, perfil `-optional`, campo que o
+  servidor acrescenta, `wire:navigate`; `tools/anel2-auth.mjs`.
+- Aceite `aceite-auth-interface.html` +5 (6b–6f: grupo com dropdown, API com texto, sem e-mail, campo novo por JS,
+  morph simulado).
+
 ## [3.x] — 2026-12-11 · porte, camada 3: interface e acessibilidade (#51 AT-h, AT-i; autor 11/12)
 
 - **Mostrar/ocultar sempre (quebra):** todo campo de senha ganha o botão, mesmo sem `data-ozi-auth-class`;

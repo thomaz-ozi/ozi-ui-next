@@ -276,6 +276,13 @@
     width:    100%;
 }
 
+/* [3.x camada 4] campo com dropdown e botões: o wrap já ocupa o grupo (menos os botões); o campo ocupa o wrap
+   inteiro. Sem isso, fora do Bootstrap o campo ficava na largura natural e os botões soltos na ponta. */
+.ozi-auth-input-group > .ozi-auth-dropdown-wrap > input {
+    width:      100%;
+    box-sizing: border-box;
+}
+
 .ozi-auth-dropdown-menu {
     display:          none;
     position:         absolute;

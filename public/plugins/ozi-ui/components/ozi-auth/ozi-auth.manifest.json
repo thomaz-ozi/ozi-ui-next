@@ -16,9 +16,9 @@
     "es": "Campos"
    },
    "note": {
-    "pt-BR": "Vão nos `<input>` de um mesmo `<form>`: o ozi-auth valida o formulário inteiro. Precisa de pelo menos um campo de e-mail, senha ou confirmação. O e-mail é sempre obrigatório. Os campos são inputs normais: o `name` e o `wire:model` funcionam como sempre.",
-    "en": "They go on the `<input>`s of the same `<form>`: ozi-auth validates the whole form. It needs at least an e-mail, password or confirmation field. The e-mail is always required. The fields are regular inputs: `name` and `wire:model` work as usual.",
-    "es": "Van en los `<input>` de un mismo `<form>`: ozi-auth valida el formulario entero. Necesita al menos un campo de e-mail, contraseña o confirmación. El e-mail siempre es obligatorio. Los campos son inputs normales: `name` y `wire:model` funcionan como siempre."
+    "pt-BR": "Vão nos `<input>` de um mesmo `<form>`: o ozi-auth valida o formulário inteiro. Precisa de pelo menos um campo de e-mail, senha ou confirmação. Com o campo de e-mail no form, ele é obrigatório (não dá para desligar); sem o campo, não há regra de e-mail (troca de senha, redefinição por link). Os campos são inputs normais: o `name` e o `wire:model` funcionam como sempre, sem `wire:ignore`: depois de cada resposta do Livewire o auth remonta o que ele põe.",
+    "en": "They go on the `<input>`s of the same `<form>`: ozi-auth validates the whole form. It needs at least an e-mail, password or confirmation field. With an e-mail field in the form, it is required (it cannot be turned off); without the field, there is no e-mail rule (password change, reset by link). The fields are regular inputs: `name` and `wire:model` work as usual, without `wire:ignore`: after each Livewire response ozi-auth rebuilds what it adds.",
+    "es": "Van en los `<input>` de un mismo `<form>`: ozi-auth valida el formulario entero. Necesita al menos un campo de e-mail, contraseña o confirmación. Con el campo de e-mail en el form, es obligatorio (no se puede desactivar); sin el campo, no hay regla de e-mail (cambio de contraseña, restablecimiento por enlace). Los campos son inputs normales: `name` y `wire:model` funcionan como siempre, sin `wire:ignore`: después de cada respuesta de Livewire ozi-auth rearma lo que agrega."
    }
   },
   {
@@ -354,9 +354,9 @@
    ],
    "returns": "void",
    "desc": {
-    "pt-BR": "Liga os formulários do escopo (sem escopo, a página). Idempotente; o `OZI.hooks.afterRender` já chama",
-    "en": "Turns on the forms in the scope (no scope: the page). Idempotent; `OZI.hooks.afterRender` already calls it",
-    "es": "Activa los formularios del ámbito (sin ámbito, la página). Idempotente; `OZI.hooks.afterRender` ya lo llama"
+    "pt-BR": "Liga os formulários do escopo (sem escopo, a página). Idempotente; o `OZI.hooks.afterRender` já chama, e num form já ligado que perdeu as peças (morph do Livewire, campo novo) remonta em silêncio. Texto: o `id`, senão seletor CSS; escopo que não existe não faz nada",
+    "en": "Turns on the forms in the scope (no scope: the page). Idempotent; `OZI.hooks.afterRender` already calls it, and on a form already on that lost its parts (Livewire morph, new field) it rebuilds them silently. Text: the `id`, else a CSS selector; a scope that does not exist does nothing",
+    "es": "Activa los formularios del ámbito (sin ámbito, la página). Idempotente; `OZI.hooks.afterRender` ya lo llama, y en un form ya activo que perdió sus piezas (morph de Livewire, campo nuevo) las rearma en silencio. Texto: el `id`, si no, selector CSS; un ámbito que no existe no hace nada"
    }
   },
   {
@@ -378,9 +378,9 @@
    ],
    "returns": "void",
    "desc": {
-    "pt-BR": "Desliga os formulários do escopo e devolve o botão de envio habilitado",
-    "en": "Turns off the forms in the scope and gives the submit button back enabled",
-    "es": "Desactiva los formularios del ámbito y devuelve el botón de envío habilitado"
+    "pt-BR": "Desliga os formulários do escopo e devolve o botão de envio habilitado. Texto como no `init`; escopo que não existe não faz nada",
+    "en": "Turns off the forms in the scope and gives the submit button back enabled. Text as in `init`; a scope that does not exist does nothing",
+    "es": "Desactiva los formularios del ámbito y devuelve el botón de envío habilitado. Texto como en `init`; un ámbito que no existe no hace nada"
    }
   },
   {

@@ -45,6 +45,8 @@ barra do medidor <code>aria-hidden</code>; contador <code>.ozi-auth-count</code>
         <button data-ozi-auth-submit data-ozi-auth-list-id="lOpt">Ok</button></form>
     <form id="fNM"><input id="mNM" data-ozi-auth-mail><input id="pNM" type="password" data-ozi-auth-pass>
         <input id="cNM" type="password" data-ozi-auth-confirm><button data-ozi-auth-submit>Ok</button></form>
+    <form id="fSemMail"><input id="pSM" type="password" data-ozi-auth-pass><input id="cSM" type="password" data-ozi-auth-confirm>
+        <div id="lSM"></div><button id="sSM" data-ozi-auth-submit data-ozi-auth-list-id="lSM">Ok</button></form>
     <div style="--ozi-rem: 20px"><form id="fRem"><input data-ozi-auth-mail><input id="pRem" type="password" data-ozi-auth-pass>
         <button data-ozi-auth-submit>Ok</button></form></div>
 </div>
@@ -235,6 +237,78 @@ barra do medidor <code>aria-hidden</code>; contador <code>.ozi-auth-count</code>
             todos = check('6a destroy: aria-describedby volta ao do app, autocomplete posto sai, região limpa; init põe de volta',
                 acG === 'new-password' && js(depois.d) === '["ajuda"]' && !depois.c && !depois.ac && depois.live === '' &&
                 js(dby(pT)) === '["ajuda","lT"]' && pass('fGen').getAttribute('autocomplete') === 'new-password', js(depois)) && todos;
+
+            // ── 6b/6c. achados da camada 4 (demo do anel 1) ──
+            var fixa = $id('senhaFixa'), grp = fixa.closest('.ozi-auth-input-group');
+            var tg = grp && grp.querySelector('.ozi-auth-btn-toggle');
+            todos = check('6b campo com dropdown no grupo: o campo ocupa o grupo e o mostrar/ocultar fica colado (sem Bootstrap)',
+                !!tg && fixa.parentNode.classList.contains('ozi-auth-dropdown-wrap') &&
+                Math.abs(fixa.getBoundingClientRect().right - tg.getBoundingClientRect().left) <= 1 &&
+                Math.abs(tg.getBoundingClientRect().right - grp.getBoundingClientRect().right) <= 1,
+                tg ? js([fixa.getBoundingClientRect().right, tg.getBoundingClientRect().left, grp.getBoundingClientRect().right]) : 'sem toggle') && todos;
+            var montados = function () {
+                return Array.prototype.filter.call(document.querySelectorAll('.palco form'), function (f) { return A.inspect(f).mounted; })
+                    .map(function (f) { return f.id; }).join(',');
+            };
+            var antes = montados();
+            A.destroy('#nao-existe');
+            var nada = montados() === antes;
+            A.destroy('fNM');   // texto = id (como o audio, B9)
+            var soNM = montados() === antes.split(',').filter(function (id) { return id !== 'fNM'; }).join(',');
+            A.init('fNM');
+            todos = check('6c API com texto: id acha o form; escopo que não existe não desliga a página',
+                antes.split(',').indexOf('fNM') > -1 && antes.split(',').length >= 8 && nada && soNM && montados() === antes, js({ antes: antes, nada: nada, soNM: soNM })) && todos;
+
+            // ── 6d. sem campo de e-mail, sem regra de e-mail (camada 4, autor 11/12) ──
+            var semLista = Array.prototype.map.call($id('lSM').querySelectorAll('[data-rule]'), function (i) { return i.getAttribute('data-rule'); });
+            $id('pSM').value = 'Ab3$efgh!jkLm'; $id('cSM').value = 'Ab3$efgh!jkLm';
+            var rSM = A.evaluate($id('fSemMail')) || {};
+            var R = OZI.modules.passwordRules;
+            var comVazio = R.run({ mail: '', password: 'Ab3$efgh!jkLm', confirm: 'Ab3$efgh!jkLm' });
+            var semParam = R.run({ password: 'Ab3$efgh!jkLm', confirm: 'Ab3$efgh!jkLm' });
+            todos = check('6d form sem campo de e-mail: a regra não aparece e o form libera; com o campo vazio, segue barrando',
+                semLista.indexOf('mailValid') === -1 && semLista.indexOf('passLength') > -1 && rSM.access === true && !$id('sSM').disabled &&
+                comVazio.mailValid === false && comVazio.access === false && semParam.mailValid === true,
+                js({ lista: semLista, access: rSM.access, vazio: comVazio.mailValid, sem: semParam.mailValid })) && todos;
+
+            // ── 6e/6f. remontar (camada 4, autor 11/12) ──
+            var contar = function (f) {
+                var q = function (s) { return f.querySelectorAll(s).length; };
+                return { grupos: q('.ozi-auth-input-group'), toggles: q('.ozi-auth-btn-toggle'), caps: q('.ozi-auth-caps'),
+                         live: q('.ozi-auth-live'), itens: q('.ozi-auth-list-item'), menus: q('.ozi-auth-dropdown-menu') };
+            };
+            // 6e: o app acrescenta um campo por JS e chama init(form): o que já estava montado sai e tudo volta uma vez só
+            var fSM = $id('fSemMail');
+            var novo = document.createElement('input'); novo.type = 'email'; novo.id = 'mSM'; novo.setAttribute('data-ozi-auth-mail', '');
+            fSM.insertBefore(novo, fSM.firstChild);
+            A.init(fSM);
+            var c6e = contar(fSM);
+            var itens6e = Array.prototype.map.call($id('lSM').querySelectorAll('[data-rule]'), function (i) { return i.getAttribute('data-rule'); });
+            todos = check('6e campo novo por JS + init(form): remonta uma vez só (2 grupos, 2 toggles, 2 avisos, 1 região) e a lista ganha a regra do e-mail',
+                c6e.grupos === 2 && c6e.toggles === 2 && c6e.caps === 2 && c6e.live === 1 && itens6e.indexOf('mailValid') > -1 &&
+                $id('sSM').disabled, js({ c: c6e, itens: itens6e.length, desab: $id('sSM').disabled })) && todos;
+            // 6f: morph simulado (o form fica, o miolo volta como o servidor manda): remonta em silêncio, foco e cursor de volta,
+            // mostrar/ocultar mantido, botão travado de novo; sem ozi:init/ozi:destroy
+            var fM = $id('fTd');
+            var pM = pass('fTd');
+            grp = pM.closest('.ozi-auth-input-group');
+            grp.querySelector('.ozi-auth-btn-toggle').click();   // mostrar (detail 1: o foco volta ao campo)
+            pM.focus(); pM.value = 'abc'; pM.setSelectionRange(2, 2);
+            pM.dispatchEvent(new Event('input', { bubbles: true }));
+            var evs = [];
+            var ouvir = function (e) { if (e.target === fM) evs.push(e.type); };
+            ['ozi:init', 'ozi:destroy', 'ozi:auth-ready', 'ozi:auth-broken'].forEach(function (n) { fM.addEventListener(n, ouvir); });
+            fM.innerHTML = '<input id="uTd" data-ozi-auth-user data-ozi-auth-user-min="4"><input id="mTd" data-ozi-auth-mail>' +
+                '<input id="senhaFixa" type="password" data-ozi-auth-pass value="abc"><input id="cTd" type="password" data-ozi-auth-confirm>' +
+                '<button id="sTd" data-ozi-auth-submit>Ok</button>';
+            $id('sTd').disabled = false;
+            A.init(document.querySelector('.palco'));   // o que o core faz no commit do Livewire (afterRender na raiz)
+            var pN = $id('senhaFixa'), c6f = contar(fM);
+            todos = check('6f morph simulado: remonta uma vez só, foco e cursor de volta, mostrar mantido, botão travado, sem ozi:init',
+                c6f.toggles === 2 && c6f.live === 1 && c6f.menus >= 2 && document.activeElement === pN && pN.selectionStart === 2 &&
+                pN.type === 'text' && $id('sTd').disabled && evs.length === 0,
+                js({ c: c6f, foco: document.activeElement && document.activeElement.id, cursor: pN.selectionStart, tipo: pN.type, desab: $id('sTd').disabled, evs: evs })) && todos;
+            ['ozi:init', 'ozi:destroy', 'ozi:auth-ready', 'ozi:auth-broken'].forEach(function (n) { fM.removeEventListener(n, ouvir); });
 
             await wait(30);
             var avisosAuth = avisos.filter(function (a) { return a.indexOf('auth') > -1; });

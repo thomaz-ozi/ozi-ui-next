@@ -19,6 +19,8 @@
  * Expoe: OZI.modules.passwordRules, window.oziPasswordRules (compat)
  *
  * Changelog:
+ *   - 3.x (#51, camada 4 do porte do ozi-auth, autor 11/12): sem `mail` nos parâmetros (undefined/null), não há
+ *     regra de e-mail (`mailValid` true), como o usuário no 1.1.1. Com `mail: ''` (campo vazio), segue barrando.
  *   - 3.x (#51, camada 2 do porte do ozi-auth): `strength` no resultado do run() (AT-f: null sem senha; 'weak'
  *     falta regra ativa da senha; 'medium' todas; 'strong' todas e tamanho ≥ mínimo + 4) e `generate(params)`
  *     (AT-e: `crypto.getRandomValues` sem viés, um de cada tipo, embaralhada, sem os parecidos l/I/O/0/1, tamanho
@@ -197,6 +199,9 @@
         var mailValid = mail.trim() === ''
             ? false
             : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail.trim());
+        // [3.x #51 camada 4, autor 11/12] sem `mail` nos parametros, nao ha regra de e-mail (como o usuario no 1.1.1):
+        // a troca de senha sem campo de e-mail nunca liberava. Com o campo, segue obrigatorio e nao desliga.
+        if (params.mail === undefined || params.mail === null) mailValid = true;
 
         var passLength = password.length >= passMin && password.length <= passMax;
 

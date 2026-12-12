@@ -46,6 +46,11 @@
  *   - contador `.ozi-auth-count` (a `.ozi-badge-count` segue junto na 3.x, sai na 4.0); 11 partes públicas;
  *   - o destroy devolve os atributos que o auth pôs nos campos (`aria-describedby`, `autocomplete`).
  *
+ * 3.x, camada 4 — demo e bancadas (#51; escolhas do autor 11/12):
+ *   - Livewire sem `wire:ignore`: o form que perdeu as peças no morph (ou ganhou campo novo) é remontado em silêncio
+ *     no afterRender, com foco/cursor, mostrar/ocultar e o botão travado de volta (`_lostParts`/`_remount`);
+ *   - sem campo de e-mail, sem regra de e-mail; API com texto = id, senão seletor; escopo inexistente não faz nada.
+ *
  * Campos (atributos): data-ozi-auth-{user,mail,pass,confirm}
  * Config no submit:    data-ozi-auth-{submit,list-id,dropdown,check,disable}
  *
@@ -200,6 +205,12 @@
     var _genReady      = new WeakSet(); // campo senha com o botão de gerar (AT-e)
     var _meters        = new WeakMap(); // campo senha -> barra do medidor (AT-f)
     var _lastAccess    = new WeakMap(); // <form> -> último access (AT-d: ready/broken só na virada)
+    // [3.x camada 4, autor 11/12] remontar depois do morph do Livewire (o HTML do servidor não tem o que o auth monta)
+    var _made          = new WeakMap(); // <form> -> nós que o auth criou, na ordem (a desmontagem vai do fim)
+    var _built         = new WeakSet(); // campos que passaram pela montagem (campo novo = o morph trocou)
+    var _shown         = new WeakMap(); // <form> -> { pass, confirm }: mostrar/ocultar sobrevive à troca do campo
+    var _focus         = new WeakMap(); // <form> -> { role, start, end }: o campo com foco e o cursor
+    var _ddBlur        = new WeakMap(); // campo -> timer que fecha o dropdown dele
 
     var _docBound = false;
 
@@ -241,7 +252,12 @@
     function _toEl(x) {
         if (!x) return null;
         if (x.nodeType === 1 || x.nodeType === 9) return x;
-        if (typeof x === 'string') return document.querySelector(x);
+        // [3.x camada 4] texto → pelo id, senão seletor CSS (como o audio, B9); seletor inválido = nada
+        if (typeof x === 'string') {
+            var byId = document.getElementById(x);
+            if (byId) return byId;
+            try { return document.querySelector(x); } catch (e) { return null; }
+        }
         if (x.jquery) return x[0] || null; // objeto jQuery da API — so leitura de propriedade
         return null;
     }
@@ -322,7 +338,7 @@
         return eng.run({
             user:     p.user ? _val(p.user) : undefined,   // sem campo de usuário, sem regra de usuário
             userMin:  p.userMin,
-            mail:     _val(p.mail),
+            mail:     p.mail ? _val(p.mail) : undefined,   // [3.x camada 4] sem campo de e-mail, sem regra de e-mail
             password: _val(p.pass),
             confirm:  _val(p.confirm),
             passMin:  p.passMin,
@@ -336,8 +352,13 @@
     // [3] REGRAS — textos via _t()
     // ─────────────────────────────────────────────
 
-    function _getPassRules(passMin, passMax, disabled) {
+    // hasMail false: o form não tem campo de e-mail, e a regra dele não aparece (3.x camada 4)
+    function _getPassRules(passMin, passMax, disabled, hasMail) {
         disabled = disabled || {};
+        if (hasMail === false) {
+            disabled = Object.keys(disabled).reduce(function (o, k) { o[k] = disabled[k]; return o; }, {});
+            disabled.mailValid = true;
+        }
         return [
             { key: 'mailValid',        text: _t('auth.mailRequired', 'Preencher email obrigatório') },
             { key: 'passLength',       text: _t('auth.passLength', '{min} até {max} caracteres', { min: passMin, max: passMax }), badge: true, passMin: passMin, passMax: passMax },
@@ -413,6 +434,7 @@
         _addAttr(input, 'id', _newId('ozi-auth-campo'));
         toggle.setAttribute('aria-controls', input.id);
         input.insertAdjacentElement('afterend', toggle);
+        _keep(input.closest('form'), toggle);
         _toggles.set(input, { btn: toggle, iconShow: iconShow, iconHide: iconHide, svg: !iconShow });
         _paintToggle(input, false);
 
@@ -487,6 +509,22 @@
         _added.delete(el);
     }
 
+    // [3.x camada 4] tudo o que o auth cria entra aqui, para a remontagem tirar depois do morph
+    function _keep(form, node) {
+        if (!form || !node) return node;
+        var list = _made.get(form);
+        if (!list) { list = []; _made.set(form, list); }
+        list.push(node);
+        return node;
+    }
+
+    // papel do campo no form (o morph troca o elemento; o papel acha o novo)
+    var ROLE_SEL = { pass: '[data-ozi-auth-pass]', confirm: '[data-ozi-auth-confirm]', user: '[data-ozi-auth-user]', mail: '[data-ozi-auth-mail]' };
+    function _role(field) {
+        for (var r in ROLE_SEL) if (field.matches(ROLE_SEL[r])) return r;
+        return null;
+    }
+
     // wrap: <div class="ozi-auth-input-group"> input </div> (o mostrar/ocultar e o gerar moram nele)
     function _ensureGroup(input) {
         var parent = input.parentElement;
@@ -495,12 +533,14 @@
         group.className = 'ozi-auth-input-group';
         input.parentNode.insertBefore(group, input);
         group.appendChild(input);
-        return group;
+        return _keep(input.closest('form'), group);
     }
 
     // mostra (texto) ou oculta (password) o campo, com o botão de mostrar/ocultar acompanhando
     function _setShown(input, shown) {
         input.setAttribute('type', shown ? 'text' : 'password');
+        var form = input.closest('form'), role = _role(input);
+        if (form && role) { var s = _shown.get(form) || {}; s[role] = shown; _shown.set(form, s); }
         var t = _toggles.get(input);
         if (!t) return;
         t.btn.setAttribute('aria-label', shown
@@ -534,6 +574,7 @@
         btn.setAttribute('aria-label', label);
         btn.setAttribute('title', label);
         group.appendChild(btn);
+        _keep(form, btn);
         _icon(btn, 'dice-multiple', '⚄');
         btn.addEventListener('click', function () {
             if (_generate(form, 'user')) pass.focus();
@@ -655,7 +696,7 @@
         if (_listReady.has(container)) return container;
         _listReady.add(container);
 
-        var passRules    = _getUserRules(p, mode.disabled).concat(_getPassRules(p.passMin, p.passMax, mode.disabled));
+        var passRules    = _getUserRules(p, mode.disabled).concat(_getPassRules(p.passMin, p.passMax, mode.disabled, !!p.mail));
         var confirmRules = _getConfirmRules(mode.disabled);
 
         function el(tag, cls, txt) {
@@ -674,6 +715,7 @@
 
         container.textContent = '';
         container.appendChild(box);
+        _keep(form, box);
         return container;
     }
 
@@ -701,10 +743,15 @@
             });
         }
 
-        function _bindDropdown(input, dropdown) {
-            var blurTimer = null;
+        /* os ouvintes ficam no campo uma vez só e acham o dropdown na hora: depois do morph o campo pode ser o
+           mesmo e o dropdown, um novo (camada 4) */
+        function _bindDropdown(input) {
+            if (_dropdownReady.has(input)) return;
+            _dropdownReady.add(input);
             function open() {
-                clearTimeout(blurTimer);
+                var dropdown = _dropdowns.get(input);
+                if (!dropdown) return;
+                clearTimeout(_ddBlur.get(input));
                 Array.prototype.forEach.call(document.querySelectorAll('.ozi-auth-dropdown-menu'), function (m) {
                     if (m !== dropdown) m.style.display = 'none';
                 });
@@ -713,9 +760,9 @@
             input.addEventListener('focus', open);
             input.addEventListener('click', open);
             input.addEventListener('blur', function () {
-                blurTimer = setTimeout(function () { dropdown.style.display = 'none'; }, 150);
+                var dropdown = _dropdowns.get(input);
+                if (dropdown) _ddBlur.set(input, setTimeout(function () { dropdown.style.display = 'none'; }, 150));
             });
-            dropdown.addEventListener('mousedown', function () { clearTimeout(blurTimer); });
         }
 
         function _createDropdown(input, rules, extraClass) {
@@ -726,32 +773,35 @@
             wrap.className = 'ozi-auth-dropdown-wrap';
             input.parentNode.insertBefore(wrap, input);
             wrap.appendChild(input);
+            _keep(form, wrap);
 
             var dropdown = document.createElement('div');
             dropdown.className = 'ozi-auth-dropdown-menu ' + (extraClass || '');
             dropdown.id = _newId('ozi-auth-regras');   // alvo do aria-describedby do campo (AT-i)
             rules.forEach(function (rule) { dropdown.appendChild(_buildDropdownItemEl(rule)); });
+            dropdown.addEventListener('mousedown', function () { clearTimeout(_ddBlur.get(input)); });
 
             input.insertAdjacentElement('afterend', dropdown);
+            _keep(form, dropdown);
             _dropdowns.set(input, dropdown);
             return dropdown;
         }
 
-        if (pass && !_dropdownReady.has(pass)) {
-            _dropdownReady.add(pass);
-            _bindDropdown(pass, _createDropdown(pass, _getPassRules(passMin, passMax, mode.disabled), 'ozi-auth-dropdown-pass'));
+        if (pass) {
+            _createDropdown(pass, _getPassRules(passMin, passMax, mode.disabled, !!p.mail), 'ozi-auth-dropdown-pass');
+            _bindDropdown(pass);
         }
 
-        if (confirm && !_dropdownReady.has(confirm) && !mode.disabled.passConfirm) {
-            _dropdownReady.add(confirm);
-            _bindDropdown(confirm, _createDropdown(confirm, _getConfirmRules(mode.disabled), 'ozi-auth-dropdown-confirm'));
+        if (confirm && !mode.disabled.passConfirm) {
+            _createDropdown(confirm, _getConfirmRules(mode.disabled), 'ozi-auth-dropdown-confirm');
+            _bindDropdown(confirm);
         }
 
         // [3.x #51 AT-b] no modo dropdown (o padrão sem lista), a regra de usuário ganha o dropdown dela
         var userRules = _getUserRules(p, mode.disabled);
-        if (user && userRules.length && !_dropdownReady.has(user)) {
-            _dropdownReady.add(user);
-            _bindDropdown(user, _createDropdown(user, userRules, 'ozi-auth-dropdown-user'));
+        if (user && userRules.length) {
+            _createDropdown(user, userRules, 'ozi-auth-dropdown-user');
+            _bindDropdown(user);
         }
     }
 
@@ -862,6 +912,7 @@
         meter.appendChild(bar);
         meter.appendChild(text);
         outer.insertAdjacentElement('afterend', meter);
+        _keep(form, meter);
         _meters.set(pass, meter);
     }
 
@@ -887,6 +938,7 @@
         caps.className = 'ozi-auth-caps';
         caps.setAttribute('aria-live', 'polite');
         _outerOf(field, form).insertAdjacentElement('afterend', caps);
+        _keep(form, caps);
         _caps.set(field, caps);
     }
 
@@ -931,6 +983,7 @@
         live.setAttribute('aria-live', 'polite');
         live.setAttribute('aria-atomic', 'true');
         form.appendChild(live);
+        _keep(form, live);
         _live.set(form, live);
         return live;
     }
@@ -938,7 +991,7 @@
     // "Faltam 2 regras." / "Falta 1 regra." / "Todas as regras cumpridas." (+ "Senha forte.")
     function _liveText(p, mode, result) {
         var keys = _getUserRules(p, mode.disabled)
-            .concat(_getPassRules(p.passMin, p.passMax, mode.disabled), _getConfirmRules(mode.disabled))
+            .concat(_getPassRules(p.passMin, p.passMax, mode.disabled, !!p.mail), _getConfirmRules(mode.disabled))
             .map(function (r) { return r.key; });
         var missing = keys.filter(function (k) { return _itemState(k, result) === false; }).length;
         var text = missing > 1 ? _t('auth.srMissing', 'Faltam {n} regras.', { n: missing })
@@ -1177,9 +1230,39 @@
         }
     }
 
+    // [3.x camada 4] o campo do auth com foco e o cursor: o morph troca o campo, e a remontagem devolve os dois
+    function _authFieldOf(target) {
+        var field = (target && target.closest) ? target.closest(FIELD_SEL) : null;
+        var form = field && field.closest('form');
+        return form && _inited.has(form) ? { field: field, form: form } : null;
+    }
+    function _onCaret(e) {
+        var x = _authFieldOf(e.target);
+        if (!x || document.activeElement !== x.field) return;
+        var start = null, end = null;
+        try { start = x.field.selectionStart; end = x.field.selectionEnd; } catch (err) { /* e-mail não tem cursor */ }
+        _focus.set(x.form, { role: _role(x.field), start: start, end: end });
+    }
+    function _onLeave(e) {
+        var x = _authFieldOf(e.target);
+        if (!x) return;
+        // saiu de verdade (o campo segue na página): esquece; tirado pelo morph: guarda para a remontagem
+        setTimeout(function () {
+            if (x.field.isConnected && document.activeElement !== x.field) {
+                var r = _focus.get(x.form);
+                if (r && r.role === _role(x.field)) _focus.delete(x.form);
+            }
+        }, 0);
+    }
+
     function _bindDocOnce() {
         if (_docBound) return;
         _docBound = true;
+        document.addEventListener('focusin', _onCaret);
+        document.addEventListener('input', _onCaret);
+        document.addEventListener('keyup', _onCaret);
+        document.addEventListener('mouseup', _onCaret);
+        document.addEventListener('focusout', _onLeave);
         // 'focusout' (borbulha) no lugar do 'blur' delegado da v1
         document.addEventListener('input', _onFieldEvent);
         document.addEventListener('change', _onFieldEvent);
@@ -1198,9 +1281,21 @@
 
     function _initForm(form) {
         var hasAuth = form.querySelector('[data-ozi-auth-mail], [data-ozi-auth-pass], [data-ozi-auth-confirm]');
-        if (!hasAuth || _inited.has(form)) return;
+        if (!hasAuth) return;
+        if (_inited.has(form)) {
+            if (_lostParts(form)) _remount(form);   // [3.x camada 4] o morph do Livewire passou por aqui
+            return;
+        }
         _inited.add(form);
 
+        _build(form);
+
+        _emit(form, 'ozi:init', { result: null, access: null }, 'api');
+        _evaluateForm(form, 'api');
+    }
+
+    // monta o que o auth põe no form (init e remontagem)
+    function _build(form) {
         var mode    = _getMode(form);
         var p       = _authParams(form);
 
@@ -1213,8 +1308,63 @@
         if (!mode.disabled.passConfirm) _ensureCaps(form, p.confirm);
         _wireDescribedBy(form, mode, p);
         _ensureLive(form);
+        Array.prototype.forEach.call(form.querySelectorAll(FIELD_SEL), function (f) { _built.add(f); });
+    }
 
-        _emit(form, 'ozi:init', { result: null, access: null }, 'api');
+    /* [3.x camada 4, autor 11/12] depois de uma resposta do Livewire, o morph deixa o form como o servidor
+       mandou: sem o que o auth montou (grupo, botões, lista, dropdowns, medidor, avisos, ARIA), com campos novos
+       e o botão de envio liberado. O core avisa (OZI.hooks.afterRender, no commit) e o init cai aqui. Sinal: a
+       região falada (filha do form, que o servidor não tem) sumiu, ou há campo que não passou pela montagem. */
+    function _lostParts(form) {
+        var live = _live.get(form);
+        if (!live || !form.contains(live)) return true;
+        return Array.prototype.some.call(form.querySelectorAll(FIELD_SEL), function (f) { return !_built.has(f); });
+    }
+
+    // tira o que sobrou do que o auth criou (do fim para o começo: o dropdown sai de dentro do grupo antes dele)
+    function _teardown(form) {
+        var list = _made.get(form) || [];
+        for (var i = list.length - 1; i >= 0; i--) {
+            var n = list[i];
+            if (!n.parentNode) continue;
+            if (n.classList.contains('ozi-auth-input-group') || n.classList.contains('ozi-auth-dropdown-wrap')) {
+                // devolve ao lugar o que não é do auth (o campo) e tira o embrulho
+                Array.prototype.slice.call(n.childNodes).forEach(function (c) {
+                    if (list.indexOf(c) === -1) n.parentNode.insertBefore(c, n);
+                });
+            }
+            n.parentNode.removeChild(n);
+        }
+        _made.delete(form);
+        Array.prototype.forEach.call(form.querySelectorAll(FIELD_SEL), function (f) {
+            _restoreAdded(f);
+            _toggleReady.delete(f); _toggles.delete(f); _genReady.delete(f);
+            _meters.delete(f); _caps.delete(f); _dropdowns.delete(f);   // os ouvintes do dropdown ficam (_dropdownReady)
+        });
+        var mode = _getMode(form);
+        var container = mode.listId ? document.getElementById(mode.listId) : null;
+        if (container) _listReady.delete(container);
+        clearTimeout(_liveTimer.get(form));
+        _live.delete(form);
+    }
+
+    /* remonta em silêncio: sem ozi:init/ozi:destroy, e o _lastAccess fica (ready/broken só numa virada de
+       verdade). Volta o mostrar/ocultar e o foco com o cursor; reavaliar trava o botão de novo. */
+    function _remount(form) {
+        var shown = _shown.get(form) || {};
+        _teardown(form);
+        _build(form);
+        var p = _authParams(form);
+        if (shown.pass && p.pass) _setShown(p.pass, true);
+        if (shown.confirm && p.confirm) _setShown(p.confirm, true);
+        var r = _focus.get(form), a = document.activeElement;
+        if (r && (!a || a === document.body || !a.isConnected)) {
+            var field = form.querySelector(ROLE_SEL[r.role]);
+            if (field) {
+                field.focus({ preventScroll: true });
+                if (r.start !== null) { try { field.setSelectionRange(r.start, r.end); } catch (err) { /* sem cursor */ } }
+            }
+        }
         _evaluateForm(form, 'api');
     }
 
@@ -1237,6 +1387,8 @@
             if (!_inited.has(form)) return;
             _inited.delete(form);
             _lastAccess.delete(form);   // um init novo conta a virada do zero (AT-d)
+            _shown.delete(form);
+            _focus.delete(form);
             // [3.x camada 3] os atributos que o auth pôs nos campos voltam como o app deixou; sem fala pendente
             Array.prototype.forEach.call(form.querySelectorAll(FIELD_SEL), function (f) { _restoreAdded(f); _setCaps(f, false); });
             clearTimeout(_liveTimer.get(form));
@@ -1258,8 +1410,12 @@
     // ─────────────────────────────────────────────
 
     var authAPI = {
+        /* [3.x camada 4] escopo pedido e não achado = nada (antes caía na página inteira: destroy('x') desligava
+           todos os forms) */
         init: function (root) {
-            _initScope(_toEl(root) || (root ? null : document));
+            var el = _toEl(root);
+            if (root && !el) return;
+            _initScope(el || document);
         },
         evaluate: function (formEl) {
             var el = _toEl(formEl);
@@ -1268,7 +1424,9 @@
             return form ? (_evaluateForm(form, 'api') || undefined) : undefined;
         },
         destroy: function (root) {
-            _destroyScope(_toEl(root) || (root ? null : document));
+            var el = _toEl(root);
+            if (root && !el) return;
+            _destroyScope(el || document);
         },
         /* [3.x #51 AT-e] gera a senha do form (o mesmo do botão, sem precisar do atributo): preenche a senha e a
            confirmação, mostra as duas e emite ozi:auth-generate com source 'api'. Devolve true/false, nunca a senha. */

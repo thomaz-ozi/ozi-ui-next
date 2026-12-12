@@ -168,29 +168,9 @@
 }
 .ozi-search-disabled .ozi-search-page-btn { opacity: 0.4; cursor: not-allowed; }
 
-/* ─── AUTH — regras de senha ────────────────────────── */
-
-.ozi-auth-rules { list-style: none; padding: 0; margin: var(--ozi-spacing-2) 0 0; }
-.ozi-auth-rule {
-    display:     flex;
-    align-items: center;
-    gap:         var(--ozi-spacing-2);
-    font-size:   var(--ozi-font-size-sm);
-    padding:     var(--ozi-spacing-1) 0;
-    transition:  color var(--ozi-transition-fast);
-}
-.ozi-auth-rule--valid   { color: var(--ozi-auth-rule-valid-color); }
-.ozi-auth-rule--invalid { color: var(--ozi-auth-rule-invalid-color); }
-.ozi-auth-rule--pending { color: var(--ozi-auth-rule-pending-color); }
-
-.ozi-auth-dropdown {
-    background:    var(--ozi-auth-dropdown-bg);
-    border:        var(--ozi-border-width) solid var(--ozi-border-color);
-    border-radius: var(--ozi-radius-md);
-    box-shadow:    var(--ozi-auth-dropdown-shadow);
-    padding:       var(--ozi-spacing-3);
-    margin-top:    var(--ozi-spacing-1);
-}
+/* ─── AUTH ──────────────────────────────────────────── */
+/* 3.x (#51 camada 4): saíram .ozi-auth-rules, .ozi-auth-rule(--*) e .ozi-auth-dropdown, que o plugin nunca usou
+   (ele monta .ozi-auth-list-item e .ozi-auth-dropdown-menu, estilizados no ozi-auth.css pelos tokens --ozi-auth-*). */
 
 /* ─── CHECK — estado disabled ───────────────────────── */
 
