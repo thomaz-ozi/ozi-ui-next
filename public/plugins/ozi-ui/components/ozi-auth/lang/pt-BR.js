@@ -26,7 +26,12 @@
             remaining:     'faltam',
             exceeded:      'excedido',
             summaryValid:  'Senha pronta para salvar.',
-            summaryInvalid:'Preencha os critérios acima para continuar.'
+            summaryInvalid:'Preencha os critérios acima para continuar.',
+            summaryKept:   'Deixe em branco para manter a senha atual.',
+            generate:      'Gerar senha',
+            strengthWeak:  'Fraca',
+            strengthMedium:'Média',
+            strengthStrong:'Forte'
         }
     });
 })(window);

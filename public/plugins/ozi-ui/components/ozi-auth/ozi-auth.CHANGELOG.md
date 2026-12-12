@@ -5,6 +5,26 @@ A partir da 3.x o plugin não tem número próprio: a versão é a do pacote (ta
 
 ---
 
+## [3.x] — 2026-12-11 · porte, camada 2: comportamento (#51 AT-b, AT-d, AT-g, AT-e, AT-f; autor 11/12)
+
+- **AT-b, regra de usuário visível:** com o campo `data-ozi-auth-user`, "Usuário: mínimo N caracteres" é o 1º item da
+  lista e, no modo dropdown, o campo usuário ganha o dropdown dele. O campo ganha valid/invalid como o e-mail.
+- **AT-d (quebra):** `ozi:auth-ready` só na virada inválido → válido (e uma vez no init, se o form já nasce válido),
+  não mais a cada tecla. `ozi:auth-broken` também na virada válido → inválido; `detail.submit` diferencia (`false` na
+  virada, `true` no envio barrado, como antes).
+- **AT-g, `data-ozi-auth-optional`** no campo senha (modo perfil): senha e confirmação vazias = manter a atual; as regras
+  delas não barram, os itens ficam neutros (`--neutral`) e o resumo diz `auth.summaryKept`; `result.passKept`.
+- **AT-e, `data-ozi-auth-generate[="N"]`** no campo senha: botão "Gerar senha" (`crypto.getRandomValues`, tamanho N ou
+  16 dentro de min/max, cumpre as regras, sem os parecidos l/I/O/0/1); preenche senha e confirmação, mostra as duas,
+  `input`/`change` nativos e `ozi:auth-generate` (`detail.length`; a senha nunca vai no evento). Campos sem
+  `autocomplete` recebem `new-password`. API `generate(form)` (devolve `true`/`false`) e
+  `OZI.modules.passwordRules.generate(params)`.
+- **AT-f, medidor:** `result.strength` (`null` | `'weak'` | `'medium'` | `'strong'`; forte = todas as regras e tamanho
+  ≥ mínimo + 4), sempre no `ozi:auth-change`; a barra só com `data-ozi-auth-meter`. Sem dicionário. O `OZI.inspect` mostra
+  `generate`/`meter`/`optional` e não mostra o nível (diria algo do tamanho da senha).
+- Chaves novas: `auth.summaryKept`, `auth.generate`, `auth.strengthWeak/Medium/Strong` (pt-BR/en/es).
+- Aceite `aceite-auth-comportamento.html` (36 verificações; negativa com o código da camada 1 e 7 negativas finas).
+
 ## [3.x] — 2026-12-11 · porte, camada 1: estrutura, nomes e motor único (#51 AT-a, AT-c; #41; #40 B37; autor 11/12)
 
 - **Manifesto formato 2** embutido no JS (fatia de execução): `api` (init, evaluate, destroy, inspect), `value: null`

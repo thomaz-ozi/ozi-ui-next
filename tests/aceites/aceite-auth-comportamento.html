@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-auth: comportamento (camada 2)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    .palco { position: absolute; left: -9999px; top: 0; width: 500px; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-auth</code> — comportamento <small>(3.x, #51 AT-b, AT-d, AT-g, AT-e, AT-f, camada 2)</small></h1>
+<p>Critério: <b>AT-b</b> regra de usuário na lista (1º item) e num dropdown próprio do campo usuário, com valid/invalid no
+campo; <b>AT-d</b> <code>ozi:auth-ready</code> só na virada inválido → válido (e no init, se nasce válido), <code>ozi:auth-broken</code>
+na virada contrária (<code>submit: false</code>) e no envio barrado (<code>submit: true</code>); <b>AT-g</b>
+<code>data-ozi-auth-optional</code>: senha e confirmação vazias = manter (acesso só por e-mail/usuário, itens neutros, resumo
+<code>summaryKept</code>, <code>passKept</code>); <b>AT-e</b> <code>data-ozi-auth-generate[="N"]</code>: botão, <code>crypto.getRandomValues</code>
+(nunca <code>Math.random</code>), 16 ou N dentro de min/max, cumpre as regras, preenche e mostra senha e confirmação, <code>input</code>/<code>change</code>
+nativos, <code>ozi:auth-generate</code> sem a senha, <code>autocomplete="new-password"</code> sem sobrescrever o do app, API <code>generate(form)</code>;
+<b>AT-f</b> <code>result.strength</code> (null/weak/medium/strong, forte = mínimo + 4) e a barra só com <code>data-ozi-auth-meter</code>.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div class="palco">
+    <!-- AT-b -->
+    <form id="fB"><input id="uB" data-ozi-auth-user data-ozi-auth-user-min="5"><input id="mB" data-ozi-auth-mail>
+        <input id="pB" type="password" data-ozi-auth-pass><input id="cB" type="password" data-ozi-auth-confirm>
+        <div id="lB"></div><button id="sB" data-ozi-auth-submit data-ozi-auth-list-id="lB">Ok</button></form>
+    <form id="fBd"><input id="uBd" data-ozi-auth-user data-ozi-auth-user-min="5"><input id="mBd" data-ozi-auth-mail>
+        <input id="pBd" type="password" data-ozi-auth-pass><input id="cBd" type="password" data-ozi-auth-confirm>
+        <button id="sBd" data-ozi-auth-submit>Ok</button></form>
+    <form id="fBx"><input id="uBx" data-ozi-auth-user data-ozi-auth-user-min="5"><input id="mBx" data-ozi-auth-mail>
+        <input id="pBx" type="password" data-ozi-auth-pass><input id="cBx" type="password" data-ozi-auth-confirm>
+        <div id="lBx"></div><button id="sBx" data-ozi-auth-submit data-ozi-auth-list-id="lBx" data-ozi-auth-disable="user">Ok</button></form>
+    <!-- AT-d: nasce válido -->
+    <form id="fD"><input id="mD" data-ozi-auth-mail value="ana@empresa.com">
+        <input id="pD" type="password" data-ozi-auth-pass value="Xyz#Abcdef2026"><input id="cD" type="password" data-ozi-auth-confirm value="Xyz#Abcdef2026">
+        <button id="sD" data-ozi-auth-submit>Ok</button></form>
+    <!-- AT-g -->
+    <form id="fG"><input id="mG" data-ozi-auth-mail>
+        <input id="pG" type="password" data-ozi-auth-pass data-ozi-auth-optional data-ozi-auth-meter><input id="cG" type="password" data-ozi-auth-confirm>
+        <div id="lG"></div><button id="sG" data-ozi-auth-submit data-ozi-auth-list-id="lG">Ok</button></form>
+    <form id="fN"><input id="mN" data-ozi-auth-mail>
+        <input id="pN" type="password" data-ozi-auth-pass><input id="cN" type="password" data-ozi-auth-confirm>
+        <button id="sN" data-ozi-auth-submit>Ok</button></form>
+    <!-- AT-e / AT-f -->
+    <form id="fE"><input id="mE" data-ozi-auth-mail>
+        <input id="pE" type="password" data-ozi-auth-pass="ico-mostrar,ico-ocultar" data-ozi-auth-generate data-ozi-auth-meter>
+        <input id="cE" type="password" data-ozi-auth-confirm autocomplete="off">
+        <div id="lE"></div><button id="sE" data-ozi-auth-submit data-ozi-auth-list-id="lE">Ok</button></form>
+    <form id="fE20"><input id="mE20" data-ozi-auth-mail><input id="pE20" type="password" data-ozi-auth-pass data-ozi-auth-generate="20">
+        <input id="cE20" type="password" data-ozi-auth-confirm><button id="sE20" data-ozi-auth-submit>Ok</button></form>
+    <form id="fEmax"><input id="mEmax" data-ozi-auth-mail><input id="pEmax" type="password" data-ozi-auth-pass data-ozi-auth-generate data-ozi-auth-pass-max="14">
+        <input id="cEmax" type="password" data-ozi-auth-confirm><button id="sEmax" data-ozi-auth-submit>Ok</button></form>
+    <form id="fEmin"><input id="mEmin" data-ozi-auth-mail><input id="pEmin" type="password" data-ozi-auth-pass data-ozi-auth-generate data-ozi-auth-pass-min="24">
+        <input id="cEmin" type="password" data-ozi-auth-confirm><button id="sEmin" data-ozi-auth-submit>Ok</button></form>
+    <form id="fApi"><input id="mApi" data-ozi-auth-mail><input id="pApi" type="password" data-ozi-auth-pass>
+        <input id="cApi" type="password" data-ozi-auth-confirm><button id="sApi" data-ozi-auth-submit>Ok</button></form>
+</div>
+
+<script>
+    // antes do ozi.js: os eventos do init entram
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).join(' ')); return _warn.apply(console, arguments); };
+    var ev = [];
+    ['ozi:auth-change', 'ozi:auth-ready', 'ozi:auth-broken', 'ozi:auth-generate'].forEach(function (n) {
+        document.addEventListener(n, function (e) {
+            if (e.detail && e.detail.component === 'ozi-auth') ev.push({ type: n, form: e.target.id, detail: e.detail });
+        });
+    });
+</script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['auth'], lang: 'pt-BR' });
+
+    var erros = [];
+    window.addEventListener('error', function (e) {
+        if (e.message === 'Script error.' && !e.filename && !e.lineno) return;
+        erros.push((e.message || 'error') + ' @ ' + e.filename + ':' + e.lineno);
+    });
+    window.addEventListener('unhandledrejection', function (e) { erros.push('promise: ' + (e.reason && e.reason.message || e.reason)); });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $id = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var js = function (o) { return JSON.stringify(o); };
+    function type(el, v) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }
+    function de(form, tipo) { return ev.filter(function (e) { return e.form === form && e.type === tipo; }); }
+    function item(lista, key) { return document.querySelector('#' + lista + ' [data-rule="' + key + '"]'); }
+    function estado(el, prefix) {
+        if (!el) return 'nenhum';
+        return el.classList.contains(prefix + '--valid') ? 'valid' : el.classList.contains(prefix + '--invalid') ? 'invalid'
+             : el.classList.contains(prefix + '--neutral') ? 'neutral' : '?';
+    }
+    function click(el) { el.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
+    var vered = $id('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 10s'; vered.className = 'fail'; }, 10000);
+
+    OZI.ready(async function () {
+        var todos = true;
+        try {
+            var A = OZI.components.auth, PR = OZI.modules.passwordRules;
+            await wait(100);
+
+            // ── AT-b: regra de usuário visível ──
+            var primeiro = document.querySelector('#lB [data-rule]');
+            todos = check('1a lista: a regra de usuário é o 1º item, com o mínimo do campo ("mínimo 5")',
+                !!primeiro && primeiro.getAttribute('data-rule') === 'userValid' && primeiro.textContent.indexOf('5') > -1,
+                primeiro && primeiro.textContent) && todos;
+            type($id('mB'), 'ana@empresa.com'); type($id('pB'), 'Xyz#Abcdef2026'); type($id('cB'), 'Xyz#Abcdef2026');
+            type($id('uB'), 'ana');
+            var curto = { item: estado(item('lB', 'userValid'), 'ozi-auth-list-item'), campo: $id('uB').classList.contains('ozi-invalid'), botao: $id('sB').disabled };
+            type($id('uB'), 'anabela');
+            var ok = { item: estado(item('lB', 'userValid'), 'ozi-auth-list-item'), campo: $id('uB').classList.contains('ozi-valid'), botao: $id('sB').disabled };
+            todos = check('1b usuário curto: item inválido, campo ozi-invalid, botão travado; 5+: item válido, campo ozi-valid, botão livre',
+                curto.item === 'invalid' && curto.campo && curto.botao === true && ok.item === 'valid' && ok.campo && ok.botao === false,
+                js({ curto: curto, ok: ok })) && todos;
+            var ddU = document.querySelector('#fBd .ozi-auth-dropdown-user');
+            type($id('uBd'), 'ab');
+            var ddEstado1 = estado(ddU && ddU.querySelector('[data-rule="userValid"]'), 'ozi-auth-dropdown-item');
+            type($id('uBd'), 'abcdef');
+            var ddEstado2 = estado(ddU && ddU.querySelector('[data-rule="userValid"]'), 'ozi-auth-dropdown-item');
+            $id('uBd').dispatchEvent(new Event('focus'));
+            todos = check('1c modo dropdown: o campo usuário ganha o dropdown dele, pintado (inválido → válido) e abre no foco',
+                !!ddU && ddU.querySelectorAll('[data-rule]').length === 1 && ddEstado1 === 'invalid' && ddEstado2 === 'valid' && ddU.style.display === 'block',
+                js([ddEstado1, ddEstado2, ddU && ddU.style.display])) && todos;
+            todos = check('1d -disable="user": sem item na lista, sem dropdown e o campo sem classe',
+                !item('lBx', 'userValid') && !document.querySelector('#fBx .ozi-auth-dropdown-user') &&
+                (type($id('uBx'), 'a'), !$id('uBx').classList.contains('ozi-invalid'))) && todos;
+            todos = check('1e a senha continua com o dropdown dela no modo dropdown (sem a regra de usuário dentro)',
+                !!document.querySelector('#fBd .ozi-auth-dropdown-pass') && !document.querySelector('#fBd .ozi-auth-dropdown-pass [data-rule="userValid"]')) && todos;
+
+            // ── AT-d: ready/broken só na virada ──
+            var readyInit = de('fD', 'ozi:auth-ready');
+            todos = check('2a nasce válido: um ozi:auth-ready no init (source api), nenhum broken',
+                readyInit.length === 1 && readyInit[0].detail.source === 'api' && de('fD', 'ozi:auth-broken').length === 0, js(readyInit.map(function (e) { return e.detail.source; }))) && todos;
+            var mudBefore = de('fD', 'ozi:auth-change').length;
+            type($id('pD'), 'Xyz#Abcdef2026'); type($id('mD'), 'ana@empresa.com');
+            $id('pD').dispatchEvent(new Event('change', { bubbles: true }));
+            $id('pD').dispatchEvent(new Event('focusout', { bubbles: true }));
+            todos = check('2b seguindo válido (4 eventos de campo): ozi:auth-change em cada um, nenhum ready novo',
+                de('fD', 'ozi:auth-change').length - mudBefore === 4 && de('fD', 'ozi:auth-ready').length === 1,
+                (de('fD', 'ozi:auth-change').length - mudBefore) + ' change, ' + de('fD', 'ozi:auth-ready').length + ' ready') && todos;
+            type($id('cD'), 'outra');
+            type($id('cD'), 'outra2');
+            var br = de('fD', 'ozi:auth-broken');
+            todos = check('2c válido → inválido: um ozi:auth-broken com submit false (e não outro enquanto segue inválido)',
+                br.length === 1 && br[0].detail.submit === false && br[0].detail.access === false && br[0].detail.source === 'user', js(br.map(function (e) { return e.detail.submit; }))) && todos;
+            type($id('cD'), 'Xyz#Abcdef2026');
+            todos = check('2d inválido → válido: ozi:auth-ready de novo (2 no total)', de('fD', 'ozi:auth-ready').length === 2) && todos;
+            type($id('cD'), '');
+            var sub = new Event('submit', { bubbles: true, cancelable: true });
+            $id('fD').dispatchEvent(sub);
+            br = de('fD', 'ozi:auth-broken');
+            todos = check('2e envio barrado: preventDefault e ozi:auth-broken com submit true (depois do da virada)',
+                sub.defaultPrevented && br.length === 3 && br[1].detail.submit === false && br[2].detail.submit === true, js(br.map(function (e) { return e.detail.submit; }))) && todos;
+            type($id('cD'), 'Xyz#Abcdef2026');
+            A.destroy($id('fD')); A.init($id('fD'));
+            var rd = de('fD', 'ozi:auth-ready');
+            todos = check('2f destroy + init com o form válido: o init conta a virada do zero (ready com source api)',
+                rd.length === 4 && rd[3].detail.source === 'api', rd.length + ' ready') && todos;
+
+            // ── AT-g: modo perfil ──
+            type($id('mG'), 'ana@empresa.com');
+            var rG = A.evaluate($id('fG'));
+            var neutros = ['passLength', 'passLowercase', 'passSpecial', 'passConfirm'].map(function (k) { return estado(item('lG', k), 'ozi-auth-list-item'); });
+            var resumo = document.querySelector('#lG .ozi-auth-summary');
+            todos = check('3a -optional com senha e confirmação vazias: acesso livre, passKept, botão livre, itens da senha neutros, e-mail válido',
+                rG.access === true && rG.passKept === true && $id('sG').disabled === false &&
+                neutros.every(function (s) { return s === 'neutral'; }) && estado(item('lG', 'mailValid'), 'ozi-auth-list-item') === 'valid',
+                js({ access: rG.access, kept: rG.passKept, neutros: neutros })) && todos;
+            todos = check('3b resumo "Deixe em branco para manter a senha atual." (válido) e medidor vazio',
+                resumo && resumo.textContent === 'Deixe em branco para manter a senha atual.' && resumo.classList.contains('ozi-auth-summary--valid') &&
+                document.querySelector('#fG .ozi-auth-meter').getAttribute('data-strength') === '', resumo && resumo.textContent) && todos;
+            type($id('mG'), 'ana@');
+            todos = check('3c senha mantida mas e-mail inválido: barra, e o resumo é o de faltar critério',
+                $id('sG').disabled === true && resumo.textContent === 'Preencha os critérios acima para continuar.', resumo.textContent) && todos;
+            type($id('mG'), 'ana@empresa.com');
+            type($id('pG'), 'abc');
+            var rG2 = A.evaluate($id('fG'));
+            todos = check('3d digitou na senha: todas as regras valem (passKept false, barra, itens inválidos)',
+                rG2.passKept === false && rG2.access === false && $id('sG').disabled === true && estado(item('lG', 'passUppercase'), 'ozi-auth-list-item') === 'invalid',
+                js({ kept: rG2.passKept, a: rG2.access })) && todos;
+            type($id('pG'), ''); type($id('cG'), 'x');
+            var rG3 = A.evaluate($id('fG'));
+            type($id('cG'), '');
+            todos = check('3e só a confirmação preenchida também não é "manter" (barra)', rG3.passKept === false && rG3.access === false) && todos;
+            type($id('mN'), 'ana@empresa.com');
+            var rN = A.evaluate($id('fN'));
+            todos = check('3f controle: sem -optional, senha vazia barra (passKept false)', rN.access === false && rN.passKept === false && $id('sN').disabled === true) && todos;
+
+            // ── AT-f: medidor ──
+            var st = function (pw, extra) { var o = { mail: 'a@b.com', password: pw, passMin: 12 }; for (var k in (extra || {})) o[k] = extra[k]; return PR.run(o).strength; };
+            var niveis = [st(''), st('abc'), st('Abcdefgh#23'), st('Abcdefgh#234'), st('Abcdefgh#234xyz'), st('Abcdefgh#234xyzw'),
+                          st('Abcdefgh2345xyzw'), st('Abcdefgh2345xyzw', { disabled: ['special'] })];
+            todos = check('4a strength: vazia null; falta regra weak; 11 weak; 12 medium; 15 medium; 16 strong; sem especial weak; com special desligado strong',
+                js(niveis) === js([null, 'weak', 'weak', 'medium', 'medium', 'strong', 'weak', 'strong']), js(niveis)) && todos;
+            type($id('mE'), 'ana@empresa.com');
+            type($id('pE'), 'Abcdefgh#234');
+            var ult = de('fE', 'ozi:auth-change').pop();
+            var meter = document.querySelector('#fE .ozi-auth-meter');
+            todos = check('4b result.strength no ozi:auth-change e a barra com data-strength + texto ("Média")',
+                ult && ult.detail.result.strength === 'medium' && meter && meter.getAttribute('data-strength') === 'medium' &&
+                meter.querySelector('.ozi-auth-meter-text').textContent === 'Média', meter && meter.outerHTML) && todos;
+            todos = check('4c a barra fica depois do grupo do campo (fora do grupo do mostrar/gerar) e só com -meter',
+                meter.previousElementSibling && meter.previousElementSibling.classList.contains('ozi-auth-input-group') &&
+                !document.querySelector('#fN .ozi-auth-meter') && !document.querySelector('#fD .ozi-auth-meter')) && todos;
+
+            // ── AT-e: gerar ──
+            var btn = document.querySelector('#fE .ozi-auth-btn-generate');
+            todos = check('5a botão de gerar no grupo do campo senha (com -generate), texto "Gerar senha"; sem o atributo, nenhum',
+                !!btn && btn.parentElement === $id('pE').closest('.ozi-auth-input-group') && btn.getAttribute('type') === 'button' &&
+                btn.textContent === 'Gerar senha' && !document.querySelector('#fApi .ozi-auth-btn-generate') && !document.querySelector('#fN .ozi-auth-btn-generate'),
+                btn && btn.textContent) && todos;
+            todos = check('5b autocomplete="new-password" na senha; o "off" do app na confirmação é mantido',
+                $id('pE').getAttribute('autocomplete') === 'new-password' && $id('cE').getAttribute('autocomplete') === 'off' &&
+                !$id('pApi').hasAttribute('autocomplete')) && todos;
+            var nativos = { pi: 0, pc: 0, ci: 0, cc: 0 };
+            $id('pE').addEventListener('input',  function () { nativos.pi++; });
+            $id('pE').addEventListener('change', function () { nativos.pc++; });
+            $id('cE').addEventListener('input',  function () { nativos.ci++; });
+            $id('cE').addEventListener('change', function () { nativos.cc++; });
+            var mathRandom = Math.random, usouMath = 0, gv = window.crypto.getRandomValues, chamouCrypto = 0;
+            Math.random = function () { usouMath++; return mathRandom(); };
+            window.crypto.getRandomValues = function (a) { chamouCrypto++; return gv.call(window.crypto, a); };
+            click(btn);
+            Math.random = mathRandom; window.crypto.getRandomValues = gv;
+            var senha = $id('pE').value;
+            var rE = A.evaluate($id('fE'));
+            todos = check('5c gerou: 16 caracteres, a confirmação igual, as regras passam (acesso livre)',
+                senha.length === 16 && $id('cE').value === senha && rE.access === true, senha.length + ' / ' + rE.access) && todos;
+            todos = check('5d pelo crypto.getRandomValues, sem Math.random', chamouCrypto >= 16 && usouMath === 0, chamouCrypto + ' crypto, ' + usouMath + ' Math') && todos;
+            var tog = document.querySelector('#fE .ozi-auth-btn-toggle');
+            todos = check('5e senha e confirmação mostradas (type text); o mostrar/ocultar acompanha (aria "Ocultar senha", ícone de ocultar)',
+                $id('pE').type === 'text' && $id('cE').type === 'text' && tog.getAttribute('aria-label') === 'Ocultar senha' &&
+                tog.querySelector('i').className === 'ico-ocultar', tog.getAttribute('aria-label') + ' / ' + tog.querySelector('i').className) && todos;
+            todos = check('5f input e change nativos nos dois campos (o wire:model recebe)', js(nativos) === js({ pi: 1, pc: 1, ci: 1, cc: 1 }), js(nativos)) && todos;
+            var gen = de('fE', 'ozi:auth-generate');
+            todos = check('5g ozi:auth-generate: source user, length 16, access true; a senha não vai no detail',
+                gen.length === 1 && gen[0].detail.source === 'user' && gen[0].detail.length === 16 && gen[0].detail.access === true &&
+                js(gen[0].detail).indexOf(senha) === -1, gen.length ? js(gen[0].detail) : 'nenhum') && todos;
+            todos = check('5h a gerada sai "Forte" no medidor', $id('fE').querySelector('.ozi-auth-meter').getAttribute('data-strength') === 'strong') && todos;
+            type($id('mE20'), 'ana@empresa.com'); type($id('mEmax'), 'ana@empresa.com'); type($id('mEmin'), 'ana@empresa.com');
+            click(document.querySelector('#fE20 .ozi-auth-btn-generate'));
+            click(document.querySelector('#fEmax .ozi-auth-btn-generate'));
+            click(document.querySelector('#fEmin .ozi-auth-btn-generate'));
+            var tams = [$id('pE20').value.length, $id('pEmax').value.length, $id('pEmin').value.length];
+            todos = check('5i tamanho: -generate="20" → 20; pass-max 14 → 14; pass-min 24 → 24 (sempre dentro de min/max), todos liberam',
+                js(tams) === js([20, 14, 24]) && !$id('sE20').disabled && !$id('sEmax').disabled && !$id('sEmin').disabled, js(tams)) && todos;
+            var lote = [], ruins = [];
+            for (var i = 0; i < 200; i++) {
+                var g = PR.generate({ mail: 'joao.silva@empresa.com', passMin: 12, passMax: 64 });
+                lote.push(g);
+                var r = PR.run({ mail: 'joao.silva@empresa.com', password: g, confirm: g, passMin: 12, passMax: 64 });
+                if (!r.access || /[lIO01\s'"`\\]/.test(g)) ruins.push(g);
+            }
+            var unicas = lote.filter(function (x, k) { return lote.indexOf(x) === k; }).length;
+            todos = check('5j módulo: 200 gerações com e-mail, todas passam no run(), nenhuma com l/I/O/0/1/espaço/aspas, todas diferentes',
+                ruins.length === 0 && unicas === 200, ruins.slice(0, 3).join(' | ') + ' · ' + unicas + ' únicas') && todos;
+            var semCrypto = (function () {
+                var desc = Object.getOwnPropertyDescriptor(window, 'crypto');
+                try { Object.defineProperty(window, 'crypto', { value: undefined, configurable: true }); return PR.generate({}); }
+                catch (e) { return 'erro: ' + e.message; }
+                finally { if (desc) Object.defineProperty(window, 'crypto', desc); else delete window.crypto; }
+            })();
+            todos = check('5k sem crypto.getRandomValues o módulo devolve null (nunca cai no Math.random)', semCrypto === null, String(semCrypto)) && todos;
+            type($id('mApi'), 'ana@empresa.com');
+            var rApi = A.generate('#fApi');
+            var genApi = de('fApi', 'ozi:auth-generate');
+            todos = check('5l API generate(form) sem o atributo: true (não a senha), source api, 16 caracteres, libera',
+                rApi === true && genApi.length === 1 && genApi[0].detail.source === 'api' && $id('pApi').value.length === 16 && !$id('sApi').disabled,
+                js(rApi)) && todos;
+            todos = check('5m API generate de algo fora de um form montado: false', A.generate(document.body) === false && A.generate('#naoExiste') === false) && todos;
+
+            // ── inspect ──
+            var ins = A.inspect($id('fE'));
+            todos = check('6a inspect: generate/meter/optional no state, sem strength e sem a senha',
+                ins.state.generate === true && ins.state.meter === true && ins.state.optional === false && A.inspect($id('fG')).state.optional === true &&
+                js(ins).indexOf('strength') === -1 && js(ins).indexOf($id('pE').value) === -1, js(ins.state)) && todos;
+
+            await wait(30);
+            var avisosAuth = avisos.filter(function (a) { return a.indexOf('auth') > -1; });
+            todos = check('sem aviso do auth no console (atributos novos conhecidos pelo manifesto)', avisosAuth.length === 0, avisosAuth.join(' | ') || null) && todos;
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            todos = false;
+        }
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE ozi-auth comportamento: PASSOU' : '✗ ACEITE ozi-auth comportamento: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

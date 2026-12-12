@@ -112,7 +112,9 @@ estados via classMap, e a lacuna corrigida — eventos <code>ozi:*</code> como
 
             // ---- Form A (list) render inicial ----
             var rulesA = document.querySelectorAll('#regras-A [data-rule]');
-            todos = check('list: 9 regras renderizadas no container', rulesA.length === 9) && todos;
+            // 3.x (#51 AT-b): o form A tem campo de usuário, e a regra dele entra na lista (eram 9)
+            todos = check('list: 10 regras renderizadas no container (com a de usuário)', rulesA.length === 10 &&
+                rulesA[0].getAttribute('data-rule') === 'userValid') && todos;
             todos = check('list: summary inicia inválido', !!document.querySelector('#regras-A .ozi-auth-summary--invalid')) && todos;
             todos = check('submit inicia desabilitado', document.getElementById('A-submit').disabled === true) && todos;
 

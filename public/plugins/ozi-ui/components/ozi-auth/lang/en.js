@@ -25,7 +25,12 @@
             remaining:     'remaining',
             exceeded:      'exceeded',
             summaryValid:  'Password ready to save.',
-            summaryInvalid:'Meet the criteria above to continue.'
+            summaryInvalid:'Meet the criteria above to continue.',
+            summaryKept:   'Leave it blank to keep the current password.',
+            generate:      'Generate password',
+            strengthWeak:  'Weak',
+            strengthMedium:'Medium',
+            strengthStrong:'Strong'
         }
     });
 })(window);

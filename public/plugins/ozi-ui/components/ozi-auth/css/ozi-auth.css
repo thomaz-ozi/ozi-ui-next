@@ -151,6 +151,75 @@
 }
 
 
+/* ─── BOTÃO GERAR (3.x, #51 AT-e; visual fino na camada 3) ── */
+
+.ozi-auth-btn-generate {
+    display:          inline-flex;
+    align-items:      center;
+    padding:          0 0.75rem;
+    background-color: var(--ozi-auth-toggle-bg);
+    border:           1px solid var(--ozi-auth-toggle-border);
+    border-left:      0;
+    border-radius:    0 var(--ozi-auth-radius) var(--ozi-auth-radius) 0;
+    color:            var(--ozi-auth-toggle-color);
+    cursor:           pointer;
+    font:             inherit;
+    font-size:        var(--ozi-font-size-sm, 0.875rem);
+    white-space:      nowrap;
+    flex-shrink:      0;
+}
+
+.ozi-auth-btn-generate:hover {
+    background-color: var(--ozi-auth-toggle-hover-bg);
+    border-color:     var(--ozi-auth-toggle-hover-border);
+}
+
+.ozi-auth-btn-generate:focus-visible {
+    outline:      0;
+    box-shadow:   var(--ozi-auth-focus-shadow);
+    border-color: var(--ozi-auth-focus-color);
+    z-index:      3;
+}
+
+/* com o gerar depois, o mostrar/ocultar fica no meio: sem canto arredondado */
+.ozi-auth-btn-toggle:not(:last-child) { border-radius: 0; }
+
+
+/* ─── MEDIDOR (3.x, #51 AT-f; visual fino na camada 3) ── */
+
+.ozi-auth-meter {
+    display:     flex;
+    align-items: center;
+    gap:         8px;
+    margin-top:  4px;
+    font-size:   var(--ozi-font-size-xs, 0.75rem);
+}
+
+.ozi-auth-meter-bar {
+    position:      relative;
+    flex:          1;
+    height:        4px;
+    border-radius: var(--ozi-radius-full, 9999px);
+    background:    var(--ozi-auth-badge-bg);
+    overflow:      hidden;
+}
+
+.ozi-auth-meter-bar::after {
+    content:    '';
+    position:   absolute;
+    inset:      0 auto 0 0;
+    width:      0;
+    background: currentColor;
+}
+
+.ozi-auth-meter[data-strength="weak"]   { color: var(--ozi-auth-invalid-color); }
+.ozi-auth-meter[data-strength="medium"] { color: var(--ozi-color-warning, #f59e0b); }
+.ozi-auth-meter[data-strength="strong"] { color: var(--ozi-auth-valid-color); }
+.ozi-auth-meter[data-strength="weak"]   .ozi-auth-meter-bar::after { width: 33%; }
+.ozi-auth-meter[data-strength="medium"] .ozi-auth-meter-bar::after { width: 66%; }
+.ozi-auth-meter[data-strength="strong"] .ozi-auth-meter-bar::after { width: 100%; }
+
+
 /* ─── DROPDOWN WRAP + MENU ──────────────────────── */
 
 .ozi-auth-dropdown-wrap {
@@ -187,6 +256,7 @@
 
 .ozi-auth-dropdown-item--valid   { color: var(--ozi-auth-valid-color); }
 .ozi-auth-dropdown-item--invalid { color: var(--ozi-auth-invalid-color); opacity: var(--ozi-auth-muted-opacity); }
+.ozi-auth-dropdown-item--neutral { opacity: var(--ozi-auth-muted-opacity); }   /* senha mantida (AT-g) */
 
 .ozi-auth-dd-icon {
     display:         inline-flex;
@@ -204,6 +274,7 @@
 
 .ozi-auth-icon-invalid::before { content: var(--ozi-auth-icon-invalid-content); }
 .ozi-auth-icon-valid::before   { content: var(--ozi-auth-icon-valid-content); }
+.ozi-auth-icon-neutral::before { content: '–'; }
 
 
 /* ─── ALERT / LIST BOX ──────────────────────────── */
@@ -242,6 +313,7 @@
 
 .ozi-auth-list-item--valid   { color: var(--ozi-auth-valid-color); }
 .ozi-auth-list-item--invalid { color: var(--ozi-auth-invalid-color); opacity: var(--ozi-auth-muted-opacity); }
+.ozi-auth-list-item--neutral { opacity: var(--ozi-auth-muted-opacity); }   /* senha mantida (AT-g) */
 
 .ozi-auth-rule-icon {
     display:         inline-flex;

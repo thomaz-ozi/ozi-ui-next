@@ -341,6 +341,25 @@ listed where they changed.
     The fields are native inputs, so `wire:model` works on them; "can save?" is `detail.access` of `ozi:auth-change`.
   - `window.OziAuth`, `window.oziAuth`, `window.oziAuthInit`, `window.oziAuthInitFetched`, `window.OziPasswordRules` and
     `window.oziPasswordRules` still work and warn once each (removed in 4.0). `evaluate()` returns the rule result.
+- **ozi-auth** (3.x, second part: behavior):
+  - **The username rule is visible:** with a `data-ozi-auth-user` field, "Username: at least N characters" is the first
+    item of the list, and in dropdown mode the username field gets its own dropdown. The field gets valid/invalid like
+    the e-mail. Before, the button stayed disabled without saying why.
+  - **Breaking:** `ozi:auth-ready` fires only when the form turns valid (and once on init if it starts valid), not on
+    every keystroke. `ozi:auth-broken` also fires when it turns invalid; `detail.submit` tells the two apart (`false`
+    on the turn, `true` when submission is blocked, as before).
+  - **New `data-ozi-auth-optional`** on the password field (profile forms): an empty password and confirmation mean
+    "keep the current one". Their rules do not block, the items stay neutral and the summary says to leave it blank
+    (`result.passKept`). Typing in either turns every rule back on.
+  - **New `data-ozi-auth-generate`** on the password field: a button that generates a strong password with
+    `crypto.getRandomValues` (16 characters, or the attribute's value, within the min/max), meeting the rules and
+    without look-alike characters. It fills the password and the confirmation, shows both, fires native
+    `input`/`change` (`wire:model` gets it) and `ozi:auth-generate` (`detail.length`; the password is never in an
+    event). Fields without `autocomplete` get `new-password`. Also `OZI.components.auth.generate(form)` and
+    `OZI.modules.passwordRules.generate(params)`.
+  - **Strength meter:** `result.strength` is `null`, `'weak'` (a rule is missing), `'medium'` (all rules met) or
+    `'strong'` (all met and 4+ characters above the minimum), always in `ozi:auth-change`. No common-password
+    dictionary. **New `data-ozi-auth-meter`** on the password field shows a bar below it.
 - **ozi-audio** (3.x, fifth part: demo and benches; the port is complete):
   - A `player` without `data-ozi-audio-url` that gets its value right after mounting (`wire:model`, `el.value`) no
     longer warns; the development warning only fires if the player still has no audio and no value after loading.

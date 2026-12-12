@@ -24,6 +24,17 @@
  *   - `window.OziAuth`, `window.oziAuth`, `oziAuthInit` e `oziAuthInitFetched` avisam (B37; saem na 4.0);
  *   - avisos pelo core (D8): token desconhecido em `-disable` e `mail` desligado não são mais `console.warn`.
  *
+ * 3.x, camada 2 — comportamento (#51 AT-b, AT-d, AT-g, AT-e, AT-f; escolhas do autor 11/12):
+ *   - AT-b: regra de usuário na lista (1º item) e num dropdown próprio no campo usuário; o campo ganha valid/invalid;
+ *   - AT-d: `ozi:auth-ready` só na virada inválido → válido (e no init, se já nasce válido); `ozi:auth-broken` na
+ *     virada contrária e no envio barrado (`detail.submit` true/false);
+ *   - AT-g: `data-ozi-auth-optional` no campo senha: senha e confirmação vazias = manter a atual (as regras delas
+ *     não barram, itens neutros, resumo `auth.summaryKept`, `result.passKept`);
+ *   - AT-e: `data-ozi-auth-generate[="N"]` no campo senha: botão que gera pelo `passwordRules.generate()`
+ *     (`crypto.getRandomValues`, tamanho N ou 16 dentro de min/max), preenche senha e confirmação, mostra as duas,
+ *     `input`/`change` nativos e `ozi:auth-generate` (`detail.length`, nunca a senha); API `generate(form)`;
+ *   - AT-f: `result.strength` ('weak' | 'medium' | 'strong' | null) sempre; barra só com `data-ozi-auth-meter`.
+ *
  * Campos (atributos): data-ozi-auth-{user,mail,pass,confirm}
  * Config no submit:    data-ozi-auth-{submit,list-id,dropdown,check,disable}
  *
@@ -114,6 +125,9 @@
             {"name": "data-ozi-auth-pass", "type": "list"},
             {"name": "data-ozi-auth-pass-min", "type": "int", "default": 12, "min": 1},
             {"name": "data-ozi-auth-pass-max", "type": "int", "default": 64, "min": 1},
+            {"name": "data-ozi-auth-generate", "type": "int", "empty": 16, "min": 4},
+            {"name": "data-ozi-auth-meter", "type": "flag"},
+            {"name": "data-ozi-auth-optional", "type": "flag"},
             {"name": "data-ozi-auth-confirm", "type": "list"},
             {"name": "data-ozi-auth-class", "type": "string"},
             {"name": "data-ozi-auth-user", "type": "flag"},
@@ -129,10 +143,11 @@
             {"name": "ozi:init", "detail": {"component": "'ozi-auth'", "name": "string | null", "value": "boolean | null", "source": "'user' | 'api'"}},
             {"name": "ozi:auth-change", "detail": {"component": "'ozi-auth'", "name": "string | null", "value": "boolean | null", "source": "'user' | 'api'", "result": "object", "access": "boolean"}},
             {"name": "ozi:auth-ready", "detail": {"component": "'ozi-auth'", "name": "string | null", "value": "boolean | null", "source": "'user' | 'api'", "result": "object", "access": "boolean"}},
-            {"name": "ozi:auth-broken", "detail": {"component": "'ozi-auth'", "name": "string | null", "value": "boolean | null", "source": "'user' | 'api'", "result": "object", "access": "boolean"}},
+            {"name": "ozi:auth-broken", "detail": {"component": "'ozi-auth'", "name": "string | null", "value": "boolean | null", "source": "'user' | 'api'", "result": "object", "access": "boolean", "submit": "boolean"}},
+            {"name": "ozi:auth-generate", "detail": {"component": "'ozi-auth'", "name": "string | null", "value": "boolean | null", "source": "'user' | 'api'", "access": "boolean", "length": "number"}},
             {"name": "ozi:destroy", "detail": {"component": "'ozi-auth'", "name": "string | null", "value": "boolean | null", "source": "'user' | 'api'"}}
         ],
-        "api": ["init", "evaluate", "destroy", "inspect"],
+        "api": ["init", "evaluate", "destroy", "generate", "inspect"],
         "slots": [],
         "value": null
     };
@@ -169,6 +184,10 @@
     var _listReady     = new WeakSet(); // container da lista renderizado
     var _dropdownReady = new WeakSet(); // input com dropdown bindado
     var _dropdowns     = new WeakMap(); // input -> elemento do dropdown
+    var _toggles       = new WeakMap(); // input -> { btn, iconShow, iconHide } do mostrar/ocultar
+    var _genReady      = new WeakSet(); // campo senha com o botão de gerar (AT-e)
+    var _meters        = new WeakMap(); // campo senha -> barra do medidor (AT-f)
+    var _lastAccess    = new WeakMap(); // <form> -> último access (AT-d: ready/broken só na virada)
 
     var _docBound = false;
 
@@ -325,6 +344,16 @@
             .filter(function (r) { return !disabled[r.key]; });
     }
 
+    // [3.x #51 AT-b] a regra de usuário aparece (na lista e num dropdown no campo): o botão não trava mais sem dizer por quê
+    function _getUserRules(p, disabled) {
+        disabled = disabled || {};
+        if (!p.user || !(p.userMin > 0) || disabled.userValid) return [];
+        return [{ key: 'userValid', text: _t('auth.userMin', 'Usuário: mínimo {min} caracteres', { min: p.userMin }) }];
+    }
+
+    // [3.x #51 AT-g] com a senha mantida, estes itens ficam neutros (nem cumpridos, nem faltando)
+    var _KEPT_KEYS = _PASS_KEYS.concat(['passConfirm']);
+
 
     // ─────────────────────────────────────────────
     // [4] MODO
@@ -360,11 +389,7 @@
         var customClass = _trim(input.getAttribute('data-ozi-auth-class'));
         var btnClass    = customClass || 'ozi-auth-btn-toggle';
 
-        // wrap: <div class="ozi-auth-input-group"> input </div>
-        var group = document.createElement('div');
-        group.className = 'ozi-auth-input-group';
-        input.parentNode.insertBefore(group, input);
-        group.appendChild(input);
+        _ensureGroup(input);
 
         var toggle = document.createElement('button');
         toggle.type = 'button';
@@ -376,17 +401,93 @@
         toggle.appendChild(i);
 
         input.insertAdjacentElement('afterend', toggle);
+        _toggles.set(input, { btn: toggle, iconShow: iconShow, iconHide: iconHide });
 
         toggle.addEventListener('click', function () {
-            var isPassword = input.getAttribute('type') === 'password';
-            input.setAttribute('type', isPassword ? 'text' : 'password');
-            toggle.setAttribute('aria-label', isPassword
-                ? _t('auth.hidePassword', 'Ocultar senha')
-                : _t('auth.showPassword', 'Mostrar senha'));
-            var ic = toggle.querySelector('i');
-            if (ic) ic.setAttribute('class', isPassword ? iconHide : iconShow);
+            _setShown(input, input.getAttribute('type') === 'password');
             input.focus();
         });
+    }
+
+    // wrap: <div class="ozi-auth-input-group"> input </div> (o mostrar/ocultar e o gerar moram nele)
+    function _ensureGroup(input) {
+        var parent = input.parentElement;
+        if (parent && parent.classList.contains('ozi-auth-input-group')) return parent;
+        var group = document.createElement('div');
+        group.className = 'ozi-auth-input-group';
+        input.parentNode.insertBefore(group, input);
+        group.appendChild(input);
+        return group;
+    }
+
+    // mostra (texto) ou oculta (password) o campo, com o botão de mostrar/ocultar acompanhando
+    function _setShown(input, shown) {
+        input.setAttribute('type', shown ? 'text' : 'password');
+        var t = _toggles.get(input);
+        if (!t) return;
+        t.btn.setAttribute('aria-label', shown
+            ? _t('auth.hidePassword', 'Ocultar senha')
+            : _t('auth.showPassword', 'Mostrar senha'));
+        var ic = t.btn.querySelector('i');
+        if (ic) ic.setAttribute('class', shown ? t.iconHide : t.iconShow);
+    }
+
+
+    // ─────────────────────────────────────────────
+    // [5b] GERAR SENHA — [3.x #51 AT-e] só o tipo "forte"; data-ozi-auth-generate no campo senha
+    // ─────────────────────────────────────────────
+
+    function _initGenerate(form, p) {
+        var pass = p.pass;
+        if (!pass || !p.genLength || _genReady.has(pass)) return;
+        _genReady.add(pass);
+
+        // o navegador oferece guardar a senha nova (e não preenche com a salva); o app pode ter dito outra coisa
+        [pass, p.confirm].forEach(function (el) {
+            if (el && !el.hasAttribute('autocomplete')) el.setAttribute('autocomplete', 'new-password');
+        });
+
+        var group = _ensureGroup(pass);
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'ozi-auth-btn-generate';
+        btn.textContent = _t('auth.generate', 'Gerar senha');
+        group.appendChild(btn);
+        btn.addEventListener('click', function () {
+            if (_generate(form, 'user')) pass.focus();
+        });
+    }
+
+    /* gera, preenche a senha e a confirmação, mostra as duas e avisa (input/change nativos: o wire:model
+       recebe). A senha nunca vai no evento nem no retorno (auditoria de 19/11: senha não vaza). */
+    function _generate(form, source) {
+        var eng = _engine();
+        if (!eng || typeof eng.generate !== 'function') return false;
+        var p = _authParams(form), mode = _getMode(form);
+        if (!p.pass) return false;
+        var pwd = eng.generate({
+            mail:     _val(p.mail),
+            passMin:  p.passMin,
+            passMax:  p.passMax,
+            length:   p.genLength || null,
+            disabled: Object.keys(mode.disabled || {})
+        });
+        if (!pwd) return false;
+
+        var fields = [p.pass];
+        if (p.confirm && !mode.disabled.passConfirm) fields.push(p.confirm);
+        fields.forEach(function (el) {
+            el.value = pwd;
+            _setShown(el, true);
+        });
+        fields.forEach(function (el) {
+            el.dispatchEvent(new Event('input',  { bubbles: true }));
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        var len = pwd.length;
+        pwd = null;
+        _emit(form, 'ozi:auth-generate', { access: !!_lastAccess.get(form), length: len }, source);
+        return true;
     }
 
     function _initPasswordToggle(form) {
@@ -471,14 +572,14 @@
     // [7] LIST
     // ─────────────────────────────────────────────
 
-    function _ensureList(form, mode, passMin, passMax) {
+    function _ensureList(form, mode, p) {
         if (!mode.list || !mode.listId) return null;
         var container = document.getElementById(mode.listId);
         if (!container) return null;
         if (_listReady.has(container)) return container;
         _listReady.add(container);
 
-        var passRules    = _getPassRules(passMin, passMax, mode.disabled);
+        var passRules    = _getUserRules(p, mode.disabled).concat(_getPassRules(p.passMin, p.passMax, mode.disabled));
         var confirmRules = _getConfirmRules(mode.disabled);
 
         function el(tag, cls, txt) {
@@ -505,11 +606,13 @@
     // [8] DROPDOWNS
     // ─────────────────────────────────────────────
 
-    function _ensureDropdowns(form, mode, passMin, passMax) {
+    function _ensureDropdowns(form, mode, p) {
         if (!mode.dropdown) return;
 
-        var pass    = form.querySelector('[data-ozi-auth-pass]');
-        var confirm = form.querySelector('[data-ozi-auth-confirm]');
+        var pass    = p.pass;
+        var confirm = p.confirm;
+        var user    = p.user;
+        var passMin = p.passMin, passMax = p.passMax;
 
         if (!window.__oziAuthDropdownOutsideBound) {
             window.__oziAuthDropdownOutsideBound = true;
@@ -566,6 +669,13 @@
             _dropdownReady.add(confirm);
             _bindDropdown(confirm, _createDropdown(confirm, _getConfirmRules(mode.disabled), 'ozi-auth-dropdown-confirm'));
         }
+
+        // [3.x #51 AT-b] no modo dropdown (o padrão sem lista), a regra de usuário ganha o dropdown dela
+        var userRules = _getUserRules(p, mode.disabled);
+        if (user && userRules.length && !_dropdownReady.has(user)) {
+            _dropdownReady.add(user);
+            _bindDropdown(user, _createDropdown(user, userRules, 'ozi-auth-dropdown-user'));
+        }
     }
 
 
@@ -573,11 +683,28 @@
     // [9] UPDATE UI
     // ─────────────────────────────────────────────
 
+    // ok: true | false | null (neutro: senha mantida no modo perfil, AT-g)
     function _resolveRuleIcon(item, ok, checkIcons) {
         var icon = item.querySelector('.ozi-auth-rule-icon i, .ozi-auth-dd-icon i');
         if (!icon) return;
         if (checkIcons) icon.setAttribute('class', ok ? checkIcons.valid : checkIcons.invalid);
-        else            icon.setAttribute('class', ok ? 'ozi-auth-icon-valid' : 'ozi-auth-icon-invalid');
+        else            icon.setAttribute('class', ok === null ? 'ozi-auth-icon-neutral' : (ok ? 'ozi-auth-icon-valid' : 'ozi-auth-icon-invalid'));
+    }
+
+    // estado de um item: true/false pelo resultado; null quando a senha está mantida (AT-g)
+    function _itemState(key, result) {
+        if (result.passKept && _KEPT_KEYS.indexOf(key) > -1) return null;
+        return !!result[key];
+    }
+
+    // pinta um item da lista ou do dropdown (prefix: 'ozi-auth-list-item' | 'ozi-auth-dropdown-item')
+    function _paintItem(item, prefix, result, checkIcons, passMax) {
+        var key = String(item.getAttribute('data-rule') || '');
+        var ok  = _itemState(key, result);
+        item.classList.remove(prefix + '--valid', prefix + '--invalid', prefix + '--neutral');
+        item.classList.add(prefix + (ok === null ? '--neutral' : (ok ? '--valid' : '--invalid')));
+        _resolveRuleIcon(item, ok, checkIcons);
+        if (key === 'passLength') _updateBadge(item, result.passLen, result.passMin, passMax);
     }
 
     // 4.1.1: "faltam N" conta até o mínimo configurado (data-ozi-auth-pass-min / pluginConf.auth.passMin),
@@ -602,42 +729,71 @@
         if (!container) return;
 
         Array.prototype.forEach.call(container.querySelectorAll('[data-rule]'), function (item) {
-            var key = String(item.getAttribute('data-rule') || '');
-            var ok  = !!result[key];
-            item.classList.remove('ozi-auth-list-item--valid', 'ozi-auth-list-item--invalid');
-            item.classList.add(ok ? 'ozi-auth-list-item--valid' : 'ozi-auth-list-item--invalid');
-            _resolveRuleIcon(item, ok, mode.checkIcons);
-            if (key === 'passLength') _updateBadge(item, result.passLen, result.passMin, passMax);
+            _paintItem(item, 'ozi-auth-list-item', result, mode.checkIcons, passMax);
         });
 
         var summary = container.querySelector('.ozi-auth-summary');
         if (summary) {
             summary.classList.remove('ozi-auth-summary--valid', 'ozi-auth-summary--invalid');
             summary.classList.add(result.access ? 'ozi-auth-summary--valid' : 'ozi-auth-summary--invalid');
-            summary.textContent = result.access
-                ? _t('auth.summaryValid',   'Senha pronta para salvar.')
-                : _t('auth.summaryInvalid', 'Preencha os critérios acima para continuar.');
+            summary.textContent = !result.access
+                ? _t('auth.summaryInvalid', 'Preencha os critérios acima para continuar.')
+                : (result.passKept
+                    ? _t('auth.summaryKept',  'Deixe em branco para manter a senha atual.')
+                    : _t('auth.summaryValid', 'Senha pronta para salvar.'));
         }
     }
 
     function _updateDropdown(dropdown, result, checkIcons, passMax) {
         if (!dropdown) return;
         Array.prototype.forEach.call(dropdown.querySelectorAll('[data-rule]'), function (item) {
-            var key = String(item.getAttribute('data-rule') || '');
-            var ok  = !!result[key];
-            item.classList.remove('ozi-auth-dropdown-item--valid', 'ozi-auth-dropdown-item--invalid');
-            item.classList.add(ok ? 'ozi-auth-dropdown-item--valid' : 'ozi-auth-dropdown-item--invalid');
-            _resolveRuleIcon(item, ok, checkIcons);
-            if (key === 'passLength') _updateBadge(item, result.passLen, result.passMin, passMax);
+            _paintItem(item, 'ozi-auth-dropdown-item', result, checkIcons, passMax);
         });
     }
 
     function _updateDropdowns(form, result, mode, passMax) {
         if (!mode.dropdown) return;
-        var pass    = form.querySelector('[data-ozi-auth-pass]');
-        var confirm = form.querySelector('[data-ozi-auth-confirm]');
-        _updateDropdown(pass    && _dropdowns.get(pass),    result, mode.checkIcons, passMax);
-        _updateDropdown(confirm && _dropdowns.get(confirm), result, mode.checkIcons, passMax);
+        ['[data-ozi-auth-pass]', '[data-ozi-auth-confirm]', '[data-ozi-auth-user]'].forEach(function (sel) {
+            var input = form.querySelector(sel);
+            _updateDropdown(input && _dropdowns.get(input), result, mode.checkIcons, passMax);
+        });
+    }
+
+    // [3.x #51 AT-f] barra do medidor (só com data-ozi-auth-meter no campo senha); o visual fino é da camada 3
+    var _STRENGTH_TEXT = {
+        weak:   ['auth.strengthWeak',   'Fraca'],
+        medium: ['auth.strengthMedium', 'Média'],
+        strong: ['auth.strengthStrong', 'Forte']
+    };
+
+    function _ensureMeter(form, pass) {
+        if (!pass || !pass.hasAttribute('data-ozi-auth-meter') || _meters.has(pass)) return;
+        // depois do que embrulha o campo (grupo do mostrar/gerar e o dropdown)
+        var outer = pass;
+        while (outer.parentElement && outer.parentElement !== form &&
+               (outer.parentElement.classList.contains('ozi-auth-input-group') ||
+                outer.parentElement.classList.contains('ozi-auth-dropdown-wrap'))) {
+            outer = outer.parentElement;
+        }
+        var meter = document.createElement('div');
+        meter.className = 'ozi-auth-meter';
+        meter.setAttribute('data-strength', '');
+        var bar = document.createElement('div');
+        bar.className = 'ozi-auth-meter-bar';
+        var text = document.createElement('span');
+        text.className = 'ozi-auth-meter-text';
+        meter.appendChild(bar);
+        meter.appendChild(text);
+        outer.insertAdjacentElement('afterend', meter);
+        _meters.set(pass, meter);
+    }
+
+    function _updateMeter(pass, strength) {
+        var meter = pass && _meters.get(pass);
+        if (!meter) return;
+        meter.setAttribute('data-strength', strength || '');
+        var text = meter.querySelector('.ozi-auth-meter-text');
+        if (text) text.textContent = strength ? _t(_STRENGTH_TEXT[strength][0], _STRENGTH_TEXT[strength][1]) : '';
     }
 
     function _updateFieldState(field, valid, emptyOk) {
@@ -699,6 +855,8 @@
         };
         if (extra.result !== undefined) detail.result = extra.result;
         if (extra.access !== undefined) detail.access = extra.access;
+        if (extra.submit !== undefined) detail.submit = extra.submit;   // ozi:auth-broken (AT-d)
+        if (extra.length !== undefined) detail.length = extra.length;   // ozi:auth-generate (AT-e)
 
         var helpers = window.OZI && window.OZI.helpers;
         if (helpers && typeof helpers.emit === 'function') {
@@ -763,8 +921,17 @@
         var userMin = user ? num(user, 'user-min', 'data-ozi-auth-user-caracter', 'userCaracter') : 0;
         if (!user) from['user-min'] = 'default';
 
+        // [3.x #51 AT-e] gerar liga pela presença no campo senha; o valor é o tamanho (sem valor: 16, ou o do oziConf)
+        var genLength = 0;
+        if (pass && pass.hasAttribute('data-ozi-auth-generate')) {
+            var cg = (core && typeof core.config === 'function') ? core.config(pass, 'auth') : null;
+            genLength = (cg && cg.generate) || 16;
+        }
+
         return { mail: mail, pass: pass, confirm: confirm, user: user,
-                 passMin: passMin, passMax: passMax, userMin: userMin, from: from, path: path };
+                 passMin: passMin, passMax: passMax, userMin: userMin, from: from, path: path,
+                 genLength: genLength,
+                 optional: !!(pass && pass.hasAttribute('data-ozi-auth-optional')) };
     }
 
     function _evaluateForm(form, source) {
@@ -775,23 +942,44 @@
         var mail    = p.mail, pass = p.pass, confirm = p.confirm;
         var passMin = p.passMin, passMax = p.passMax;
 
-        var result = _run(p, disabled);
+        // [3.x #51 AT-g] modo perfil: senha e confirmação vazias = manter a atual; as regras delas não barram
+        var kept = p.optional && _val(pass) === '' && _val(confirm) === '';
+        var runDisabled = disabled;
+        if (kept) {
+            runDisabled = {};
+            Object.keys(disabled).forEach(function (k) { runDisabled[k] = true; });
+            _KEPT_KEYS.forEach(function (k) { runDisabled[k] = true; });
+        }
+
+        var result = _run(p, runDisabled);
         if (!result) return null;
 
-        result.passLen = _val(pass).length;
-        result.passMin = passMin;
+        result.passLen  = _val(pass).length;
+        result.passMin  = passMin;
+        result.passKept = kept;
 
         _updateFieldState(mail, result.mailValid, _val(pass) === '');
         _updateFieldState(pass, _PASS_KEYS.every(function (k) {
             return disabled[k] ? true : result[k];
         }), true);
         if (!disabled.passConfirm) _updateConfirmState(confirm, result);
+        if (_getUserRules(p, disabled).length) _updateFieldState(p.user, result.userValid, true);   // AT-b
         _updateButton(form, result, mode);
         _updateList(form, result, mode, passMax);
         _updateDropdowns(form, result, mode, passMax);
+        _updateMeter(pass, result.strength);
+
+        // [3.x #51 AT-d] ready só na virada inválido → válido (e no init, se já nasce válido); broken na
+        // virada contrária. O envio barrado também emite broken (submit: true, no _onSubmit).
+        var prev = _lastAccess.get(form);
+        _lastAccess.set(form, !!result.access);
 
         _emit(form, 'ozi:auth-change', { result: result, access: result.access }, source);
-        if (result.access) _emit(form, 'ozi:auth-ready', { result: result, access: true }, source);
+        if (result.access && prev !== true) {
+            _emit(form, 'ozi:auth-ready', { result: result, access: true }, source);
+        } else if (!result.access && prev === true) {
+            _emit(form, 'ozi:auth-broken', { result: result, access: false, submit: false }, source);
+        }
 
         return result;
     }
@@ -815,7 +1003,7 @@
         var result = _evaluateForm(form, 'user');
         if (result && !result.access) {
             e.preventDefault();
-            _emit(form, 'ozi:auth-broken', { result: result, access: false }, 'user');
+            _emit(form, 'ozi:auth-broken', { result: result, access: false, submit: true }, 'user');
         }
     }
 
@@ -841,11 +1029,12 @@
 
         var mode    = _getMode(form);
         var p       = _authParams(form);
-        var passMin = p.passMin, passMax = p.passMax;
 
         _initPasswordToggle(form);
-        _ensureList(form, mode, passMin, passMax);
-        _ensureDropdowns(form, mode, passMin, passMax);
+        _initGenerate(form, p);              // antes dos dropdowns: o botão vai no grupo do campo
+        _ensureList(form, mode, p);
+        _ensureDropdowns(form, mode, p);
+        _ensureMeter(form, p.pass);
 
         _emit(form, 'ozi:init', { result: null, access: null }, 'api');
         _evaluateForm(form, 'api');
@@ -869,6 +1058,7 @@
         _collectForms(root).forEach(function (form) {
             if (!_inited.has(form)) return;
             _inited.delete(form);
+            _lastAccess.delete(form);   // um init novo conta a virada do zero (AT-d)
             // [4.1.2] o botao fica como estava antes do init (desabilitado, o form nao enviava mais)
             var submit = form.querySelector('[data-ozi-auth-submit]');
             if (submit) {
@@ -897,6 +1087,14 @@
         destroy: function (root) {
             _destroyScope(_toEl(root) || (root ? null : document));
         },
+        /* [3.x #51 AT-e] gera a senha do form (o mesmo do botão, sem precisar do atributo): preenche a senha e a
+           confirmação, mostra as duas e emite ozi:auth-generate com source 'api'. Devolve true/false, nunca a senha. */
+        generate: function (formEl) {
+            var el = _toEl(formEl);
+            if (!el) return false;
+            var form = el.nodeName === 'FORM' ? el : (el.closest ? el.closest('form') : null);
+            return !!(form && _inited.has(form) && _generate(form, 'api'));
+        },
         /* [4.2.0, N8] gancho do OZI.inspect (core/ozi-inspect.js): só leitura. A unidade do
            componente é o <form>; os atributos ficam nos campos. ⚠️ Nunca devolve valor de campo nem
            o tamanho da senha (auditoria de 2026-11-19: a senha não vaza em DOM/log/evento): só quais
@@ -917,7 +1115,10 @@
             return {
                 mounted: _inited.has(form),
                 state: { fields: { mail: !!p.mail, pass: !!p.pass, confirm: !!p.confirm, user: !!p.user },
-                         rules: rules, submit: !!mode.submit, list: !!mode.list, dropdown: !!mode.dropdown },
+                         rules: rules, submit: !!mode.submit, list: !!mode.list, dropdown: !!mode.dropdown,
+                         // [3.x] o que o campo senha ligou; o medidor não entra (diria algo do tamanho da senha)
+                         generate: !!p.genLength, meter: !!(p.pass && p.pass.hasAttribute('data-ozi-auth-meter')),
+                         optional: !!p.optional },
                 config: cfg
             };
         },

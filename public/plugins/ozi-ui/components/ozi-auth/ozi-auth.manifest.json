@@ -84,6 +84,42 @@
    "min": 1
   },
   {
+   "name": "data-ozi-auth-generate",
+   "group": "fields",
+   "type": "int",
+   "empty": 16,
+   "min": 4,
+   "since": "3.0",
+   "example": "20",
+   "desc": {
+    "pt-BR": "Vai no **campo de senha**: botão que gera uma senha forte (`crypto.getRandomValues`) que cumpre as regras. Preenche a senha e a confirmação, mostra as duas e dispara `input`/`change` (o `wire:model` recebe). O valor é o tamanho; sem valor, 16 (ou `components.auth.generate` do `oziConf`), sempre dentro do mínimo e do máximo. Põe `autocomplete=\"new-password\"` nos campos que não têm",
+    "en": "Goes on the **password field**: a button that generates a strong password (`crypto.getRandomValues`) that meets the rules. It fills the password and the confirmation, shows both and fires `input`/`change` (`wire:model` receives it). The value is the length; without a value, 16 (or `components.auth.generate` from `oziConf`), always within the minimum and maximum. Sets `autocomplete=\"new-password\"` on fields that have none",
+    "es": "Va en el **campo de contraseña**: botón que genera una contraseña fuerte (`crypto.getRandomValues`) que cumple las reglas. Rellena la contraseña y la confirmación, muestra las dos y dispara `input`/`change` (`wire:model` la recibe). El valor es la longitud; sin valor, 16 (o `components.auth.generate` del `oziConf`), siempre dentro del mínimo y del máximo. Pone `autocomplete=\"new-password\"` en los campos que no lo tienen"
+   }
+  },
+  {
+   "name": "data-ozi-auth-meter",
+   "group": "fields",
+   "type": "flag",
+   "since": "3.0",
+   "desc": {
+    "pt-BR": "Vai no **campo de senha**: barra do medidor (fraca, média, forte) abaixo do campo. Fraca = falta alguma regra; média = todas cumpridas; forte = todas e o tamanho com 4 ou mais acima do mínimo. Sem dicionário de senhas comuns. O nível também vem sempre em `result.strength` (`'weak' | 'medium' | 'strong' | null`)",
+    "en": "Goes on the **password field**: strength meter bar (weak, medium, strong) below the field. Weak = some rule is missing; medium = all met; strong = all met and the length 4 or more above the minimum. No common-password dictionary. The level always comes in `result.strength` too (`'weak' | 'medium' | 'strong' | null`)",
+    "es": "Va en el **campo de contraseña**: barra del medidor (débil, media, fuerte) debajo del campo. Débil = falta alguna regla; media = todas cumplidas; fuerte = todas y la longitud 4 o más por encima del mínimo. Sin diccionario de contraseñas comunes. El nivel también viene siempre en `result.strength` (`'weak' | 'medium' | 'strong' | null`)"
+   }
+  },
+  {
+   "name": "data-ozi-auth-optional",
+   "group": "fields",
+   "type": "flag",
+   "since": "3.0",
+   "desc": {
+    "pt-BR": "Vai no **campo de senha** (modo perfil): senha e confirmação vazias valem como \"manter a atual\". As regras delas não barram o envio, os itens ficam neutros e o resumo diz para deixar em branco (`result.passKept`). Digitou em qualquer uma das duas, todas as regras valem",
+    "en": "Goes on the **password field** (profile mode): an empty password and confirmation mean \"keep the current one\". Their rules do not block submission, the items stay neutral and the summary says to leave it blank (`result.passKept`). Once either is typed in, every rule applies",
+    "es": "Va en el **campo de contraseña** (modo perfil): contraseña y confirmación vacías valen como \"mantener la actual\". Sus reglas no bloquean el envío, los ítems quedan neutros y el resumen dice que lo deje en blanco (`result.passKept`). Si escribe en cualquiera de las dos, valen todas las reglas"
+   }
+  },
+  {
    "name": "data-ozi-auth-confirm",
    "group": "fields",
    "type": "list",
@@ -237,7 +273,19 @@
     "value": "boolean | null",
     "source": "'user' | 'api'",
     "result": "object",
-    "access": "boolean"
+    "access": "boolean",
+    "submit": "boolean"
+   }
+  },
+  {
+   "name": "ozi:auth-generate",
+   "detail": {
+    "component": "'ozi-auth'",
+    "name": "string | null",
+    "value": "boolean | null",
+    "source": "'user' | 'api'",
+    "access": "boolean",
+    "length": "number"
    }
   },
   {
@@ -253,6 +301,7 @@
  "lang": [
   "auth.confirm",
   "auth.exceeded",
+  "auth.generate",
   "auth.hidePassword",
   "auth.lowercase",
   "auth.mailRequired",
@@ -264,7 +313,11 @@
   "auth.rulesTitle",
   "auth.showPassword",
   "auth.special",
+  "auth.strengthMedium",
+  "auth.strengthStrong",
+  "auth.strengthWeak",
   "auth.summaryInvalid",
+  "auth.summaryKept",
   "auth.summaryValid",
   "auth.uppercase",
   "auth.userMin"
@@ -304,6 +357,18 @@
     "pt-BR": "Desliga os formulários do escopo e devolve o botão de envio habilitado",
     "en": "Turns off the forms in the scope and gives the submit button back enabled",
     "es": "Desactiva los formularios del ámbito y devuelve el botón de envío habilitado"
+   }
+  },
+  {
+   "name": "generate",
+   "args": [
+    "form: Element | string"
+   ],
+   "returns": "boolean",
+   "desc": {
+    "pt-BR": "Gera a senha do form como o botão do `-generate` (que não precisa estar ligado): preenche a senha e a confirmação, mostra as duas e emite `ozi:auth-generate` com `source: 'api'`. Devolve `true`/`false`, nunca a senha",
+    "en": "Generates the form's password like the `-generate` button (which need not be on): fills the password and the confirmation, shows both and fires `ozi:auth-generate` with `source: 'api'`. Returns `true`/`false`, never the password",
+    "es": "Genera la contraseña del form como el botón de `-generate` (que no necesita estar activo): rellena la contraseña y la confirmación, muestra las dos y emite `ozi:auth-generate` con `source: 'api'`. Devuelve `true`/`false`, nunca la contraseña"
    }
   },
   {

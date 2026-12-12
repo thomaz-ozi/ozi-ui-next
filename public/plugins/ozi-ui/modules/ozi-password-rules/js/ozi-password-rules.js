@@ -19,6 +19,10 @@
  * Expoe: OZI.modules.passwordRules, window.oziPasswordRules (compat)
  *
  * Changelog:
+ *   - 3.x (#51, camada 2 do porte do ozi-auth): `strength` no resultado do run() (AT-f: null sem senha; 'weak'
+ *     falta regra ativa da senha; 'medium' todas; 'strong' todas e tamanho ≥ mínimo + 4) e `generate(params)`
+ *     (AT-e: `crypto.getRandomValues` sem viés, um de cada tipo, embaralhada, sem os parecidos l/I/O/0/1, tamanho
+ *     `length` ou 16 dentro de passMin/passMax, conferida pelo próprio run() com o e-mail; null sem crypto).
  *   - 3.x (#51 AT-c, camada 1 do porte do ozi-auth): o único motor de senha (o ozi-auth não tem mais o dele).
  *     Padrões pelo manifesto do ozi-auth (`data-ozi-auth-pass-min` 12, `-pass-max` 64, `-user-min` 4) e pelo
  *     `oziConf({ components: { auth: { 'pass-min': … } } })`; `pluginConf.auth.passMin/passMax/userCaracter`
@@ -90,6 +94,15 @@
         'userValid', 'mailValid', 'passLength', 'passLowercase', 'passUppercase',
         'passNumber', 'passSpecial', 'passNoSpace', 'passNoEmailParts', 'passConfirm'
     ];
+
+    // [3.x] as regras da própria senha (medidor e gerador; sem e-mail, usuário e confirmação)
+    var _PASS_KEYS = [
+        'passLength', 'passLowercase', 'passUppercase', 'passNumber',
+        'passSpecial', 'passNoSpace', 'passNoEmailParts'
+    ];
+
+    // [3.x #51 AT-f] "forte" = todas as regras ativas e o tamanho com esta folga sobre o mínimo (autor, 11/12)
+    var _STRONG_EXTRA = 4;
 
     // aceita array (ou item unico) de tokens publicos e/ou chaves internas
     // -> mapa { chave:true }. 'mail'/'mailValid' sao ignorados (sempre obrigatorio).
@@ -240,6 +253,13 @@
             return disabled[k] ? true : checks[k];
         });
 
+        // [3.x #51 AT-f] medidor sem dicionário: só regras ativas da senha + folga do tamanho
+        var strength = null;
+        if (password.length > 0) {
+            var allPass = _PASS_KEYS.every(function (k) { return disabled[k] ? true : checks[k]; });
+            strength = !allPass ? 'weak' : (password.length >= passMin + _STRONG_EXTRA ? 'strong' : 'medium');
+        }
+
         return {
             userValid:        userValid,
             mailValid:        mailValid,
@@ -252,6 +272,7 @@
             passNoEmailParts: passNoEmailParts,
             passConfirm:      passConfirm,
             access:           access,
+            strength:         strength,
             passMin:          passMin,
             passMax:          passMax,
             userMin:          userMin
@@ -340,12 +361,64 @@
 
 
     // ---------------------------------------------
+    // [4b] GERADOR — generate(params?)  [3.x #51 AT-e: só o tipo "forte" na 3.0]
+    // ---------------------------------------------
+
+    // sem os parecidos (l, I, O, 0, 1): quem lê a senha na tela não confunde. Os especiais estão todos na
+    // regra "1 caractere especial" e nenhum é aspas, barra invertida ou crase (colar em .env/terminal).
+    var _GEN_SETS = ['abcdefghijkmnopqrstuvwxyz', 'ABCDEFGHJKLMNPQRSTUVWXYZ', '23456789', '!@#$%^&*-_=+?.:;'];
+    var _GEN_LENGTH = 16;   // autor, 11/12: o maior entre o mínimo e 16, sem passar do máximo
+
+    // inteiro uniforme em [0, n) por crypto.getRandomValues (nunca Math.random), sem viés de módulo
+    function _randInt(n) {
+        var buf = new Uint32Array(1);
+        var lim = Math.floor(0x100000000 / n) * n;
+        do { window.crypto.getRandomValues(buf); } while (buf[0] >= lim);
+        return buf[0] % n;
+    }
+
+    /**
+     * Senha aleatória que cumpre todas as regras da senha (as desligadas também, por folga), no tamanho
+     * pedido dentro de passMin/passMax. Mesmos parâmetros do run() (mail, user, passMin, passMax, disabled)
+     * + `length`. Sem `crypto.getRandomValues`, ou sem achar uma senha válida, devolve null.
+     */
+    function generate(params) {
+        params = params || {};
+        if (!window.crypto || typeof window.crypto.getRandomValues !== 'function') return null;
+
+        var passMin = params.passMin !== undefined ? window.parseInt(params.passMin, 10) : _getDefault('pass-min');
+        var passMax = params.passMax !== undefined ? window.parseInt(params.passMax, 10) : _getDefault('pass-max');
+        var len = params.length !== undefined && params.length !== null ? window.parseInt(params.length, 10) : _GEN_LENGTH;
+        if (isNaN(len)) len = _GEN_LENGTH;
+        len = Math.min(Math.max(len, passMin), passMax);
+        len = Math.max(len, _GEN_SETS.length);   // um de cada tipo cabe
+
+        var all = _GEN_SETS.join('');
+        var disabled = _normalizeDisabled(params.disabled);
+        for (var t = 0; t < 100; t++) {
+            var chars = _GEN_SETS.map(function (s) { return s.charAt(_randInt(s.length)); });
+            while (chars.length < len) chars.push(all.charAt(_randInt(all.length)));
+            for (var i = chars.length - 1; i > 0; i--) {   // Fisher-Yates: os 4 obrigatórios não ficam no começo
+                var j = _randInt(i + 1), tmp = chars[i];
+                chars[i] = chars[j]; chars[j] = tmp;
+            }
+            var pwd = chars.join('');
+            // o motor decide (ex.: um pedaço do e-mail que saiu por acaso): gera de novo
+            var r = passwordRules({ mail: params.mail, password: pwd, confirm: pwd, passMin: passMin, passMax: passMax });
+            if (_PASS_KEYS.every(function (k) { return r[k] || (disabled[k] && k === 'passLength'); })) return pwd;
+        }
+        return null;
+    }
+
+
+    // ---------------------------------------------
     // [5] API PUBLICA
     // ---------------------------------------------
 
     var passwordRulesApi = {
         run:       passwordRules,
-        rulesList: rulesList
+        rulesList: rulesList,
+        generate:  generate
     };
 
 

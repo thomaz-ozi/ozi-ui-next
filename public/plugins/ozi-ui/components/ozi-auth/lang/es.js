@@ -25,7 +25,12 @@
             remaining:     'faltan',
             exceeded:      'excedido',
             summaryValid:  'Contraseña lista para guardar.',
-            summaryInvalid:'Cumple los criterios anteriores para continuar.'
+            summaryInvalid:'Cumple los criterios anteriores para continuar.',
+            summaryKept:   'Déjelo en blanco para mantener la contraseña actual.',
+            generate:      'Generar contraseña',
+            strengthWeak:  'Débil',
+            strengthMedium:'Media',
+            strengthStrong:'Fuerte'
         }
     });
 })(window);

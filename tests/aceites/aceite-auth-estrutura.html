@@ -83,9 +83,10 @@ a ficha <code>ozi-auth.plugin.js</code> saiu; avisos pelo core; o <code>ozi-conf
                 attr('data-ozi-auth-user-min')['default'] === 4 && !!attr('data-ozi-auth-user-caracter') &&
                 attr('data-ozi-auth-user-caracter')['default'] === undefined && rt.value === null, rt ? js(attr('data-ozi-auth-pass-min')) : 'sem fatia') && todos;
             var evc = (rt.events || []).filter(function (e) { return e.name === 'ozi:auth-change'; })[0] || {};
-            todos = check('1b eventos com tipos (auth-change: access boolean, result object) e api (init, evaluate, destroy, inspect)',
+            todos = check('1b eventos com tipos (auth-change: access boolean, result object) e api (init, evaluate, destroy, generate, inspect)',
                 evc.detail && evc.detail.access === 'boolean' && evc.detail.result === 'object' &&
-                js(rt.api) === '["init","evaluate","destroy","inspect"]', js(rt.api)) && todos;
+                // camada 2 (AT-e) acrescentou o generate
+                js(rt.api) === '["init","evaluate","destroy","generate","inspect"]', js(rt.api)) && todos;
             todos = check('1c o ozi-conf do core não traz mais pluginConf.auth (12/64/4 moram no manifesto)',
                 !OZI.conf.pluginConf || !OZI.conf.pluginConf.auth || OZI.conf.pluginConf.auth.passMin === undefined,
                 js(OZI.conf.pluginConf && OZI.conf.pluginConf.auth)) && todos;

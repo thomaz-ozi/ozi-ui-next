@@ -153,8 +153,9 @@
         // <<< manifest:audio
         // >>> manifest:auth — gerado de components/ozi-auth/ozi-auth.manifest.json por tools/build-manifest.mjs; não editar à mão
         auth: {
-            author: ['check', 'class', 'confirm', 'disable', 'dropdown', 'list-id', 'mail', 'pass',
-                'pass-max', 'pass-min', 'submit', 'user', 'user-caracter', 'user-min'],
+            author: ['check', 'class', 'confirm', 'disable', 'dropdown', 'generate', 'list-id',
+                'mail', 'meter', 'optional', 'pass', 'pass-max', 'pass-min', 'submit', 'user',
+                'user-caracter', 'user-min'],
             internal: []
         },
         // <<< manifest:auth
