@@ -52,9 +52,9 @@
    "type": "list",
    "example": "bi bi-eye-slash,bi bi-eye",
    "desc": {
-    "pt-BR": "Campo de senha. Com valor (`ícone mostrar,ícone ocultar`, classes CSS) e `type=\"password\"`, ganha o botão de mostrar/ocultar",
-    "en": "Password field. With a value (`show icon,hide icon`, CSS classes) and `type=\"password\"`, it gets the show/hide button",
-    "es": "Campo de contraseña. Con valor (`ícono mostrar,ícono ocultar`, clases CSS) y `type=\"password\"`, recibe el botón de mostrar/ocultar"
+    "pt-BR": "Campo de senha. Ganha o botão de mostrar/ocultar com o ícone SVG próprio (3.0; `data-ozi-auth-toggle=\"false\"` desliga). Com valor (`ícone mostrar,ícone ocultar`, classes CSS), as classes trocam o SVG",
+    "en": "Password field. It gets the show/hide button with the built-in SVG icon (3.0; `data-ozi-auth-toggle=\"false\"` turns it off). With a value (`show icon,hide icon`, CSS classes), the classes replace the SVG",
+    "es": "Campo de contraseña. Recibe el botón de mostrar/ocultar con el ícono SVG propio (3.0; `data-ozi-auth-toggle=\"false\"` lo desactiva). Con valor (`ícono mostrar,ícono ocultar`, clases CSS), las clases reemplazan el SVG"
    }
   },
   {
@@ -125,9 +125,9 @@
    "type": "list",
    "example": "bi bi-eye-slash,bi bi-eye",
    "desc": {
-    "pt-BR": "Campo de confirmação: tem de ser igual à senha. O valor liga o botão de mostrar/ocultar, como no `-pass`",
-    "en": "Confirmation field: must match the password. The value turns on the show/hide button, as in `-pass`",
-    "es": "Campo de confirmación: debe ser igual a la contraseña. El valor activa el botón de mostrar/ocultar, como en `-pass`"
+    "pt-BR": "Campo de confirmação: tem de ser igual à senha. Ganha o botão de mostrar/ocultar como o `-pass` (o valor troca o SVG por classes)",
+    "en": "Confirmation field: must match the password. It gets the show/hide button like `-pass` (the value replaces the SVG with classes)",
+    "es": "Campo de confirmación: debe ser igual a la contraseña. Recibe el botón de mostrar/ocultar como `-pass` (el valor reemplaza el SVG por clases)"
    }
   },
   {
@@ -136,9 +136,22 @@
    "type": "string",
    "example": "btn btn-outline-secondary",
    "desc": {
-    "pt-BR": "No campo de senha ou de confirmação: classes do botão de mostrar/ocultar, no lugar de `ozi-auth-btn-toggle`",
-    "en": "On the password or confirmation field: classes of the show/hide button, instead of `ozi-auth-btn-toggle`",
-    "es": "En el campo de contraseña o de confirmación: clases del botón de mostrar/ocultar, en lugar de `ozi-auth-btn-toggle`"
+    "pt-BR": "No campo de senha ou de confirmação: classes do botão de mostrar/ocultar, no lugar de `ozi-auth-btn-toggle` (a parte `toggle` deixa de valer para esse botão)",
+    "en": "On the password or confirmation field: classes of the show/hide button, instead of `ozi-auth-btn-toggle` (the `toggle` part no longer applies to that button)",
+    "es": "En el campo de contraseña o de confirmación: clases del botón de mostrar/ocultar, en lugar de `ozi-auth-btn-toggle` (la parte `toggle` deja de valer para ese botón)"
+   }
+  },
+  {
+   "name": "data-ozi-auth-toggle",
+   "group": "fields",
+   "type": "bool",
+   "default": true,
+   "since": "3.0",
+   "example": "false",
+   "desc": {
+    "pt-BR": "No campo de senha ou de confirmação: `false` tira o botão de mostrar/ocultar (que vem sempre). `oziConf({ components: { auth: { toggle: false } } })` tira em todos",
+    "en": "On the password or confirmation field: `false` removes the show/hide button (which is always there). `oziConf({ components: { auth: { toggle: false } } })` removes it everywhere",
+    "es": "En el campo de contraseña o de confirmación: `false` quita el botón de mostrar/ocultar (que viene siempre). `oziConf({ components: { auth: { toggle: false } } })` lo quita en todos"
    }
   },
   {
@@ -299,6 +312,7 @@
   }
  ],
  "lang": [
+  "auth.capsLock",
   "auth.confirm",
   "auth.exceeded",
   "auth.generate",
@@ -310,9 +324,19 @@
   "auth.number",
   "auth.passLength",
   "auth.remaining",
+  "auth.ruleKept",
+  "auth.ruleMet",
+  "auth.ruleUnmet",
   "auth.rulesTitle",
   "auth.showPassword",
   "auth.special",
+  "auth.srAllMet",
+  "auth.srKept",
+  "auth.srMedium",
+  "auth.srMissing",
+  "auth.srMissingOne",
+  "auth.srStrong",
+  "auth.srWeak",
   "auth.strengthMedium",
   "auth.strengthStrong",
   "auth.strengthWeak",
@@ -381,6 +405,129 @@
     "pt-BR": "Estado para o `OZI.inspect()` (só leitura; nunca o valor dos campos)",
     "en": "State for `OZI.inspect()` (read-only; never the field values)",
     "es": "Estado para `OZI.inspect()` (solo lectura; nunca el valor de los campos)"
+   }
+  }
+ ],
+ "parts": [
+  {
+   "name": "input-group",
+   "class": "ozi-auth-input-group",
+   "states": [],
+   "desc": {
+    "pt-BR": "O grupo que embrulha o campo com os botões de mostrar/ocultar e de gerar",
+    "en": "The group that wraps the field with the show/hide and generate buttons",
+    "es": "El grupo que envuelve el campo con los botones de mostrar/ocultar y de generar"
+   }
+  },
+  {
+   "name": "toggle",
+   "class": "ozi-auth-btn-toggle",
+   "states": [],
+   "desc": {
+    "pt-BR": "Botão de mostrar/ocultar a senha (o `aria-label` diz o estado)",
+    "en": "Show/hide password button (its `aria-label` tells the state)",
+    "es": "Botón de mostrar/ocultar la contraseña (el `aria-label` dice el estado)"
+   }
+  },
+  {
+   "name": "generate",
+   "class": "ozi-auth-btn-generate",
+   "states": [],
+   "desc": {
+    "pt-BR": "Botão de gerar senha (só com `-generate`)",
+    "en": "Generate password button (only with `-generate`)",
+    "es": "Botón de generar contraseña (solo con `-generate`)"
+   }
+  },
+  {
+   "name": "caps",
+   "class": "ozi-auth-caps",
+   "states": [],
+   "desc": {
+    "pt-BR": "O aviso \"Caps Lock ativado\" abaixo do campo (vazio e oculto quando desligado)",
+    "en": "The \"Caps Lock is on\" notice below the field (empty and hidden when off)",
+    "es": "El aviso \"Bloq Mayús activado\" debajo del campo (vacío y oculto cuando está apagado)"
+   }
+  },
+  {
+   "name": "meter",
+   "class": "ozi-auth-meter",
+   "states": [],
+   "desc": {
+    "pt-BR": "O medidor (só com `-meter`); o nível vem em `data-strength` (`weak`, `medium`, `strong` ou vazio)",
+    "en": "The meter (only with `-meter`); the level is in `data-strength` (`weak`, `medium`, `strong` or empty)",
+    "es": "El medidor (solo con `-meter`); el nivel viene en `data-strength` (`weak`, `medium`, `strong` o vacío)"
+   }
+  },
+  {
+   "name": "list",
+   "class": "ozi-auth-alert",
+   "states": [],
+   "desc": {
+    "pt-BR": "A caixa da lista de regras (com `-list-id`)",
+    "en": "The rule list box (with `-list-id`)",
+    "es": "La caja de la lista de reglas (con `-list-id`)"
+   }
+  },
+  {
+   "name": "item",
+   "class": "ozi-auth-list-item",
+   "states": [
+    "ozi-auth-list-item--valid",
+    "ozi-auth-list-item--invalid",
+    "ozi-auth-list-item--neutral"
+   ],
+   "desc": {
+    "pt-BR": "Uma regra da lista (`--neutral`: senha mantida no modo perfil)",
+    "en": "A rule in the list (`--neutral`: password kept in profile mode)",
+    "es": "Una regla de la lista (`--neutral`: contraseña mantenida en el modo perfil)"
+   }
+  },
+  {
+   "name": "summary",
+   "class": "ozi-auth-summary",
+   "states": [
+    "ozi-auth-summary--valid",
+    "ozi-auth-summary--invalid"
+   ],
+   "desc": {
+    "pt-BR": "O resumo no fim da lista",
+    "en": "The summary at the end of the list",
+    "es": "El resumen al final de la lista"
+   }
+  },
+  {
+   "name": "dropdown",
+   "class": "ozi-auth-dropdown-menu",
+   "states": [],
+   "desc": {
+    "pt-BR": "O dropdown de regras de um campo (senha, confirmação ou usuário)",
+    "en": "The rule dropdown of a field (password, confirmation or username)",
+    "es": "El dropdown de reglas de un campo (contraseña, confirmación o usuario)"
+   }
+  },
+  {
+   "name": "dropdown-item",
+   "class": "ozi-auth-dropdown-item",
+   "states": [
+    "ozi-auth-dropdown-item--valid",
+    "ozi-auth-dropdown-item--invalid",
+    "ozi-auth-dropdown-item--neutral"
+   ],
+   "desc": {
+    "pt-BR": "Uma regra do dropdown",
+    "en": "A rule in the dropdown",
+    "es": "Una regla del dropdown"
+   }
+  },
+  {
+   "name": "count",
+   "class": "ozi-auth-count",
+   "states": [],
+   "desc": {
+    "pt-BR": "O contador \"8/64 · faltam 4\" da regra de tamanho (a classe antiga `ozi-badge-count` segue junto na 3.x e sai na 4.0)",
+    "en": "The \"8/64 · 4 remaining\" counter of the length rule (the old `ozi-badge-count` class stays alongside in 3.x and is removed in 4.0)",
+    "es": "El contador \"8/64 · faltan 4\" de la regla de longitud (la clase antigua `ozi-badge-count` sigue junto en la 3.x y se elimina en la 4.0)"
    }
   }
  ],

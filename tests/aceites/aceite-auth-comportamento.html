@@ -212,16 +212,20 @@ nativos, <code>ozi:auth-generate</code> sem a senha, <code>autocomplete="new-pas
             todos = check('4b result.strength no ozi:auth-change e a barra com data-strength + texto ("Média")',
                 ult && ult.detail.result.strength === 'medium' && meter && meter.getAttribute('data-strength') === 'medium' &&
                 meter.querySelector('.ozi-auth-meter-text').textContent === 'Média', meter && meter.outerHTML) && todos;
+            // camada 3: o aviso de Caps Lock fica entre o grupo e a barra
+            var antes = meter.previousElementSibling;
+            if (antes && antes.classList.contains('ozi-auth-caps')) antes = antes.previousElementSibling;
             todos = check('4c a barra fica depois do grupo do campo (fora do grupo do mostrar/gerar) e só com -meter',
-                meter.previousElementSibling && meter.previousElementSibling.classList.contains('ozi-auth-input-group') &&
+                antes && antes.classList.contains('ozi-auth-input-group') &&
                 !document.querySelector('#fN .ozi-auth-meter') && !document.querySelector('#fD .ozi-auth-meter')) && todos;
 
             // ── AT-e: gerar ──
             var btn = document.querySelector('#fE .ozi-auth-btn-generate');
-            todos = check('5a botão de gerar no grupo do campo senha (com -generate), texto "Gerar senha"; sem o atributo, nenhum',
+            // camada 3: só o ícone; o nome vai no aria-label
+            todos = check('5a botão de gerar no grupo do campo senha (com -generate), nome "Gerar senha"; sem o atributo, nenhum',
                 !!btn && btn.parentElement === $id('pE').closest('.ozi-auth-input-group') && btn.getAttribute('type') === 'button' &&
-                btn.textContent === 'Gerar senha' && !document.querySelector('#fApi .ozi-auth-btn-generate') && !document.querySelector('#fN .ozi-auth-btn-generate'),
-                btn && btn.textContent) && todos;
+                btn.getAttribute('aria-label') === 'Gerar senha' && !document.querySelector('#fApi .ozi-auth-btn-generate') && !document.querySelector('#fN .ozi-auth-btn-generate'),
+                btn && btn.getAttribute('aria-label')) && todos;
             todos = check('5b autocomplete="new-password" na senha; o "off" do app na confirmação é mantido',
                 $id('pE').getAttribute('autocomplete') === 'new-password' && $id('cE').getAttribute('autocomplete') === 'off' &&
                 !$id('pApi').hasAttribute('autocomplete')) && todos;

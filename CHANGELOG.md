@@ -360,6 +360,21 @@ listed where they changed.
   - **Strength meter:** `result.strength` is `null`, `'weak'` (a rule is missing), `'medium'` (all rules met) or
     `'strong'` (all met and 4+ characters above the minimum), always in `ozi:auth-change`. No common-password
     dictionary. **New `data-ozi-auth-meter`** on the password field shows a bar below it.
+- **ozi-auth** (3.x, third part: interface and accessibility):
+  - **Breaking:** every password field gets the show/hide button, even without `data-ozi-auth-class`;
+    `data-ozi-auth-toggle="false"` turns it off. The button is now in the Tab order (no `tabindex="-1"`), has
+    `aria-controls` (the field gets an id if it has none) and its label switches between "show" and "hide". A mouse
+    click returns focus to the field; from the keyboard it stays on the button. Without icon classes it shows SVG icons.
+  - **Breaking:** the generate button is an icon only (`aria-label` and `title` "Gerar senha").
+  - The plugin ships its own SVG icons (`eye`, `eye-off`, `dice-multiple`, from MDI) through `OZI.helpers.icon`.
+  - **Caps Lock warning:** while the password or the confirmation has focus and Caps Lock is on, a polite live message
+    appears below the field.
+  - **Screen readers:** the fields point to the rules, the summary, the meter and the Caps Lock message with
+    `aria-describedby`; each rule says whether it is met; a hidden live region reads a short summary ("3 rules missing",
+    and the strength if the meter is on) 1 s after the last keystroke. Init and the API stay silent.
+  - The dropdown counter has the new class `ozi-auth-count` beside `ozi-badge-count`; `ozi-badge-count` is removed in 4.0.
+  - Sizes follow `--ozi-rem`; visible keyboard focus; `prefers-reduced-motion` turns transitions off; 11 public parts
+    in the manifest. `destroy()` removes the ARIA attributes the plugin added.
 - **ozi-audio** (3.x, fifth part: demo and benches; the port is complete):
   - A `player` without `data-ozi-audio-url` that gets its value right after mounting (`wire:model`, `el.value`) no
     longer warns; the development warning only fires if the player still has no audio and no value after loading.

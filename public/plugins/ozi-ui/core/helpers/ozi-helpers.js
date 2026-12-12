@@ -685,7 +685,7 @@
        Lista fechada de proposito: tentar o pacote de um plugin que nao tem
        seria um 404 no console do host em toda pagina. O check do build
        (--check no CI) garante que o arquivo existe e esta em dia. */
-    var ICON_BUNDLES = { editor: true, audio: true };
+    var ICON_BUNDLES = { editor: true, audio: true, auth: true };   // [3.x] auth: olho e dado (camada 3 do porte)
 
     function _fetchIconText(url) {
         if (!_iconText[url]) {

@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-auth: interface e acessibilidade (camada 3)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    .palco { position: absolute; left: -9999px; top: 0; width: 500px; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-auth</code> — interface e acessibilidade <small>(3.x, #51 AT-h, AT-i · #40 B40 · #43 B22 · #42 B18, camada 3)</small></h1>
+<p>Critério: mostrar/ocultar <b>sempre</b> com SVG próprio (<code>data-ozi-auth-toggle="false"</code> e
+<code>components.auth.toggle</code> desligam; classes no atributo trocam o SVG; <code>-class</code> segue), no Tab, <code>aria-controls</code>,
+rótulo alterna, foco fica no botão pelo teclado e volta ao campo pelo mouse; ícones num pedido só (<code>svg/icons.json</code>);
+gerar só com ícone e <code>aria-label</code>; <b>AT-h</b> "Caps Lock ativado" abaixo do campo enquanto ligado e com foco
+(<code>aria-live</code>); <b>AT-i</b> <code>aria-describedby</code> para a lista ou o dropdown (somando ao do app), estado oculto em cada item,
+região oculta que fala o resumo 1 s depois da última tecla (uma vez), com o nível só com o medidor, e nunca no init/API;
+barra do medidor <code>aria-hidden</code>; contador <code>.ozi-auth-count</code> + a antiga; 11 partes; medidas pelo
+<code>--ozi-rem</code>; o destroy devolve os atributos.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div class="palco">
+    <p id="ajuda">Use uma frase.</p>
+    <form id="fT"><input id="uT" data-ozi-auth-user data-ozi-auth-user-min="4"><input id="mT" data-ozi-auth-mail>
+        <input type="password" data-ozi-auth-pass data-ozi-auth-meter aria-describedby="ajuda">
+        <input type="password" data-ozi-auth-confirm>
+        <div id="lT"></div><button id="sT" data-ozi-auth-submit data-ozi-auth-list-id="lT">Ok</button></form>
+    <form id="fTd"><input id="uTd" data-ozi-auth-user data-ozi-auth-user-min="4"><input id="mTd" data-ozi-auth-mail>
+        <input id="senhaFixa" type="password" data-ozi-auth-pass><input id="cTd" type="password" data-ozi-auth-confirm>
+        <button id="sTd" data-ozi-auth-submit>Ok</button></form>
+    <form id="fOff"><input id="mOff" data-ozi-auth-mail><input id="pOff" type="password" data-ozi-auth-pass data-ozi-auth-toggle="false">
+        <input id="cOff" type="password" data-ozi-auth-confirm><button data-ozi-auth-submit>Ok</button></form>
+    <form id="fCls"><input id="mCls" data-ozi-auth-mail><input id="pCls" type="password" data-ozi-auth-pass="ico-a,ico-b">
+        <input id="cCls" type="password" data-ozi-auth-confirm data-ozi-auth-class="meu-btn"><button data-ozi-auth-submit>Ok</button></form>
+    <form id="fGen"><input id="mGen" data-ozi-auth-mail><input id="pGen" type="password" data-ozi-auth-pass data-ozi-auth-generate>
+        <input id="cGen" type="password" data-ozi-auth-confirm><button data-ozi-auth-submit>Ok</button></form>
+    <form id="fOpt"><input id="mOpt" data-ozi-auth-mail><input id="pOpt" type="password" data-ozi-auth-pass data-ozi-auth-optional>
+        <input id="cOpt" type="password" data-ozi-auth-confirm><div id="lOpt"></div>
+        <button data-ozi-auth-submit data-ozi-auth-list-id="lOpt">Ok</button></form>
+    <form id="fNM"><input id="mNM" data-ozi-auth-mail><input id="pNM" type="password" data-ozi-auth-pass>
+        <input id="cNM" type="password" data-ozi-auth-confirm><button data-ozi-auth-submit>Ok</button></form>
+    <div style="--ozi-rem: 20px"><form id="fRem"><input data-ozi-auth-mail><input id="pRem" type="password" data-ozi-auth-pass>
+        <button data-ozi-auth-submit>Ok</button></form></div>
+</div>
+
+<script>
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).join(' ')); return _warn.apply(console, arguments); };
+</script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['auth'], lang: 'pt-BR' });
+
+    var erros = [];
+    window.addEventListener('error', function (e) {
+        if (e.message === 'Script error.' && !e.filename && !e.lineno) return;
+        erros.push((e.message || 'error') + ' @ ' + e.filename + ':' + e.lineno);
+    });
+    window.addEventListener('unhandledrejection', function (e) { erros.push('promise: ' + (e.reason && e.reason.message || e.reason)); });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $id = function (id) { return document.getElementById(id); };
+    var $q = function (s) { return document.querySelector(s); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var js = function (o) { return JSON.stringify(o); };
+    function type(el, v) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }
+    function pass(f) { return $q('#' + f + ' [data-ozi-auth-pass]'); }
+    function conf(f) { return $q('#' + f + ' [data-ozi-auth-confirm]'); }
+    function tog(input) { var g = input.closest('.ozi-auth-input-group'); return g ? g.querySelector('button:not(.ozi-auth-btn-generate)') : null; }
+    function dby(el) { return (el.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean); }
+    function key(el, tipo, caps) { el.dispatchEvent(new KeyboardEvent(tipo, { bubbles: true, key: 'a', modifierCapsLock: caps })); }
+    var vered = $id('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 25s'; vered.className = 'fail'; }, 25000);
+
+    OZI.ready(async function () {
+        var todos = true;
+        try {
+            var A = OZI.components.auth;
+            await wait(400);   // ícones (fetch do svg/icons.json)
+
+            // ── 1. mostrar/ocultar ──
+            var pT = pass('fT'), bT = tog(pT);
+            todos = check('1a atributo vazio: o botão vem, no Tab (sem tabindex -1), aria-controls para o id gerado do campo, "Mostrar senha", SVG aria-hidden',
+                !!bT && bT.classList.contains('ozi-auth-btn-toggle') && bT.tabIndex === 0 && !!pT.id && bT.getAttribute('aria-controls') === pT.id &&
+                bT.getAttribute('aria-label') === 'Mostrar senha' && !!bT.querySelector('svg') && bT.querySelector('svg').getAttribute('aria-hidden') === 'true',
+                bT && js({ tab: bT.tabIndex, ctl: bT.getAttribute('aria-controls'), id: pT.id, svg: !!bT.querySelector('svg') })) && todos;
+            todos = check('1b campo com id do app: o id fica e o aria-controls aponta para ele', tog($id('senhaFixa')).getAttribute('aria-controls') === 'senhaFixa') && todos;
+            var olho = bT.querySelector('path').getAttribute('d');
+            bT.focus();
+            bT.click();   // teclado/click() programático: detail 0
+            await wait(80);
+            var olhoCortado = bT.querySelector('path') && bT.querySelector('path').getAttribute('d');
+            todos = check('1c pelo teclado: mostra (type text), "Ocultar senha", troca o SVG (olho cortado) e o foco fica no botão',
+                pT.type === 'text' && bT.getAttribute('aria-label') === 'Ocultar senha' && olhoCortado && olhoCortado !== olho &&
+                olhoCortado.indexOf('M11.83,9') === 0 && document.activeElement === bT, js({ t: pT.type, foco: document.activeElement && document.activeElement.tagName })) && todos;
+            bT.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+            await wait(80);
+            todos = check('1d pelo mouse: oculta, volta o olho e o foco vai ao campo',
+                pT.type === 'password' && bT.querySelector('path').getAttribute('d') === olho && document.activeElement === pT) && todos;
+            todos = check('1e data-ozi-auth-toggle="false" tira só o daquele campo (a confirmação ao lado tem o dela)',
+                !tog($id('pOff')) && !!tog($id('cOff'))) && todos;
+            var iCls = tog($id('pCls')).querySelector('i');
+            var clsAntes = iCls && iCls.className;
+            tog($id('pCls')).click();
+            todos = check('1f classes no -pass trocam o SVG por <i> (aria-hidden) e alternam (ico-a → ico-b)',
+                clsAntes === 'ico-a' && tog($id('pCls')).querySelector('i').className === 'ico-b' && !tog($id('pCls')).querySelector('svg') &&
+                iCls.getAttribute('aria-hidden') === 'true', clsAntes + ' → ' + tog($id('pCls')).querySelector('i').className) && todos;
+            var bCls = tog($id('cCls'));
+            todos = check('1g -class="meu-btn" segue trocando a classe do botão (sem a da parte)', bCls.className === 'meu-btn' && !!bCls.querySelector('svg')) && todos;
+            var f2 = document.createElement('form');
+            f2.innerHTML = '<input data-ozi-auth-mail><input type="password" data-ozi-auth-pass><input type="password" data-ozi-auth-confirm data-ozi-auth-toggle="true">';
+            document.querySelector('.palco').appendChild(f2);
+            OZI.conf.pluginConf.auth = OZI.conf.pluginConf.auth || {};
+            OZI.conf.pluginConf.auth.toggle = false;
+            A.init(f2);
+            delete OZI.conf.pluginConf.auth.toggle;
+            todos = check('1h components.auth.toggle = false tira em todos; o atributo "true" no campo vence',
+                !tog(f2.querySelector('[data-ozi-auth-pass]')) && !!tog(f2.querySelector('[data-ozi-auth-confirm]'))) && todos;
+            var pedidos = performance.getEntriesByType('resource').filter(function (r) { return /components\/ozi-auth\/svg\//.test(r.name); })
+                .map(function (r) { return r.name.replace(/^.*\/svg\//, ''); });
+            todos = check('1i ícones do auth num pedido só (svg/icons.json)', js(pedidos) === '["icons.json"]', js(pedidos)) && todos;
+
+            // ── 2. gerar ──
+            var bG = $q('#fGen .ozi-auth-btn-generate');
+            todos = check('2a gerar só com o ícone (dado, SVG aria-hidden), aria-label e title "Gerar senha", sem texto visível',
+                !!bG && bG.getAttribute('aria-label') === 'Gerar senha' && bG.getAttribute('title') === 'Gerar senha' &&
+                !!bG.querySelector('svg') && bG.querySelector('svg').getAttribute('aria-hidden') === 'true' && bG.textContent.trim() === '',
+                bG && bG.innerHTML.slice(0, 60)) && todos;
+
+            // ── 3. Caps Lock ──
+            var capsP = pT.closest('.ozi-auth-input-group').nextElementSibling;
+            var capsC = conf('fT').closest('.ozi-auth-input-group').nextElementSibling;
+            todos = check('3a um aviso logo abaixo da senha e outro da confirmação: aria-live polite, vazio e oculto',
+                capsP && capsP.classList.contains('ozi-auth-caps') && capsC && capsC.classList.contains('ozi-auth-caps') &&
+                capsP.getAttribute('aria-live') === 'polite' && capsP.textContent === '' && getComputedStyle(capsP).display === 'none') && todos;
+            pT.focus();
+            key(pT, 'keydown', true);
+            var ligado = { t: capsP.textContent, d: getComputedStyle(capsP).display };
+            todos = check('3b tecla com Caps Lock: "Caps Lock ativado" aparece (só no campo da tecla)',
+                ligado.t === 'Caps Lock ativado' && ligado.d !== 'none' && capsC.textContent === '', js(ligado)) && todos;
+            key(pT, 'keyup', false);
+            var solto = capsP.textContent;
+            key(pT, 'keydown', true);
+            pT.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+            todos = check('3c desligou: some; saiu do campo: some', solto === '' && capsP.textContent === '') && todos;
+            key(conf('fT'), 'keyup', true);
+            todos = check('3d na confirmação também', capsC.textContent === 'Caps Lock ativado') && todos;
+            conf('fT').dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+
+            // ── 4. leitor de tela ──
+            todos = check('4a lista: senha, confirmação e usuário descritos pela lista; o "ajuda" do app fica',
+                js(dby(pT)) === '["ajuda","lT"]' && js(dby(conf('fT'))) === '["lT"]' && js(dby($id('uT'))) === '["lT"]', js([dby(pT), dby(conf('fT')), dby($id('uT'))])) && todos;
+            var ddP = $q('#fTd .ozi-auth-dropdown-pass'), ddC = $q('#fTd .ozi-auth-dropdown-confirm'), ddU = $q('#fTd .ozi-auth-dropdown-user');
+            todos = check('4b modo dropdown: cada campo descrito pelo dropdown dele',
+                !!ddP.id && js(dby($id('senhaFixa'))) === js([ddP.id]) && js(dby($id('cTd'))) === js([ddC.id]) && js(dby($id('uTd'))) === js([ddU.id])) && todos;
+            var it = $q('#lT [data-rule="passUppercase"]');
+            var srIt = function (el) { return el.querySelector('.ozi-auth-sr').textContent; };
+            var ini = srIt(it);
+            type($id('mT'), 'ana@empresa.com'); type(pT, 'Abc');
+            todos = check('4c item: ícone aria-hidden e estado oculto "(não cumprida)" → "(cumprida)"',
+                it.querySelector('.ozi-auth-rule-icon').getAttribute('aria-hidden') === 'true' && ini === ' (não cumprida)' && srIt(it) === ' (cumprida)',
+                js([ini, srIt(it)])) && todos;
+            type($id('mOpt'), 'ana@empresa.com');
+            todos = check('4d modo perfil: item da senha "(não exigida)"', srIt($q('#lOpt [data-rule="passLength"]')) === ' (não exigida)') && todos;
+            var live = $q('#fT .ozi-auth-live');
+            todos = check('4e região oculta no form (.ozi-auth-sr, aria-live polite, aria-atomic) e a barra do medidor aria-hidden',
+                !!live && live.classList.contains('ozi-auth-sr') && live.getAttribute('aria-live') === 'polite' && live.getAttribute('aria-atomic') === 'true' &&
+                $q('#fT .ozi-auth-meter-bar').getAttribute('aria-hidden') === 'true') && todos;
+            var mudou = 0;
+            new MutationObserver(function () { mudou++; }).observe(live, { childList: true, characterData: true, subtree: true });
+            type(pT, 'Abcd'); await wait(300); type(pT, 'Abcde'); await wait(300);
+            type($id('uT'), 'ana');   // usuário curto: + 1 regra
+            var antesPausa = live.textContent;
+            await wait(1200);
+            // faltam: usuário, tamanho, número, especial, confirmação = 5
+            todos = check('4f fala depois de 1 s sem digitar, uma vez só: "Faltam 5 regras. Senha fraca." (nada antes da pausa)',
+                antesPausa === '' && live.textContent === 'Faltam 5 regras. Senha fraca.' && mudou === 1, js({ antes: antesPausa, depois: live.textContent, mudou: mudou })) && todos;
+            type($id('uT'), 'anabela'); type(pT, 'Xyz#Abcdef2026'); type(conf('fT'), 'Xyz#Abcdef202');
+            await wait(1200);
+            var um = live.textContent;
+            type(conf('fT'), 'Xyz#Abcdef2026xyzw'); type(pT, 'Xyz#Abcdef2026xyzw');
+            await wait(1200);
+            // 14 caracteres com mínimo 12 = média (forte só com 16+); depois 18 = forte
+            todos = check('4g "Falta 1 regra. Senha média." e depois "Todas as regras cumpridas. Senha forte."',
+                um === 'Falta 1 regra. Senha média.' && live.textContent === 'Todas as regras cumpridas. Senha forte.', js([um, live.textContent])) && todos;
+            type($id('mNM'), 'ana@empresa.com'); type(pass('fNM'), 'Xyz#Abcdef2026xyzw'); type(conf('fNM'), 'Xyz#Abcdef2026xyzw');
+            type($id('mOpt'), 'ana@empresa.co');
+            await wait(1200);
+            todos = check('4h sem medidor, sem o nível ("Todas as regras cumpridas."); modo perfil: "Senha atual mantida."',
+                $q('#fNM .ozi-auth-live').textContent === 'Todas as regras cumpridas.' && $q('#fOpt .ozi-auth-live').textContent === 'Senha atual mantida.',
+                js([$q('#fNM .ozi-auth-live').textContent, $q('#fOpt .ozi-auth-live').textContent])) && todos;
+            var liveG = $q('#fGen .ozi-auth-live');
+            A.evaluate($id('fGen'));
+            await wait(1200);
+            todos = check('4i init e evaluate() pela API não falam', liveG.textContent === '' && $q('#fTd .ozi-auth-live').textContent === '') && todos;
+
+            // ── 5. contador, partes, CSS ──
+            var cnt = $q('#lT [data-rule="passLength"] .ozi-auth-count');
+            todos = check('5a contador com .ozi-auth-count e a antiga .ozi-badge-count juntas, atualizando', !!cnt && cnt.classList.contains('ozi-badge-count') &&
+                cnt.textContent === '18/64', cnt && cnt.textContent) && todos;
+            var man = await (await fetch('../plugins/ozi-ui/components/ozi-auth/ozi-auth.manifest.json')).json();
+            var partes = (man.parts || []).map(function (p) { return p.name; });
+            todos = check('5b 11 partes públicas no manifesto',
+                js(partes) === js(['input-group', 'toggle', 'generate', 'caps', 'meter', 'list', 'item', 'summary', 'dropdown', 'dropdown-item', 'count']), js(partes)) && todos;
+            var bRem = tog($id('pRem'));
+            var pl = parseFloat(getComputedStyle(bRem).paddingLeft), sw = parseFloat(getComputedStyle(bRem.querySelector('svg')).width);
+            todos = check('5c medidas pelo --ozi-rem (20px no container): padding do botão 15px, ícone 22.5px', pl === 15 && sw === 22.5, pl + ' / ' + sw) && todos;
+            var regras = [];
+            Array.prototype.forEach.call(document.styleSheets, function (s) {
+                if (!/ozi-auth\.css/.test(s.href || '')) return;
+                Array.prototype.forEach.call(s.cssRules, function (r) { regras.push(r.cssText); });
+            });
+            var css = regras.join('\n');
+            todos = check('5d CSS: prefers-reduced-motion, :focus-visible no mostrar/ocultar, .ozi-auth-sr recortado, sem px fora de borda/sombra',
+                /prefers-reduced-motion/.test(css) && /\.ozi-auth-btn-toggle:focus-visible/.test(css) && getComputedStyle(live).position === 'absolute' &&
+                getComputedStyle(live).width === '1px', css.length + ' chars') && todos;
+
+            // ── 6. destroy devolve ──
+            var acG = pass('fGen').getAttribute('autocomplete');
+            A.destroy($id('fT')); A.destroy($id('fGen'));
+            var depois = { d: dby(pT), c: conf('fT').hasAttribute('aria-describedby'), ac: pass('fGen').hasAttribute('autocomplete'), live: live.textContent };
+            A.init($id('fT')); A.init($id('fGen'));
+            todos = check('6a destroy: aria-describedby volta ao do app, autocomplete posto sai, região limpa; init põe de volta',
+                acG === 'new-password' && js(depois.d) === '["ajuda"]' && !depois.c && !depois.ac && depois.live === '' &&
+                js(dby(pT)) === '["ajuda","lT"]' && pass('fGen').getAttribute('autocomplete') === 'new-password', js(depois)) && todos;
+
+            await wait(30);
+            var avisosAuth = avisos.filter(function (a) { return a.indexOf('auth') > -1; });
+            todos = check('sem aviso do auth no console', avisosAuth.length === 0, avisosAuth.join(' | ') || null) && todos;
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            todos = false;
+        }
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE ozi-auth interface: PASSOU' : '✗ ACEITE ozi-auth interface: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

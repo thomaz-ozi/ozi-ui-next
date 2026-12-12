@@ -35,6 +35,17 @@
  *     `input`/`change` nativos e `ozi:auth-generate` (`detail.length`, nunca a senha); API `generate(form)`;
  *   - AT-f: `result.strength` ('weak' | 'medium' | 'strong' | null) sempre; barra só com `data-ozi-auth-meter`.
  *
+ * 3.x, camada 3 — interface e acessibilidade (#51 AT-h, AT-i; #43 B22, B40; #42 B18; escolhas do autor 11/12):
+ *   - mostrar/ocultar sempre (`data-ozi-auth-toggle="false"` desliga), SVG próprio (olho, MDI) pelo `OZI.helpers.icon`
+ *     (classes no `-pass`/`-confirm` trocam o SVG); no Tab, `aria-controls`, rótulo alterna; o foco só volta ao
+ *     campo no clique do mouse; o gerar é só o ícone (dado) com `aria-label`/`title`;
+ *   - AT-h: "Caps Lock ativado" logo abaixo da senha/confirmação enquanto o campo tem foco (`aria-live`);
+ *   - AT-i: `aria-describedby` do campo para a lista (ou o dropdown dele); estado oculto em cada item; região oculta
+ *     `aria-live` com "Faltam N regras." / "Todas as regras cumpridas." (+ nível, com o medidor) depois de 1 s sem
+ *     digitar; barra do medidor `aria-hidden`;
+ *   - contador `.ozi-auth-count` (a `.ozi-badge-count` segue junto na 3.x, sai na 4.0); 11 partes públicas;
+ *   - o destroy devolve os atributos que o auth pôs nos campos (`aria-describedby`, `autocomplete`).
+ *
  * Campos (atributos): data-ozi-auth-{user,mail,pass,confirm}
  * Config no submit:    data-ozi-auth-{submit,list-id,dropdown,check,disable}
  *
@@ -130,6 +141,7 @@
             {"name": "data-ozi-auth-optional", "type": "flag"},
             {"name": "data-ozi-auth-confirm", "type": "list"},
             {"name": "data-ozi-auth-class", "type": "string"},
+            {"name": "data-ozi-auth-toggle", "type": "bool", "default": true},
             {"name": "data-ozi-auth-user", "type": "flag"},
             {"name": "data-ozi-auth-user-min", "type": "int", "default": 4, "min": 0},
             {"name": "data-ozi-auth-user-caracter", "type": "int", "min": 0},
@@ -382,8 +394,11 @@
     // [5] TOGGLE SHOW/HIDE SENHA
     // ─────────────────────────────────────────────
 
+    /* [3.x camada 3, autor 11/12] o botão vem sempre (data-ozi-auth-toggle="false" desliga), com o SVG próprio
+       (olho, MDI) pelo OZI.helpers.icon; classes no -pass/-confirm trocam o SVG por <i class>. Entra no Tab, com
+       aria-controls; o rótulo alterna "Mostrar senha"/"Ocultar senha". iconShow/iconHide null = SVG. */
     function _buildToggle(input, iconShow, iconHide) {
-        if (input.parentElement && input.parentElement.classList.contains('ozi-auth-input-group')) return;
+        if (_toggles.has(input)) return;
         if (String(input.getAttribute('type') || '').toLowerCase() !== 'password') return;
 
         var customClass = _trim(input.getAttribute('data-ozi-auth-class'));
@@ -394,19 +409,82 @@
         var toggle = document.createElement('button');
         toggle.type = 'button';
         _classListOp(toggle, btnClass, 'add');
-        toggle.setAttribute('tabindex', '-1');
         toggle.setAttribute('aria-label', _t('auth.showPassword', 'Mostrar senha'));
-        var i = document.createElement('i');
-        _classListOp(i, iconShow, 'add');
-        toggle.appendChild(i);
-
+        _addAttr(input, 'id', _newId('ozi-auth-campo'));
+        toggle.setAttribute('aria-controls', input.id);
         input.insertAdjacentElement('afterend', toggle);
-        _toggles.set(input, { btn: toggle, iconShow: iconShow, iconHide: iconHide });
+        _toggles.set(input, { btn: toggle, iconShow: iconShow, iconHide: iconHide, svg: !iconShow });
+        _paintToggle(input, false);
 
-        toggle.addEventListener('click', function () {
+        toggle.addEventListener('click', function (e) {
             _setShown(input, input.getAttribute('type') === 'password');
-            input.focus();
+            // pelo mouse o foco volta ao campo (como antes); pelo teclado (Enter/Espaço: detail 0) fica no botão
+            if (e.detail !== 0) input.focus();
         });
+    }
+
+    // ícone do mostrar/ocultar: SVG (olho / olho cortado) ou as classes que o app deu
+    function _paintToggle(input, shown) {
+        var t = _toggles.get(input);
+        if (!t) return;
+        if (t.svg) {
+            _icon(t.btn, shown ? 'eye-off' : 'eye', shown ? '◡' : '◉');
+            return;
+        }
+        var ic = t.btn.querySelector('i');
+        if (!ic) { ic = document.createElement('i'); t.btn.textContent = ''; t.btn.appendChild(ic); }
+        ic.setAttribute('class', shown ? t.iconHide : t.iconShow);
+        ic.setAttribute('aria-hidden', 'true');
+    }
+
+    // SVG do plugin pelo core (pacote svg/icons.json); sem o helper, o texto de reserva
+    function _icon(el, name, fallback) {
+        var h = window.OZI && window.OZI.helpers;
+        if (h && typeof h.icon === 'function') {
+            h.icon(el, name, { plugin: 'auth', fallback: fallback }).then(function () {
+                var svg = el.querySelector('svg');
+                if (svg) { svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('focusable', 'false'); }
+            });
+        } else {
+            el.textContent = fallback;
+        }
+    }
+
+    /* atributos que o auth põe nos campos do app (id, aria-*, autocomplete): só quando o app não pôs, e anotados
+       para o destroy devolver o campo como estava */
+    var _added = new WeakMap();   // campo -> { attrs: [nomes], describedby: [ids] }
+    var _uid = 0;
+    function _newId(prefix) { _uid++; return prefix + '-' + _uid; }
+    function _note(el) {
+        var n = _added.get(el);
+        if (!n) { n = { attrs: [], describedby: [] }; _added.set(el, n); }
+        return n;
+    }
+    function _addAttr(el, name, value) {
+        if (!el || el.hasAttribute(name)) return;
+        el.setAttribute(name, value);
+        _note(el).attrs.push(name);
+    }
+    function _addDescribedBy(el, id) {
+        if (!el || !id) return;
+        var cur = _trim(el.getAttribute('aria-describedby')).split(/\s+/).filter(Boolean);
+        if (cur.indexOf(id) > -1) return;
+        cur.push(id);
+        el.setAttribute('aria-describedby', cur.join(' '));
+        _note(el).describedby.push(id);
+    }
+    function _restoreAdded(el) {
+        var n = _added.get(el);
+        if (!n) return;
+        if (n.describedby.length) {
+            var left = _trim(el.getAttribute('aria-describedby')).split(/\s+/).filter(function (t) {
+                return t && n.describedby.indexOf(t) === -1;
+            });
+            if (left.length) el.setAttribute('aria-describedby', left.join(' '));
+            else el.removeAttribute('aria-describedby');
+        }
+        n.attrs.forEach(function (a) { if (a !== 'id') el.removeAttribute(a); });   // o id fica: o aria-controls do botão aponta para ele
+        _added.delete(el);
     }
 
     // wrap: <div class="ozi-auth-input-group"> input </div> (o mostrar/ocultar e o gerar moram nele)
@@ -428,8 +506,7 @@
         t.btn.setAttribute('aria-label', shown
             ? _t('auth.hidePassword', 'Ocultar senha')
             : _t('auth.showPassword', 'Mostrar senha'));
-        var ic = t.btn.querySelector('i');
-        if (ic) ic.setAttribute('class', shown ? t.iconHide : t.iconShow);
+        _paintToggle(input, shown);
     }
 
 
@@ -439,20 +516,25 @@
 
     function _initGenerate(form, p) {
         var pass = p.pass;
-        if (!pass || !p.genLength || _genReady.has(pass)) return;
-        _genReady.add(pass);
+        if (!pass || !p.genLength) return;
 
-        // o navegador oferece guardar a senha nova (e não preenche com a salva); o app pode ter dito outra coisa
-        [pass, p.confirm].forEach(function (el) {
-            if (el && !el.hasAttribute('autocomplete')) el.setAttribute('autocomplete', 'new-password');
-        });
+        // o navegador oferece guardar a senha nova (e não preenche com a salva); o app pode ter dito outra coisa.
+        // Antes da trava do botão: o destroy devolve o atributo e um init novo o põe de volta.
+        [pass, p.confirm].forEach(function (el) { _addAttr(el, 'autocomplete', 'new-password'); });
+
+        if (_genReady.has(pass)) return;
+        _genReady.add(pass);
 
         var group = _ensureGroup(pass);
         var btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'ozi-auth-btn-generate';
-        btn.textContent = _t('auth.generate', 'Gerar senha');
+        // [3.x camada 3] só o ícone (dado, MDI); o nome vai no aria-label e no title
+        var label = _t('auth.generate', 'Gerar senha');
+        btn.setAttribute('aria-label', label);
+        btn.setAttribute('title', label);
         group.appendChild(btn);
+        _icon(btn, 'dice-multiple', '⚄');
         btn.addEventListener('click', function () {
             if (_generate(form, 'user')) pass.focus();
         });
@@ -495,15 +577,22 @@
             if (_toggleReady.has(input)) return;
             _toggleReady.add(input);
 
+            // [3.x camada 3] sempre, menos com data-ozi-auth-toggle="false"
+            if (!_toggleOn(input)) return;
+
             var icons = _trim(input.getAttribute('data-ozi-auth-pass') || input.getAttribute('data-ozi-auth-confirm'));
-            if (!icons) return;
-
-            var parts    = icons.split(',').map(_trim).filter(Boolean);
-            var iconShow = parts[0] || 'bi bi-eye-slash';
-            var iconHide = parts[1] || 'bi bi-eye';
-
-            _buildToggle(input, iconShow, iconHide);
+            var parts = icons ? icons.split(',').map(_trim).filter(Boolean) : [];
+            // sem classes: o SVG próprio (null); com uma só, ela vale para os dois estados (como antes)
+            _buildToggle(input, parts[0] || null, parts[1] || parts[0] || null);
         });
+    }
+
+    // data-ozi-auth-toggle (bool, padrão true no manifesto); components.auth.toggle = false desliga no site
+    function _toggleOn(input) {
+        var core = window.OziAttrs || (window.OZI && window.OZI.attrs);
+        var c = (core && typeof core.config === 'function') ? core.config(input, 'auth') : null;
+        if (c) return c.toggle !== false;
+        return _trim(input.getAttribute('data-ozi-auth-toggle')).toLowerCase() !== 'false';
     }
 
 
@@ -513,58 +602,45 @@
 
     // 4.1.1: DOM + textContent (era string HTML em innerHTML): o texto vem das traduções, e um
     // dicionário registrado pelo app com tags não pode virar elemento. Mesmo molde do dropdown.
-    function _buildRuleItemEl(rule) {
+    // [3.x camada 3] um molde para a lista e o dropdown. O ícone fica fora do leitor de tela (aria-hidden) e o estado
+    // vai num texto oculto (.ozi-auth-sr: "cumprida"/"não cumprida"), pintado no _paintItem (AT-i).
+    function _buildItemEl(rule, prefix, iconCls, textCls) {
         var item = document.createElement('div');
-        item.className = 'ozi-auth-list-item ozi-auth-list-item--invalid';
+        item.className = prefix + ' ' + prefix + '--invalid';
         item.setAttribute('data-rule', rule.key);
 
         var icon = document.createElement('span');
-        icon.className = 'ozi-auth-rule-icon';
+        icon.className = iconCls;
+        icon.setAttribute('aria-hidden', 'true');
         var ii = document.createElement('i');
         ii.className = 'ozi-auth-icon-invalid';
         icon.appendChild(ii);
 
         var text = document.createElement('span');
-        text.className = 'ozi-auth-rule-text';
-        text.appendChild(document.createTextNode(rule.text + ' '));
+        text.className = textCls;
+        text.appendChild(document.createTextNode(rule.text + (rule.badge ? ' ' : '')));
         if (rule.badge) {
             var badge = document.createElement('span');
-            badge.className = 'ozi-badge-count';
+            // [3.x camada 3, B18] a classe é do auth (.ozi-auth-count, parte "count"); a antiga segue junto na 3.x
+            badge.className = 'ozi-auth-count ozi-badge-count';
             badge.textContent = '0/' + (rule.passMax || 14);
             text.appendChild(badge);
         }
+        var sr = document.createElement('span');
+        sr.className = 'ozi-auth-sr';
+        text.appendChild(sr);
 
         item.appendChild(icon);
         item.appendChild(text);
         return item;
     }
 
+    function _buildRuleItemEl(rule) {
+        return _buildItemEl(rule, 'ozi-auth-list-item', 'ozi-auth-rule-icon', 'ozi-auth-rule-text');
+    }
+
     function _buildDropdownItemEl(rule) {
-        var item = document.createElement('div');
-        item.className = 'ozi-auth-dropdown-item ozi-auth-dropdown-item--invalid';
-        item.setAttribute('data-rule', rule.key);
-
-        var icon = document.createElement('span');
-        icon.className = 'ozi-auth-dd-icon';
-        var ii = document.createElement('i');
-        ii.className = 'ozi-auth-icon-invalid';
-        icon.appendChild(ii);
-
-        var text = document.createElement('span');
-        text.className = 'ozi-auth-dd-text';
-        if (rule.badge) {
-            text.appendChild(document.createTextNode(rule.text + ' '));
-            var badge = document.createElement('span');
-            badge.className = 'ozi-badge-count';
-            badge.textContent = '0/' + (rule.passMax || 14);
-            text.appendChild(badge);
-        } else {
-            text.textContent = rule.text;
-        }
-
-        item.appendChild(icon);
-        item.appendChild(text);
-        return item;
+        return _buildItemEl(rule, 'ozi-auth-dropdown-item', 'ozi-auth-dd-icon', 'ozi-auth-dd-text');
     }
 
 
@@ -653,6 +729,7 @@
 
             var dropdown = document.createElement('div');
             dropdown.className = 'ozi-auth-dropdown-menu ' + (extraClass || '');
+            dropdown.id = _newId('ozi-auth-regras');   // alvo do aria-describedby do campo (AT-i)
             rules.forEach(function (rule) { dropdown.appendChild(_buildDropdownItemEl(rule)); });
 
             input.insertAdjacentElement('afterend', dropdown);
@@ -705,12 +782,16 @@
         item.classList.add(prefix + (ok === null ? '--neutral' : (ok ? '--valid' : '--invalid')));
         _resolveRuleIcon(item, ok, checkIcons);
         if (key === 'passLength') _updateBadge(item, result.passLen, result.passMin, passMax);
+        // [3.x camada 3, AT-i] o estado para o leitor de tela (o ícone e a cor não chegam lá)
+        var sr = item.querySelector('.ozi-auth-sr');
+        if (sr) sr.textContent = ' (' + (ok === null ? _t('auth.ruleKept', 'não exigida')
+                                      : (ok ? _t('auth.ruleMet', 'cumprida') : _t('auth.ruleUnmet', 'não cumprida'))) + ')';
     }
 
     // 4.1.1: "faltam N" conta até o mínimo configurado (data-ozi-auth-pass-min / pluginConf.auth.passMin),
     // não até 8 fixo: com mínimo 12 e 9 caracteres, a regra ficava inválida sem dizer que faltavam 3.
     function _updateBadge(item, passLen, passMin, passMax) {
-        var badge = item.querySelector('.ozi-badge-count');
+        var badge = item.querySelector('.ozi-auth-count');
         if (!badge) return;
         var len  = Math.min(passLen, passMax);
         var rest = Math.max(0, (passMin || 8) - passLen);
@@ -769,23 +850,111 @@
     function _ensureMeter(form, pass) {
         if (!pass || !pass.hasAttribute('data-ozi-auth-meter') || _meters.has(pass)) return;
         // depois do que embrulha o campo (grupo do mostrar/gerar e o dropdown)
-        var outer = pass;
-        while (outer.parentElement && outer.parentElement !== form &&
-               (outer.parentElement.classList.contains('ozi-auth-input-group') ||
-                outer.parentElement.classList.contains('ozi-auth-dropdown-wrap'))) {
-            outer = outer.parentElement;
-        }
+        var outer = _outerOf(pass, form);
         var meter = document.createElement('div');
         meter.className = 'ozi-auth-meter';
         meter.setAttribute('data-strength', '');
         var bar = document.createElement('div');
         bar.className = 'ozi-auth-meter-bar';
+        bar.setAttribute('aria-hidden', 'true');   // o nível chega ao leitor de tela pela região do resumo (AT-i)
         var text = document.createElement('span');
         text.className = 'ozi-auth-meter-text';
         meter.appendChild(bar);
         meter.appendChild(text);
         outer.insertAdjacentElement('afterend', meter);
         _meters.set(pass, meter);
+    }
+
+    // ─── [3.x camada 3] Caps Lock (AT-h) e leitor de tela (AT-i) ───
+
+    // o que embrulha o campo (grupo do mostrar/gerar e o dropdown): o que vem "logo abaixo" entra depois dele
+    function _outerOf(field, form) {
+        var outer = field;
+        while (outer.parentElement && outer.parentElement !== form &&
+               (outer.parentElement.classList.contains('ozi-auth-input-group') ||
+                outer.parentElement.classList.contains('ozi-auth-dropdown-wrap'))) {
+            outer = outer.parentElement;
+        }
+        return outer;
+    }
+
+    var _caps = new WeakMap();   // campo senha/confirmação -> aviso de Caps Lock
+
+    // AT-h: sempre (sem atributo); a região existe desde o init (aria-live só anuncia mudança em região que já estava lá)
+    function _ensureCaps(form, field) {
+        if (!field || _caps.has(field)) return;
+        var caps = document.createElement('div');
+        caps.className = 'ozi-auth-caps';
+        caps.setAttribute('aria-live', 'polite');
+        _outerOf(field, form).insertAdjacentElement('afterend', caps);
+        _caps.set(field, caps);
+    }
+
+    function _setCaps(field, on) {
+        var caps = _caps.get(field);
+        if (!caps) return;
+        var text = on ? _t('auth.capsLock', 'Caps Lock ativado') : '';
+        if (caps.textContent !== text) caps.textContent = text;
+    }
+
+    function _onKeyCaps(e) {
+        var field = (e.target && e.target.closest) ? e.target.closest('[data-ozi-auth-pass], [data-ozi-auth-confirm]') : null;
+        if (!field || !_caps.has(field) || typeof e.getModifierState !== 'function') return;
+        _setCaps(field, e.getModifierState('CapsLock'));
+    }
+
+    function _onBlurCaps(e) {
+        var field = (e.target && e.target.closest) ? e.target.closest('[data-ozi-auth-pass], [data-ozi-auth-confirm]') : null;
+        if (field) _setCaps(field, false);
+    }
+
+    // AT-i: cada campo descreve-se pela lista (ou pelo dropdown dele)
+    function _wireDescribedBy(form, mode, p) {
+        var listEl = mode.list ? document.getElementById(mode.listId) : null;
+        [p.pass, p.confirm, p.user].forEach(function (field) {
+            if (!field) return;
+            var target = listEl || _dropdowns.get(field);
+            if (!target) return;
+            if (!target.id) target.id = _newId('ozi-auth-regras');
+            _addDescribedBy(field, target.id);
+        });
+    }
+
+    var _live      = new WeakMap();   // <form> -> região oculta do resumo
+    var _liveTimer = new WeakMap();   // <form> -> timer da pausa
+    var LIVE_PAUSE = 1000;            // autor 11/12: fala depois de 1 s sem digitar, nunca a cada tecla
+
+    function _ensureLive(form) {
+        if (_live.has(form)) return _live.get(form);
+        var live = document.createElement('div');
+        live.className = 'ozi-auth-sr ozi-auth-live';
+        live.setAttribute('aria-live', 'polite');
+        live.setAttribute('aria-atomic', 'true');
+        form.appendChild(live);
+        _live.set(form, live);
+        return live;
+    }
+
+    // "Faltam 2 regras." / "Falta 1 regra." / "Todas as regras cumpridas." (+ "Senha forte.")
+    function _liveText(p, mode, result) {
+        var keys = _getUserRules(p, mode.disabled)
+            .concat(_getPassRules(p.passMin, p.passMax, mode.disabled), _getConfirmRules(mode.disabled))
+            .map(function (r) { return r.key; });
+        var missing = keys.filter(function (k) { return _itemState(k, result) === false; }).length;
+        var text = missing > 1 ? _t('auth.srMissing', 'Faltam {n} regras.', { n: missing })
+                 : missing === 1 ? _t('auth.srMissingOne', 'Falta 1 regra.')
+                 : (result.passKept ? _t('auth.srKept', 'Senha atual mantida.') : _t('auth.srAllMet', 'Todas as regras cumpridas.'));
+        var lv = { weak: ['auth.srWeak', 'Senha fraca.'], medium: ['auth.srMedium', 'Senha média.'], strong: ['auth.srStrong', 'Senha forte.'] }[result.strength];
+        if (lv && _meters.has(p.pass)) text += ' ' + _t(lv[0], lv[1]);   // o nível só com o medidor ligado
+        return text;
+    }
+
+    function _announce(form, p, mode, result, source) {
+        if (source !== 'user') return;   // init e API não falam
+        var live = _ensureLive(form);
+        var text = _liveText(p, mode, result);
+        clearTimeout(_liveTimer.get(form));
+        _liveTimer.set(form, setTimeout(function () { live.textContent = text; }, LIVE_PAUSE));
     }
 
     function _updateMeter(pass, strength) {
@@ -968,6 +1137,7 @@
         _updateList(form, result, mode, passMax);
         _updateDropdowns(form, result, mode, passMax);
         _updateMeter(pass, result.strength);
+        _announce(form, p, mode, result, source);   // AT-i: resumo curto depois da pausa
 
         // [3.x #51 AT-d] ready só na virada inválido → válido (e no init, se já nasce válido); broken na
         // virada contrária. O envio barrado também emite broken (submit: true, no _onSubmit).
@@ -1014,6 +1184,10 @@
         document.addEventListener('input', _onFieldEvent);
         document.addEventListener('change', _onFieldEvent);
         document.addEventListener('focusout', _onFieldEvent);
+        // [3.x camada 3, AT-h] Caps Lock: o estado vem em todo evento de tecla; sair do campo apaga o aviso
+        document.addEventListener('keydown', _onKeyCaps);
+        document.addEventListener('keyup', _onKeyCaps);
+        document.addEventListener('focusout', _onBlurCaps);
         document.addEventListener('submit', _onSubmit);
     }
 
@@ -1035,6 +1209,10 @@
         _ensureList(form, mode, p);
         _ensureDropdowns(form, mode, p);
         _ensureMeter(form, p.pass);
+        _ensureCaps(form, p.pass);           // depois do medidor: o aviso fica logo abaixo do campo
+        if (!mode.disabled.passConfirm) _ensureCaps(form, p.confirm);
+        _wireDescribedBy(form, mode, p);
+        _ensureLive(form);
 
         _emit(form, 'ozi:init', { result: null, access: null }, 'api');
         _evaluateForm(form, 'api');
@@ -1059,6 +1237,11 @@
             if (!_inited.has(form)) return;
             _inited.delete(form);
             _lastAccess.delete(form);   // um init novo conta a virada do zero (AT-d)
+            // [3.x camada 3] os atributos que o auth pôs nos campos voltam como o app deixou; sem fala pendente
+            Array.prototype.forEach.call(form.querySelectorAll(FIELD_SEL), function (f) { _restoreAdded(f); _setCaps(f, false); });
+            clearTimeout(_liveTimer.get(form));
+            var live = _live.get(form);
+            if (live) live.textContent = '';
             // [4.1.2] o botao fica como estava antes do init (desabilitado, o form nao enviava mais)
             var submit = form.querySelector('[data-ozi-auth-submit]');
             if (submit) {

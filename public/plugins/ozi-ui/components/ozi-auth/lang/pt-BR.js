@@ -31,7 +31,18 @@
             generate:      'Gerar senha',
             strengthWeak:  'Fraca',
             strengthMedium:'Média',
-            strengthStrong:'Forte'
+            strengthStrong:'Forte',
+            capsLock:      'Caps Lock ativado',
+            ruleMet:       'cumprida',
+            ruleUnmet:     'não cumprida',
+            ruleKept:      'não exigida',
+            srMissing:     'Faltam {n} regras.',
+            srMissingOne:  'Falta 1 regra.',
+            srAllMet:      'Todas as regras cumpridas.',
+            srKept:        'Senha atual mantida.',
+            srWeak:        'Senha fraca.',
+            srMedium:      'Senha média.',
+            srStrong:      'Senha forte.'
         }
     });
 })(window);

@@ -30,7 +30,18 @@
             generate:      'Generate password',
             strengthWeak:  'Weak',
             strengthMedium:'Medium',
-            strengthStrong:'Strong'
+            strengthStrong:'Strong',
+            capsLock:      'Caps Lock is on',
+            ruleMet:       'met',
+            ruleUnmet:     'not met',
+            ruleKept:      'not required',
+            srMissing:     '{n} rules missing.',
+            srMissingOne:  '1 rule missing.',
+            srAllMet:      'All rules met.',
+            srKept:        'Current password kept.',
+            srWeak:        'Weak password.',
+            srMedium:      'Medium password.',
+            srStrong:      'Strong password.'
         }
     });
 })(window);

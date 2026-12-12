@@ -30,7 +30,18 @@
             generate:      'Generar contraseña',
             strengthWeak:  'Débil',
             strengthMedium:'Media',
-            strengthStrong:'Fuerte'
+            strengthStrong:'Fuerte',
+            capsLock:      'Bloq Mayús activado',
+            ruleMet:       'cumplida',
+            ruleUnmet:     'no cumplida',
+            ruleKept:      'no exigida',
+            srMissing:     'Faltan {n} reglas.',
+            srMissingOne:  'Falta 1 regla.',
+            srAllMet:      'Todas las reglas cumplidas.',
+            srKept:        'Contraseña actual mantenida.',
+            srWeak:        'Contraseña débil.',
+            srMedium:      'Contraseña media.',
+            srStrong:      'Contraseña fuerte.'
         }
     });
 })(window);

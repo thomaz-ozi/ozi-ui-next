@@ -5,6 +5,30 @@ A partir da 3.x o plugin não tem número próprio: a versão é a do pacote (ta
 
 ---
 
+## [3.x] — 2026-12-11 · porte, camada 3: interface e acessibilidade (#51 AT-h, AT-i; autor 11/12)
+
+- **Mostrar/ocultar sempre (quebra):** todo campo de senha ganha o botão, mesmo sem `data-ozi-auth-class`;
+  `data-ozi-auth-toggle="false"` desliga. O botão entra no Tab (sai o `tabindex="-1"`), tem `aria-controls` (o campo
+  ganha um id se não tiver) e o rótulo alterna "Mostrar senha"/"Ocultar senha". No clique de mouse o foco volta ao campo;
+  no teclado fica no botão. Sem classes de ícone, SVG `eye`/`eye-off`; com uma classe só, ela vale para os dois estados.
+- **Gerar só com ícone (quebra):** o botão de gerar é o SVG `dice-multiple` com `aria-label`/`title` "Gerar senha".
+- **Ícones SVG do plugin** em `svg/` (`eye`, `eye-off`, `dice-multiple`, do MDI) e `svg/icons.json` pelo
+  `build-icons.mjs`; `OZI.helpers.icon` com `plugin: 'auth'`. Todo ícone tem `aria-hidden`.
+- **AT-h, Caps Lock:** com o foco na senha ou na confirmação e o Caps Lock ligado, aviso "Caps Lock ativado" abaixo do
+  campo (`.ozi-auth-caps`, `aria-live="polite"`); some ao sair do campo.
+- **AT-i, ARIA:** os campos ganham `aria-describedby` para a lista/dropdown, o resumo, o medidor e o aviso de Caps Lock.
+  Cada item diz o estado a leitores de tela ("(cumprida)", "(não cumprida)", "(não exigida)"). Uma região oculta
+  (`aria-live="polite"`, `aria-atomic`) fala o resumo curto ("Faltam 3 regras", "Todas as regras cumpridas" e o nível,
+  se houver medidor) 1 s depois da última tecla; o init e a API não falam. A barra do medidor é `aria-hidden`.
+- **Contador do dropdown:** classe `ozi-auth-count` junto de `ozi-badge-count`; a `ozi-badge-count` sai na 4.0.
+- **CSS:** medidas em `calc(N * var(--ozi-rem, 1rem))`; foco visível no botão; `prefers-reduced-motion` desliga as
+  transições. **11 partes públicas** no manifesto (`input-group`, `toggle`, `generate`, `caps`, `meter`, `list`,
+  `item`, `summary`, `dropdown`, `dropdown-item`, `count`).
+- O `destroy` devolve os atributos ARIA que o plugin pôs (o id gerado fica) e apaga o aviso de Caps Lock.
+- Chaves novas: `auth.capsLock`, `auth.ruleMet/Unmet/Kept`, `auth.srMissing/MissingOne/AllMet/Kept`,
+  `auth.srWeak/Medium/Strong` (pt-BR/en/es).
+- Aceite `aceite-auth-interface.html` (28 verificações; negativa com o código da camada 2 e 11 negativas finas).
+
 ## [3.x] — 2026-12-11 · porte, camada 2: comportamento (#51 AT-b, AT-d, AT-g, AT-e, AT-f; autor 11/12)
 
 - **AT-b, regra de usuário visível:** com o campo `data-ozi-auth-user`, "Usuário: mínimo N caracteres" é o 1º item da
