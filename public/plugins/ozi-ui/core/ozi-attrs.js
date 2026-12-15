@@ -141,7 +141,7 @@
                 'popover-wrap', 'scroll-dir', 'swatch', 'swatch-custom', 'swatch-none',
                 'table-action', 'table-apply', 'table-col', 'table-cols', 'table-grid',
                 'table-header', 'table-panel', 'table-row', 'table-rows', 'table-size-label',
-                'tool', 'tool-blocked', 'toolbar-bp', 'toolbar-bp-until', 'type']
+                'tool', 'tool-blocked', 'tool-pending', 'toolbar-bp', 'toolbar-bp-until', 'type']
         },
         // <<< manifest:editor
         // >>> manifest:audio — gerado de components/ozi-audio/ozi-audio.manifest.json por tools/build-manifest.mjs; não editar à mão

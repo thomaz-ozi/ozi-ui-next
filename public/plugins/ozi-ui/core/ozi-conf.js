@@ -23,6 +23,9 @@
  *    - (2026-12-11, camada 3 do audio) saiu a entrada 'audio-plugin' (a ficha), como a do select e a do autocomplete.
  *    - (2026-12-12, camada 1 do editor, #52) saiu a entrada 'editor-plugin' (a ficha) e o pluginConf.editor.uicolor
  *      (o padrão mora no manifesto do editor; o do app segue valendo).
+ *    - (2026-12-15, camada 3 do editor, #52 E8) entradas 'editor-table' e 'editor-image': as ferramentas table e
+ *      image saíram do ozi-editor.js para módulos (no 'all', depois do editor). Sem a chave na lista, o
+ *      editor pede o arquivo quando uma toolbar declara a ferramenta.
  *
  *  v3.2.1 — [FIX] guarda de singleton (`if (window.OziConf) return`), como os demais arquivos do
  *    core. No `wire:navigate` o Livewire reexecuta os scripts do <body>, e a ordem de execução
@@ -240,6 +243,22 @@
             lang: null
         },
 
+        // 3.x (#52 E8): ferramentas table/image em módulo. Listadas aqui chegam no carregamento; sem elas,
+        // o editor pede o arquivo quando uma toolbar declara a ferramenta. CSS e textos ficam no editor.
+        'editor-table': {
+            deps: ['editor'],
+            js:   'components/ozi-editor/js/ozi-editor-table.js',
+            css:  null,
+            lang: null
+        },
+
+        'editor-image': {
+            deps: ['editor'],
+            js:   'components/ozi-editor/js/ozi-editor-image.js',
+            css:  null,
+            lang: null
+        },
+
         'audio': {
             deps: ['load'],
             js:   'components/ozi-audio/js/ozi-audio.js',
@@ -327,6 +346,8 @@
         'autocomplete',
         'editor',
         'editor-md',
+        'editor-table',
+        'editor-image',
         'audio',
         'auth',
         'check',

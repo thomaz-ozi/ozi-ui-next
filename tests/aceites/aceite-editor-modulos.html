@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-editor: tabela e imagem em módulos (E8) e popover junto da imagem (E7)</title>
+<link rel="stylesheet" href="../plugins/ozi-ui/shared/css/ozi-reset.css?v=t15">
+<link rel="stylesheet" href="../plugins/ozi-ui/components/ozi-editor/css/ozi-editor.css?v=t15">
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .35rem 0; } #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+</style>
+<!-- como o @oziScripts (3.x) emite o HEAD: sem o ozi-assets.js e com ?v= -->
+<script src="../plugins/ozi-ui/core/helpers/ozi-helpers.js?v=t15"></script>
+<script>window.OZI=window.OZI||{components:{},behaviors:{},modules:{},helpers:{},conf:null,lang:null};window.OZI.helpers=window.OziHelpers||window.OZI.helpers||{};window.__oziConfQueue=[];window.oziConf=function(c){(window.__oziConfQueue=window.__oziConfQueue||[]).push(c);};</script>
+<script src="../plugins/ozi-ui/core/ozi-conf.js?v=t15"></script>
+<script src="../plugins/ozi-ui/core/ozi-theme.js?v=t15"></script>
+<script src="../plugins/ozi-ui/core/ozi-lang.js?v=t15"></script>
+<script src="../plugins/ozi-ui/core/ozi-integrations.js?v=t15"></script>
+<script src="../plugins/ozi-ui/core/ozi-hooks.js?v=t15"></script>
+<script src="../plugins/ozi-ui/core/ozi-attrs.js?v=t15"></script>
+<script src="../plugins/ozi-ui/core/ozi-inspect.js?v=t15"></script>
+<script src="../plugins/ozi-ui/core/ozi-assets-boot.js?v=t15" data-ozi-base="../plugins/ozi-ui/" data-ozi-locale="pt-BR" data-ozi-debug="1"></script>
+<script src="../plugins/ozi-ui/shared/lang/pt-BR.js?v=t15"></script>
+<script src="../plugins/ozi-ui/components/ozi-editor/lang/pt-BR.js?v=t15"></script>
+</head>
+<body>
+<h1>OZI-UI 3.x — Aceite ozi-editor <small>(camada 3: tabela e imagem em módulos, E8; popover junto da imagem, E7)</small></h1>
+<p>Critério (#52 E8, autor 15/12): com o <code>@oziScripts</code> sem as chaves <code>editor-table</code>/<code>editor-image</code>,
+o editor pede o módulo só quando uma toolbar declara a ferramenta, ao lado do próprio arquivo e com o mesmo
+<code>?v=</code>; um pedido por módulo, por mais editores que haja. Até chegar, o botão fica no lugar, desabilitado, e
+liga sozinho (num editor desabilitado, continua desabilitado). Editor sem a ferramenta não pede nada, e tabela/imagem
+do conteúdo saem iguais. E7: pela imagem, o popover abre junto dela; pelo botão, no botão.</p>
+<div id="veredito">aguardando boot…</div>
+<ul id="resultados"></ul>
+
+<textarea id="ta-plain" data-ozi-editor-html="simples" data-ozi-editor-tools="[bold,italic]"><p>Antes</p><table><thead><tr><th>A</th></tr></thead><tbody><tr><td>1</td></tr></tbody></table><p><img src="https://exemplo.com/px.png" alt="px" width="40" height="30"></p></textarea>
+<div id="later"></div>
+
+<script src="../plugins/ozi-ui/modules/ozi-validate/js/ozi-validate.js?v=t15"></script>
+<script src="../plugins/ozi-ui/modules/ozi-editor-sanitize/js/ozi-editor-sanitize.js?v=t15"></script>
+<script src="../plugins/ozi-ui/components/ozi-editor/js/ozi-editor.js?v=t15"></script>
+<script src="../plugins/ozi-ui/core/ozi-assets-ready.js?v=t15"></script>
+<script>
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.join.call(arguments, ' ')); return _warn.apply(console, arguments); };
+
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra && !ok ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+    function isShown(el) { return !!el && el.style.display !== 'none'; }
+    function md(el) { el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1 })); }
+    function tags(file) {
+        return Array.prototype.filter.call(document.getElementsByTagName('script'), function (s) {
+            return (s.getAttribute('src') || '').indexOf(file) > -1;
+        });
+    }
+    function near(a, b, tol) { return Math.abs(a - b) <= (tol === undefined ? 6 : tol); }
+    function wrapOf(id) { return document.getElementById(id).nextElementSibling; }
+    async function until(fn, ms) {
+        var t0 = Date.now();
+        while (Date.now() - t0 < (ms || 4000)) { if (fn()) return true; await wait(25); }
+        return !!fn();
+    }
+
+    var vered = document.getElementById('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 15s'; vered.className = 'fail'; }, 15000);
+
+    OZI.ready(function () {
+        (async function () {
+            var todos = true;
+            var editor = OZI.components.editor;
+            await wait(50);
+
+            // ─── 1. o núcleo não tem mais tabela nem imagem ─────────────────────
+            var src = await (await fetch('../plugins/ozi-ui/components/ozi-editor/js/ozi-editor.js?v=t15')).text();
+            todos = check('núcleo: sem o código da tabela e da imagem (foram para os módulos)',
+                !/_buildTableButton\s*=\s*function/.test(src) && !/_buildImageButton\s*=\s*function/.test(src) &&
+                !/IMAGE_ALIGN_STYLES\s*=/.test(src) && !/TABLE_GRID_COLS\s*=/.test(src) && !/_uploadImage\s*=\s*function/.test(src),
+                'ainda define tabela/imagem') && todos;
+            todos = check('núcleo: porta interna _registerTool, fora da api enumerável',
+                typeof editor._registerTool === 'function' && Object.keys(editor).indexOf('_registerTool') === -1) && todos;
+
+            // ─── 2. editor sem table/image: não pede nada, conteúdo intacto ──────
+            todos = check('editor sem table/image na toolbar não pede módulo',
+                tags('ozi-editor-table.js').length === 0 && tags('ozi-editor-image.js').length === 0,
+                tags('ozi-editor-table.js').length + '/' + tags('ozi-editor-image.js').length) && todos;
+            var v = editor.get('simples').getValue();
+            todos = check('tabela e imagem do conteúdo saem iguais sem os módulos (o sanitizador é do núcleo)',
+                /<table>[\s\S]*<th>A<\/th>[\s\S]*<td>1<\/td>[\s\S]*<\/table>/.test(v) && /<img [^>]*alt="px"/.test(v), v) && todos;
+
+            // ─── 3. editores novos pedem o módulo na hora ───────────────────────
+            var later = document.getElementById('later');
+            later.innerHTML =
+                '<textarea id="ta-a" data-ozi-editor-html="a" data-ozi-editor-tools="[bold], table, image"></textarea>' +
+                '<textarea id="ta-b" data-ozi-editor-html="b" data-ozi-editor-tools="[bold], table"></textarea>' +
+                '<textarea id="ta-dis" data-ozi-editor-html="dis" data-ozi-editor-disabled data-ozi-editor-tools="table, image"></textarea>';
+            editor.init(later);
+
+            var wa = wrapOf('ta-a'), wdis = wrapOf('ta-dis');
+            var pend = wa.querySelector('[data-ozi-editor-tool-pending="table"]');
+            todos = check('até o módulo chegar: o botão da tabela fica no lugar, desabilitado',
+                !!pend && pend.disabled && pend.getAttribute('aria-disabled') === 'true' && pend.getAttribute('aria-busy') === 'true' &&
+                pend.getAttribute('data-ozi-editor-tool') === 'table' && pend.getAttribute('aria-label') === OZI.lang.t('editor.table'),
+                pend ? pend.outerHTML : 'sem botão guardado') && todos;
+            todos = check('até o módulo chegar: o botão da imagem também', !!wa.querySelector('[data-ozi-editor-tool-pending="image"]')) && todos;
+
+            var tt = tags('ozi-editor-table.js'), ti = tags('ozi-editor-image.js');
+            todos = check('um pedido por módulo, mesmo com três editores', tt.length === 1 && ti.length === 1,
+                tt.length + '/' + ti.length) && todos;
+            todos = check('o pedido vai para a pasta do ozi-editor.js com o mesmo ?v= (cache)',
+                tt[0] && tt[0].getAttribute('src') === '../plugins/ozi-ui/components/ozi-editor/js/ozi-editor-table.js?v=t15' &&
+                ti[0] && ti[0].getAttribute('src') === '../plugins/ozi-ui/components/ozi-editor/js/ozi-editor-image.js?v=t15',
+                (tt[0] && tt[0].getAttribute('src')) + ' | ' + (ti[0] && ti[0].getAttribute('src'))) && todos;
+
+            md(pend);
+            var abriu = Array.prototype.some.call(wa.querySelectorAll('.ozi-editor-popover'), isShown);
+            todos = check('clicar no botão guardado não abre nada', !abriu) && todos;
+            editor.disable('a'); editor.enable('a');
+            todos = check('disable()/enable() antes do módulo chegar: o botão guardado continua desabilitado',
+                pend.disabled && !wa.querySelector('.ozi-editor-btn[data-ozi-editor-tool="bold"]').disabled) && todos;
+
+            // ─── 4. o módulo chega: o botão de verdade entra ────────────────────
+            var ok = await until(function () { return !document.querySelector('[data-ozi-editor-tool-pending]'); });
+            todos = check('os módulos chegam e nenhum botão guardado sobra', ok) && todos;
+            var tb = wa.querySelector('.ozi-editor-btn[data-ozi-editor-tool="table"]');
+            var ib = wa.querySelector('.ozi-editor-btn[data-ozi-editor-tool="image"]');
+            todos = check('o botão da tabela agora abre popover e está habilitado',
+                !!tb && !tb.disabled && !!tb.getAttribute('data-ozi-editor-popover-id') && !tb.hasAttribute('aria-busy')) && todos;
+            todos = check('o botão da imagem também', !!ib && !ib.disabled && !!ib.getAttribute('data-ozi-editor-popover-id')) && todos;
+            todos = check('o segundo editor (só tabela) também trocou',
+                !!wrapOf('ta-b').querySelector('.ozi-editor-btn[data-ozi-editor-tool="table"][data-ozi-editor-popover-id]')) && todos;
+
+            var td = wdis.querySelector('.ozi-editor-btn[data-ozi-editor-tool="table"]');
+            todos = check('editor desabilitado: o botão chega desabilitado', !!td && td.disabled) && todos;
+            editor.enable('dis');
+            todos = check('editor desabilitado: enable() liga o botão do módulo', !td.disabled) && todos;
+
+            // ─── 5. a tabela funciona ───────────────────────────────────────────
+            var inst = editor.get('a');
+            inst.content.focus();
+            md(tb);
+            var pop = wa.querySelector('[data-ozi-editor-popover-wrap^="table-"] .ozi-editor-popover');
+            todos = check('tabela: o popover abre', isShown(pop)) && todos;
+            md(pop.querySelector('[data-ozi-editor-table-apply]'));
+            todos = check('tabela: Inserir põe uma tabela 2×2 no conteúdo',
+                inst.content.querySelectorAll('table tr').length === 2 && /<table>/.test(inst.getValue()), inst.getValue()) && todos;
+
+            // ─── 6. E7: popover junto da imagem; pelo botão, no botão ───────────
+            inst.setValue('<p>texto</p><p><img src="https://exemplo.com/px.png" alt="x" width="120" height="60"></p>');
+            await wait(30);
+            var img  = inst.content.querySelector('img');
+            var ipop = wa.querySelector('[data-ozi-editor-popover-wrap^="image-"] .ozi-editor-popover');
+            img.scrollIntoView({ block: 'center' });
+            await wait(50);
+            md(img);
+            document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true }));
+            await wait(80);
+            var ri = img.getBoundingClientRect(), rp = ipop.getBoundingClientRect();
+            todos = check('E7: clique na imagem abre o popover colado a ela',
+                isShown(ipop) && (near(rp.top, ri.bottom) || near(rp.bottom, ri.top)),
+                'popover ' + Math.round(rp.top) + '–' + Math.round(rp.bottom) + ' img ' + Math.round(ri.top) + '–' + Math.round(ri.bottom)) && todos;
+            todos = check('E7: o popover abre com a imagem (URL preenchida)',
+                ipop.querySelector('[data-ozi-editor-image-url-input]').value === 'https://exemplo.com/px.png') && todos;
+
+            md(ib);   // fecha
+            todos = check('E7: o botão da toolbar fecha o popover aberto pela imagem', !isShown(ipop)) && todos;
+            inst.content.focus();
+            var sel = window.getSelection(); sel.removeAllRanges();
+            var r0 = document.createRange(); r0.selectNodeContents(inst.content.querySelector('p')); r0.collapse(false); sel.addRange(r0);
+            md(ib);   // abre pelo botão, sem imagem selecionada
+            await wait(30);
+            var rb = ib.getBoundingClientRect(), rp2 = ipop.getBoundingClientRect();
+            todos = check('E7: pelo botão (sem imagem), o popover abre no botão',
+                isShown(ipop) && (near(rp2.top, rb.bottom) || near(rp2.bottom, rb.top)),
+                'popover ' + Math.round(rp2.top) + ' botão ' + Math.round(rb.top) + '–' + Math.round(rb.bottom)) && todos;
+            md(ib);
+
+            // ─── 7. editor montado depois que o módulo chegou: botão direto ─────
+            var t2 = document.createElement('textarea');
+            t2.id = 'ta-c'; t2.setAttribute('data-ozi-editor-html', 'c'); t2.setAttribute('data-ozi-editor-tools', 'table');
+            later.appendChild(t2);
+            editor.init(later);
+            var tc = wrapOf('ta-c').querySelector('.ozi-editor-btn[data-ozi-editor-tool="table"]');
+            todos = check('editor novo depois do módulo: botão de verdade na hora, sem pedido novo',
+                !!tc && !tc.hasAttribute('data-ozi-editor-tool-pending') && !!tc.getAttribute('data-ozi-editor-popover-id') &&
+                tags('ozi-editor-table.js').length === 1) && todos;
+
+            await wait(50);
+            todos = check('nenhum aviso do módulo (carregou)', !avisos.some(function (a) { return /tool-module|não carregou/.test(a); }),
+                avisos.join(' | ')) && todos;
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ')) && todos;
+
+            clearTimeout(watchdog);
+            vered.textContent = todos ? '✓ ACEITE ozi-editor módulos: PASSOU' : '✗ ACEITE ozi-editor módulos: FALHOU';
+            vered.className = todos ? 'pass' : 'fail';
+        })().catch(function (err) {
+            clearTimeout(watchdog);
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            vered.textContent = '✗ ACEITE ozi-editor módulos: FALHOU (exceção)';
+            vered.className = 'fail';
+        });
+    });
+</script>
+</body>
+</html>

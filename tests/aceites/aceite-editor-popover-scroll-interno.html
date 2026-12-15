@@ -14,10 +14,11 @@
 <body>
 <h1>OZI-UI v2 — Aceite v4.9.1 <small>(ozi-editor: scroll dentro do popover)</small></h1>
 <p>Critério: com o trigger da toolbar <strong>fora da viewport</strong> (documento longo, página
-rolada até uma imagem lá embaixo), clicar na imagem <strong>abre</strong> o popover e traz a toolbar
-para a vista. A rolagem <em>interna</em> do popover (o texto de um input de URL longo rola ao
-focar/digitar) não fecha nem reposiciona nada. Rolar a <em>página</em> para longe depois continua
-fechando (v4.7.1). Até a 4.9.0 o popover fechava no mesmo instante em que abria.</p>
+rolada até uma imagem lá embaixo), clicar na imagem <strong>abre</strong> o popover junto dela, sem
+rolar a página até a toolbar (3.x, #52 E7; até a camada 3 do porte ele ia para a toolbar e a imagem saía
+da tela). A rolagem <em>interna</em> do popover (o texto de um input de URL longo rola ao
+focar/digitar) não fecha nem reposiciona nada. Rolar a <em>página</em> até a imagem sair da tela fecha
+(v4.7.1, agora pela imagem). Até a 4.9.0 o popover fechava no mesmo instante em que abria.</p>
 <div id="veredito">aguardando boot…</div>
 <ul id="resultados"></ul>
 
@@ -80,10 +81,16 @@ fechando (v4.7.1). Até a 4.9.0 o popover fechava no mesmo instante em que abria
             document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true }));
             await wait(100);   // deixa passar a rolagem do foco automático no input
             todos = check('clique na imagem abre o popover (e ele continua aberto)', isShown(popover)) && todos;
-            var r2 = trigger.getBoundingClientRect();
-            todos = check('abrir traz o trigger da toolbar para dentro da viewport',
-                r2.bottom >= 0 && r2.top <= window.innerHeight,
+            // [3.x E7] junto da imagem: a página não rola até a toolbar e a imagem continua na tela
+            var r2 = trigger.getBoundingClientRect(), ri = img.getBoundingClientRect(), rp = popover.getBoundingClientRect();
+            todos = check('E7: abrir pela imagem não rola a página até a toolbar (o trigger segue fora da tela)',
+                r2.bottom < 0 || r2.top > window.innerHeight,
                 'top=' + Math.round(r2.top) + ' vh=' + window.innerHeight) && todos;
+            todos = check('E7: a imagem continua na tela', ri.bottom > 0 && ri.top < window.innerHeight,
+                'img top=' + Math.round(ri.top) + ' vh=' + window.innerHeight) && todos;
+            todos = check('E7: o popover abre colado à imagem (logo abaixo ou logo acima dela)',
+                Math.abs(rp.top - ri.bottom) <= 6 || Math.abs(rp.bottom - ri.top) <= 6,
+                'popover ' + Math.round(rp.top) + '–' + Math.round(rp.bottom) + ' img ' + Math.round(ri.top) + '–' + Math.round(ri.bottom)) && todos;
 
             var urlInput = popover.querySelector('[data-ozi-editor-image-url-input]');
             todos = check('popover preenche a URL da imagem', urlInput && urlInput.value === longUrl) && todos;
@@ -106,10 +113,21 @@ fechando (v4.7.1). Até a 4.9.0 o popover fechava no mesmo instante em que abria
             todos = check('controle: scroll da página reposiciona (top recalculado)',
                 isShown(popover) && popover.style.top !== '999px', 'top=' + popover.style.top) && todos;
 
-            // rolar a PÁGINA para longe depois: trigger sai da viewport e fecha (v4.7.1)
-            img.scrollIntoView({ block: 'center' });
+            // controle: rolar um pouco (a imagem segue na tela) acompanha a imagem e não fecha
+            window.scrollBy(0, 20);
+            await wait(100);
+            var ri2 = img.getBoundingClientRect(), rp2 = popover.getBoundingClientRect();
+            todos = check('E7: rolar um pouco acompanha a imagem (continua aberto e colado nela)',
+                isShown(popover) && (Math.abs(rp2.top - ri2.bottom) <= 6 || Math.abs(rp2.bottom - ri2.top) <= 6),
+                'popover ' + Math.round(rp2.top) + ' img ' + Math.round(ri2.top) + '–' + Math.round(ri2.bottom)) && todos;
+
+            // rolar a PÁGINA até a imagem sair da tela fecha (v4.7.1; a âncora agora é a imagem)
+            window.scrollTo(0, 0);
             await wait(150);
-            todos = check('rolar a página para longe depois ainda fecha (v4.7.1)', !isShown(popover)) && todos;
+            var ri3 = img.getBoundingClientRect();
+            todos = check('fixture: no topo da página a imagem está fora da tela', ri3.top > window.innerHeight,
+                'img top=' + Math.round(ri3.top)) && todos;
+            todos = check('rolar a página até a imagem sair da tela fecha (v4.7.1)', !isShown(popover)) && todos;
 
             await wait(100);
             todos = check('zero erros JS', erros.length === 0, erros.join(' | ')) && todos;

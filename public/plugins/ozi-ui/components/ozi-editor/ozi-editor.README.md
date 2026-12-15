@@ -14,6 +14,10 @@ sufixo) é da v1 e **não** inicializa o componente desde a 3.1.0.
 segurança, então falha visível é proposital. No Laravel, o `@oziScripts` resolve isso sozinho
 desde a 2.6.0.
 
+**3.x — tabela e imagem em módulos** (`js/ozi-editor-table.js`, `js/ozi-editor-image.js`): o editor pede
+o arquivo quando uma toolbar declara `table`/`image` (o botão fica desabilitado até chegar). Para trazê-los
+já no carregamento: `@oziScripts(['editor', 'editor-table', 'editor-image'])`.
+
 ---
 
 ## Documentação

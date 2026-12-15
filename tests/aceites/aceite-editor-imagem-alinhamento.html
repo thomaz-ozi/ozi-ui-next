@@ -262,7 +262,9 @@ e <code>position</code> fora de <code>&lt;img&gt;</code>.</p>
             var leftPct0 = num(styleOf(img, 'left'));
             var topPx0   = num(styleOf(img, 'top'));
 
+            var abertoAntes = isShown(imgPopover);   // o applyModeViaUi('free') deixou o popover aberto
             mdown(img, 100, 100);
+            var someuNoArrasto = !isShown(imgPopover);
             mmove(140, 130);
             mup();
             img = firstImg();
@@ -271,7 +273,19 @@ e <code>position</code> fora de <code>&lt;img&gt;</code>.</p>
                 near(num(styleOf(img, 'top')), topPx0 + 30, 1),
                 img.getAttribute('style'));
 
-            check('arrasto: o popover NÃO abre quando houve movimento', !isShown(imgPopover));
+            // [3.x E7] o popover fica junto da imagem: some durante o arrasto e volta ao soltar
+            check('E7: arrasto com o popover aberto: ele some ao começar', abertoAntes && someuNoArrasto,
+                'antes=' + abertoAntes + ' durante=' + !someuNoArrasto);
+            var ri = img.getBoundingClientRect(), rp = imgPopover.getBoundingClientRect();
+            check('E7: ao soltar, o popover volta junto da imagem na posição nova',
+                isShown(imgPopover) && (near(rp.top, ri.bottom, 6) || near(rp.bottom, ri.top, 6)),
+                'popover ' + Math.round(rp.top) + '–' + Math.round(rp.bottom) + ' img ' + Math.round(ri.top) + '–' + Math.round(ri.bottom));
+            click(imgBtn); // fecha
+
+            mdown(firstImg(), 100, 100);
+            mmove(120, 110);
+            mup();
+            check('arrasto: com o popover fechado antes, ele NÃO abre quando houve movimento', !isShown(imgPopover));
 
             // clique (sem movimento) na imagem livre ABRE o popover
             mdown(img, 100, 100);

@@ -103,9 +103,9 @@
    "type": "string",
    "example": "[bold,italic]; heading; [ul,ol]; source",
    "desc": {
-    "pt-BR": "Ferramentas da toolbar: vírgula separa, `[ ]` agrupa, `;` quebra a linha",
-    "en": "Toolbar tools: comma separates, `[ ]` groups, `;` breaks the line",
-    "es": "Herramientas de la toolbar: la coma separa, `[ ]` agrupa, `;` salta de línea"
+    "pt-BR": "Ferramentas da toolbar: vírgula separa, `[ ]` agrupa, `;` quebra a linha. `table` e `image` vêm em módulos: o editor pede o arquivo quando a toolbar os declara (o botão fica desabilitado até chegar), ou eles chegam no carregamento com `editor-table`/`editor-image` no `@oziScripts`",
+    "en": "Toolbar tools: comma separates, `[ ]` groups, `;` breaks the line. `table` and `image` come as modules: the editor requests the file when the toolbar declares them (the button stays disabled until it arrives), or they arrive at load time with `editor-table`/`editor-image` in `@oziScripts`",
+    "es": "Herramientas de la toolbar: la coma separa, `[ ]` agrupa, `;` salta de línea. `table` e `image` vienen en módulos: el editor pide el archivo cuando la toolbar los declara (el botón queda deshabilitado hasta que llega), o llegan en la carga con `editor-table`/`editor-image` en `@oziScripts`"
    }
   },
   {
@@ -319,6 +319,7 @@
   "data-ozi-editor-table-size-label",
   "data-ozi-editor-tool",
   "data-ozi-editor-tool-blocked",
+  "data-ozi-editor-tool-pending",
   "data-ozi-editor-toolbar-bp",
   "data-ozi-editor-toolbar-bp-until",
   "data-ozi-editor-type"

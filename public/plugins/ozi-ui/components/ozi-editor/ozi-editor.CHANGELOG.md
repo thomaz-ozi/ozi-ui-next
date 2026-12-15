@@ -5,6 +5,37 @@ A partir da 3.x o plugin não tem número próprio: a versão é a do pacote (ta
 
 ---
 
+## [3.x] — 2026-12-15 · porte, camada 3: tabela e imagem em módulos (#52 E8) e popover junto da imagem (E7; autor 15/12)
+
+- **E8, módulos sob demanda:** as ferramentas `table` e `image` saíram do `ozi-editor.js` (256 → 193 KB) para
+  `js/ozi-editor-table.js` (31 KB) e `js/ozi-editor-image.js` (40 KB). Dois caminhos (escolha do autor):
+  - **declarado:** a chave `editor-table`/`editor-image` no `@oziScripts`/`oziConf({ plugins })` traz o arquivo no
+    carregamento (depois do editor, pelo `deps`); o botão já nasce pronto;
+  - **na hora:** sem a chave, o editor pede o arquivo quando uma toolbar declara a ferramenta, **na pasta do próprio
+    `ozi-editor.js` e com o mesmo `?v=`** (sem ele, depois de uma atualização o navegador poderia juntar o editor novo
+    com o módulo velho do cache). Um pedido por módulo, por mais editores que haja; se a tag já está na página (o
+    carregador do `ozi.js`), espera por ela. Com o `OZI.assets` (ozi.js), o pedido passa por ele.
+  - Até o módulo chegar, o botão fica **no lugar, desabilitado** (`aria-disabled`, `aria-busy`) e liga sozinho; num
+    editor desabilitado continua desabilitado, e o `enable()` não liga um botão que ainda espera. Falha ao carregar
+    avisa em desenvolvimento e o botão segue desabilitado.
+  - Editor sem `table`/`image` na toolbar não pede nada. Tabela e imagem que já estão no conteúdo aparecem e saem
+    iguais sem os módulos (o sanitizador é do núcleo). **Mudança:** sem `image` na toolbar, o clique numa imagem do
+    conteúdo não faz nada e a imagem livre não é arrastável (o arrasto é do módulo); na 2.x os ouvintes existiam
+    sempre.
+  - Textos (`editor.table*`, `editor.image*`) e CSS continuam no editor (escolha do autor: poucos KB, sem pedidos a
+    mais). Os módulos rodam em qualquer ordem: um módulo que chega antes do editor espera numa fila.
+  - Porta interna `OZI.components.editor._registerTool(nome, factory)` (não enumerável, fora da doc e da `api`).
+  - O `_pluginMap` do core e o `OziAssets.php` ganharam as chaves `editor-table` e `editor-image` (`deps: ['editor']`;
+    no `'all'`/`full`, depois do editor).
+- **E7, popover de imagem junto da imagem:** clicar numa imagem abre o popover **colado a ela** (embaixo; em cima se
+  não couber; por cima dela, dentro da tela, se ela for maior que a tela), sem rolar a página até a toolbar; ele
+  acompanha a rolagem e fecha quando a imagem sai da tela. Pelo botão da toolbar (inserir nova) continua no botão.
+  Arrastar a imagem livre esconde o popover, que **volta ao soltar** se estava aberto (antes, depois de um arrasto ele
+  não voltava). O mecanismo é genérico do popover (`entry.anchor`), usado só pela imagem.
+- Aceites: `aceite-editor-modulos` (pedido na hora pelo caminho do `@oziScripts`, com `?v=`) e
+  `aceite-editor-modulos-declarado` (chaves declaradas, módulo antes do editor); `aceite-editor-popover-scroll-interno`
+  e `aceite-editor-imagem-alinhamento` ajustados ao E7.
+
 ## [3.x] — 2026-12-12 · porte, camada 2: motor e API (#52 E5/E6; autor 12/12)
 
 - **E5, motor de comandos trocável:** toda formatação (toolbar, colar, atalhos, `insert`) passa pelo motor; o fonte só

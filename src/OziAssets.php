@@ -49,7 +49,11 @@ class OziAssets
         'autocomplete'        => 'components/ozi-autocomplete/js/ozi-autocomplete.js',
         'editor'              => 'components/ozi-editor/js/ozi-editor.js',
         'editor-md'           => 'components/ozi-editor/js/ozi-editor-md.js',
-        'auth'                => 'components/ozi-auth/js/ozi-auth.js',
+        // 3.x (#52 E8): ferramentas table/image em módulo. Listadas, chegam no carregamento; sem a chave, o
+        // editor pede o arquivo (mesma pasta e mesmo ?v=) quando uma toolbar declara a ferramenta
+        'editor-table'        => 'components/ozi-editor/js/ozi-editor-table.js',
+        'editor-image'        => 'components/ozi-editor/js/ozi-editor-image.js',
+        'auth'              => 'components/ozi-auth/js/ozi-auth.js',
         'check'               => 'components/ozi-check/js/ozi-check.js',
         'search'              => 'components/ozi-search/js/ozi-search.js',
         'audio'               => 'components/ozi-audio/js/ozi-audio.js',
@@ -111,7 +115,9 @@ class OziAssets
         'autocomplete'        => ['load', 'suggest', 'validate'],
         'editor'              => ['validate', 'editor-sanitize'],
         'editor-md'           => ['editor'],
-        'audio'               => ['load'],
+        'editor-table'        => ['editor'],
+        'editor-image'        => ['editor'],
+        'audio'             => ['load'],
         'auth'                => ['password'],
         'search-plugin'       => ['search'],
     ];

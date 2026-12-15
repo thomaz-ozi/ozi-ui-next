@@ -1064,89 +1064,99 @@
     ];
 
     /* ─────────────────────────────────────────────
-     * [7c] ALINHAMENTO DE IMAGEM — modos e estilo
-     * canonico (v4.7.0)
+     * [7c] FERRAMENTAS EM MÓDULO — table e image (3.x, #52 E8; autor 15/12)
+     *
+     * Cada uma mora num arquivo próprio (ozi-editor-table.js, ozi-editor-image.js), carregado só quando
+     * uma toolbar a declara. Dois caminhos: a chave `editor-table`/`editor-image` no @oziScripts/oziConf
+     * traz o arquivo já no carregamento; sem ela, o editor pede o arquivo na hora, na mesma pasta e com o
+     * mesmo `?v=` do próprio <script> (sem o `?v=`, depois de uma atualização o navegador poderia juntar o
+     * editor novo com o módulo velho do cache). Até o módulo chegar, o botão fica no lugar, desabilitado,
+     * e liga sozinho. Textos e CSS continuam aqui (autor, 15/12).
+     * O módulo se registra por `_registerTool(nome, factory)` (interno, fora da doc) e recebe o `kit` com
+     * o protótipo e os helpers que usa. Tabela e imagem que já estão no conteúdo aparecem e saem iguais
+     * sem o módulo: o sanitizador é do núcleo.
      * ───────────────────────────────────────────── */
 
-    /* O estado do alinhamento mora no INLINE STYLE da propria <img>, nao numa
-       classe: o HTML salvo e renderizado na pagina do host, que pode nao ter o
-       CSS do plugin (mesmo motivo pelo qual o alinhamento de TEXTO ja vive em
-       style.textAlign). Cada modo emite a string COMPLETA e canonica — trocar
-       de modo reescreve tudo, nunca deixa residuo do modo anterior.
+    var TOOL_MODULES = { table: 'editor-table', image: 'editor-image' };   // ferramenta → chave do _pluginMap
+    var _tools     = {};   // ferramenta → { build, bind, icons } do módulo carregado
+    var _requested = {};   // ferramenta → já pedida
 
-       `max-width:100%` acompanha os modos de alinhamento (a regra
-       `.ozi-editor-content img` do CSS do editor nao viaja pro host, entao
-       imagem com `width` fixo estoura container estreito la fora) — mas
-       `none` e VAZIO de proposito: imagem sem alinhamento declarado tem que
-       sair do editor byte a byte como saia antes da v4.7.0. Injetar style em
-       imagem que ninguem pediu pra alinhar mudaria a saida de todo mundo, e
-       o estouro no host e um problema pre-existente, de escopo proprio.
+    // src do próprio ozi-editor.js como está escrito na tag (o carregador do ozi.js compara assim)
+    var _selfSrc = (function () {
+        var s = document.currentScript;
+        return (s && s.getAttribute('src')) || null;
+    })();
 
-       `free` nao tem left/top aqui — a posicao inicial e calculada na hora
-       (a partir de onde a imagem ja esta no fluxo) e depois pelo arrasto. */
-    var IMAGE_ALIGN_STYLES = {
-        none:   {},
-        left:   { 'float': 'left',  'margin-top': '0', 'margin-right': '10px', 'margin-bottom': '10px', 'margin-left': '0',    'max-width': '100%' },
-        right:  { 'float': 'right', 'margin-top': '0', 'margin-right': '0',    'margin-bottom': '10px', 'margin-left': '10px', 'max-width': '100%' },
-        center: { 'display': 'block', 'margin-top': '0', 'margin-right': 'auto', 'margin-bottom': '10px', 'margin-left': 'auto', 'max-width': '100%' },
-        free:   { 'position': 'absolute', 'max-width': '100%' }
-    };
+    function _toolKit() {
+        return { proto: OziEditor.prototype, el: _el, t: _t, trim: _trim, h: _h,
+                 isSafeUrl: _isSafeUrl, sameOrigin: _sameOrigin, isShown: _isShown };
+    }
 
-    /* ordem dos botoes na linha "Alinhamento" do popover */
-    var IMAGE_ALIGN_MODES = [
-        { mode: 'left',   icon: 'img-left',   labelKey: 'editor.imageAlignLeft'   },
-        { mode: 'center', icon: 'img-center', labelKey: 'editor.imageAlignCenter' },
-        { mode: 'right',  icon: 'img-right',  labelKey: 'editor.imageAlignRight'  },
-        { mode: 'free',   icon: 'img-free',   labelKey: 'editor.imageAlignFree'   }
-    ];
+    /** URL do módulo: ao lado do ozi-editor.js (mesmo `?v=`); sem o src, pelo urlBase + _pluginMap. */
+    function _toolUrl(tool) {
+        var file = 'ozi-editor-' + tool + '.js';
+        var re   = /ozi-editor\.js(?=[?#]|$)/;
+        if (_selfSrc && re.test(_selfSrc)) return _selfSrc.replace(re, file);
+        var c    = window.OziConf;
+        var map  = (c && typeof c.getPluginMap === 'function') ? c.getPluginMap() : null;
+        var def  = map && map[TOOL_MODULES[tool]];
+        var oc   = window.OZI && window.OZI.conf;
+        var base = oc && oc.core && oc.core.urlBase;
+        if (!def || !def.js || !base) return null;
+        return String(base).replace(/\/?$/, '/') + def.js;
+    }
 
-    /* propriedades que QUALQUER modo pode ter escrito — a lista de limpeza
-       antes de aplicar o modo novo. Mantida junto dos modos de proposito:
-       adicionar propriedade num modo sem adicionar aqui deixaria residuo. */
-    var IMAGE_ALIGN_PROPS = [
-        'float', 'display', 'position', 'left', 'top', 'max-width',
-        'margin-top', 'margin-right', 'margin-bottom', 'margin-left'
-    ];
+    function _toolMissing(tool, url, reason) {
+        var key = TOOL_MODULES[tool], where = url ? ' (' + url + ')' : '', why = reason ? ': ' + reason : '';
+        _devWarn('tool-module:' + tool, {
+            'pt-BR': 'o módulo da ferramenta "' + tool + '" não carregou' + where + why + '. O botão fica desabilitado. ' +
+                     'Inclua a chave "' + key + '" no @oziScripts/oziConf ou confira o caminho.',
+            en:      'the module of the "' + tool + '" tool did not load' + where + why + '. The button stays disabled. ' +
+                     'Add the "' + key + '" key to @oziScripts/oziConf or check the path.',
+            es:      'el módulo de la herramienta "' + tool + '" no se cargó' + where + why + '. El botón queda deshabilitado. ' +
+                     'Incluya la clave "' + key + '" en @oziScripts/oziConf o revise la ruta.'
+        });
+    }
 
-    /* ─────────────────────────────────────────────
-     * [7d] TABELA — grade do seletor e acoes de edicao  (v4.8.0)
-     * ───────────────────────────────────────────── */
+    /** Pede o módulo uma vez. Se a tag dele já está na página (carregador, @oziScripts), espera por ela. */
+    function _requireTool(tool) {
+        if (_tools[tool] || _requested[tool]) return;
+        _requested[tool] = true;
 
-    /* a grade cobre o caso comum; os campos numericos sao o escape pra
-       qualquer tamanho (decisao de 2026-09-14). Descartada a grade que
-       cresce ao chegar na borda: o popover e `fixed` e posicionado contra o
-       trigger desde a 4.7.1, entao mudar de tamanho durante o movimento
-       obrigaria a reposicionar no meio do gesto. */
-    var TABLE_GRID_COLS = 10;
-    var TABLE_GRID_ROWS = 8;
+        var url = _toolUrl(tool);
+        if (!url) { _toolMissing(tool, null); return; }
 
-    /* teto dos campos numericos. Nao e limite do HTML (uma tabela maior e
-       valida) — e limite de UX: 50x50 ja sao 2500 celulas, e o que passa
-       disso quase sempre e erro de digitacao. */
-    var TABLE_MAX = 50;
+        var file = 'ozi-editor-' + tool + '.js';
+        var tags = document.getElementsByTagName('script');
+        for (var i = 0; i < tags.length; i++) {
+            if ((tags[i].getAttribute('src') || '').indexOf(file) > -1) {
+                tags[i].addEventListener('error', function () { _toolMissing(tool, url); });
+                return;
+            }
+        }
 
-    /* acoes do painel de edicao. Lista de TEXTO (mesmo padrao dos dropdowns
-       de heading/classes) em vez de botoes com icone: seriam 7 SVGs novos
-       pra acoes que so fazem sentido lidas. `danger` separa visualmente as
-       3 destrutivas. */
-    var TABLE_ACTIONS = [
-        { action: 'rowAbove',  labelKey: 'editor.tableRowAbove'  },
-        { action: 'rowBelow',  labelKey: 'editor.tableRowBelow'  },
-        { action: 'colBefore', labelKey: 'editor.tableColBefore' },
-        { action: 'colAfter',  labelKey: 'editor.tableColAfter'  },
-        { action: 'rowRemove', labelKey: 'editor.tableRowRemove', danger: true },
-        { action: 'colRemove', labelKey: 'editor.tableColRemove', danger: true },
-        { action: 'remove',    labelKey: 'editor.tableRemove',    danger: true }
-    ];
+        // D10: arquivo da biblioteca pelo OZI.assets quando ele existe (ozi.js); o @oziScripts não o carrega
+        var assets = window.OZI && window.OZI.assets;
+        if (assets && typeof assets.loadJS === 'function') {
+            assets.loadJS(url, false).catch(function () { _toolMissing(tool, url); });
+            return;
+        }
+        var sc = document.createElement('script');
+        sc.src = url;
+        sc.onerror = function () { _toolMissing(tool, url); };
+        (document.head || document.documentElement).appendChild(sc);
+    }
 
-    /* inteiro em [1, TABLE_MAX]; qualquer lixo cai no fallback. Os campos ja
-       sao <input type=number min=1 max=50>, mas o valor chega aqui como
-       STRING do DOM e o usuario pode digitar o que quiser dentro dele — o
-       `max` do input nao impede a digitacao, so marca :invalid. */
-    function _tableSize(value, fallback) {
-        var n = parseInt(value, 10);
-        if (!isFinite(n) || n < 1) return fallback;
-        return Math.min(n, TABLE_MAX);
+    /** Chamado pelo módulo ao rodar. Os editores já montados trocam o botão guardado pelo de verdade. */
+    function _registerTool(tool, factory) {
+        if (!TOOL_MODULES[tool] || _tools[tool] || typeof factory !== 'function') return;
+        var def;
+        try { def = factory(_toolKit()); }
+        catch (e) { _toolMissing(tool, null, e.message); return; }
+        if (!def || typeof def.build !== 'function' || typeof def.bind !== 'function') { _toolMissing(tool, null, 'build/bind'); return; }
+        _tools[tool] = def;
+        var reg = _reg();
+        (reg ? reg.getAll() : []).forEach(function (inst) { inst._upgradeTool(tool); });
     }
 
     /* ─────────────────────────────────────────────
@@ -1354,12 +1364,18 @@
     OziEditor.prototype.init = function () {
         if (this._mounted) return;
         this._mounted = true;
+        this._boundTools = {};
 
         this._log('editor:init', { key: this.key, type: this.editorType });
         this._buildUI();
         this._loadIcons();
         this._syncFromTextarea();
         this._bindEvents();
+        // [3.x E8] ferramentas em módulo que esta toolbar usa e que já chegaram
+        var self = this;
+        Object.keys(_tools).forEach(function (tool) {
+            if (self.toolbar.querySelector('[data-ozi-editor-tool="' + tool + '"]:not([data-ozi-editor-tool-pending])')) self._bindTool(tool);
+        });
         this._updateToolbarState();
         this._updateCounter();
 
@@ -1637,8 +1653,12 @@
         if (tool === 'link')      return self._buildLinkButton(label);
         if (tool === 'color')     return self._buildColorButton('color', label);
         if (tool === 'highlight') return self._buildColorButton('highlight', label);
-        if (tool === 'image')     return self._buildImageButton(label);
-        if (tool === 'table')     return self._buildTableButton(label);
+        // [3.x E8] table/image moram em módulos: com o módulo, o botão dele; sem, o lugar guardado e o pedido
+        if (TOOL_MODULES[tool]) {
+            if (_tools[tool]) return _tools[tool].build(self, label);
+            _requireTool(tool);
+            return self._buildPendingButton(tool, label);
+        }
 
         var btn = _el('button', 'ozi-editor-btn', {
             type: 'button', 'data-ozi-editor-tool': tool, title: label, 'aria-label': label
@@ -1657,6 +1677,44 @@
         span.textContent = '?';
         btn.appendChild(span);
         return btn;
+    };
+
+    /* [3.x E8] lugar de uma ferramenta em módulo que ainda não chegou: o botão dela (ícone e rótulo),
+       desabilitado. Não abre nada (sem popover-id) e o _setDisabled(false) não o liga; o _upgradeTool
+       troca pelo de verdade quando o módulo registra. */
+    OziEditor.prototype._buildPendingButton = function (tool, label) {
+        var btn = _el('button', 'ozi-editor-btn ozi-editor-btn--pending', {
+            type: 'button', 'data-ozi-editor-tool': tool, 'data-ozi-editor-tool-pending': tool,
+            title: label, 'aria-label': label, 'aria-disabled': 'true', 'aria-busy': 'true'
+        });
+        btn.disabled = true;
+        btn.appendChild(_el('span', 'ozi-editor-btn-icon', { 'aria-hidden': 'true' }));
+        return btn;
+    };
+
+    /* [3.x E8] o módulo chegou: cada botão guardado (um por variante de breakpoint) vira o do módulo, com
+       ícones e ouvintes; o estado da instância (desabilitada, toolbar) é reaplicado */
+    OziEditor.prototype._upgradeTool = function (tool) {
+        var self = this, def = _tools[tool];
+        if (!self._mounted || !def || !self.toolbar) return;
+        var pending = self.toolbar.querySelectorAll('[data-ozi-editor-tool-pending="' + tool + '"]');
+        if (!pending.length) return;
+        var label = _t(TOOL_META[tool].labelKey);
+        Array.prototype.forEach.call(pending, function (old) {
+            var fresh = def.build(self, label);
+            old.parentNode.replaceChild(fresh, old);
+            self._loadIcons(fresh);
+        });
+        self._bindTool(tool);
+        if (self.isDisabled) self._setDisabled(true);
+        self._updateToolbarState();
+    };
+
+    /* ouvintes de um módulo, uma vez por montagem (pelo _on: o destroy remove) */
+    OziEditor.prototype._bindTool = function (tool) {
+        if (!_tools[tool] || this._boundTools[tool]) return;
+        this._boundTools[tool] = true;
+        _tools[tool].bind(this);
     };
 
     /* ─────────────────────────────────────────────
@@ -1790,7 +1848,9 @@
     var FLOAT_EDGE = 8;    /* px de respiro minimo ate a borda da viewport */
     var FLOAT_MIN  = 96;   /* px — altura util minima antes de desistir do lado */
 
-    OziEditor.prototype._positionFloating = function (el, trigger) {
+    /* `inside` (3.x E7): a âncora é um elemento do conteúdo (a imagem), que pode ser maior que a tela. Sem
+       lado com espaço, o popover fica por cima dela, dentro da tela, em vez de sair pela borda. */
+    OziEditor.prototype._positionFloating = function (el, trigger, inside) {
         if (!el || !trigger) return;
 
         /* a medicao precisa do elemento sem limite do posicionamento
@@ -1801,6 +1861,10 @@
         var r  = trigger.getBoundingClientRect();
         var vw = document.documentElement.clientWidth;
         var vh = document.documentElement.clientHeight;
+        if (inside) {
+            // só a parte da âncora que está na tela conta (a imagem pode ser maior que ela)
+            r = { left: r.left, right: r.right, top: Math.max(r.top, 0), bottom: Math.min(r.bottom, vh) };
+        }
         var w  = el.offsetWidth;
         var h  = el.offsetHeight;
         /* [4.9.2] em content-box o max-height vale so para o conteudo: sem descontar
@@ -1831,6 +1895,13 @@
                 top = r.top - FLOAT_GAP - Math.max(above, FLOAT_MIN);
             }
         }
+        if (inside) {
+            // sem lado com espaço, fica por cima da âncora, dentro da tela (altura efetiva: com o max-height)
+            var mh     = parseFloat(el.style.maxHeight);
+            var effH   = isNaN(mh) ? h : Math.min(h, mh + chrome);
+            var maxTop = vh - FLOAT_EDGE - effH;
+            if (top > maxTop) top = maxTop;
+        }
         if (top < FLOAT_EDGE) top = FLOAT_EDGE;
 
         el.style.left = Math.round(left) + 'px';
@@ -1851,25 +1922,46 @@
         return r.bottom < 0 || r.top > vh || r.right < 0 || r.left > vw;
     }
 
+    /* [3.x E7] âncora do popover: o elemento do conteúdo que o abriu (a imagem clicada), enquanto ele
+       continuar no conteúdo; senão, o botão da toolbar. `entry.anchor` é gravado por quem abre e sai no
+       fechamento, então abrir pelo botão depois volta a ancorar no botão. */
+    OziEditor.prototype._popoverAnchor = function (entry) {
+        var a = entry && entry.anchor;
+        if (a && this.content && this.content.contains(a)) return a;
+        return null;
+    };
+
     OziEditor.prototype._repositionOpenPopovers = function () {
         var self = this;
         (self._popovers || []).forEach(function (p) {
             if (!_isShown(p.el)) return;
-            var trig = self.wrap.querySelector(p.triggerSelector);
+            var anchor = self._popoverAnchor(p);
+            var trig = anchor || self.wrap.querySelector(p.triggerSelector);
             if (!trig) return;
             if (_isOutOfViewport(trig)) {
                 self._setPopoverOpen(p, false);
                 return;
             }
-            self._positionFloating(p.el, trig);
+            self._positionFloating(p.el, trig, !!anchor);
         });
     };
 
     OziEditor.prototype._setPopoverOpen = function (entry, open) {
         if (!entry) return;
-        var trig = this.wrap.querySelector(entry.triggerSelector);
+        var trig   = this.wrap.querySelector(entry.triggerSelector);
+        var anchor = open ? this._popoverAnchor(entry) : null;
 
-        if (open) {
+        if (open && anchor) {
+            // [3.x E7] junto do elemento clicado, sem rolar a página até a toolbar. Fora da tela (aberto
+            // por código ou depois de um arrasto), traz ele para a vista com o mínimo de rolagem
+            if (_isOutOfViewport(anchor)) {
+                try { anchor.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { anchor.scrollIntoView(false); }
+            }
+            entry.el.style.visibility = 'hidden';
+            entry.el.style.display    = '';
+            this._positionFloating(entry.el, anchor, true);
+            entry.el.style.visibility = '';
+        } else if (open) {
             /* [v4.9.1] o popover e ancorado no trigger da toolbar. Com o trigger
                fora da viewport (documento longo, toolbar acima da dobra — ex.:
                clique numa imagem la embaixo), ele abria ancorado no nada e a
@@ -1890,6 +1982,7 @@
             entry.el.style.visibility = '';
         } else {
             entry.el.style.display = 'none';
+            entry.anchor = null;   // [3.x E7] a próxima abertura pelo botão volta ao botão
         }
 
         if (trig) trig.setAttribute('aria-expanded', open ? 'true' : 'false');
@@ -2241,476 +2334,6 @@
     };
 
     /* ─────────────────────────────────────────────
-     * [13c] POPOVER DE IMAGEM — Fase 3. Reaproveita a mesma mecanica generica
-     * de popover do link (_buildPopoverButton/_registerPopover/_togglePopover,
-     * zero mudanca nelas). Duas formas de inserir: URL (mesmo padrao do link)
-     * ou upload real de arquivo (so aparece se o host declarar
-     * data-ozi-editor-upload-url). Diferente do link: <img> e elemento vazio,
-     * o caret nunca fica "dentro" dele — _getClosestSelectionNode(['A']) nao
-     * serve, precisa de deteccao propria via Range (_getSelectedImage). E
-     * diferente do _applyLink tambem: mostra erro visivel em URL invalida em
-     * vez de rejeitar em silencio.
-     * ───────────────────────────────────────────── */
-
-    /* <img> nao tem filhos, entao o caret nunca "entra" nele — quando o
-       usuario clica numa imagem dentro do contenteditable, o browser produz
-       uma selecao de ELEMENTO (startContainer = pai, offsets cercando o no,
-       ex.: startOffset=2, endOffset=3), nao uma selecao de texto dentro dele.
-       Detecta esse padrao especifico em vez de tentar reusar
-       _getClosestSelectionNode. */
-    OziEditor.prototype._getSelectedImage = function () {
-        var sel = window.getSelection();
-        if (!sel || !sel.rangeCount) return null;
-        var range = sel.getRangeAt(0);
-        if (range.startContainer !== range.endContainer) return null;
-        if (range.endOffset - range.startOffset !== 1) return null;
-        var node = range.startContainer.childNodes[range.startOffset];
-        if (node && node.nodeType === 1 && node.tagName === 'IMG' && this.content.contains(node)) {
-            return node;
-        }
-        return null;
-    };
-
-    OziEditor.prototype._buildImageButton = function (label) {
-        var self = this;
-
-        return self._buildPopoverButton('image', label, function (popover) {
-            var urlField = _el('div', 'ozi-editor-popover-field');
-            var urlLbl   = _el('span', 'ozi-editor-popover-label'); urlLbl.textContent = _t('editor.imageUrl');
-            var urlInput = _el('input', 'ozi-editor-popover-input', {
-                type: 'text', placeholder: 'https://…', 'data-ozi-editor-image-url-input': 'true'
-            });
-            urlField.appendChild(urlLbl); urlField.appendChild(urlInput);
-
-            var altField = _el('div', 'ozi-editor-popover-field');
-            var altLbl   = _el('span', 'ozi-editor-popover-label'); altLbl.textContent = _t('editor.imageAlt');
-            var altInput = _el('input', 'ozi-editor-popover-input', {
-                type: 'text', 'data-ozi-editor-image-alt-input': 'true'
-            });
-            altField.appendChild(altLbl); altField.appendChild(altInput);
-
-            /* largura/altura em px — atributos HTML nativos width/height
-               (unitless), nao style. So altura preenchida = largura fica
-               automatica (a regra CSS .ozi-editor-content img{height:auto}
-               ja cobre isso), e vice-versa. */
-            var dimRow      = _el('div', 'ozi-editor-popover-row');
-            var widthField  = _el('div', 'ozi-editor-popover-field');
-            var widthLbl    = _el('span', 'ozi-editor-popover-label'); widthLbl.textContent = _t('editor.imageWidth');
-            var widthInput  = _el('input', 'ozi-editor-popover-input', {
-                type: 'number', min: '1', placeholder: 'auto', 'data-ozi-editor-image-width-input': 'true'
-            });
-            widthField.appendChild(widthLbl); widthField.appendChild(widthInput);
-
-            var heightField = _el('div', 'ozi-editor-popover-field');
-            var heightLbl   = _el('span', 'ozi-editor-popover-label'); heightLbl.textContent = _t('editor.imageHeight');
-            var heightInput = _el('input', 'ozi-editor-popover-input', {
-                type: 'number', min: '1', placeholder: 'auto', 'data-ozi-editor-image-height-input': 'true'
-            });
-            heightField.appendChild(heightLbl); heightField.appendChild(heightInput);
-
-            dimRow.appendChild(widthField); dimRow.appendChild(heightField);
-
-            /* linha "Alinhamento" (v4.7.0) — SO no modo html. No md a linha
-               nem e construida (mesma regra da secao de upload logo abaixo:
-               controle funcionalmente morto nao deveria estar no DOM): o
-               htmlToMd serializa `![alt](src)` e descarta qualquer style, e
-               left/center/right de TEXTO ja sao BLOCKED_IN_MD.
-               Os botoes nao levam a classe `.ozi-editor-btn` nem o atributo
-               `data-ozi-editor-tool` de proposito — os dois fariam o
-               dispatcher generico de mousedown chama-los como ferramenta. */
-            var alignField = null;
-            if (self.editorType !== 'md') {
-                alignField = _el('div', 'ozi-editor-popover-field');
-                var alignLbl = _el('span', 'ozi-editor-popover-label');
-                alignLbl.textContent = _t('editor.imageAlign');
-                var alignRow = _el('div', 'ozi-editor-popover-align');
-
-                IMAGE_ALIGN_MODES.forEach(function (item) {
-                    var lbl = _t(item.labelKey);
-                    var btn = _el('button', 'ozi-editor-popover-align-btn', {
-                        type: 'button',
-                        'data-ozi-editor-image-align': item.mode,
-                        'data-ozi-editor-image-align-icon': item.icon,
-                        title: lbl, 'aria-label': lbl, 'aria-pressed': 'false'
-                    });
-                    btn.appendChild(_el('span', 'ozi-editor-popover-align-icon', { 'aria-hidden': 'true' }));
-                    alignRow.appendChild(btn);
-                });
-
-                alignField.appendChild(alignLbl);
-                alignField.appendChild(alignRow);
-            }
-
-            var actions = _el('div', 'ozi-editor-popover-actions');
-            var apply   = _el('button', 'ozi-editor-popover-apply', { type: 'button', 'data-ozi-editor-image-apply': 'true' });
-            apply.textContent = _t('editor.apply');
-            var remove  = _el('button', 'ozi-editor-popover-remove', { type: 'button', 'data-ozi-editor-image-remove': 'true' });
-            remove.textContent = _t('editor.remove');
-            actions.appendChild(apply); actions.appendChild(remove);
-
-            popover.appendChild(urlField);
-            popover.appendChild(altField);
-            popover.appendChild(dimRow);
-            if (alignField) popover.appendChild(alignField);
-            popover.appendChild(actions);
-
-            /* secao de upload SO existe no DOM se o host declarou o endpoint —
-               nao e so escondida via CSS, um <input type=file> funcionalmente
-               morto nao deveria nem estar la */
-            if (self.uploadUrl) {
-                var uploadWrap = _el('div', 'ozi-editor-popover-upload');
-                var uploadLbl  = _el('span', 'ozi-editor-popover-label'); uploadLbl.textContent = _t('editor.imageUpload');
-                var fileInput  = _el('input', null, {
-                    type: 'file', accept: 'image/*', 'data-ozi-editor-image-file-input': 'true'
-                });
-                var fileName   = _el('span', 'ozi-editor-popover-file', { 'data-ozi-editor-image-filename': 'true' });
-
-                uploadWrap.appendChild(uploadLbl);
-                uploadWrap.appendChild(fileInput);
-                uploadWrap.appendChild(fileName);
-                popover.appendChild(uploadWrap);
-            }
-        }, function (popoverEl) {
-            /* le/preenche os campos do PROPRIO popover que esta abrindo (nao
-               campos singulares na instancia) — necessario desde que a
-               toolbar responsiva permite mais de um popover "image" no DOM */
-            var urlInput    = popoverEl.querySelector('[data-ozi-editor-image-url-input]');
-            var altInput    = popoverEl.querySelector('[data-ozi-editor-image-alt-input]');
-            var widthInput  = popoverEl.querySelector('[data-ozi-editor-image-width-input]');
-            var heightInput = popoverEl.querySelector('[data-ozi-editor-image-height-input]');
-            var removeBtn   = popoverEl.querySelector('[data-ozi-editor-image-remove]');
-            var fileInput   = popoverEl.querySelector('[data-ozi-editor-image-file-input]');
-            var fileNameEl  = popoverEl.querySelector('[data-ozi-editor-image-filename]');
-
-            var existing = self._getSelectedImage();
-            urlInput.value    = existing ? (existing.getAttribute('src') || '') : '';
-            altInput.value    = existing ? (existing.getAttribute('alt') || '') : '';
-            widthInput.value  = existing ? (existing.getAttribute('width')  || '') : '';
-            heightInput.value = existing ? (existing.getAttribute('height') || '') : '';
-            removeBtn.disabled = !existing;
-            if (fileInput)  fileInput.value = '';
-            if (fileNameEl) fileNameEl.textContent = '';
-
-            /* alinhamento (v4.7.0): com imagem selecionada, reflete o modo
-               dela; sem imagem, zera o pendente — o popover e reaproveitado
-               entre aberturas, entao herdar o modo da imagem anterior faria
-               a proxima insercao nascer alinhada sem o usuario pedir */
-            self._syncAlignButtons(popoverEl, existing ? self._getImageAlign(existing) : 'none');
-
-            setTimeout(function () { urlInput.focus(); }, 0);
-        });
-    };
-
-    /* width/height: string vinda dos inputs number — vazio = "auto" (remove
-       o atributo, deixa o browser/CSS calcular). Validacao de forma (inteiro
-       positivo) e responsabilidade do <input type=number min=1>; o
-       sanitizador valida de novo por formato na proxima sanitizacao (defesa
-       em profundidade, mesmo padrao de cor/URL). */
-    OziEditor.prototype._applyImageUrl = function (url, alt, width, height, align) {
-        url = _trim(url);
-        alt = alt || '';
-        width  = _trim(width || '');
-        height = _trim(height || '');
-        if (!url || !_isSafeUrl(url)) {
-            this._showWarning(_t('editor.imageInvalidUrl'));
-            return;
-        }
-        this.content.focus();
-
-        var existing = this._getSelectedImage();
-        var img = existing || document.createElement('img');
-        img.setAttribute('src', url);
-        if (alt)    img.setAttribute('alt', alt);       else img.removeAttribute('alt');
-        if (width)  img.setAttribute('width', width);   else img.removeAttribute('width');
-        if (height) img.setAttribute('height', height); else img.removeAttribute('height');
-
-        if (existing) {
-            if (align) this._applyImageAlign(existing, align);
-        } else {
-            /* imagem nova: o modo `free` precisa MEDIR a posicao no fluxo, e
-               isso so existe depois de inserida. Marca com um atributo
-               temporario (a insercao nao passa pelo sanitizador, entao ele
-               sobrevive), insere, mede, aplica e apaga a marca. Os outros
-               modos sao puro style e cabem antes da serializacao. */
-            if (align && align !== 'free') this._applyImageAlign(img, align);
-            if (align === 'free') img.setAttribute('data-ozi-img-tmp', '1');
-            this._insertHtmlAtCursor(img.outerHTML);
-            if (align === 'free') {
-                var inserted = this.content.querySelector('[data-ozi-img-tmp]');
-                if (inserted) {
-                    inserted.removeAttribute('data-ozi-img-tmp');
-                    this._applyImageAlign(inserted, 'free');
-                }
-            }
-        }
-
-        this._saveSelection();
-        this._syncToTextarea();
-        this._updateToolbarState();
-        this.emitChange();
-    };
-
-    OziEditor.prototype._removeImage = function () {
-        this.content.focus();
-        var existing = this._getSelectedImage();
-        if (!existing || !existing.parentNode) return;
-        existing.parentNode.removeChild(existing);
-        this._saveSelection();
-        this._syncToTextarea();
-        this._updateToolbarState();
-        this.emitChange();
-    };
-
-    /* ─────────────────────────────────────────────
-     * [13c-2] ALINHAMENTO DE IMAGEM — v4.7.0
-     * Estado no inline style da propria <img> (ver [7c] pro porque).
-     * NAO usar atributo `data-*` como fonte da verdade: o sanitizador
-     * apaga todos os atributos e restaura so a whitelist, entao o modo
-     * tem que ser DERIVAVEL do style que sobrevive ao round-trip.
-     * ───────────────────────────────────────────── */
-
-    function _styleProp(el, prop) {
-        return (el && el.style) ? _trim(el.style.getPropertyValue(prop)).toLowerCase() : '';
-    }
-
-    /* deriva o modo a partir do style — a ordem importa: `free` (absolute)
-       vence, porque uma imagem posicionada pode ter margens sobrando de um
-       modo anterior num HTML vindo de fora */
-    OziEditor.prototype._getImageAlign = function (img) {
-        if (!img) return 'none';
-        if (_styleProp(img, 'position') === 'absolute') return 'free';
-
-        var float_ = _styleProp(img, 'float');
-        if (float_ === 'left')  return 'left';
-        if (float_ === 'right') return 'right';
-
-        if (_styleProp(img, 'display') === 'block' &&
-            _styleProp(img, 'margin-left')  === 'auto' &&
-            _styleProp(img, 'margin-right') === 'auto') return 'center';
-
-        return 'none';
-    };
-
-    /* posicao atual da imagem no fluxo, na mesma origem que `left`/`top` de um
-       elemento absoluto usam (padding box do containing block). offsetLeft/
-       offsetTop sao medidos a partir do padding edge do offsetParent, que e o
-       `.ozi-editor-content` (position:relative desde o CSS 2.7.0) — as duas
-       medidas batem, entao entrar no modo livre nao move a imagem um pixel. */
-    OziEditor.prototype._imageFlowOffset = function (img) {
-        var content = this.content;
-        if (!content || !content.contains(img)) return { left: 0, top: 0 };
-        var boxW = content.clientWidth || 1;
-        return {
-            left: _round2((img.offsetLeft / boxW) * 100),
-            top:  _round2(img.offsetTop)
-        };
-    };
-
-    function _round2(n) { return Math.round(n * 100) / 100; }
-
-    /* escreve a string canonica do modo. Limpa TODAS as propriedades que
-       qualquer modo possa ter escrito antes de aplicar a nova — trocar de
-       modo nao pode deixar residuo (ex.: float sobrando ao virar centro). */
-    OziEditor.prototype._applyImageAlign = function (img, mode) {
-        if (!img) return;
-        mode = IMAGE_ALIGN_STYLES[mode] ? mode : 'none';
-
-        /* mede ANTES de mexer no style: depois de virar absolute a imagem sai
-           do fluxo e offsetLeft/offsetTop ja refletem a posicao nova */
-        var geo = (mode === 'free') ? this._imageFlowOffset(img) : null;
-
-        IMAGE_ALIGN_PROPS.forEach(function (prop) { img.style.removeProperty(prop); });
-
-        var decl = IMAGE_ALIGN_STYLES[mode];
-        Object.keys(decl).forEach(function (prop) { img.style.setProperty(prop, decl[prop]); });
-
-        if (mode === 'free' && geo) {
-            img.style.setProperty('left', geo.left + '%');
-            img.style.setProperty('top',  geo.top  + 'px');
-            this._clampFreeImage(img);
-        }
-
-        /* sem nenhuma declaracao sobrando, o atributo inteiro sai — senao a
-           imagem carregaria um `style=""` vazio pra sempre (e o HTML salvo
-           de quem nunca alinhou nada deixaria de ser identico ao de antes
-           desta versao) */
-        if (img.getAttribute('style') === '') img.removeAttribute('style');
-    };
-
-    /* clamp e obrigatorio, nao acabamento: `.ozi-editor-content` tem
-       overflow-x:hidden (corta sem oferecer scroll) e o wrap tem
-       overflow:hidden — imagem empurrada pra fora ficaria inalcancavel, so
-       recuperavel pelo modo source. Efeito colateral util: como o editor
-       nunca emite negativo, qualquer negativo que o sanitizador veja veio de
-       fora e pode ser rejeitado sem custo funcional. */
-    OziEditor.prototype._clampFreeImage = function (img) {
-        var content = this.content;
-        if (!content || !img) return;
-
-        var boxW = content.clientWidth || 1;
-        var boxH = Math.max(content.clientHeight, content.scrollHeight) || 1;
-        var imgW = img.offsetWidth  || 0;
-        var imgH = img.offsetHeight || 0;
-
-        var maxLeftPct = Math.max(0, ((boxW - imgW) / boxW) * 100);
-        var maxTopPx   = Math.max(0, boxH - imgH);
-
-        var left = parseFloat(img.style.getPropertyValue('left')) || 0;
-        var top  = parseFloat(img.style.getPropertyValue('top'))  || 0;
-
-        img.style.setProperty('left', _round2(Math.min(Math.max(0, left), maxLeftPct)) + '%');
-        img.style.setProperty('top',  _round2(Math.min(Math.max(0, top),  maxTopPx))  + 'px');
-    };
-
-    /* espelha o modo nos botoes do popover E guarda o pendente no proprio
-       elemento do popover (nao num campo da instancia — a toolbar responsiva
-       permite mais de um popover "image" vivo no DOM ao mesmo tempo) */
-    OziEditor.prototype._syncAlignButtons = function (popoverEl, mode) {
-        if (!popoverEl) return;
-        var btns = popoverEl.querySelectorAll('[data-ozi-editor-image-align]');
-        if (!btns.length) return;   /* modo md: a linha nem foi construida */
-
-        mode = IMAGE_ALIGN_STYLES[mode] ? mode : 'none';
-        popoverEl.setAttribute('data-ozi-editor-image-align-pending', mode);
-
-        Array.prototype.forEach.call(btns, function (btn) {
-            var on = btn.getAttribute('data-ozi-editor-image-align') === mode;
-            btn.classList.toggle('is-active', on);
-            btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-        });
-    };
-
-    OziEditor.prototype._pendingAlign = function (popoverEl) {
-        return (popoverEl && popoverEl.getAttribute('data-ozi-editor-image-align-pending')) || 'none';
-    };
-
-    /* ─────────────────────────────────────────────
-     * [13c-3] ARRASTO DA IMAGEM LIVRE — v4.7.0
-     * mousemove/mouseup vivem no document e sao registrados UMA VEZ no
-     * _bindEvents (via _on, rastreado pelo destroy) — gateados por
-     * this._imgDrag. Nao existe _off no arquivo: ligar por gesto
-     * acumularia entradas no _listeners pra sempre.
-     * Sem requestAnimationFrame de proposito — rAF nao dispara de forma
-     * confiavel sob --virtual-time-budget (lessons-learned 2026-08-31), e
-     * isso deixaria o arrasto sem cobertura de aceite nenhuma.
-     * ───────────────────────────────────────────── */
-
-    var IMG_DRAG_THRESHOLD = 4;   /* px — separa clique de arrasto */
-
-    OziEditor.prototype._startImageDrag = function (img, e) {
-        this._imgDrag = {
-            img:            img,
-            startX:         e.clientX,
-            startY:         e.clientY,
-            startScrollTop: this.content.scrollTop,
-            baseLeftPct:    parseFloat(img.style.getPropertyValue('left')) || 0,
-            baseTopPx:      parseFloat(img.style.getPropertyValue('top'))  || 0,
-            moved:          false
-        };
-    };
-
-    OziEditor.prototype._moveImageDrag = function (e) {
-        var d = this._imgDrag;
-        if (!d) return;
-
-        /* botao ja solto (Alt+Tab, menu de contexto, mouseup fora da janela):
-           o mouseup nunca chegou e a imagem passaria a seguir o cursor */
-        if (e.buttons === 0) { this._imgDrag = null; return; }
-
-        var dx = e.clientX - d.startX;
-        /* rolar o content durante o arrasto descolaria a imagem do cursor */
-        var dy = (e.clientY - d.startY) + (this.content.scrollTop - d.startScrollTop);
-
-        if (!d.moved && Math.max(Math.abs(dx), Math.abs(dy)) < IMG_DRAG_THRESHOLD) return;
-        d.moved = true;
-
-        var boxW = this.content.clientWidth || 1;
-        d.img.style.setProperty('left', _round2(d.baseLeftPct + (dx / boxW) * 100) + '%');
-        d.img.style.setProperty('top',  _round2(d.baseTopPx + dy) + 'px');
-        this._clampFreeImage(d.img);
-    };
-
-    OziEditor.prototype._endImageDrag = function () {
-        var d = this._imgDrag;
-        if (!d) return;
-        this._imgDrag = null;
-
-        /* setValue()/_exitSourceMode() podem ter trocado o innerHTML no meio
-           do gesto — o no que estavamos movendo virou orfao */
-        if (!this.content.contains(d.img)) return false;
-
-        if (!d.moved) return true;   /* foi clique: quem chamou abre o popover */
-
-        this._syncToTextarea();
-        this.emitChange();
-        return false;
-    };
-
-    OziEditor.prototype._setUploadBusy = function (busy, fileName, popover) {
-        if (!popover) return;
-        var fileInput  = popover.querySelector('[data-ozi-editor-image-file-input]');
-        var fileNameEl = popover.querySelector('[data-ozi-editor-image-filename]');
-        if (fileInput) fileInput.disabled = busy;
-        if (fileNameEl) fileNameEl.textContent = busy ? _t('editor.imageUploading') : (fileName || '');
-    };
-
-    /* estilo .then/.catch/.finally (nao async/await) — consistente com o
-       resto do arquivo, ES5. Mesmo padrao de fetch com FormData ja usado por
-       ozi-loaddata/ozi-select: sem Content-Type manual (o browser monta o
-       boundary multipart sozinho), X-CSRF-TOKEN so se o meta tag existir.
-       Sucesso exige response.ok E json.status==='ok' E json.url presente —
-       um servidor mal configurado que devolve status:'ok' junto de um HTTP
-       500 nao deve ser tratado como sucesso. Erro sempre visivel via
-       _showWarning, nunca fail-open silencioso (mesma licao da Fase 2).
-       `popover` (o elemento .ozi-editor-popover de onde veio o upload) e
-       passado pelo handler de 'change' do input de arquivo — necessario pra
-       ler alt/width/height e mostrar o estado "enviando" no popover CERTO,
-       ja que a toolbar responsiva permite mais de um popover "image". */
-    OziEditor.prototype._uploadImage = function (file, popover) {
-        var self = this;
-        if (!self.uploadUrl || !file || !popover) return;
-
-        self._setUploadBusy(true, file.name, popover);
-
-        var formData = new FormData();
-        formData.append('file', file);
-
-        var headers = { 'X-Requested-With': 'XMLHttpRequest' };
-        // [4.10.1, SEGURANCA] o token CSRF da sessao so vai para a MESMA ORIGEM
-        var csrfMeta = _sameOrigin(self.uploadUrl) ? document.querySelector('meta[name="csrf-token"]') : null;
-        if (csrfMeta) headers['X-CSRF-TOKEN'] = csrfMeta.getAttribute('content');
-
-        fetch(self.uploadUrl, { method: 'POST', headers: headers, body: formData })
-            .then(function (response) {
-                var ct = String(response.headers.get('content-type') || '').toLowerCase();
-                if (ct.indexOf('application/json') === -1) {
-                    throw new Error(_t('editor.imageUploadFailed'));
-                }
-                return response.json().then(function (json) {
-                    if (response.ok && json && json.status === 'ok' && json.url) return json.url;
-                    throw new Error((json && json.status === 'error' && json.message) || _t('editor.imageUploadFailed'));
-                });
-            })
-            .then(function (url) {
-                var altInput    = popover.querySelector('[data-ozi-editor-image-alt-input]');
-                var widthInput  = popover.querySelector('[data-ozi-editor-image-width-input]');
-                var heightInput = popover.querySelector('[data-ozi-editor-image-height-input]');
-                self._applyImageUrl(url,
-                    altInput    ? altInput.value    : '',
-                    widthInput  ? widthInput.value  : '',
-                    heightInput ? heightInput.value : '',
-                    self._pendingAlign(popover));
-                self._togglePopover(self._popoverIdFromElement(popover), true);
-            })
-            .catch(function (err) {
-                self._showWarning((err && err.message) || _t('editor.imageUploadFailed'));
-            })
-            .finally(function () {
-                self._setUploadBusy(false, null, popover);
-            });
-    };
-
-    /* ─────────────────────────────────────────────
      * [13c] POPOVER DE COR (color/highlight — grade
      * de swatches fixos, compartilhado pelos dois)
      * ───────────────────────────────────────────── */
@@ -2770,329 +2393,6 @@
         this._syncToTextarea();
         this._updateToolbarState();
         this.emitChange();
-    };
-
-    /* ─────────────────────────────────────────────
-     * [13e] POPOVER DE TABELA — v4.8.0
-     *
-     * Um popover, DOIS paineis: o `onOpen` mostra o de INSERCAO quando o
-     * caret esta fora de tabela e o de EDICAO quando esta dentro de um
-     * TD/TH. E o mesmo precedente do popover de imagem (que ja reabria
-     * sobre uma imagem existente), e por isso a edicao nao custou botao
-     * novo na toolbar.
-     *
-     * Nenhum elemento daqui leva `.ozi-editor-btn` nem
-     * `data-ozi-editor-tool`: os dois fariam o dispatcher generico de
-     * mousedown (primeiro handler do _bindEvents) trata-los como
-     * ferramenta. Mesmo cuidado dos botoes de alinhamento de imagem
-     * (v4.7.0), que aprenderam isso por tentativa.
-     * ───────────────────────────────────────────── */
-
-    OziEditor.prototype._buildTableButton = function (label) {
-        var self = this;
-
-        return self._buildPopoverButton('table', label, function (popover) {
-            popover.classList.add('ozi-editor-popover--table');
-
-            /* ── painel de INSERCAO ── */
-            var insert = _el('div', 'ozi-editor-table-panel', { 'data-ozi-editor-table-panel': 'insert' });
-
-            /* celulas sao <span> num container [role=grid] com tabindex=0, nao
-               80 botoes: 80 elementos focaveis destruiriam o tab-order do
-               popover (o caminho de teclado util sao os campos numericos), e o
-               highlight ja e delegado por mousemove no proprio container. */
-            var grid = _el('div', 'ozi-editor-table-grid', {
-                role: 'grid', tabindex: '0',
-                'aria-label': _t('editor.tableGrid'),
-                'data-ozi-editor-table-grid': 'true'
-            });
-            grid.style.gridTemplateColumns = 'repeat(' + TABLE_GRID_COLS + ', 16px)';
-
-            for (var r = 1; r <= TABLE_GRID_ROWS; r++) {
-                for (var c = 1; c <= TABLE_GRID_COLS; c++) {
-                    grid.appendChild(_el('span', 'ozi-editor-table-cell', {
-                        'data-ozi-editor-table-col': c,
-                        'data-ozi-editor-table-row': r
-                    }));
-                }
-            }
-
-            var label_ = _el('div', 'ozi-editor-table-label', {
-                'data-ozi-editor-table-size-label': 'true', 'aria-live': 'polite'
-            });
-
-            /* cabecalho: ligado por padrao. No modo md fica ligado E
-               desabilitado — GFM exige linha de cabecalho, e sem <thead> o
-               _tableToMd promove a primeira linha do corpo (fallback correto
-               pra HTML vindo de fora, mas aqui vira perda silenciosa). Um
-               checkbox que o usuario pode desligar sem efeito seria pior que
-               nao ter checkbox. */
-            var headerField = _el('label', 'ozi-editor-table-header-field');
-            var headerCb    = _el('input', null, {
-                type: 'checkbox', 'data-ozi-editor-table-header': 'true'
-            });
-            headerCb.checked = true;
-            if (self.editorType === 'md') headerCb.disabled = true;
-            var headerTxt = _el('span', null);
-            headerTxt.textContent = _t('editor.tableHeader');
-            headerField.appendChild(headerCb);
-            headerField.appendChild(headerTxt);
-
-            var fields   = _el('div', 'ozi-editor-table-fields');
-            var colField = _el('div', 'ozi-editor-table-field');
-            var colLbl   = _el('span', 'ozi-editor-table-field-label');
-            colLbl.textContent = _t('editor.tableCols');
-            var colInput = _el('input', 'ozi-editor-table-input', {
-                type: 'number', min: '1', max: String(TABLE_MAX),
-                'data-ozi-editor-table-cols': 'true', 'aria-label': _t('editor.tableCols')
-            });
-            colInput.value = '2';
-            colField.appendChild(colLbl); colField.appendChild(colInput);
-
-            var rowField = _el('div', 'ozi-editor-table-field');
-            var rowLbl   = _el('span', 'ozi-editor-table-field-label');
-            rowLbl.textContent = _t('editor.tableRows');
-            var rowInput = _el('input', 'ozi-editor-table-input', {
-                type: 'number', min: '1', max: String(TABLE_MAX),
-                'data-ozi-editor-table-rows': 'true', 'aria-label': _t('editor.tableRows')
-            });
-            rowInput.value = '2';
-            rowField.appendChild(rowLbl); rowField.appendChild(rowInput);
-
-            var insertBtn = _el('button', 'ozi-editor-table-insert', {
-                type: 'button', 'data-ozi-editor-table-apply': 'true'
-            });
-            insertBtn.textContent = _t('editor.tableInsert');
-
-            fields.appendChild(colField);
-            fields.appendChild(rowField);
-            fields.appendChild(insertBtn);
-
-            insert.appendChild(grid);
-            insert.appendChild(label_);
-            insert.appendChild(headerField);
-            insert.appendChild(fields);
-
-            /* ── painel de EDICAO ── */
-            var edit = _el('div', 'ozi-editor-table-panel', { 'data-ozi-editor-table-panel': 'edit' });
-            edit.style.display = 'none';
-
-            var editLbl = _el('span', 'ozi-editor-popover-label');
-            editLbl.textContent = _t('editor.tableEdit');
-            edit.appendChild(editLbl);
-
-            TABLE_ACTIONS.forEach(function (item) {
-                var it = _el('button',
-                    'ozi-editor-table-action' + (item.danger ? ' ozi-editor-table-action--danger' : ''),
-                    { type: 'button', 'data-ozi-editor-table-action': item.action });
-                it.textContent = _t(item.labelKey);
-                edit.appendChild(it);
-            });
-
-            popover.appendChild(insert);
-            popover.appendChild(edit);
-
-        }, function (popoverEl) {
-            /* le/preenche o PROPRIO popover que esta abrindo — a toolbar
-               responsiva permite mais de um popover "table" no DOM ao mesmo
-               tempo (um por variante de breakpoint) */
-            var inEdit = !!self._getSelectedTableCell();
-            self._setTablePanel(popoverEl, inEdit ? 'edit' : 'insert');
-
-            if (inEdit) return;
-
-            /* o popover e reaproveitado entre aberturas: sem este reset, a
-               proxima insercao herdaria o tamanho da anterior sem o usuario
-               pedir (mesmo motivo do reset de alinhamento no popover de
-               imagem, v4.7.0) */
-            var colInput = popoverEl.querySelector('[data-ozi-editor-table-cols]');
-            var rowInput = popoverEl.querySelector('[data-ozi-editor-table-rows]');
-            var headerCb = popoverEl.querySelector('[data-ozi-editor-table-header]');
-            if (colInput) colInput.value = '2';
-            if (rowInput) rowInput.value = '2';
-            if (headerCb && !headerCb.disabled) headerCb.checked = true;
-
-            self._syncTableGrid(popoverEl, 2, 2);
-        });
-    };
-
-    /* alterna insercao <-> edicao dentro do mesmo popover */
-    OziEditor.prototype._setTablePanel = function (popoverEl, which) {
-        Array.prototype.forEach.call(
-            popoverEl.querySelectorAll('[data-ozi-editor-table-panel]'),
-            function (p) {
-                p.style.display = (p.getAttribute('data-ozi-editor-table-panel') === which) ? '' : 'none';
-            }
-        );
-    };
-
-    /* pinta o retangulo 1..cols x 1..rows e atualiza o label vivo. Fonte
-       unica pro hover do mouse, pras setas do teclado e pros campos
-       numericos — os tres so calculam o par (cols, rows) e chamam aqui. */
-    OziEditor.prototype._syncTableGrid = function (popoverEl, cols, rows) {
-        var grid = popoverEl.querySelector('[data-ozi-editor-table-grid]');
-        if (grid) {
-            Array.prototype.forEach.call(grid.querySelectorAll('.ozi-editor-table-cell'), function (cell) {
-                var c  = parseInt(cell.getAttribute('data-ozi-editor-table-col'), 10);
-                var r  = parseInt(cell.getAttribute('data-ozi-editor-table-row'), 10);
-                var on = (c <= cols && r <= rows);
-                cell.classList.toggle('is-on', on);
-            });
-        }
-
-        var label = popoverEl.querySelector('[data-ozi-editor-table-size-label]');
-        if (label) label.textContent = cols + ' × ' + rows + ' ' + _t('editor.tableSize');
-    };
-
-    /* par (cols, rows) que os campos numericos estao pedindo agora — o que o
-       botao Inserir usa, e o estado pro qual a grade volta quando o mouse
-       sai dela */
-    OziEditor.prototype._tableFieldValues = function (popoverEl) {
-        var colInput = popoverEl.querySelector('[data-ozi-editor-table-cols]');
-        var rowInput = popoverEl.querySelector('[data-ozi-editor-table-rows]');
-        return {
-            cols: _tableSize(colInput && colInput.value, 2),
-            rows: _tableSize(rowInput && rowInput.value, 2)
-        };
-    };
-
-    /* true = o host pediu cabecalho. No modo md o checkbox esta desabilitado
-       e marcado; ler `.checked` cobre os dois casos sem ramo especial. */
-    OziEditor.prototype._tableWantsHeader = function (popoverEl) {
-        var cb = popoverEl.querySelector('[data-ozi-editor-table-header]');
-        return cb ? !!cb.checked : true;
-    };
-
-    /* insere a partir do popover: escreve o tamanho escolhido de volta nos
-       campos (clique na grade tem que refleti-los) e fecha. Ponto unico dos
-       tres caminhos de insercao — clique na celula, Enter na grade e botao
-       Inserir. */
-    OziEditor.prototype._applyTableFromPopover = function (popoverEl, cols, rows) {
-        var values = this._tableFieldValues(popoverEl);
-        cols = _tableSize(cols, values.cols);
-        rows = _tableSize(rows, values.rows);
-
-        var colInput = popoverEl.querySelector('[data-ozi-editor-table-cols]');
-        var rowInput = popoverEl.querySelector('[data-ozi-editor-table-rows]');
-        if (colInput) colInput.value = String(cols);
-        if (rowInput) rowInput.value = String(rows);
-
-        this._restoreSelection();
-        this._insertTable(cols, rows, this._tableWantsHeader(popoverEl));
-        this._syncToTextarea();
-        this._updateToolbarState();
-        this.emitChange();
-    };
-
-    /* ─────────────────────────────────────────────
-     * [13e-2] EDICAO DE TABELA — v4.8.0
-     *
-     * A API nativa de HTMLTableElement (insertRow/deleteRow/insertCell/
-     * deleteCell) faz quase tudo. O que sobra e manter a contagem de
-     * celulas consistente entre <thead> e <tbody> ao mexer em COLUNA: as
-     * duas secoes tem que andar juntas, senao a tabela fica com linhas de
-     * larguras diferentes (e o _tableToMd, que casa celula com cabecalho
-     * por indice, passa a descartar dado).
-     * ───────────────────────────────────────────── */
-
-    OziEditor.prototype._getSelectedTableCell = function () {
-        return this._getClosestSelectionNode(['TD', 'TH']);
-    };
-
-    /* indice da celula na PROPRIA linha (nao no <table>) — e o indice de
-       coluna, porque sem colspan/rowspan toda linha tem a mesma largura */
-    OziEditor.prototype._cellColumnIndex = function (cell) {
-        var row = cell.parentNode;
-        return Array.prototype.indexOf.call(row.cells, cell);
-    };
-
-    /* celula nova respeitando a secao: linha de <thead> leva <th>, corpo
-       leva <td>. insertCell() cria <td> sempre, entao thead precisa do
-       caminho manual. O <br> nao e enfeite: celula totalmente vazia nao
-       recebe caret em nenhum navegador. */
-    OziEditor.prototype._insertCellInto = function (row, index) {
-        var isHead = !!(row.parentNode && row.parentNode.tagName === 'THEAD');
-        var cell;
-        if (isHead) {
-            cell = document.createElement('th');
-            row.insertBefore(cell, row.cells[index] || null);
-        } else {
-            cell = row.insertCell(index);
-        }
-        cell.appendChild(document.createElement('br'));
-        return cell;
-    };
-
-    OziEditor.prototype._tableAction = function (action) {
-        var cell = this._getSelectedTableCell();
-        if (!cell) return false;
-
-        var row   = cell.parentNode;
-        var table = this._closestIn(cell, 'table');
-        if (!row || !table) return false;
-
-        var colIndex = this._cellColumnIndex(cell);
-        var self     = this;
-
-        /* linha nova sempre no <tbody>, mesmo partindo de uma celula do
-           <thead>: uma 2a linha de cabecalho nao tem representacao em GFM e
-           quase nunca e o que se quer. Partindo do thead, "acima" nao tem
-           destino valido — cai na primeira posicao do corpo. */
-        function addRow(below) {
-            var body = table.tBodies[0];
-            if (!body) {
-                body = document.createElement('tbody');
-                table.appendChild(body);
-            }
-
-            var width = row.cells.length;
-            /* veio do <thead>: "acima" nao tem destino valido no corpo, entao
-               as duas direcoes caem na primeira posicao dele */
-            var at = (row.parentNode === body)
-                ? Array.prototype.indexOf.call(body.rows, row) + (below ? 1 : 0)
-                : 0;
-
-            var newRow = body.insertRow(at);
-            for (var i = 0; i < width; i++) self._insertCellInto(newRow, i);
-            return true;
-        }
-
-        /* coluna mexe em TODAS as linhas da tabela (thead + tbody), senao as
-           secoes ficam com larguras diferentes */
-        function addCol(after) {
-            var at = colIndex + (after ? 1 : 0);
-            Array.prototype.forEach.call(table.rows, function (r) {
-                self._insertCellInto(r, Math.min(at, r.cells.length));
-            });
-            return true;
-        }
-
-        switch (action) {
-            case 'rowAbove': return addRow(false);
-            case 'rowBelow': return addRow(true);
-            case 'colBefore': return addCol(false);
-            case 'colAfter':  return addCol(true);
-
-            /* remover a ultima linha do corpo (ou a unica que existe)
-               deixaria uma tabela sem conteudo — remove a tabela inteira,
-               que e o que o usuario quer dizer com isso */
-            case 'rowRemove':
-                if (table.rows.length <= 1) { table.parentNode.removeChild(table); return true; }
-                row.parentNode.removeChild(row);
-                return true;
-
-            case 'colRemove':
-                if (row.cells.length <= 1) { table.parentNode.removeChild(table); return true; }
-                Array.prototype.forEach.call(table.rows, function (r) {
-                    if (r.cells[colIndex]) r.deleteCell(colIndex);
-                });
-                return true;
-
-            case 'remove':
-                table.parentNode.removeChild(table);
-                return true;
-        }
-        return false;
     };
 
     /* ─────────────────────────────────────────────
@@ -3196,8 +2496,9 @@
      * [14] CARREGAMENTO DE ICONES SVG
      * ───────────────────────────────────────────── */
 
-    OziEditor.prototype._loadIcons = function () {
+    OziEditor.prototype._loadIcons = function (root) {
         var self = this;
+        root = root || self.toolbar;   // [3.x E8] o botão que um módulo acabou de montar
         var h    = _h();
 
         var _textFallback = function (iconEl, tool) {
@@ -3207,7 +2508,7 @@
             else                          { iconEl.textContent = tool; }
         };
 
-        Array.prototype.forEach.call(self.toolbar.querySelectorAll('[data-ozi-editor-tool]'), function (btn) {
+        Array.prototype.forEach.call(root.querySelectorAll('[data-ozi-editor-tool]'), function (btn) {
             var tool = btn.getAttribute('data-ozi-editor-tool');
             var meta = TOOL_META[tool];
             if (!meta) return;
@@ -3224,7 +2525,7 @@
            estrutural sem data-ozi-editor-tool (nao e um TOOL_META), o laco
            acima nao alcanca; um unico icon-chevron-down.svg serve ▼/▲ via
            rotate(180deg) em CSS (.is-open), nao precisa de 2o arquivo */
-        Array.prototype.forEach.call(self.toolbar.querySelectorAll('.ozi-editor-collapse-chevron'), function (iconEl) {
+        Array.prototype.forEach.call(root.querySelectorAll('.ozi-editor-collapse-chevron'), function (iconEl) {
             if (!h.icon) { iconEl.innerHTML = '&#9660;'; return; }
             h.icon(iconEl, 'chevron-down', { plugin: 'editor', fallback: 'moreTools' });
         });
@@ -3233,23 +2534,15 @@
            pelo laco de [data-ozi-editor-tool] acima. 1 unico icon-chevron-
            left.svg serve prev/next via rotate(180deg) em CSS, mesmo padrao
            do chevron do colapso. */
-        Array.prototype.forEach.call(self.toolbar.querySelectorAll('.ozi-editor-scroll-arrow-icon'), function (iconEl) {
+        Array.prototype.forEach.call(root.querySelectorAll('.ozi-editor-scroll-arrow-icon'), function (iconEl) {
             var isPrev = !!iconEl.closest('.ozi-editor-btn--scroll-prev');
             if (!h.icon) { iconEl.innerHTML = isPrev ? '&#9664;' : '&#9654;'; return; }
             h.icon(iconEl, 'chevron-left', { plugin: 'editor', fallback: isPrev ? 'scrollPrev' : 'scrollNext' });
         });
 
-        /* botoes de alinhamento de imagem (v4.7.0) — vivem DENTRO do popover
-           e nao carregam data-ozi-editor-tool de proposito (o dispatcher
-           generico os executaria como ferramenta), entao o laco principal
-           tambem nao alcanca. Icone proprio por modo: os icon-left/center/
-           right existentes sao de alinhamento de TEXTO e ja estao em uso. */
-        Array.prototype.forEach.call(self.toolbar.querySelectorAll('[data-ozi-editor-image-align-icon]'), function (btn) {
-            var iconEl = btn.querySelector('.ozi-editor-popover-align-icon');
-            var name   = btn.getAttribute('data-ozi-editor-image-align-icon');
-            if (!iconEl) return;
-            if (!h.icon) { iconEl.textContent = btn.getAttribute('data-ozi-editor-image-align'); return; }
-            h.icon(iconEl, name, { plugin: 'editor', fallback: btn.getAttribute('data-ozi-editor-image-align') });
+        /* [3.x E8] ícones que não são de ferramenta e moram num módulo (ex.: alinhamento da imagem) */
+        Object.keys(_tools).forEach(function (tool) {
+            if (typeof _tools[tool].icons === 'function') _tools[tool].icons(self, root);
         });
     };
 
@@ -3567,70 +2860,6 @@
         }
     };
 
-    /* [v4.8.0] `rows` e o TOTAL de linhas visiveis — o que o usuario conta na
-       grade do seletor. Com cabecalho, 1 delas vai pro <thead> e o resto pro
-       <tbody>; `rows:1` + cabecalho gera tabela so com <thead> (HTML e GFM
-       validos) em vez de um <tbody> vazio.
-
-       O <p><br></p> final NAO e enfeite: e o escape que impede o caret de
-       ficar preso no fim da tabela (a versao 2x2 fixa ja o emitia, e a razao
-       nunca tinha sido escrita).
-
-       Assinatura defensiva com defaults: `_runTool` nao chama mais este
-       metodo (table virou popover), mas a chamada sem argumentos — de um
-       teste antigo ou de codigo do host — continua produzindo a 2x2 de
-       sempre em vez de NaN celulas. */
-    OziEditor.prototype._insertTable = function (cols, rows, withHeader) {
-        cols = _tableSize(cols, 2);
-        rows = _tableSize(rows, 2);
-
-        /* modo md: cabecalho obrigatorio. GFM exige a linha de cabecalho, e
-           sem <thead> o _tableToMd promove a primeira linha do corpo — o
-           dado do usuario mudaria de papel no round-trip, em silencio. O
-           checkbox da UI ja nasce ligado e desabilitado aqui; esta linha
-           cobre a chamada programatica. */
-        if (this.editorType === 'md') withHeader = true;
-
-        var cellsRow = function (tag) {
-            var out = '<tr>';
-            for (var c = 0; c < cols; c++) out += '<' + tag + '><br></' + tag + '>';
-            return out + '</tr>';
-        };
-
-        var bodyRows = withHeader ? rows - 1 : rows;
-        var html     = '<table>';
-
-        if (withHeader) html += '<thead>' + cellsRow('th') + '</thead>';
-
-        if (bodyRows > 0) {
-            html += '<tbody>';
-            for (var r = 0; r < bodyRows; r++) html += cellsRow('td');
-            html += '</tbody>';
-        }
-
-        html += '</table><p><br></p>';
-
-        this.content.focus();
-
-        /* `execCommand('insertHTML')` e nao `_insertHtmlAtCursor`: so o
-           primeiro entra no undo stack NATIVO do contenteditable, e a
-           ferramenta `undo` da toolbar e exatamente `execCommand('undo')`.
-           Manipular Range direto inseriria a tabela fora da pilha e o Ctrl+Z
-           seguinte desfaria a edicao ANTERIOR, deixando a tabela na tela —
-           era isso que a versao 2x2 fixa fazia certo sem dizer por que.
-           O fallback cobre o navegador que nao suporte o comando (mesmo
-           padrao do insertParagraph no keydown do Enter). */
-        try {
-            if (!this._exec('insertHTML', html)) {
-                this._insertHtmlAtCursor(html);
-            }
-        } catch (err) {
-            this._insertHtmlAtCursor(html);
-        }
-
-        this._saveSelection();
-    };
-
     /* ─────────────────────────────────────────────
      * [19b] INDENTACAO DE LISTA — v4.9.0
      * ───────────────────────────────────────────── */
@@ -3830,7 +3059,7 @@
            colapso e as setas de scroll — chrome estrutural da toolbar
            responsiva, nao ferramenta do TOOL_META) */
         self._on(self.wrap, 'mousedown', function (e) {
-            var btn = self._closestIn(e.target, '.ozi-editor-btn:not(.ozi-editor-btn--classes):not(.ozi-editor-btn--incompatible):not(.ozi-editor-btn--collapse-toggle):not(.ozi-editor-btn--scroll-prev):not(.ozi-editor-btn--scroll-next)');
+            var btn = self._closestIn(e.target, '.ozi-editor-btn:not(.ozi-editor-btn--classes):not(.ozi-editor-btn--incompatible):not(.ozi-editor-btn--pending):not(.ozi-editor-btn--collapse-toggle):not(.ozi-editor-btn--scroll-prev):not(.ozi-editor-btn--scroll-next)');
             if (!btn) return;
             e.preventDefault();
             if (!self.isDisabled) {
@@ -3965,96 +3194,6 @@
             btn.title = label; btn.setAttribute('aria-label', label);
         });
 
-        /* clicar numa <img> do content abre o popover de edicao dela direto
-           (Fase 3, ajuste pos-revisao do usuario) — sem isso seria preciso
-           clicar na imagem E DEPOIS no botao "image" da toolbar. Seleciona
-           o no da imagem manualmente (Range.selectNode) antes de abrir, pra
-           _getSelectedImage() no onOpen encontrar a mesma imagem clicada.
-           stopPropagation() evita que o listener de "clique fora" (ligado no
-           document, mais abaixo) feche este popover no mesmo evento —
-           clicar dentro do content nao esta dentro do wrap do popover
-           "image" (que so contem botao+popover, nao o content inteiro).
-           Nao ha um botao "clicado" pra derivar o id (o clique foi no
-           content, nao na toolbar) — com a toolbar responsiva pode haver
-           mais de um trigger "image" no DOM (uma por variante de
-           breakpoint); usa o trigger VISIVEL no momento (_visibleToolTrigger,
-           ver secao [11b]/popover generico). */
-        function openImagePopoverFor(img) {
-            var range = document.createRange();
-            range.selectNode(img);
-            var sel = window.getSelection();
-            sel.removeAllRanges();
-            sel.addRange(range);
-            self._saveSelection();
-            var trigger = self._visibleToolTrigger('image');
-            if (trigger) self._openPopover(trigger.getAttribute('data-ozi-editor-popover-id'));
-        }
-
-        self._on(self.wrap, 'mousedown', function (e) {
-            if (self.isDisabled) return;
-            var img = self._closestIn(e.target, '.ozi-editor-content img');
-            if (!img) return;
-            e.preventDefault();
-            e.stopPropagation();
-
-            /* [v4.7.0] imagem em modo livre e ARRASTAVEL: o popover so abre no
-               mouseup, e so se o gesto tiver sido um clique (< 4px). Imagem
-               normal mantem o comportamento anterior byte a byte — abrir no
-               mousedown — porque o aceite da Fase 3 dispara so `mousedown` e
-               exige o popover aberto; adiar pra todo mundo regrediria ele. */
-            if (e.button === 0 && !self.isSourceMode && self._getImageAlign(img) === 'free') {
-                self._startImageDrag(img, e);
-                /* o popover fica `position:absolute` logo abaixo da toolbar e
-                   cobriria justamente a area onde o arrasto acontece */
-                self._closeAllPopovers();
-                return;
-            }
-
-            openImagePopoverFor(img);
-        });
-
-        /* arrasto da imagem livre — registrados UMA VEZ (ver [13c-3]) */
-        self._on(document, 'mousemove', function (e) {
-            if (!self._imgDrag) return;
-            self._moveImageDrag(e);
-        });
-
-        self._on(document, 'mouseup', function () {
-            if (!self._imgDrag) return;
-            var img = self._imgDrag.img;
-            if (self._endImageDrag() && self.content.contains(img)) {
-                openImagePopoverFor(img);   /* foi clique, nao arrasto */
-            }
-        });
-
-        /* linha "Alinhamento" do popover de imagem — com imagem selecionada
-           aplica na hora (precedente dos swatches de cor); sem imagem, guarda
-           o pendente e o Aplicar usa na insercao */
-        self._on(self.wrap, 'mousedown', function (e) {
-            var btn = self._closestIn(e.target, '[data-ozi-editor-image-align]');
-            if (!btn) return;
-            e.preventDefault();
-            e.stopPropagation();
-            if (self.isDisabled) return;
-
-            var popover = btn.closest('.ozi-editor-popover');
-            var mode    = btn.getAttribute('data-ozi-editor-image-align');
-            self._syncAlignButtons(popover, mode);
-
-            /* o onOpen do popover foca o campo de URL, e focar um <input>
-               move a selecao do documento pra dentro dele — sem restaurar,
-               _getSelectedImage() nunca acharia a imagem. Mesmo motivo pelo
-               qual os handlers de aplicar/remover ja fazem isso. */
-            self._restoreSelection();
-
-            var img = self._getSelectedImage();
-            if (!img) return;
-
-            self._applyImageAlign(img, mode);
-            self._syncToTextarea();
-            self.emitChange();
-        });
-
         /* popover de link — aplicar (le o input a partir do popover do
            proprio botao clicado, nao de um campo singular na instancia —
            necessario desde que a toolbar responsiva permite mais de um
@@ -4090,212 +3229,6 @@
             self._restoreSelection();
             self._applyLink(input.value);
             self._togglePopover(self._popoverIdFromElement(input), true);
-        });
-
-        /* popover de imagem — aplicar por URL (campos lidos a partir do
-           popover do botao clicado, mesmo motivo do link acima) */
-        self._on(self.wrap, 'mousedown', function (e) {
-            var btn = self._closestIn(e.target, '[data-ozi-editor-image-apply]');
-            if (!btn) return;
-            e.preventDefault();
-            if (self.isDisabled) return;
-            var popover = btn.closest('.ozi-editor-popover');
-            self._restoreSelection();
-            self._applyImageUrl(
-                popover.querySelector('[data-ozi-editor-image-url-input]').value,
-                popover.querySelector('[data-ozi-editor-image-alt-input]').value,
-                popover.querySelector('[data-ozi-editor-image-width-input]').value,
-                popover.querySelector('[data-ozi-editor-image-height-input]').value,
-                self._pendingAlign(popover));
-            self._togglePopover(self._popoverIdFromElement(btn), true);
-        });
-
-        /* popover de imagem — remover */
-        self._on(self.wrap, 'mousedown', function (e) {
-            var btn = self._closestIn(e.target, '[data-ozi-editor-image-remove]');
-            if (!btn || btn.disabled) return;
-            e.preventDefault();
-            if (self.isDisabled) return;
-            self._restoreSelection();
-            self._removeImage();
-            self._togglePopover(self._popoverIdFromElement(btn), true);
-        });
-
-        /* popover de imagem — Enter no campo de URL aplica */
-        self._on(self.wrap, 'keydown', function (e) {
-            var input = self._closestIn(e.target, '[data-ozi-editor-image-url-input]');
-            if (!input) return;
-            if (e.key !== 'Enter') return;
-            e.preventDefault();
-            var popover = input.closest('.ozi-editor-popover');
-            self._restoreSelection();
-            self._applyImageUrl(
-                input.value,
-                popover.querySelector('[data-ozi-editor-image-alt-input]').value,
-                popover.querySelector('[data-ozi-editor-image-width-input]').value,
-                popover.querySelector('[data-ozi-editor-image-height-input]').value,
-                self._pendingAlign(popover));
-            self._togglePopover(self._popoverIdFromElement(input), true);
-        });
-
-        /* popover de imagem — selecionar arquivo dispara upload automatico
-           (mesmo espirito de acao imediata ja usado em paste/pasteFmt na
-           Fase 2 — selecionar o arquivo ja e o gesto de intencao). Passa o
-           popover do proprio input (nao um campo singular na instancia) —
-           _uploadImage le alt/width/height e mostra o estado "enviando"
-           dentro DESSE popover especifico. */
-        self._on(self.wrap, 'change', function (e) {
-            var input = self._closestIn(e.target, '[data-ozi-editor-image-file-input]');
-            if (!input || !input.files || !input.files[0]) return;
-            if (self.isDisabled) return;
-            var file = input.files[0];
-            input.value = '';
-            self._restoreSelection();
-            self._uploadImage(file, input.closest('.ozi-editor-popover'));
-        });
-
-        /* ── popover de tabela (v4.8.0) ────────────────────────────────── */
-
-        /* grade — hover pinta o retangulo. `mousemove` no CONTAINER (nao
-           `mouseenter` em 80 celulas): um listener delegado no lugar de 80,
-           e o alvo sai do e.target. Sem preventDefault aqui — mover o mouse
-           nao e gesto de intencao, e um preventDefault no mousemove atrapalha
-           a selecao do documento. */
-        self._on(self.wrap, 'mousemove', function (e) {
-            var cell = self._closestIn(e.target, '.ozi-editor-table-cell');
-            if (!cell) return;
-            var popover = cell.closest('.ozi-editor-popover');
-            if (!popover) return;
-            self._syncTableGrid(popover,
-                parseInt(cell.getAttribute('data-ozi-editor-table-col'), 10),
-                parseInt(cell.getAttribute('data-ozi-editor-table-row'), 10));
-        });
-
-        /* mouse saiu da grade — volta pro que os campos numericos pedem, nao
-           pro ultimo hover: o retangulo aceso tem que continuar dizendo a
-           verdade sobre o que o botao Inserir vai fazer.
-
-           CAPTURE porque `mouseleave` nao borbulha (mesmo motivo do `scroll`
-           do _repositionOpenPopovers, v4.7.1) — mas aqui o alvo tem que ser
-           a GRADE em si, testada por identidade e nao por `closest`: sair de
-           uma celula pra vizinha tambem dispara mouseleave NA CELULA, e um
-           `closest` acharia o grid ancestral e resetaria o highlight a cada
-           movimento dentro da propria grade. */
-        self._on(self.wrap, 'mouseleave', function (e) {
-            var grid = e.target;
-            if (!grid || !grid.getAttribute) return;
-            if (grid.getAttribute('data-ozi-editor-table-grid') !== 'true') return;
-            if (!self.wrap.contains(grid)) return;
-            var popover = grid.closest('.ozi-editor-popover');
-            if (!popover) return;
-            var v = self._tableFieldValues(popover);
-            self._syncTableGrid(popover, v.cols, v.rows);
-        }, true);
-
-        /* grade — clique numa celula insere direto naquele tamanho */
-        self._on(self.wrap, 'mousedown', function (e) {
-            var cell = self._closestIn(e.target, '.ozi-editor-table-cell');
-            if (!cell) return;
-            e.preventDefault();
-            if (self.isDisabled) return;
-            var popover = cell.closest('.ozi-editor-popover');
-            self._applyTableFromPopover(popover,
-                parseInt(cell.getAttribute('data-ozi-editor-table-col'), 10),
-                parseInt(cell.getAttribute('data-ozi-editor-table-row'), 10));
-            self._togglePopover(self._popoverIdFromElement(cell), true);
-        });
-
-        /* grade — navegacao por teclado. O container e o unico elemento
-           focavel da grade (tabindex=0), entao as setas movem o retangulo em
-           vez de rolar a pagina e o Enter insere. Sem isso a grade seria
-           exclusiva de mouse — os campos numericos continuam sendo o caminho
-           alternativo, mas a grade e o que tem foco visivel. */
-        self._on(self.wrap, 'keydown', function (e) {
-            var grid = self._closestIn(e.target, '[data-ozi-editor-table-grid]');
-            if (!grid) return;
-
-            var popover = grid.closest('.ozi-editor-popover');
-            if (!popover) return;
-            var v = self._tableFieldValues(popover);
-            var cols = v.cols, rows = v.rows;
-
-            if (e.key === 'ArrowRight')      cols = Math.min(cols + 1, TABLE_GRID_COLS);
-            else if (e.key === 'ArrowLeft')  cols = Math.max(cols - 1, 1);
-            else if (e.key === 'ArrowDown')  rows = Math.min(rows + 1, TABLE_GRID_ROWS);
-            else if (e.key === 'ArrowUp')    rows = Math.max(rows - 1, 1);
-            else if (e.key === 'Enter') {
-                e.preventDefault();
-                if (self.isDisabled) return;
-                self._applyTableFromPopover(popover, cols, rows);
-                self._togglePopover(self._popoverIdFromElement(grid), true);
-                return;
-            } else return;
-
-            e.preventDefault();
-            var colInput = popover.querySelector('[data-ozi-editor-table-cols]');
-            var rowInput = popover.querySelector('[data-ozi-editor-table-rows]');
-            if (colInput) colInput.value = String(cols);
-            if (rowInput) rowInput.value = String(rows);
-            self._syncTableGrid(popover, cols, rows);
-        });
-
-        /* campos numericos — digitar reflete na grade na hora (o retangulo e
-           o feedback de "o que vai ser inserido", nao so um enfeite do hover) */
-        self._on(self.wrap, 'input', function (e) {
-            var input = self._closestIn(e.target,
-                '[data-ozi-editor-table-cols], [data-ozi-editor-table-rows]');
-            if (!input) return;
-            var popover = input.closest('.ozi-editor-popover');
-            if (!popover) return;
-            var v = self._tableFieldValues(popover);
-            self._syncTableGrid(popover, v.cols, v.rows);
-        });
-
-        /* botao Inserir */
-        self._on(self.wrap, 'mousedown', function (e) {
-            var btn = self._closestIn(e.target, '[data-ozi-editor-table-apply]');
-            if (!btn) return;
-            e.preventDefault();
-            if (self.isDisabled) return;
-            var popover = btn.closest('.ozi-editor-popover');
-            var v = self._tableFieldValues(popover);
-            self._applyTableFromPopover(popover, v.cols, v.rows);
-            self._togglePopover(self._popoverIdFromElement(btn), true);
-        });
-
-        /* Enter nos campos numericos insere (mesmo precedente do campo de URL
-           do link/imagem) */
-        self._on(self.wrap, 'keydown', function (e) {
-            var input = self._closestIn(e.target,
-                '[data-ozi-editor-table-cols], [data-ozi-editor-table-rows]');
-            if (!input || e.key !== 'Enter') return;
-            e.preventDefault();
-            if (self.isDisabled) return;
-            var popover = input.closest('.ozi-editor-popover');
-            var v = self._tableFieldValues(popover);
-            self._applyTableFromPopover(popover, v.cols, v.rows);
-            self._togglePopover(self._popoverIdFromElement(input), true);
-        });
-
-        /* painel de edicao — acoes sobre a tabela do caret */
-        self._on(self.wrap, 'mousedown', function (e) {
-            var btn = self._closestIn(e.target, '[data-ozi-editor-table-action]');
-            if (!btn) return;
-            e.preventDefault();
-            if (self.isDisabled) return;
-
-            /* o popover roubou o foco do contenteditable ao abrir; sem
-               restaurar, _getSelectedTableCell() nao acha celula nenhuma —
-               mesmo motivo dos handlers de aplicar/remover do link e da
-               imagem */
-            self._restoreSelection();
-
-            if (self._tableAction(btn.getAttribute('data-ozi-editor-table-action'))) {
-                self._syncToTextarea();
-                self._updateToolbarState();
-                self.emitChange();
-            }
-            self._togglePopover(self._popoverIdFromElement(btn), true);
         });
 
         /* popover de cor/realce — clique num swatch aplica. `data-ozi-editor-
@@ -4488,7 +3421,10 @@
     OziEditor.prototype._setDisabled = function (state) {
         this.isDisabled = !!state;
         this.content.setAttribute('contenteditable', state ? 'false' : 'true');
-        Array.prototype.forEach.call(this.toolbar.querySelectorAll('.ozi-editor-btn'), function (b) { b.disabled = !!state; });
+        // [3.x E8] o lugar de um módulo que não chegou continua desabilitado
+        Array.prototype.forEach.call(this.toolbar.querySelectorAll('.ozi-editor-btn'), function (b) {
+            b.disabled = !!state || b.hasAttribute('data-ozi-editor-tool-pending');
+        });
         this.wrap.classList.toggle('ozi-editor--disabled', !!state);
     };
 
@@ -4762,6 +3698,16 @@
      ['BLOCKED_IN_MD', BLOCKED_IN_MD]].forEach(function (p) {
         Object.defineProperty(editorAPI, p[0], { value: p[1], enumerable: false, configurable: true, writable: false });
     });
+
+    // [3.x E8] porta dos módulos table/image (interna, fora da doc e da api do manifesto)
+    Object.defineProperty(editorAPI, '_registerTool', { value: _registerTool, enumerable: false, configurable: true, writable: false });
+    // módulo que rodou antes do editor (ordem trocada na página) deixou o registro na fila
+    (function () {
+        var q = window.__oziEditorTools;
+        if (!q || !q.length) return;
+        window.__oziEditorTools = [];
+        q.forEach(function (item) { _registerTool(item[0], item[1]); });
+    })();
 
     /* ─────────────────────────────────────────────
      * [27] BOOT

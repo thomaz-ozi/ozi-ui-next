@@ -28,6 +28,25 @@ class OziAssetsTest extends TestCase
         $this->assertLessThan(array_search(self::EDITOR, $paths), array_search(self::VALIDATE, $paths));
     }
 
+    /**
+     * 3.x (#52 E8): table e image do editor são módulos. A chave traz o editor antes; sem ela, o editor
+     * sozinho não emite os módulos (ele os pede na hora, quando a toolbar declara a ferramenta).
+     */
+    public function test_editor_tool_modules_come_after_the_editor_and_only_when_asked(): void
+    {
+        $table = 'components/ozi-editor/js/ozi-editor-table.js';
+        $image = 'components/ozi-editor/js/ozi-editor-image.js';
+
+        $paths = $this->pluginPaths($this->assets()->scripts(['editor-image', 'editor-table']));
+        $this->assertContains(self::EDITOR, $paths);
+        $this->assertLessThan(array_search($table, $paths), array_search(self::EDITOR, $paths));
+        $this->assertLessThan(array_search($image, $paths), array_search(self::EDITOR, $paths));
+
+        $only = $this->pluginPaths($this->assets()->scripts(['editor']));
+        $this->assertNotContains($table, $only);
+        $this->assertNotContains($image, $only);
+    }
+
     public function test_deps_are_resolved_transitively(): void
     {
         // select → loaddata → actions (actions não é dep direta do select)
