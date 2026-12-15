@@ -33,6 +33,10 @@
  *   - `_paint(el, state, mensagem)` interno: pinta como o campo nativo, com o feedback LOGO DEPOIS do
  *     elemento (dois containers no mesmo pai não dividem a mensagem).
  *
+ * 3.x (2026-12-15) — para o limite do ozi-editor (#52 E11), genérico:
+ *   - adapter com `optionalFormat: true`: o `isValid` dele vale também no campo opcional (no envio e no
+ *     modo interativo). Sem a marca, componente opcional continua sem barrar (como antes).
+ *
  * Changelog (linha 2.x):
  *
  * Responsabilidade:
@@ -702,7 +706,8 @@
 
             // [3.x V3] no campo nativo o formato vale também no opcional preenchido (isValid já confere);
             // nos componentes, como antes, só o obrigatório conta (o formato deles vem no porte de cada um)
-            var counts = adapter === _nativeAdapter ? !valid : (required && !valid);
+            // [3.x] adapter com `optionalFormat: true` confere também o opcional (ex.: o limite do editor)
+            var counts = adapter === _nativeAdapter ? !valid : ((required || adapter.optionalFormat === true) && !valid);
 
             if (!silent) _call(adapter, 'setState', el, _stateFor(!counts, required));
 
@@ -738,7 +743,7 @@
     function _validateNow(el) {
         var adapter  = _getAdapter(el);
         var required = _isRequired(el, adapter);
-        if (adapter !== _nativeAdapter && !required) return;
+        if (adapter !== _nativeAdapter && !required && adapter.optionalFormat !== true) return;
         var valid = _call(adapter, 'isValid', el);
         _call(adapter, 'setState', el, _stateFor(valid, required));
     }

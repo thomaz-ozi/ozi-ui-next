@@ -2,6 +2,12 @@
 
 ---
 
+## [3.x] — 2026-12-15 · `optionalFormat` no adapter (para o limite do ozi-editor, #52 E11)
+
+- Adapter com `optionalFormat: true`: o `isValid` dele vale também no campo **opcional**, no envio e no modo
+  interativo. Sem a marca, componente opcional continua sem barrar (como antes). Primeiro uso: o `ozi-editor` com
+  `data-ozi-editor-maxlength`.
+
 ## [3.x] — 2026-12-09 · porte, camada 3: demo e bancadas
 
 - **Correção (achado da demo do anel 1):** o `data-ozi-error` só saía ao mexer se o campo estivesse dentro de um

@@ -323,13 +323,13 @@
   {
    "name": "registerAdapter",
    "args": [
-    "adapter: { name, match(el), isValid(el), getValue(el), setState(el, state), isRequired?(el) }"
+    "adapter: { name, match(el), isValid(el), getValue(el), setState(el, state), isRequired?(el), optionalFormat?: boolean }"
    ],
    "returns": "void",
    "desc": {
-    "pt-BR": "Ensina o validate a ler um componente. O adapter recebe sempre o `Element`",
-    "en": "Teaches the validate how to read a component. The adapter always receives the `Element`",
-    "es": "Enseña al validate a leer un componente. El adapter recibe siempre el `Element`"
+    "pt-BR": "Ensina o validate a ler um componente. O adapter recebe sempre o `Element`. Componente opcional só barra o envio com `optionalFormat: true` (o `isValid` dele vale também sem obrigatório)",
+    "en": "Teaches the validate how to read a component. The adapter always receives the `Element`. An optional component only blocks the submit with `optionalFormat: true` (its `isValid` counts even when not required)",
+    "es": "Enseña al validate a leer un componente. El adapter recibe siempre el `Element`. Un componente opcional solo bloquea el envío con `optionalFormat: true` (su `isValid` vale también sin obligatorio)"
    }
   },
   {

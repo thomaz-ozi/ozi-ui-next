@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-editor: interface e acessibilidade (camada 4)</title>
+<!-- [E4] o "tema" vem ANTES do CSS do editor (que o ozi.js põe depois): até a camada 3 o :root do editor vencia -->
+<style id="tema">
+    :root {
+        --ozi-editor-content-bg:       rgb(1, 2, 3);
+        --ozi-editor-toolbar-bg:       rgb(4, 5, 6);
+        --ozi-editor-btn-active-color: rgb(7, 8, 9);
+    }
+</style>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .35rem 0; } #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    .box { margin: .6rem 0; }
+</style>
+</head>
+<body>
+<h1>OZI-UI 3.x — Aceite ozi-editor <small>(camada 4: E4, E10–E14, B22, B40, D13)</small></h1>
+<p>Critério (#52, autor 15/12): toolbar padrão com <code>[undo,redo]</code> no início e <code>link</code> depois da
+formatação (E10); <code>data-ozi-editor-maxlength</code> com o contador "N/max" ligado sozinho, vermelho e inválido
+acima, e o validate barrando o envio também no opcional (E11); <code>role="toolbar"</code> com uma parada de Tab,
+setas/Home/End, <code>aria-pressed</code> e os botões funcionando pelo teclado (E12); Ctrl/⌘+Enter envia o form pelo
+<code>requestSubmit()</code> (E13); <code>expand</code> cobre a janela, trava a rolagem e o Esc fecha primeiro o
+popover (E14); a cor do tema chega ao editor em qualquer ordem de carga (E4), as fontes seguem o
+<code>--ozi-rem</code> (B40), 10 partes públicas (B22) e movimento reduzido (D13).</p>
+<div id="veredito">aguardando boot…</div>
+<ul id="resultados"></ul>
+
+<div class="box"><textarea id="ta-def" data-ozi-editor-html="def"></textarea></div>
+<div class="box"><textarea id="ta-defmd" data-ozi-editor-md="defmd"></textarea></div>
+<div class="box"><textarea id="ta-undo" data-ozi-editor-html="undo" data-ozi-editor-tools="[undo,redo], bold"></textarea></div>
+
+<form id="fmax" novalidate>
+    <textarea id="ta-max" name="corpo" data-ozi-editor-html="max" data-ozi-editor-tools="bold, source" data-ozi-editor-maxlength="10"></textarea>
+    <button type="submit" data-ozi-validate id="bmax">Enviar</button>
+</form>
+<div class="box"><textarea id="ta-maxc" data-ozi-editor-html="maxc" data-ozi-editor-tools="bold" data-ozi-editor-counter
+    data-ozi-editor-maxlength="10" data-ozi-maxlength-message="Texto longo demais."></textarea></div>
+<form id="freq" novalidate>
+    <textarea id="ta-req" name="req" data-ozi-editor-html="req" data-ozi-editor-tools="bold" data-ozi-editor-required data-ozi-editor-maxlength="10"></textarea>
+    <button type="submit" data-ozi-validate id="breq">Enviar</button>
+</form>
+
+<div class="box"><textarea id="ta-kb" data-ozi-editor-html="kb" data-ozi-editor-tools="indent, [bold,italic], source"></textarea></div>
+
+<form id="fctrl" novalidate>
+    <textarea id="ta-ctrl" name="msg" data-ozi-editor-html="ctrl" data-ozi-editor-tools="bold, source" data-ozi-editor-ctrl-enter data-ozi-editor-maxlength="10"></textarea>
+    <button type="submit" data-ozi-validate id="bctrl">Enviar</button>
+</form>
+<form id="fno" novalidate>
+    <textarea id="ta-no" name="msg2" data-ozi-editor-html="noctrl" data-ozi-editor-tools="bold"></textarea>
+    <button type="submit" data-ozi-validate id="bno">Enviar</button>
+</form>
+<div class="box"><textarea id="ta-solto" data-ozi-editor-html="solto" data-ozi-editor-tools="bold" data-ozi-editor-ctrl-enter></textarea></div>
+
+<div class="box"><textarea id="ta-exp" data-ozi-editor-html="exp" data-ozi-editor-tools="link, expand"></textarea></div>
+<div class="box"><textarea id="ta-exp2" data-ozi-editor-html="exp2" data-ozi-editor-tools="bold"></textarea></div>
+<div class="box"><textarea id="ta-tok" data-ozi-editor-html="tok" data-ozi-editor-tools="bold"></textarea></div>
+
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['editor', 'editor-md', 'validate'], lang: 'pt-BR' });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.join.call(arguments, ' ')); return _warn.apply(console, arguments); };
+
+    // envios que passaram pelo gate (o gate barra na captura, antes deste ouvinte)
+    var enviados = {};
+    ['fmax', 'freq', 'fctrl', 'fno'].forEach(function (id) {
+        enviados[id] = 0;
+        document.getElementById(id).addEventListener('submit', function (e) { e.preventDefault(); enviados[id]++; });
+    });
+    var barrados = 0;
+    document.addEventListener('ozi:validate-broken', function () { barrados++; });
+    var expandEvs = [];
+    document.addEventListener('ozi:editor-expand', function (e) { expandEvs.push(e.detail); });
+
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra && !ok ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+    // OZI.helpers.icon é assíncrono (busca o icons.json): espera a condição, até `ms`
+    async function waitFor(fn, ms) {
+        var fim = Date.now() + (ms || 1000);
+        while (!fn() && Date.now() < fim) await wait(20);
+        return fn();
+    }
+    function wrapOf(id) { return document.getElementById(id).nextElementSibling; }
+    function btn(id, tool) { return wrapOf(id).querySelector('.ozi-editor-btn[data-ozi-editor-tool="' + tool + '"]'); }
+    function md(el) { el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1 })); }
+    function kclick(el) { el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 0 })); }
+    function mclick(el) { el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })); }
+    function key(el, k, o) {
+        o = o || {};
+        var ev = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ctrlKey: !!o.ctrl, metaKey: !!o.meta, shiftKey: !!o.shift });
+        el.dispatchEvent(ev);
+        return ev;
+    }
+    function order(id) {
+        return Array.prototype.map.call(wrapOf(id).querySelectorAll('.ozi-editor-toolbar [data-ozi-editor-tool]'), function (b) {
+            return b.getAttribute('data-ozi-editor-tool');
+        }).join(',');
+    }
+    function navItems(id) {
+        return Array.prototype.filter.call(wrapOf(id).querySelectorAll('.ozi-editor-toolbar button.ozi-editor-btn'), function (b) {
+            return !b.closest('[role="dialog"], [role="menu"], .ozi-editor-popover');
+        });
+    }
+    function tabStops(id) { return navItems(id).filter(function (b) { return b.tabIndex === 0; }); }
+    function selectAll(content) {
+        content.focus();
+        var r = document.createRange();
+        r.selectNodeContents(content);
+        var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+        content.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    }
+    function stripComments(css) { return css.replace(/\/\*[\s\S]*?\*\//g, ''); }
+
+    var vered = document.getElementById('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 15s'; vered.className = 'fail'; }, 15000);
+
+    OZI.ready(function () {
+        (async function () {
+            var todos = true;
+            var editor = OZI.components.editor;
+            await wait(150);
+
+            // ─── E10 — toolbar padrão ───────────────────────────────────────────
+            // sem classes configuradas o botão `classes` não é montado (_buildClassesButton → null)
+            todos = check('E10 html: padrão com [undo,redo] no início e link depois da formatação',
+                order('ta-def') === 'undo,redo,bold,italic,underline,link,ul,ol,left,center,right,heading,table,clear,codeblock,source',
+                order('ta-def')) && todos;
+            todos = check('E10 md: [undo,redo], [bold,italic], link, [ul,ol]; heading; codeblock, table; source',
+                order('ta-defmd') === 'undo,redo,bold,italic,link,ul,ol,heading,codeblock,table,source', order('ta-defmd')) && todos;
+            todos = check('E10: undo e redo formam um grupo', !!btn('ta-def', 'undo') && btn('ta-def', 'undo').parentNode === btn('ta-def', 'redo').parentNode &&
+                btn('ta-def', 'undo').parentNode.classList.contains('ozi-editor-toolbar-group')) && todos;
+
+            editor.insert('undo', '<b>XYZ</b>');
+            var tinha = /XYZ/.test(editor.value('undo'));
+            md(btn('ta-undo', 'undo'));
+            var desfez = !/XYZ/.test(editor.value('undo'));
+            md(btn('ta-undo', 'redo'));
+            var refez = /XYZ/.test(editor.value('undo'));
+            todos = check('E10: desfazer e refazer funcionam pelo botão', tinha && desfez && refez,
+                'inseriu=' + tinha + ' desfez=' + desfez + ' refez=' + refez) && todos;
+
+            // ─── E11 — limite ───────────────────────────────────────────────────
+            var wMax = wrapOf('ta-max'), cMax = wMax.querySelector('.ozi-editor-counter');
+            todos = check('E11: maxlength liga o contador sozinho, "0/10"', !!cMax && cMax.textContent === '0/10', cMax && cMax.textContent) && todos;
+            editor.value('max', '<p>abcdefghijkl</p>');
+            // pela chave: aqui vale o dicionário embutido do core, que não tem acento (mesma lição do validate, 09/12)
+            var msgMax = OZI.lang.t('common.maxlength', '').replace('{max}', '10');
+            todos = check('E11: acima do limite → "12/10" vermelho, inválido na hora, mensagem do limite, aria-invalid',
+                cMax.textContent === '12/10' && cMax.classList.contains('ozi-editor-counter--over') &&
+                wMax.classList.contains('ozi-invalid') && msgMax !== '' &&
+                wMax.querySelector('.ozi-editor-feedback').textContent === msgMax &&
+                wMax.querySelector('.ozi-editor-content').getAttribute('aria-invalid') === 'true',
+                cMax.textContent + ' | ' + wMax.className + ' | ' + wMax.querySelector('.ozi-editor-feedback').textContent) && todos;
+            todos = check('E11: não corta o texto (o valor fica inteiro)', /abcdefghijkl/.test(editor.value('max'))) && todos;
+
+            var antes = enviados.fmax, bAntes = barrados;
+            document.getElementById('bmax').click();
+            todos = check('E11: o validate barra o envio do editor OPCIONAL acima do limite', enviados.fmax === antes && barrados === bAntes + 1,
+                'enviados=' + enviados.fmax + ' barrados=' + barrados) && todos;
+
+            editor.value('max', '<p>abc</p>');
+            todos = check('E11: voltou ao limite → "3/10", sai o vermelho e o inválido',
+                cMax.textContent === '3/10' && !cMax.classList.contains('ozi-editor-counter--over') && !wMax.classList.contains('ozi-invalid') &&
+                !wMax.querySelector('.ozi-editor-content').hasAttribute('aria-invalid'), cMax.textContent + ' | ' + wMax.className) && todos;
+            document.getElementById('bmax').click();
+            todos = check('E11: dentro do limite, o envio passa', enviados.fmax === antes + 1, 'enviados=' + enviados.fmax) && todos;
+
+            md(btn('ta-max', 'source'));
+            var src = wMax.querySelector('.ozi-editor-source');
+            src.value = '<p>abcdefghijklmno</p>';
+            src.dispatchEvent(new Event('input', { bubbles: true }));
+            todos = check('E11: no modo código conta o texto visível ("15/10", sem as tags)', cMax.textContent === '15/10', cMax.textContent) && todos;
+            md(btn('ta-max', 'source'));
+            editor.value('max', '');
+
+            var cMaxc = wrapOf('ta-maxc').querySelector('.ozi-editor-counter');
+            editor.value('maxc', '<p>um dois tres quatro</p>');
+            todos = check('E11: com -counter também, palavras antes do "N/max"', cMaxc.textContent === '4 palavras · 19/10', cMaxc.textContent) && todos;
+            todos = check('E11: data-ozi-maxlength-message vence a mensagem padrão',
+                wrapOf('ta-maxc').querySelector('.ozi-editor-feedback').textContent === 'Texto longo demais.') && todos;
+
+            var rAntes = enviados.freq;
+            document.getElementById('breq').click();
+            todos = check('E11: obrigatório vazio com limite → a mensagem é a do obrigatório',
+                enviados.freq === rAntes && /obrigat/i.test(wrapOf('ta-req').querySelector('.ozi-editor-feedback').textContent),
+                wrapOf('ta-req').querySelector('.ozi-editor-feedback').textContent) && todos;
+
+            // ─── E12 — toolbar acessível ────────────────────────────────────────
+            var tb = wrapOf('ta-kb').querySelector('.ozi-editor-toolbar');
+            todos = check('E12: role="toolbar" com rótulo', tb.getAttribute('role') === 'toolbar' && tb.getAttribute('aria-label') === 'Formatação',
+                tb.getAttribute('role') + ' / ' + tb.getAttribute('aria-label')) && todos;
+            var stops = tabStops('ta-kb');
+            todos = check('E12: uma parada de Tab, e não no indent desabilitado (fora de lista)',
+                stops.length === 1 && stops[0] === btn('ta-kb', 'bold') && btn('ta-kb', 'indent').disabled,
+                stops.map(function (b) { return b.getAttribute('data-ozi-editor-tool'); }).join(',')) && todos;
+            todos = check('E12: aria-pressed nos botões de estado', btn('ta-kb', 'bold').getAttribute('aria-pressed') === 'false' &&
+                btn('ta-kb', 'source').getAttribute('aria-pressed') === 'false' && !btn('ta-kb', 'indent').hasAttribute('aria-pressed')) && todos;
+
+            var bBold = btn('ta-kb', 'bold'), bIt = btn('ta-kb', 'italic'), bSrc = btn('ta-kb', 'source');
+            bBold.focus();
+            key(bBold, 'ArrowRight');
+            var p1 = document.activeElement === bIt && bIt.tabIndex === 0 && bBold.tabIndex === -1;
+            key(bIt, 'End');
+            var p2 = document.activeElement === bSrc;
+            key(bSrc, 'ArrowRight');
+            var p3 = document.activeElement === bBold;   // volta ao início, pulando o indent desabilitado
+            key(bBold, 'ArrowLeft');
+            var p4 = document.activeElement === bSrc;
+            key(bSrc, 'Home');
+            var p5 = document.activeElement === bBold && tabStops('ta-kb').length === 1;
+            todos = check('E12: setas, End, Home, volta nas pontas e pula o desabilitado', p1 && p2 && p3 && p4 && p5,
+                [p1, p2, p3, p4, p5].join(',')) && todos;
+
+            editor.value('kb', '<p>abc def</p>');
+            var cKb = wrapOf('ta-kb').querySelector('.ozi-editor-content');
+            selectAll(cKb);
+            bBold.focus();
+            kclick(bBold);   // Enter/Espaço num botão = click com detail 0
+            await wait(30);
+            todos = check('E12: botão funciona pelo teclado (negrito aplicado) e aria-pressed="true"',
+                /<(b|strong)>/.test(editor.value('kb')) && bBold.getAttribute('aria-pressed') === 'true',
+                editor.value('kb') + ' | ' + bBold.getAttribute('aria-pressed')) && todos;
+            await wait(250);   // a cor tem transição de 150ms: ler antes pega o meio do caminho
+            todos = check('E4: a cor do botão ativo vem do tema (--ozi-editor-btn-active-color)',
+                getComputedStyle(bBold).color === 'rgb(7, 8, 9)', getComputedStyle(bBold).color) && todos;
+
+            var srcAntes = editor.get('kb').isSourceMode;
+            mclick(bSrc);   // clique do mouse: já agiu no mousedown, o click não repete
+            todos = check('E12: clique do mouse (detail ≥ 1) não age duas vezes', editor.get('kb').isSourceMode === srcAntes) && todos;
+            kclick(bSrc);
+            todos = check('E12: modo código pelo teclado, com aria-pressed', editor.get('kb').isSourceMode === true &&
+                bSrc.getAttribute('aria-pressed') === 'true') && todos;
+            kclick(bSrc);
+
+            // ─── E13 — Ctrl+Enter ───────────────────────────────────────────────
+            var cCtrl = wrapOf('ta-ctrl').querySelector('.ozi-editor-content');
+            editor.value('ctrl', '<p>ok</p>');
+            var htmlAntes = cCtrl.innerHTML, eAntes = enviados.fctrl;
+            var ev = key(cCtrl, 'Enter', { ctrl: true });
+            todos = check('E13: Ctrl+Enter envia o form (requestSubmit) e o textarea leva o valor',
+                enviados.fctrl === eAntes + 1 && ev.defaultPrevented && document.getElementById('ta-ctrl').value === editor.value('ctrl'),
+                'enviados=' + enviados.fctrl) && todos;
+            todos = check('E13: Ctrl+Enter não insere parágrafo', cCtrl.innerHTML === htmlAntes, cCtrl.innerHTML) && todos;
+            key(cCtrl, 'Enter', { meta: true });
+            todos = check('E13: ⌘+Enter também envia', enviados.fctrl === eAntes + 2) && todos;
+            editor.value('ctrl', '<p>muito longo aqui</p>');
+            var bAntes2 = barrados;
+            key(cCtrl, 'Enter', { ctrl: true });
+            todos = check('E13: o validate roda (acima do limite, barra)', enviados.fctrl === eAntes + 2 && barrados === bAntes2 + 1) && todos;
+            editor.value('ctrl', '<p>ok</p>');
+            md(btn('ta-ctrl', 'source'));
+            key(wrapOf('ta-ctrl').querySelector('.ozi-editor-source'), 'Enter', { ctrl: true });
+            todos = check('E13: vale também no modo código', enviados.fctrl === eAntes + 3) && todos;
+            md(btn('ta-ctrl', 'source'));
+
+            var nAntes = enviados.fno;
+            key(wrapOf('ta-no').querySelector('.ozi-editor-content'), 'Enter', { ctrl: true });
+            todos = check('E13: sem data-ozi-editor-ctrl-enter, Ctrl+Enter não envia', enviados.fno === nAntes) && todos;
+            todos = check('E13: com o atributo e sem <form>, aviso na montagem',
+                avisos.some(function (a) { return /ctrl-enter/.test(a) && /<form>/.test(a); }), avisos.join(' | ')) && todos;
+
+            // ─── E14 — tela cheia ───────────────────────────────────────────────
+            var wExp = wrapOf('ta-exp'), bExp = btn('ta-exp', 'expand');
+            var iconAntes = bExp.querySelector('.ozi-editor-btn-icon').innerHTML;
+            todos = check('E14: expand fora do padrão', !btn('ta-def', 'expand')) && todos;
+            md(bExp);
+            await waitFor(function () { return bExp.querySelector('.ozi-editor-btn-icon').innerHTML !== iconAntes; });
+            var r = wExp.getBoundingClientRect();
+            var e1 = expandEvs[expandEvs.length - 1];
+            todos = check('E14: cobre a janela, trava a rolagem, aria-pressed, ícone trocado, evento (user)',
+                wExp.classList.contains('ozi-editor--expanded') && r.top === 0 && r.left === 0 &&
+                Math.round(r.width) === document.documentElement.clientWidth && Math.round(r.height) === window.innerHeight &&
+                document.documentElement.classList.contains('ozi-editor-expanded-lock') && getComputedStyle(document.documentElement).overflow === 'hidden' &&
+                bExp.getAttribute('aria-pressed') === 'true' && bExp.querySelector('.ozi-editor-btn-icon').innerHTML !== iconAntes &&
+                !!e1 && e1.expanded === true && e1.source === 'user' && e1.name === 'exp',
+                JSON.stringify(r) + ' | janela ' + document.documentElement.clientWidth + 'x' + window.innerHeight +
+                ' | overflow ' + getComputedStyle(document.documentElement).overflow + ' | lock ' +
+                document.documentElement.classList.contains('ozi-editor-expanded-lock') + ' | pressed ' + bExp.getAttribute('aria-pressed') +
+                ' | ícone trocado ' + (bExp.querySelector('.ozi-editor-btn-icon').innerHTML !== iconAntes) + ' | ' + JSON.stringify(e1)) && todos;
+
+            md(btn('ta-exp', 'link'));
+            var pop = wExp.querySelector('.ozi-editor-popover');
+            var inp = pop.querySelector('[data-ozi-editor-link-input]');
+            var abriu = pop.style.display !== 'none';
+            inp.focus();
+            key(inp, 'Escape');
+            todos = check('E14: Esc fecha primeiro o popover (foco volta ao botão) e continua em tela cheia',
+                abriu && pop.style.display === 'none' && wExp.classList.contains('ozi-editor--expanded') && document.activeElement === btn('ta-exp', 'link'),
+                'abriu=' + abriu + ' popover=' + pop.style.display) && todos;
+            key(btn('ta-exp', 'link'), 'Escape');
+            await waitFor(function () { return bExp.querySelector('.ozi-editor-btn-icon').innerHTML === iconAntes; });
+            var e2 = expandEvs[expandEvs.length - 1];
+            todos = check('E14: Esc seguinte sai da tela cheia e destrava a rolagem',
+                !wExp.classList.contains('ozi-editor--expanded') && !document.documentElement.classList.contains('ozi-editor-expanded-lock') &&
+                bExp.getAttribute('aria-pressed') === 'false' && bExp.querySelector('.ozi-editor-btn-icon').innerHTML === iconAntes &&
+                e2.expanded === false) && todos;
+
+            var a1 = editor.expand('exp2'), a2 = editor.expand('exp2'), a3 = editor.expand('exp');
+            editor.collapse('exp');
+            var travaDeUm = document.documentElement.classList.contains('ozi-editor-expanded-lock');
+            var a4 = editor.collapse('exp2'), a5 = editor.collapse('exp2');
+            todos = check('E14: API expand/collapse (true só se mudou; com dois em tela cheia, sair de um não destrava)',
+                a1 === true && a2 === false && a3 === true && travaDeUm && a4 === true && a5 === false &&
+                !document.documentElement.classList.contains('ozi-editor-expanded-lock') &&
+                expandEvs[expandEvs.length - 1].source === 'api', [a1, a2, a3, travaDeUm, a4, a5].join(',')) && todos;
+            editor.expand('exp2');
+            editor.destroy('exp2');
+            todos = check('E14: destroy em tela cheia destrava a rolagem', !document.documentElement.classList.contains('ozi-editor-expanded-lock')) && todos;
+            editor.init(document.getElementById('ta-exp2').parentNode);
+
+            // ─── E4 / B40 — tokens e --ozi-rem ──────────────────────────────────
+            var links = Array.prototype.slice.call(document.querySelectorAll('link[rel="stylesheet"], style'));
+            var iTema = links.indexOf(document.getElementById('tema'));
+            var iCss = links.findIndex(function (l) { return /ozi-editor\.css/.test(l.getAttribute('href') || ''); });
+            var wTok = wrapOf('ta-tok');
+            todos = check('E4: o tema chega mesmo carregado ANTES do CSS do editor (fundo e toolbar)',
+                iTema > -1 && iCss > iTema && getComputedStyle(wTok).backgroundColor === 'rgb(1, 2, 3)' &&
+                getComputedStyle(wTok.querySelector('.ozi-editor-toolbar')).backgroundColor === 'rgb(4, 5, 6)',
+                'ordem ' + iTema + '/' + iCss + ' | ' + getComputedStyle(wTok).backgroundColor + ' | ' +
+                getComputedStyle(wTok.querySelector('.ozi-editor-toolbar')).backgroundColor) && todos;
+            var bTok = btn('ta-tok', 'bold');
+            var f16 = getComputedStyle(bTok).fontSize;
+            wTok.style.setProperty('--ozi-rem', '20px');
+            var f20 = getComputedStyle(bTok).fontSize;
+            todos = check('B40: a fonte do botão segue o --ozi-rem (13px → 16.25px)', f16 === '13px' && f20 === '16.25px', f16 + ' → ' + f20) && todos;
+            wTok.style.removeProperty('--ozi-rem');
+
+            var css = stripComments(await (await fetch('../plugins/ozi-ui/components/ozi-editor/css/ozi-editor.css')).text());
+            todos = check('B40/D13: nenhum font-size em px; rem só dentro do calc; prefers-reduced-motion',
+                !/font-size\s*:\s*\d+(\.\d+)?px/.test(css) && !/[^(,\s]\s*\d*\.?\d+rem/.test(css.replace(/var\(--ozi-rem, 1rem\)/g, '')) &&
+                /prefers-reduced-motion:\s*reduce/.test(css)) && todos;
+
+            // ─── B22 — partes públicas ──────────────────────────────────────────
+            var man = await (await fetch('../plugins/ozi-ui/components/ozi-editor/ozi-editor.manifest.json')).json();
+            var parts = man.parts || [];
+            var nomes = parts.map(function (p) { return p.name; }).join(',');
+            var faltam = parts.filter(function (p) { return !document.querySelector('.' + p.class); }).map(function (p) { return p.name; });
+            todos = check('B22: 10 partes públicas, todas existentes no DOM montado',
+                nomes === 'root,toolbar,group,button,content,source,popover,footer,counter,feedback' && faltam.length === 0,
+                nomes + ' | faltam: ' + faltam.join(',')) && todos;
+
+            await wait(50);
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ')) && todos;
+
+            clearTimeout(watchdog);
+            vered.textContent = todos ? '✓ ACEITE ozi-editor interface: PASSOU' : '✗ ACEITE ozi-editor interface: FALHOU';
+            vered.className = todos ? 'pass' : 'fail';
+        })().catch(function (err) {
+            clearTimeout(watchdog);
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            vered.textContent = '✗ ACEITE ozi-editor interface: FALHOU (exceção)';
+            vered.className = 'fail';
+        });
+    });
+</script>
+</body>
+</html>

@@ -5,6 +5,36 @@ A partir da 3.x o plugin não tem número próprio: a versão é a do pacote (ta
 
 ---
 
+## [3.x] — 2026-12-15 · porte, camada 4: interface e acessibilidade (#52 E4, E10–E14; #43 B22/B23/B40; D13; autor 15/12)
+
+- **E10, toolbar padrão:** `[undo,redo]` no início e `link` depois da formatação, no html e no md. Quem declara
+  `data-ozi-editor-tools` não muda.
+- **E11, limite:** `data-ozi-editor-maxlength="N"` conta o texto visível (no modo código, sem as tags) e **não trava a
+  digitação nem corta o valor**. O contador liga sozinho (`"120/500"`; com `-counter`, as palavras antes) e fica vermelho
+  acima (`ozi-editor-counter--over`); o campo fica inválido na hora (`aria-invalid` no conteúdo) e o validate barra o
+  envio, **também no editor opcional**. Mensagem: `data-ozi-maxlength-message` → `common.maxlength`; obrigatório vazio
+  mostra a do obrigatório.
+- **E12, toolbar acessível:** `role="toolbar"` com rótulo (`editor.toolbar`); uma parada de Tab (tabindex móvel), setas,
+  Home e End, pulando os desabilitados; `aria-pressed` nos botões de estado. **Achado:** os botões só agiam no
+  `mousedown`, então pelo teclado (Enter/Espaço) nada funcionava; o clique de teclado passa pelo mesmo caminho, e o do
+  mouse não repete a ação.
+- **E13:** `data-ozi-editor-ctrl-enter` — Ctrl/⌘+Enter envia o `<form>` por `requestSubmit()` (o validate roda), no
+  texto e no modo código, sem inserir parágrafo. Sem `<form>`, aviso na montagem.
+- **E14, tela cheia:** ferramenta `expand` (fora do padrão; ícones `fullscreen`/`fullscreen-exit`) e API
+  `expand(ref)`/`collapse(ref)` (`true` só se mudou). Cobre a janela por CSS (sem a Fullscreen API) e trava a rolagem da
+  página (`html.ozi-editor-expanded-lock`, contada entre editores); Esc fecha primeiro o popover aberto, depois sai;
+  `destroy()` destrava. Evento `ozi:editor-expand` com `expanded`. Chave nova `editor.expand`.
+- **E4/B23, tokens do tema:** o nome que o tema define vem primeiro (`--ozi-editor-content-bg`, `-content-border`,
+  `-placeholder-color`, `-btn-active-bg`, `-btn-active-color`); `-toolbar-bg`, `-toolbar-border` e `-btn-hover-bg` não são
+  mais declarados pelo editor, então o tema vence em qualquer ordem de carga (até aqui o `:root` do editor vencia). Nenhum
+  nome saiu.
+- **B40:** medidas e todo `font-size` em `calc(N * var(--ozi-rem, 1rem))`; com a raiz em 16px, o mesmo tamanho.
+  **D13:** sem transição com `prefers-reduced-motion`. **B22:** 10 partes públicas no manifesto (`root`, `toolbar`,
+  `group`, `button`, `content`, `source`, `popover`, `footer`, `counter`, `feedback`); as outras classes são internas.
+- No validate, genérico: adapter com `optionalFormat: true` barra também no opcional (ver o CHANGELOG do validate).
+- Aceite: `aceite-editor-interface` (42 checagens), com negativa (o código da camada 3 cai no E10/E11) e 7 sabotagens
+  finas (role, tabindex, `aria-pressed`, `requestSubmit`, trava da rolagem, limite, token da toolbar), todas pegas.
+
 ## [3.x] — 2026-12-15 · porte, camada 3: tabela e imagem em módulos (#52 E8) e popover junto da imagem (E7; autor 15/12)
 
 - **E8, módulos sob demanda:** as ferramentas `table` e `image` saíram do `ozi-editor.js` (256 → 193 KB) para

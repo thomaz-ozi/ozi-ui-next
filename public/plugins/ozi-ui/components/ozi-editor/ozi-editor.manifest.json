@@ -103,9 +103,9 @@
    "type": "string",
    "example": "[bold,italic]; heading; [ul,ol]; source",
    "desc": {
-    "pt-BR": "Ferramentas da toolbar: vírgula separa, `[ ]` agrupa, `;` quebra a linha. `table` e `image` vêm em módulos: o editor pede o arquivo quando a toolbar os declara (o botão fica desabilitado até chegar), ou eles chegam no carregamento com `editor-table`/`editor-image` no `@oziScripts`",
-    "en": "Toolbar tools: comma separates, `[ ]` groups, `;` breaks the line. `table` and `image` come as modules: the editor requests the file when the toolbar declares them (the button stays disabled until it arrives), or they arrive at load time with `editor-table`/`editor-image` in `@oziScripts`",
-    "es": "Herramientas de la toolbar: la coma separa, `[ ]` agrupa, `;` salta de línea. `table` e `image` vienen en módulos: el editor pide el archivo cuando la toolbar los declara (el botón queda deshabilitado hasta que llega), o llegan en la carga con `editor-table`/`editor-image` en `@oziScripts`"
+    "pt-BR": "Ferramentas da toolbar: vírgula separa, `[ ]` agrupa, `;` quebra a linha. `table` e `image` vêm em módulos: o editor pede o arquivo quando a toolbar os declara (o botão fica desabilitado até chegar), ou eles chegam no carregamento com `editor-table`/`editor-image` no `@oziScripts`. Sem o atributo, o padrão começa com `[undo,redo]` e tem `link`. `expand` (tela cheia, Esc volta) fica fora do padrão",
+    "en": "Toolbar tools: comma separates, `[ ]` groups, `;` breaks the line. `table` and `image` come as modules: the editor requests the file when the toolbar declares them (the button stays disabled until it arrives), or they arrive at load time with `editor-table`/`editor-image` in `@oziScripts`. Without the attribute, the default starts with `[undo,redo]` and has `link`. `expand` (full screen, Esc goes back) is not in the default",
+    "es": "Herramientas de la toolbar: la coma separa, `[ ]` agrupa, `;` salta de línea. `table` e `image` vienen en módulos: el editor pide el archivo cuando la toolbar los declara (el botón queda deshabilitado hasta que llega), o llegan en la carga con `editor-table`/`editor-image` en `@oziScripts`. Sin el atributo, el valor por defecto empieza con `[undo,redo]` y tiene `link`. `expand` (pantalla completa, Esc vuelve) queda fuera del valor por defecto"
    }
   },
   {
@@ -220,6 +220,19 @@
    "default": false
   },
   {
+   "name": "data-ozi-editor-maxlength",
+   "group": "state",
+   "type": "int",
+   "min": 1,
+   "since": "3.0",
+   "example": "500",
+   "desc": {
+    "pt-BR": "Limite de caracteres do texto visível. O contador liga sozinho no formato \"120/500\" e fica vermelho acima do limite; o campo fica inválido na hora e o ozi-validate barra o envio (mensagem: `data-ozi-maxlength-message`, senão \"Máximo de 500 caracteres.\"). Não trava a digitação nem corta o texto colado",
+    "en": "Character limit of the visible text. The counter turns on by itself as \"120/500\" and turns red over the limit; the field becomes invalid right away and ozi-validate blocks the submit (message: `data-ozi-maxlength-message`, otherwise \"Maximum of 500 characters.\"). It does not block typing nor cut pasted text",
+    "es": "Límite de caracteres del texto visible. El contador se activa solo como \"120/500\" y se pone rojo por encima del límite; el campo queda inválido al instante y ozi-validate bloquea el envío (mensaje: `data-ozi-maxlength-message`, si no \"Máximo de 500 caracteres.\"). No bloquea la escritura ni corta el texto pegado"
+   }
+  },
+  {
    "name": "data-ozi-editor-disabled",
    "group": "state",
    "type": "bool",
@@ -253,6 +266,18 @@
    }
   },
   {
+   "name": "data-ozi-editor-ctrl-enter",
+   "group": "state",
+   "type": "bool",
+   "default": false,
+   "since": "3.0",
+   "desc": {
+    "pt-BR": "Ctrl+Enter (⌘+Enter no Mac) envia o `<form>` do campo pelo `requestSubmit()`, então o ozi-validate roda; vale no texto e no modo código. Sem `<form>` em volta, avisa no console e não faz nada",
+    "en": "Ctrl+Enter (⌘+Enter on Mac) submits the field's `<form>` through `requestSubmit()`, so ozi-validate runs; works in the text and in code mode. Without a surrounding `<form>`, it warns in the console and does nothing",
+    "es": "Ctrl+Enter (⌘+Enter en Mac) envía el `<form>` del campo con `requestSubmit()`, así que ozi-validate se ejecuta; vale en el texto y en el modo código. Sin `<form>` alrededor, avisa en la consola y no hace nada"
+   }
+  },
+  {
    "name": "data-ozi-editor-sanitize",
    "group": "state",
    "type": "enum",
@@ -282,7 +307,8 @@
   }
  ],
  "shared": [
-  "data-ozi-required"
+  "data-ozi-required",
+  "data-ozi-maxlength-message"
  ],
  "internal": [
   "data-ozi-editor-collapse-id",
@@ -358,6 +384,17 @@
     "removed": "string[]",
     "renamed": "string[]",
     "profile": "'default' | 'email'"
+   }
+  },
+  {
+   "name": "ozi:editor-expand",
+   "detail": {
+    "component": "'ozi-editor'",
+    "name": "string",
+    "value": "string",
+    "type": "'html' | 'md'",
+    "source": "'user' | 'api'",
+    "expanded": "boolean"
    }
   },
   {
@@ -449,7 +486,9 @@
   "editor.scrollNext",
   "editor.unknown",
   "editor.incompatible",
-  "editor.placeholder"
+  "editor.placeholder",
+  "editor.toolbar",
+  "editor.expand"
  ],
  "api": [
   {
@@ -523,6 +562,30 @@
     "pt-BR": "Habilita de novo",
     "en": "Enables it again",
     "es": "Lo habilita de nuevo"
+   }
+  },
+  {
+   "name": "expand",
+   "args": [
+    "ref: string | Element"
+   ],
+   "returns": "boolean",
+   "desc": {
+    "pt-BR": "Põe o editor em tela cheia (cobre a janela; a página por trás para de rolar) e emite `ozi:editor-expand`. Funciona sem a ferramenta `expand` na toolbar. `true` se mudou",
+    "en": "Puts the editor in full screen (covers the window; the page behind stops scrolling) and fires `ozi:editor-expand`. Works without the `expand` tool in the toolbar. `true` if it changed",
+    "es": "Pone el editor en pantalla completa (cubre la ventana; la página de atrás deja de desplazarse) y dispara `ozi:editor-expand`. Funciona sin la herramienta `expand` en la toolbar. `true` si cambió"
+   }
+  },
+  {
+   "name": "collapse",
+   "args": [
+    "ref: string | Element"
+   ],
+   "returns": "boolean",
+   "desc": {
+    "pt-BR": "Sai da tela cheia (o mesmo que o Esc). `true` se mudou",
+    "en": "Leaves full screen (same as Esc). `true` if it changed",
+    "es": "Sale de la pantalla completa (lo mismo que Esc). `true` si cambió"
    }
   },
   {
@@ -622,5 +685,116 @@
   }
  ],
  "slots": [],
- "value": "string"
+ "value": "string",
+ "parts": [
+  {
+   "name": "root",
+   "class": "ozi-editor-wrap",
+   "states": [
+    "ozi-editor--disabled",
+    "ozi-editor--expanded",
+    "ozi-invalid",
+    "ozi-valid"
+   ],
+   "desc": {
+    "pt-BR": "A caixa do editor, criada logo depois do `<textarea>` (que fica escondido). `ozi-editor--disabled`, `ozi-editor--expanded` (tela cheia) e as classes de válido/inválido do classMap",
+    "en": "The editor box, created right after the `<textarea>` (which stays hidden). `ozi-editor--disabled`, `ozi-editor--expanded` (full screen) and the classMap valid/invalid classes",
+    "es": "La caja del editor, creada justo después del `<textarea>` (que queda oculto). `ozi-editor--disabled`, `ozi-editor--expanded` (pantalla completa) y las clases de válido/inválido del classMap"
+   }
+  },
+  {
+   "name": "toolbar",
+   "class": "ozi-editor-toolbar",
+   "states": [],
+   "desc": {
+    "pt-BR": "A barra de ferramentas (`role=\"toolbar\"`)",
+    "en": "The toolbar (`role=\"toolbar\"`)",
+    "es": "La barra de herramientas (`role=\"toolbar\"`)"
+   }
+  },
+  {
+   "name": "group",
+   "class": "ozi-editor-toolbar-group",
+   "states": [],
+   "desc": {
+    "pt-BR": "Botões unidos de um `[ ]` do `data-ozi-editor-tools`",
+    "en": "Joined buttons of a `[ ]` in `data-ozi-editor-tools`",
+    "es": "Botones unidos de un `[ ]` de `data-ozi-editor-tools`"
+   }
+  },
+  {
+   "name": "button",
+   "class": "ozi-editor-btn",
+   "states": [
+    "ozi-editor-btn--active"
+   ],
+   "desc": {
+    "pt-BR": "Botão de ferramenta (`data-ozi-editor-tool` diz qual). `ozi-editor-btn--active`: o estado está ligado no cursor (também em `aria-pressed`)",
+    "en": "Tool button (`data-ozi-editor-tool` says which). `ozi-editor-btn--active`: the state is on at the cursor (also in `aria-pressed`)",
+    "es": "Botón de herramienta (`data-ozi-editor-tool` dice cuál). `ozi-editor-btn--active`: el estado está activo en el cursor (también en `aria-pressed`)"
+   }
+  },
+  {
+   "name": "content",
+   "class": "ozi-editor-content",
+   "states": [],
+   "desc": {
+    "pt-BR": "A área editável (`contenteditable`). `aria-invalid=\"true\"` quando inválida",
+    "en": "The editable area (`contenteditable`). `aria-invalid=\"true\"` when invalid",
+    "es": "El área editable (`contenteditable`). `aria-invalid=\"true\"` cuando es inválida"
+   }
+  },
+  {
+   "name": "source",
+   "class": "ozi-editor-source",
+   "states": [],
+   "desc": {
+    "pt-BR": "O `<textarea>` do modo código (ferramenta `source`)",
+    "en": "The code mode `<textarea>` (`source` tool)",
+    "es": "El `<textarea>` del modo código (herramienta `source`)"
+   }
+  },
+  {
+   "name": "popover",
+   "class": "ozi-editor-popover",
+   "states": [],
+   "desc": {
+    "pt-BR": "Painel que abre de um botão (link, cor, realce, imagem, tabela)",
+    "en": "Panel that opens from a button (link, color, highlight, image, table)",
+    "es": "Panel que se abre desde un botón (link, color, resaltado, imagen, tabla)"
+   }
+  },
+  {
+   "name": "footer",
+   "class": "ozi-editor-footer",
+   "states": [],
+   "desc": {
+    "pt-BR": "Rodapé, existe com `data-ozi-editor-counter` ou `-maxlength`",
+    "en": "Footer, present with `data-ozi-editor-counter` or `-maxlength`",
+    "es": "Pie, existe con `data-ozi-editor-counter` o `-maxlength`"
+   }
+  },
+  {
+   "name": "counter",
+   "class": "ozi-editor-counter",
+   "states": [
+    "ozi-editor-counter--over"
+   ],
+   "desc": {
+    "pt-BR": "O contador. `ozi-editor-counter--over`: acima do `data-ozi-editor-maxlength`",
+    "en": "The counter. `ozi-editor-counter--over`: over `data-ozi-editor-maxlength`",
+    "es": "El contador. `ozi-editor-counter--over`: por encima de `data-ozi-editor-maxlength`"
+   }
+  },
+  {
+   "name": "feedback",
+   "class": "ozi-editor-feedback",
+   "states": [],
+   "desc": {
+    "pt-BR": "A mensagem de erro (obrigatório vazio ou acima do limite)",
+    "en": "The error message (empty required or over the limit)",
+    "es": "El mensaje de error (obligatorio vacío o por encima del límite)"
+   }
+  }
+ ]
 }

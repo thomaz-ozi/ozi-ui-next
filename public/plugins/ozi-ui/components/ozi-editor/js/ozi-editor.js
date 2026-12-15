@@ -47,6 +47,20 @@
  *     convertido (md/html). `getSelection(ref)` → `{ text, html, collapsed }` ou null (a última seleção guardada
  *     vale com o foco fora; o editor passa a guardá-la também no focusout).
  *
+ * 3.x (2026-12-15) — porte, camada 4: interface e acessibilidade (#52 E4, E10–E14; #43 B22/B23/B40; D13; autor 15/12):
+ *   - E10: toolbar padrão com `[undo,redo]` no início e `link` depois da formatação (html e md).
+ *   - E11: `data-ozi-editor-maxlength` — conta o texto visível, não trava; contador liga sozinho ("120/500",
+ *     vermelho acima); inválido na hora; o adapter tem `optionalFormat: true` e o validate barra o envio
+ *     também no opcional. Mensagem: `data-ozi-maxlength-message` → `common.maxlength`.
+ *   - E12: `role="toolbar"` com rótulo; uma parada de Tab (tabindex móvel), setas/Home/End; `aria-pressed`
+ *     nos botões de estado; `aria-invalid` no conteúdo. Achado: os botões só agiam no mousedown, e pelo
+ *     teclado nada funcionava; o clique de teclado (`detail === 0`) passa pelo mesmo caminho.
+ *   - E13: `data-ozi-editor-ctrl-enter` — Ctrl/⌘+Enter envia o form por `requestSubmit()` (texto e código);
+ *     sem form, aviso na montagem.
+ *   - E14: ferramenta `expand` (fora do padrão) e API `expand()`/`collapse()`; cobre a janela por CSS e trava a
+ *     rolagem da página; Esc fecha primeiro o popover aberto, depois sai; `ozi:editor-expand` (`expanded`).
+ *   - E4/B22/B40/D13 no CSS e no manifesto (10 partes públicas).
+ *
  * Changelog (linha 2.x):
  *   - v4.11.1 (2026-11-30): ver abaixo.
  *   - v4.11.1: [FIX] `pluginConf.editor.uicolor` (oziConf({ pluginConf: { editor: { uicolor } } })) passa a
@@ -521,9 +535,11 @@
             {"name": "data-ozi-editor-placeholder", "type": "string", "default": "lang:editor.placeholder"},
             {"name": "data-ozi-editor-height", "type": "string", "default": "200px"},
             {"name": "data-ozi-editor-counter", "type": "bool", "default": false},
+            {"name": "data-ozi-editor-maxlength", "type": "int", "min": 1},
             {"name": "data-ozi-editor-disabled", "type": "bool", "default": false},
             {"name": "data-ozi-editor-required", "type": "bool"},
             {"name": "data-ozi-editor-required-message", "type": "string", "default": "lang:common.required"},
+            {"name": "data-ozi-editor-ctrl-enter", "type": "bool", "default": false},
             {"name": "data-ozi-editor-sanitize", "type": "enum", "default": "default", "values": ["default", "email"]},
             {"name": "data-ozi-editor-log", "type": "bool", "default": false}
         ],
@@ -531,9 +547,10 @@
             {"name": "ozi:init", "detail": {"component": "'ozi-editor'", "name": "string", "value": "string", "type": "'html' | 'md'", "source": "'user' | 'api'"}},
             {"name": "ozi:change", "detail": {"component": "'ozi-editor'", "name": "string", "value": "string", "type": "'html' | 'md'", "source": "'user' | 'api'"}},
             {"name": "ozi:editor-sanitized", "detail": {"component": "'ozi-editor'", "name": "string", "value": "string", "type": "'html' | 'md'", "source": "'user' | 'api'", "input": "string", "sanitized": "string", "removed": "string[]", "renamed": "string[]", "profile": "'default' | 'email'"}},
+            {"name": "ozi:editor-expand", "detail": {"component": "'ozi-editor'", "name": "string", "value": "string", "type": "'html' | 'md'", "source": "'user' | 'api'", "expanded": "boolean"}},
             {"name": "ozi:destroy", "detail": {"component": "'ozi-editor'", "name": "string", "value": "string", "type": "'html' | 'md'", "source": "'user' | 'api'"}}
         ],
-        "api": ["init", "get", "getAll", "value", "disable", "enable", "reload", "destroy", "insert", "getSelection", "registerCommandEngine", "registerConverters", "md", "inspect"],
+        "api": ["init", "get", "getAll", "value", "disable", "enable", "expand", "collapse", "reload", "destroy", "insert", "getSelection", "registerCommandEngine", "registerConverters", "md", "inspect"],
         "slots": [],
         "value": "string"
     };
@@ -709,6 +726,8 @@
             'editor.clipboardBlocked': 'Could not read the clipboard. Check the browser permission (address bar / site settings).',
             'editor.words':          'words',
             'editor.chars':          'characters',
+            'editor.toolbar':        'Formatting',
+            'editor.expand':         'Full screen',
             'editor.h1':             'Heading 1',
             'editor.h2':             'Heading 2',
             'editor.h3':             'Heading 3',
@@ -787,8 +806,9 @@
      * [3] DEFAULT_TOOLS — padrao do autor por type
      * ───────────────────────────────────────────── */
 
-    var DEFAULT_TOOLS_HTML = '[bold,italic,underline], [ul,ol], [left,center,right]; [heading,classes], table, clear, codeblock, source';
-    var DEFAULT_TOOLS_MD   = '[bold,italic], [ul,ol]; heading; codeblock, table; source';
+    // [3.x E10] o padrão ganha desfazer/refazer (no início) e link (depois da formatação)
+    var DEFAULT_TOOLS_HTML = '[undo,redo], [bold,italic,underline], link, [ul,ol], [left,center,right]; [heading,classes], table, clear, codeblock, source';
+    var DEFAULT_TOOLS_MD   = '[undo,redo], [bold,italic], link, [ul,ol]; heading; codeblock, table; source';
 
     /* [v4.8.0 FIX] `justify` entrou aqui — tinha ficado de fora desde a Fase 1
        (v4.2.0), que o adicionou ao TOOL_META sem lembrar desta lista. Os
@@ -887,8 +907,14 @@
         h5:        { labelKey: 'editor.h5',           icon: 'h5',        execCmd: null },
         h6:        { labelKey: 'editor.h6',           icon: 'h6',        execCmd: null },
         heading:   { labelKey: 'editor.heading',      icon: 'heading',   execCmd: null },
-        classes:   { labelKey: 'editor.classes',      icon: 'classes',   execCmd: null }
+        classes:   { labelKey: 'editor.classes',      icon: 'classes',   execCmd: null },
+        expand:    { labelKey: 'editor.expand',       icon: 'fullscreen', execCmd: null }   // [3.x E14]
     };
+
+    /* [3.x E12] botões de estado (liga/desliga): levam aria-pressed. Os de menu (heading, classes) e de
+       popover levam aria-haspopup/aria-expanded. */
+    var PRESSABLE = { bold: 1, italic: 1, underline: 1, strike: 1, codeblock: 1, source: 1, quote: 1,
+                      left: 1, center: 1, right: 1, justify: 1, expand: 1 };
 
     /* ─────────────────────────────────────────────
      * [5] PARSER DE LAYOUT DA TOOLBAR
@@ -1255,7 +1281,15 @@
         this.requiredMessage = cv['required-message'] || _t('common.required');
 
         this.classDefs   = _parseClassDefs(cv['class'] || '');
-        this.showCounter = !!cv.counter;
+        /* [3.x E11] limite do texto visível: não trava a digitação; o contador liga sozinho ("120/500") e o
+           validate barra o envio. Com -counter também, as palavras vêm antes. */
+        var _max = parseInt(cv.maxlength, 10);
+        this.maxLength   = _max > 0 ? _max : null;
+        this.showWords   = !!cv.counter;
+        this.showCounter = this.showWords || !!this.maxLength;
+        // [3.x E13] Ctrl+Enter (⌘+Enter no Mac) envia o <form> pelo requestSubmit (o validate roda)
+        this.ctrlEnter   = !!cv['ctrl-enter'];
+        this.isExpanded  = false;   // [3.x E14]
 
         /* toolbar responsiva — data-ozi-editor-tools-{sm,md,lg,xl,xxl}, cada
            uma uma string de layout COMPLETA e independente (nao um delta da
@@ -1387,6 +1421,16 @@
         }
 
         if (this.isDisabled) this._setDisabled(true);
+        this._rovingSync();   // [3.x E12] uma parada de Tab na toolbar
+
+        // [3.x E13] o atalho envia o <form> do campo: sem form, avisa uma vez e fica sem efeito
+        if (this.ctrlEnter && !(this.textarea.form || this.textarea.closest('form'))) {
+            _devWarn('ctrl-enter:' + (this.key || ''), {
+                'pt-BR': 'data-ozi-editor-ctrl-enter em "' + (this.key || '') + '", mas o campo não está dentro de um <form>: o Ctrl+Enter não faz nada.',
+                en:      'data-ozi-editor-ctrl-enter on "' + (this.key || '') + '", but the field is not inside a <form>: Ctrl+Enter does nothing.',
+                es:      'data-ozi-editor-ctrl-enter en "' + (this.key || '') + '", pero el campo no está dentro de un <form>: Ctrl+Enter no hace nada.'
+            });
+        }
 
         // [3.x E3] instância por elemento
         var reg = _reg();
@@ -1401,6 +1445,7 @@
 
     OziEditor.prototype.destroy = function () {
         if (!this._mounted) return;
+        if (this.isExpanded) this._toggleExpand(false, 'api');   // [3.x E14] destrava a rolagem da página
         this._mounted = false;
         this._log('editor:destroy', null, true);
         this._syncToTextarea();   // o textarea volta com o conteúdo
@@ -1431,7 +1476,8 @@
         self.wrap = _el('div', 'ozi-editor-wrap', { 'data-ozi-editor-type': self.editorType });
         self.wrap.style.setProperty('--ozi-editor-uicolor', self.uicolor);
 
-        self.toolbar = _el('div', 'ozi-editor-toolbar');
+        // [3.x E12] uma parada de Tab: setas andam entre os botões (tabindex móvel, ver [21b])
+        self.toolbar = _el('div', 'ozi-editor-toolbar', { role: 'toolbar', 'aria-label': _t('editor.toolbar') });
         self._buildToolbarButtons();
 
         self.content = _el('div', 'ozi-editor-content', {
@@ -1663,6 +1709,7 @@
         var btn = _el('button', 'ozi-editor-btn', {
             type: 'button', 'data-ozi-editor-tool': tool, title: label, 'aria-label': label
         });
+        if (PRESSABLE[tool]) btn.setAttribute('aria-pressed', tool === 'expand' && self.isExpanded ? 'true' : 'false');
         btn.appendChild(_el('span', 'ozi-editor-btn-icon', { 'aria-hidden': 'true' }));
         return btn;
     };
@@ -2726,6 +2773,7 @@
            aqui e so o no-op do dispatch generico (mesmo padrao de heading/classes) */
         if (tool === 'link' || tool === 'color' || tool === 'highlight' ||
             tool === 'image' || tool === 'table') return;
+        if (tool === 'expand') { this._toggleExpand(undefined, 'user'); return; }   // [3.x E14]
 
         this.content.focus();
 
@@ -2971,6 +3019,7 @@
     OziEditor.prototype._setToolActive = function (tool, active) {
         Array.prototype.forEach.call(this.toolbar.querySelectorAll('[data-ozi-editor-tool="' + tool + '"]'), function (b) {
             b.classList.toggle('ozi-editor-btn--active', !!active);
+            if (PRESSABLE[tool]) b.setAttribute('aria-pressed', active ? 'true' : 'false');   // [3.x E12]
         });
     };
 
@@ -3041,6 +3090,71 @@
             if (/^heading-/.test(p.name)) self._updateHeadingDropdownChecks(p.el);
             else if (/^classes-/.test(p.name)) self._updateClassDropdownChecks(p.el);
         });
+
+        self._rovingSync();   // [3.x E12] indent/outdent mudam de habilitado aqui
+    };
+
+    /* ─────────────────────────────────────────────
+     * [21b] TECLADO NA TOOLBAR (3.x E12)
+     * Padrão WAI-ARIA de toolbar: uma parada de Tab (o botão "atual" tem tabindex 0, os outros -1),
+     * setas ←/→ andam entre os botões que dá para usar (com volta), Home/End nas pontas. Cada variante
+     * de breakpoint tem o seu atual (a escondida não pega foco). Um atual que ficou desabilitado ou
+     * dentro de um painel {} fechado passa para o primeiro que dá para usar: sem isso o Tab pularia a
+     * toolbar inteira.
+     * ───────────────────────────────────────────── */
+
+    var NAV_SKIP = '[role="dialog"], [role="menu"], .ozi-editor-popover';
+
+    OziEditor.prototype._navRoots = function () {
+        var vs = this.toolbar ? this.toolbar.querySelectorAll('.ozi-editor-toolbar-variant') : [];
+        return vs.length ? Array.prototype.slice.call(vs) : (this.toolbar ? [this.toolbar] : []);
+    };
+
+    OziEditor.prototype._navItems = function (root) {
+        return Array.prototype.filter.call(root.querySelectorAll('button.ozi-editor-btn'), function (b) {
+            if (b.closest(NAV_SKIP)) return false;
+            // setas do modo Scroll: só para o mouse (o foco já rola a faixa até o botão)
+            if (b.matches('.ozi-editor-btn--scroll-prev, .ozi-editor-btn--scroll-next')) { b.tabIndex = -1; return false; }
+            return true;
+        });
+    };
+
+    function _navUsable(b) {
+        if (b.disabled) return false;
+        var panel = b.closest('[data-ozi-editor-collapse-panel]');
+        return !(panel && panel.style.display === 'none');
+    }
+
+    OziEditor.prototype._rovingSync = function () {
+        var self = this;
+        self._navRoots().forEach(function (root) {
+            var items = self._navItems(root);
+            var cur = null;
+            items.forEach(function (b) { if (!cur && b.tabIndex === 0 && b.hasAttribute('tabindex') && _navUsable(b)) cur = b; });
+            if (!cur) items.forEach(function (b) { if (!cur && _navUsable(b)) cur = b; });
+            items.forEach(function (b) { b.tabIndex = b === cur ? 0 : -1; });
+        });
+    };
+
+    OziEditor.prototype._rovingSet = function (btn) {
+        var root = btn.closest('.ozi-editor-toolbar-variant') || this.toolbar;
+        this._navItems(root).forEach(function (b) { b.tabIndex = b === btn ? 0 : -1; });
+    };
+
+    OziEditor.prototype._onToolbarKey = function (e) {
+        var k = e.key;
+        if (k !== 'ArrowRight' && k !== 'ArrowLeft' && k !== 'Home' && k !== 'End') return;
+        var btn = e.target && e.target.closest ? e.target.closest('button.ozi-editor-btn') : null;
+        if (!btn || !this.toolbar.contains(btn) || btn.closest(NAV_SKIP)) return;
+        var root  = btn.closest('.ozi-editor-toolbar-variant') || this.toolbar;
+        var items = this._navItems(root).filter(function (b) { return _navUsable(b) && _isShown(b); });
+        var i = items.indexOf(btn);
+        if (i < 0 || !items.length) return;
+        var n = items.length;
+        var next = k === 'Home' ? 0 : k === 'End' ? n - 1 : (i + (k === 'ArrowRight' ? 1 : -1) + n) % n;
+        e.preventDefault();
+        this._rovingSet(items[next]);
+        items[next].focus();
     };
 
     /* ─────────────────────────────────────────────
@@ -3054,6 +3168,58 @@
 
     OziEditor.prototype._bindEvents = function () {
         var self = this;
+
+        /* [3.x E12] teclado na toolbar: setas/Home/End (ver [21b]); o botão que recebe foco vira o atual */
+        self._on(self.toolbar, 'keydown', function (e) { self._onToolbarKey(e); });
+        self._on(self.toolbar, 'focusin', function (e) {
+            var b = e.target && e.target.closest ? e.target.closest('button.ozi-editor-btn') : null;
+            if (b && !b.closest(NAV_SKIP) && _navUsable(b)) self._rovingSet(b);
+        });
+
+        /* [3.x E12] achado: todo botão do editor age no `mousedown` (guarda a seleção do texto), e Enter/
+           Espaço num botão só geram `click` — pelo teclado nada funcionava. O clique de teclado
+           (`detail === 0`) passa pelo mesmo caminho do mouse; o do mouse (detail ≥ 1) já agiu no mousedown. */
+        self._on(self.wrap, 'click', function (e) {
+            if (e.detail !== 0) return;
+            var b = e.target && e.target.closest ? e.target.closest('button') : null;
+            if (!b || b.disabled || !self.wrap.contains(b) || self.content.contains(b)) return;
+            var md;
+            try { md = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, view: window }); }
+            catch (err) { md = document.createEvent('MouseEvents'); md.initEvent('mousedown', true, true); }
+            b.dispatchEvent(md);
+        });
+
+        /* [3.x E14] Esc: fecha primeiro o popover aberto (o foco volta ao botão dele); sem popover, sai da
+           tela cheia */
+        self._on(self.wrap, 'keydown', function (e) {
+            if (e.key !== 'Escape' && e.key !== 'Esc') return;
+            var open = (self._popovers || []).filter(function (p) { return _isShown(p.el); });
+            if (open.length) {
+                e.preventDefault();
+                var inside = null;
+                open.forEach(function (p) { if (p.el.contains(document.activeElement)) inside = p; });
+                self._closeAllPopovers();
+                if (inside) {
+                    var trig = self.wrap.querySelector(inside.triggerSelector);
+                    if (trig) trig.focus();
+                }
+                return;
+            }
+            if (self.isExpanded) { e.preventDefault(); self._toggleExpand(false, 'user'); }
+        });
+
+        /* [3.x E13] Ctrl+Enter / ⌘+Enter envia o form (texto e modo código). Sem <form>, o aviso saiu na
+           montagem e o atalho não faz nada. */
+        self._on(self.wrap, 'keydown', function (e) {
+            if (!self.ctrlEnter || e.key !== 'Enter' || !(e.ctrlKey || e.metaKey)) return;
+            if (!self._closestIn(e.target, '.ozi-editor-content, .ozi-editor-source')) return;
+            e.preventDefault();
+            if (self.isDisabled) return;
+            var form = self.textarea.form || self.textarea.closest('form');
+            if (!form) return;
+            self._syncToTextarea();
+            if (typeof form.requestSubmit === 'function') form.requestSubmit();
+        });
 
         /* botao de ferramenta (exclui classes, incompativel, o chevron de
            colapso e as setas de scroll — chrome estrutural da toolbar
@@ -3192,6 +3358,7 @@
             btn.setAttribute('aria-expanded', open ? 'true' : 'false');
             var label = _t(open ? 'editor.fewerTools' : 'editor.moreTools');
             btn.title = label; btn.setAttribute('aria-label', label);
+            self._rovingSync();   // [3.x E12] o atual pode ter ficado no painel fechado
         });
 
         /* popover de link — aplicar (le o input a partir do popover do
@@ -3337,6 +3504,7 @@
         self._on(self.wrap, 'keydown', function (e) {
             if (!self._closestIn(e.target, '.ozi-editor-content')) return;
             if (self.isDisabled || self.isSourceMode) return;
+            if (self.ctrlEnter && (e.ctrlKey || e.metaKey)) return;   // [3.x E13] é o envio, não parágrafo
             if (e.key === 'Enter' && !e.shiftKey) {
                 var inCode  = self._getClosestSelectionNode(['PRE', 'CODE']);
                 var inList  = self._getClosestSelectionNode(['UL', 'OL', 'LI']);
@@ -3378,6 +3546,7 @@
      * ───────────────────────────────────────────── */
 
     OziEditor.prototype.isValid = function () {
+        if (this._tooLong()) return false;   // [3.x E11] o limite vale também no opcional
         if (!this.isRequired()) return true;
         var tmp = document.createElement('div');
         tmp.innerHTML = this.getValue();
@@ -3386,14 +3555,16 @@
 
     OziEditor.prototype._markInvalid = function () {
         _classListOp(this.wrap, _classMap('invalid', 'ozi-invalid'), 'add');
-        this.feedback.textContent = this.requiredMessage;
+        this.feedback.textContent = this._tooLong() ? this._maxMessage() : this.requiredMessage;
         this.feedback.style.display = 'block';
+        this.content.setAttribute('aria-invalid', 'true');   // [3.x E12]
     };
 
     OziEditor.prototype._clearInvalid = function () {
         _classListOp(this.wrap, _classMap('invalid', 'ozi-invalid'), 'remove');
         _classListOp(this.wrap, _classMap('valid',   'ozi-valid'),   'remove');
         this.feedback.style.display = 'none';
+        this.content.removeAttribute('aria-invalid');
     };
 
     OziEditor.prototype.validate = function (focusOnError) {
@@ -3426,6 +3597,7 @@
             b.disabled = !!state || b.hasAttribute('data-ozi-editor-tool-pending');
         });
         this.wrap.classList.toggle('ozi-editor--disabled', !!state);
+        this._rovingSync();   // [3.x E12]
     };
 
     /* ─────────────────────────────────────────────
@@ -3541,15 +3713,81 @@
        renderado (content.textContent), nao do HTML/markdown bruto */
     OziEditor.prototype._updateCounter = function () {
         if (!this.showCounter || !this.counter) return;
-        var text  = this.content.textContent || '';
+        var text  = this._plainText();   // [3.x E11] no modo código, o texto que o código vai mostrar
         var chars = text.length;
         var words = _trim(text) ? _trim(text).split(/\s+/).length : 0;
-        this.counter.textContent = words + ' ' + _t('editor.words') + ' · ' + chars + ' ' + _t('editor.chars');
+        var wordsTxt = words + ' ' + _t('editor.words');
+        if (this.maxLength) {
+            var lim = chars + '/' + this.maxLength;
+            this.counter.textContent = this.showWords ? wordsTxt + ' · ' + lim : lim;
+            this.counter.classList.toggle('ozi-editor-counter--over', chars > this.maxLength);
+            return;
+        }
+        this.counter.textContent = wordsTxt + ' · ' + chars + ' ' + _t('editor.chars');
+    };
+
+    /** [3.x E11] O texto visível (o que o contador e o limite contam). No modo código, o código convertido
+        num documento à parte (nada do que está nele carrega ou executa). */
+    OziEditor.prototype._plainText = function () {
+        if (!this.isSourceMode || !this.source) return (this.content && this.content.textContent) || '';
+        var doc = document.implementation.createHTMLDocument('');
+        doc.body.innerHTML = this._convertIn(this.source.value || '');
+        return doc.body.textContent || '';
+    };
+
+    OziEditor.prototype._tooLong = function () {
+        return !!this.maxLength && this._plainText().length > this.maxLength;
+    };
+
+    /** [3.x E11] Mensagem do limite: data-ozi-maxlength-message (o vocabulário do validate) → common.maxlength. */
+    OziEditor.prototype._maxMessage = function () {
+        var own = this.textarea.getAttribute('data-ozi-maxlength-message');
+        if (own) return own;
+        var max  = this.maxLength;
+        var lang = window.OZI && window.OZI.lang;
+        var v    = (lang && typeof lang.t === 'function') ? lang.t('common.maxlength', { max: max }) : '';
+        if (v && v !== 'common.maxlength') return String(v).replace(/\{max\}/g, max);
+        return 'Máximo de ' + max + ' caracteres.';
+    };
+
+    /** [3.x E11] Ao digitar: acima do limite fica inválido na hora; voltou ao limite, sai a marca que ele pôs. */
+    OziEditor.prototype._checkLength = function () {
+        if (!this.maxLength || !this.wrap) return;
+        if (this._tooLong()) { this._lenMarked = true; this._markInvalid(); }
+        else if (this._lenMarked) { this._lenMarked = false; this._clearInvalid(); }
     };
 
     OziEditor.prototype.emitChange = function (source) {
         this._updateCounter();
+        this._checkLength();
         _emitEvent(this.textarea, 'ozi:change', this._detail(source || 'user'));
+    };
+
+    /* ─────────────────────────────────────────────
+     * [25b] TELA CHEIA (3.x E14)
+     * Cobre a janela por CSS (position: fixed), sem a Fullscreen API; a página por trás para de rolar
+     * (classe no <html>, contada: dois editores em tela cheia não destravam um ao outro).
+     * ───────────────────────────────────────────── */
+
+    var _expandedCount = 0;
+
+    OziEditor.prototype._toggleExpand = function (force, source) {
+        var on = force === undefined ? !this.isExpanded : !!force;
+        if (on === this.isExpanded || !this.wrap) return false;
+        this.isExpanded = on;
+        this._closeAllPopovers();
+        this.wrap.classList.toggle('ozi-editor--expanded', on);
+        var root = document.documentElement;
+        if (on) { _expandedCount++; root.classList.add('ozi-editor-expanded-lock'); }
+        else if (--_expandedCount <= 0) { _expandedCount = 0; root.classList.remove('ozi-editor-expanded-lock'); }
+        this._setToolActive('expand', on);
+        var h = _h();
+        Array.prototype.forEach.call(this.toolbar.querySelectorAll('[data-ozi-editor-tool="expand"] .ozi-editor-btn-icon'), function (icon) {
+            if (h.icon) h.icon(icon, on ? 'fullscreen-exit' : 'fullscreen', { plugin: 'editor', fallback: 'expand' });
+        });
+        this._log('editor:expand', { expanded: on });
+        _emitEvent(this.textarea, 'ozi:editor-expand', this._detail(source || 'api', { expanded: on }));
+        return true;
     };
 
     /* ─────────────────────────────────────────────
@@ -3653,6 +3891,9 @@
 
         disable: function (k) { var i = _resolve(k); if (i) i._setDisabled(true); },
         enable:  function (k) { var i = _resolve(k); if (i) i._setDisabled(false); },
+        // [3.x E14] tela cheia pela API (sem a ferramenta na toolbar também funciona); true se mudou
+        expand:   function (k) { var i = _resolve(k); return i ? i._toggleExpand(true, 'api')  : false; },
+        collapse: function (k) { var i = _resolve(k); return i ? i._toggleExpand(false, 'api') : false; },
 
         // [3.x E6] HTML onde está o cursor (sem cursor: no fim; com seleção: depois dela). false sem instância
         insert: function (k, html) { var i = _resolve(k); return i ? i.insert(html) : false; },
@@ -3726,6 +3967,8 @@
         validate.registerAdapter({
             name:  'ozi-editor',
             match: function (el) { return !!(el && el.matches && el.matches(SELECTOR)); },
+            // [3.x E11] o limite (data-ozi-editor-maxlength) barra também o editor opcional
+            optionalFormat: true,
             // [3.x B26] o validate pergunta aqui; sem instância, os atributos (vazio liga, "false" desliga)
             isRequired: function (el) {
                 var i = _resolve(el);

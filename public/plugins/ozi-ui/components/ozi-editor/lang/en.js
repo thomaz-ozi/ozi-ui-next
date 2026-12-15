@@ -79,6 +79,8 @@
             clipboardBlocked: 'Could not read the clipboard. Check the browser permission (address bar / site settings).',
             words:       'words',
             chars:       'characters',
+            toolbar:     'Formatting',
+            expand:      'Full screen',
             clear:       'Clear format',
             moreTools:   'More tools',
             fewerTools:  'Fewer tools',

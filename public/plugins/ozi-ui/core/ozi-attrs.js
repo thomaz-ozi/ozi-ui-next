@@ -129,11 +129,11 @@
         // <<< manifest:autocomplete
         // >>> manifest:editor — gerado de components/ozi-editor/ozi-editor.manifest.json por tools/build-manifest.mjs; não editar à mão
         editor: {
-            author: ['class', 'counter', 'disabled', 'height', 'html', 'log', 'md', 'placeholder',
-                'required', 'required-message', 'sanitize', 'theme', 'tools', 'tools-lg',
-                'tools-md', 'tools-scroll', 'tools-scroll-lg', 'tools-scroll-md', 'tools-scroll-sm',
-                'tools-scroll-xl', 'tools-scroll-xxl', 'tools-sm', 'tools-xl', 'tools-xxl',
-                'uicolor', 'upload-url'],
+            author: ['class', 'counter', 'ctrl-enter', 'disabled', 'height', 'html', 'log',
+                'maxlength', 'md', 'placeholder', 'required', 'required-message', 'sanitize',
+                'theme', 'tools', 'tools-lg', 'tools-md', 'tools-scroll', 'tools-scroll-lg',
+                'tools-scroll-md', 'tools-scroll-sm', 'tools-scroll-xl', 'tools-scroll-xxl',
+                'tools-sm', 'tools-xl', 'tools-xxl', 'uicolor', 'upload-url'],
             internal: ['collapse-id', 'collapse-panel', 'image-align', 'image-align-icon',
                 'image-align-pending', 'image-alt-input', 'image-apply', 'image-file-input',
                 'image-filename', 'image-height-input', 'image-remove', 'image-url-input',

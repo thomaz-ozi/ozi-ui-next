@@ -80,6 +80,8 @@
             clipboardBlocked: 'Não foi possível ler a área de transferência. Verifique a permissão do navegador (barra de endereço / configurações do site).',
             words:       'palavras',
             chars:       'caracteres',
+            toolbar:     'Formatação',
+            expand:      'Tela cheia',
             clear:       'Limpar formatação',
             moreTools:   'Mais ferramentas',
             fewerTools:  'Menos ferramentas',

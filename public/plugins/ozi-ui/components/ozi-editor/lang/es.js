@@ -79,6 +79,8 @@
             clipboardBlocked: 'No se pudo leer el portapapeles. Verifique el permiso del navegador (barra de direcciones / configuración del sitio).',
             words:       'palabras',
             chars:       'caracteres',
+            toolbar:     'Formato',
+            expand:      'Pantalla completa',
             clear:       'Limpiar formato',
             moreTools:   'Más herramientas',
             fewerTools:  'Menos herramientas',
