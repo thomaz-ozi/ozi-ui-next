@@ -283,7 +283,12 @@ popover (E14); a cor do tema chega ao editor em qualquer ordem de carga (E4), as
             var wExp = wrapOf('ta-exp'), bExp = btn('ta-exp', 'expand');
             var iconAntes = bExp.querySelector('.ozi-editor-btn-icon').innerHTML;
             todos = check('E14: expand fora do padrão', !btn('ta-def', 'expand')) && todos;
+            if (document.activeElement && document.activeElement.blur) document.activeElement.blur();   // foco fora do editor, como depois de um clique do mouse (mousedown não move o foco)
             md(bExp);
+            // [3.x E14] achado da demo (camada 5): sem o foco dentro, o Esc (ouvido no wrap) não chegava
+            todos = check('E14: entrar em tela cheia leva o foco para dentro (área de edição)',
+                document.activeElement === wExp.querySelector('.ozi-editor-content'),
+                document.activeElement && (document.activeElement.className || document.activeElement.tagName)) && todos;
             await waitFor(function () { return bExp.querySelector('.ozi-editor-btn-icon').innerHTML !== iconAntes; });
             var r = wExp.getBoundingClientRect();
             var e1 = expandEvs[expandEvs.length - 1];

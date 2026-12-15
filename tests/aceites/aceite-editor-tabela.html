@@ -210,6 +210,15 @@ cabeçalho) e o <strong>undo nativo</strong> — que é o motivo de a inserção
                 t.tBodies[0].rows[0].cells[0].tagName === 'TD');
             check('<p> de escape depois da tabela (caret não fica preso)',
                 !!t && !!t.nextElementSibling && t.nextElementSibling.tagName === 'P');
+            // [3.x E9, autor 15/12] o cursor vai para a 1ª célula (o insertHTML deixava no <p> de escape)
+            var selNode = window.getSelection().rangeCount ? window.getSelection().getRangeAt(0).startContainer : null;
+            var selEl = selNode && (selNode.nodeType === 1 ? selNode : selNode.parentNode);
+            check('3.x E9: depois de inserir, o cursor fica na 1ª célula (cabeçalho)',
+                !!t && !!selEl && selEl.closest('th, td') === t.querySelector('th'),
+                selEl ? selEl.tagName : 'sem seleção');
+            // [3.x E9] tabela mais larga que o editor rola dentro do conteúdo (antes: overflow-x hidden, colunas cortadas)
+            check('3.x E9: a área de edição rola na horizontal (overflow-x auto)',
+                getComputedStyle(instH.content).overflowX === 'auto', getComputedStyle(instH.content).overflowX);
 
             // ─── 7. inserção SEM cabeçalho ───────────────────────────────
             limpar(instH);

@@ -5,6 +5,21 @@ A partir da 3.x o plugin não tem número próprio: a versão é a do pacote (ta
 
 ---
 
+## [3.x] — 2026-12-15 · porte, camada 5: demo, bancadas e Livewire sem `wire:ignore` (#52 E9, E15; autor 15/12)
+
+- **Livewire sem `wire:ignore`:** `wire:model` direto no `<textarea>` e nada mais. O redesenho (morph) do Livewire não
+  apaga mais o editor: o wrap fica onde está, é o mesmo nó, com foco, cursor, Ctrl+Z, popover aberto e tela cheia; o
+  textarea volta escondido. O editor registra o wrap no core (`OZI.integrations._own`, interno) com a chave
+  (`data-ozi-editor-html`/`-md`) como identidade: sem `id` no campo, ele é achado pela chave e pelo `wire:model`.
+- **Erro do servidor:** com `data-ozi-error="{{ $message }}"` no textarea (o `@error` do Blade), a mensagem do servidor
+  aparece no editor, no lugar da mensagem própria; sai quando a pessoa mexe.
+- **E9, tabela:** depois de inserir, o cursor vai para a **1ª célula** (autor, 15/12); antes ficava no parágrafo depois da
+  tabela. A área de edição passa a `overflow-x: auto`: a tabela larga num editor estreito rola dentro dele (antes, era
+  cortada).
+- **E14:** ligar a tela cheia leva o foco para a área de edição (com o foco fora, o Esc não saía da tela cheia).
+- Demo do anel 1 refeita (`ozi-editor.php`, 10 cenários, roteiro `tools/demo-editor.mjs`); bancadas `-bs`/`-tw` sem
+  `wire:ignore` (roteiro `tools/anel2-editor.mjs`).
+
 ## [3.x] — 2026-12-15 · porte, camada 4: interface e acessibilidade (#52 E4, E10–E14; #43 B22/B23/B40; D13; autor 15/12)
 
 - **E10, toolbar padrão:** `[undo,redo]` no início e `link` depois da formatação, no html e no md. Quem declara

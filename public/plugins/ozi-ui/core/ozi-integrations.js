@@ -18,6 +18,13 @@
  * Consumido por: ozi-core.js (window.OziIntegrations)
  *
  * Changelog:
+ *   - 3.x (2026-12-15, porte do ozi-editor, camada 5; autor: "genérico no adapter"): a interface que um plugin monta
+ *     FORA do elemento do servidor (o wrap do editor depois do <textarea>) sobrevive ao redesenho de um framework.
+ *     Internos: `_own(no, host, { keys, park, restore })`/`_disown`, `_mirror(raiz, raizNova, aceita)` (marcador no
+ *     HTML novo logo depois do gêmeo do host, achado pela identidade: id/name/wire:key/wire:model/chave do plugin),
+ *     `_isOwned` (o adapter pula o par), `_settle` (restore: host escondido de novo). Sem gêmeo, reserva: tira e
+ *     devolve o nó com foco, seleção e rolagem. O nó não sai do documento no caminho normal porque o Chrome apaga o
+ *     Ctrl+Z nativo quando o contenteditable sai (medido).
  *   - 3.x (2026-12-11, porte do ozi-autocomplete, camada 3): raiz que já é campo (<input>) volta ao `value` nativo
  *     quando o plugin não está montado (a API devolve undefined), em vez de ler null.
  *   - 3.x (2026-12-10, porte do ozi-select, camada 3; #29 B5, #41 B34b; autor: aqui, não no integrations-core):
@@ -148,6 +155,224 @@
     function _liveControls() {
         _controls = _controls.filter(function (c) { return document.documentElement.contains(c.el); });
         return _controls.slice();
+    }
+
+
+    // ─────────────────────────────────────────────
+    // [1b] O QUE O PLUGIN MONTOU AO LADO DO CAMPO (3.x, camada 5 do editor)
+    // O plugin que monta a sua interface fora do elemento do servidor (o ozi-editor põe o wrap depois do
+    // <textarea> e esconde o textarea) registra aqui o nó montado, o campo (host) e como devolver o estado
+    // escondido do campo. Um framework que redesenha o DOM pelo HTML do servidor (o morph do Livewire) não
+    // conhece esse nó: apagaria a interface e mostraria o campo cru. Interno, sem atributo.
+    //
+    // Antes do redesenho, o adapter chama _mirror(raizAtual, raizNova): para cada nó registrado, acha no HTML
+    // novo o "gêmeo" do host (pela identidade: id, name, wire:key, wire:model, a chave do plugin) e põe
+    // logo depois dele um marcador do mesmo tag. O morph pareia o nó com o marcador e o adapter manda pular
+    // esse par (_isOwned no morph.updating): o nó NUNCA sai do documento. Precisa ser assim: tirar e devolver
+    // apaga o Ctrl+Z nativo do navegador (o Chrome zera o histórico de edição quando o contenteditable sai do
+    // documento; medido). Depois, _settle() devolve o estado escondido do host (o morph mexe nos atributos
+    // dele). Sem gêmeo (o HTML novo mudou de forma), o nó é estacionado: sai e volta depois do host, com foco,
+    // seleção e rolagem (o desfazer se perde só nesse caso).
+    // ─────────────────────────────────────────────
+
+    var _owned = [];   // { node, host, park, restore }
+
+    /**
+     * Registra (ou troca) o nó que o plugin montou logo depois do host. `hooks`: função (= restore) ou
+     * { keys, park, restore }. keys: atributos que identificam o host além de id/name/wire:key/wire:model (a
+     * chave do plugin, ex.: data-ozi-editor-html). park(host, node) roda antes de o nó sair (ex.: o plugin guarda a sua seleção salva
+     * como posição, porque um Range vivo dentro de um nó que sai do documento colapsa para fora dele);
+     * restore(host, node) roda depois de o nó voltar (ex.: esconder de novo o host).
+     */
+    function _own(node, host, hooks) {
+        if (!node || !host) return;
+        if (typeof hooks === 'function') hooks = { restore: hooks };
+        hooks = hooks || {};
+        _disown(node);
+        _owned.push({
+            node: node, host: host,
+            keys:    Array.isArray(hooks.keys) ? hooks.keys : null,
+            park:    typeof hooks.park    === 'function' ? hooks.park    : null,
+            restore: typeof hooks.restore === 'function' ? hooks.restore : null
+        });
+    }
+
+    /** Range → posição estática { sc, so, ec, eo } (um Range vivo colapsa quando o nó sai do documento). */
+    function _rangePos(rg) {
+        return { sc: rg.startContainer, so: rg.startOffset, ec: rg.endContainer, eo: rg.endOffset };
+    }
+
+    function _posRange(p) {
+        try {
+            var rg = document.createRange();
+            rg.setStart(p.sc, p.so);
+            rg.setEnd(p.ec, p.eo);
+            return rg;
+        } catch (e) { return null; }
+    }
+
+    function _disown(node) {
+        _owned = _owned.filter(function (r) { return r.node !== node; });
+    }
+
+    /** Elementos com rolagem dentro do nó (sair do documento zera scrollTop/scrollLeft). */
+    function _scrolls(node) {
+        var out = [];
+        var all = [node].concat(Array.prototype.slice.call(node.querySelectorAll('*')));
+        all.forEach(function (el) {
+            if (el.scrollTop || el.scrollLeft) out.push({ el: el, top: el.scrollTop, left: el.scrollLeft });
+        });
+        return out;
+    }
+
+    /**
+     * Reserva do _mirror (host sem gêmeo): tira do documento os registros `recs`, guardando foco, seleção e
+     * rolagem de quem estava dentro. Devolve o "estacionamento" que o _unpark() usa.
+     */
+    function _park(scope, recs) {
+        if (!scope || !scope.contains) return [];
+        var active = document.activeElement;
+        var sel = window.getSelection ? window.getSelection() : null;
+        var parked = [];
+
+        recs.forEach(function (r) {
+            var p = { rec: r, focus: null, ranges: [], field: null, scrolls: _scrolls(r.node) };
+            if (active && r.node.contains(active)) {
+                p.focus = active;
+                if (typeof active.selectionStart === 'number') {
+                    try { p.field = { s: active.selectionStart, e: active.selectionEnd, d: active.selectionDirection }; } catch (e) {}
+                }
+            }
+            if (sel && sel.rangeCount) {
+                for (var k = 0; k < sel.rangeCount; k++) {
+                    var rg = sel.getRangeAt(k);
+                    if (r.node.contains(rg.startContainer) && r.node.contains(rg.endContainer)) p.ranges.push(_rangePos(rg));
+                }
+            }
+            if (r.park) _safeCall(function () { r.park(r.host, r.node); }, 'park antes do redesenho');
+            r.node.parentNode.removeChild(r.node);
+            parked.push(p);
+        });
+        return parked;
+    }
+
+    /** Devolve os nós estacionados logo depois do host (se o host ainda está na página). */
+    function _unpark(parked) {
+        (parked || []).forEach(function (p) {
+            var r = p.rec;
+            if (!r.host.isConnected || !r.host.parentNode) {
+                // o servidor tirou o campo: a interface sai junto (como antes) e o registro também
+                _disown(r.node);
+                return;
+            }
+            if (r.host.nextSibling !== r.node) r.host.parentNode.insertBefore(r.node, r.host.nextSibling);
+            if (r.restore) _safeCall(function () { r.restore(r.host, r.node); }, 'restore depois do redesenho');
+            p.scrolls.forEach(function (s) { s.el.scrollTop = s.top; s.el.scrollLeft = s.left; });
+            // a seleção volta ANTES do foco: o focusin do plugin (que salva a seleção) já a encontra no lugar
+            _select(p.ranges);
+            if (p.focus && p.focus.isConnected && typeof p.focus.focus === 'function') {
+                try { p.focus.focus({ preventScroll: true }); } catch (e) { p.focus.focus(); }
+                if (p.field) {
+                    try { p.focus.setSelectionRange(p.field.s, p.field.e, p.field.d); } catch (e) {}
+                }
+                _select(p.ranges);   // focar um contenteditable pode mover o cursor para o início
+            }
+        });
+    }
+
+    function _select(positions) {
+        if (!positions.length || !window.getSelection) return;
+        var sel = window.getSelection();
+        sel.removeAllRanges();
+        positions.forEach(function (pos) { var rg = _posRange(pos); if (rg) sel.addRange(rg); });
+    }
+
+    function _ownedRec(node) {
+        for (var i = 0; i < _owned.length; i++) if (_owned[i].node === node) return _owned[i];
+        return null;
+    }
+
+    /** O nó é uma interface registrada (o adapter pula o par no redesenho). */
+    function _isOwned(node) { return !!(node && _ownedRec(node)); }
+
+    function _kids(parent) {
+        return Array.prototype.filter.call(parent.children, function (c) { return !_ownedRec(c); });
+    }
+
+    /** Identidade do host: id, name, wire:key, wire:model* e as chaves que o plugin declarou (`keys`). */
+    function _identity(host, keys) {
+        var sig = [];
+        Array.prototype.forEach.call(host.attributes, function (a) {
+            if (a.name === 'id' || a.name === 'name' || a.name === 'wire:key' || a.name.indexOf('wire:model') === 0 ||
+                (keys && keys.indexOf(a.name) !== -1)) sig.push([a.name, a.value]);
+        });
+        return sig;
+    }
+
+    function _sameIdentity(el, sig) {
+        for (var i = 0; i < sig.length; i++) if (el.getAttribute(sig[i][0]) !== sig[i][1]) return false;
+        return true;
+    }
+
+    /**
+     * O host correspondente na árvore nova. Pela identidade (único com o mesmo tag e os mesmos atributos de
+     * identidade); com mais de um, ou sem identidade, pelo caminho de filhos (sem os nós registrados), que tem de
+     * confirmar a identidade. O caminho sozinho erraria quando o servidor muda a forma antes do campo (o morph
+     * alinha os @if por marcadores de comentário, que o caminho não vê): sem certeza, nenhum gêmeo (reserva).
+     */
+    function _twin(fromRoot, toRoot, host, keys) {
+        var sig = _identity(host, keys);
+        var cands = Array.prototype.filter.call(toRoot.getElementsByTagName(host.tagName), function (el) {
+            return _sameIdentity(el, sig);
+        });
+        if (sig.length && cands.length === 1) return cands[0];
+        if (!cands.length) return null;
+        var path = [];
+        for (var n = host; n && n !== fromRoot; n = n.parentElement) {
+            if (!n.parentElement) return null;
+            path.unshift(_kids(n.parentElement).indexOf(n));
+        }
+        if (n !== fromRoot) return null;
+        var t = toRoot;
+        for (var i = 0; i < path.length && t; i++) t = t.children[path[i]];
+        return t && t !== toRoot && cands.indexOf(t) !== -1 ? t : null;
+    }
+
+    /**
+     * Antes do redesenho de `fromRoot` pela árvore `toRoot`. `accept(host)` (opcional) limita aos hosts que
+     * este redesenho cobre (ex.: o componente Livewire certo). Devolve o estado para o _settle().
+     */
+    function _mirror(fromRoot, toRoot, accept) {
+        var state = { placed: [], parked: [] };
+        if (!fromRoot || !fromRoot.contains || !toRoot) return state;
+        var recs = _owned.filter(function (r) {
+            if (!r.node.parentNode || !fromRoot.contains(r.host) || (accept && !accept(r.host))) return false;
+            for (var i = 0; i < _owned.length; i++) {
+                if (_owned[i] !== r && _owned[i].node.contains(r.node)) return false;   // vai junto com o de fora
+            }
+            return true;
+        });
+        // todos os gêmeos primeiro: um marcador já posto mudaria o caminho dos seguintes
+        var twins = recs.map(function (r) { return _twin(fromRoot, toRoot, r.host, r.keys); });
+        var lost = [];
+        recs.forEach(function (r, i) {
+            var t = twins[i];
+            if (!t || !t.parentNode) { lost.push(r); return; }
+            t.parentNode.insertBefore(document.createElement(r.node.tagName), t.nextSibling);
+            state.placed.push(r);
+        });
+        if (lost.length) state.parked = _park(fromRoot, lost);
+        return state;
+    }
+
+    /** Depois do redesenho: o host volta escondido; os estacionados voltam ao lugar. */
+    function _settle(state) {
+        if (!state) return;
+        state.placed.forEach(function (r) {
+            if (!r.host.isConnected || r.host.nextSibling !== r.node) return;
+            if (r.restore) _safeCall(function () { r.restore(r.host, r.node); }, 'restore depois do redesenho');
+        });
+        _unpark(state.parked);
     }
 
 
@@ -363,6 +588,15 @@
         control:     _bindControl,
         controls:    _liveControls,
         pluginApi:   _pluginApi,
+
+        // [3.x, camada 5 do editor] interface montada fora do elemento do servidor × redesenho (morph)
+        _own:    _own,
+        _disown: _disown,
+        _mirror:  _mirror,
+        _settle:  _settle,
+        _isOwned: _isOwned,
+        _rangePos: _rangePos,   // para o park/restore do plugin guardar a seleção dele
+        _posRange: _posRange,
 
         getPlugin:   function (name) { return _pluginRegistry[name]  || null; },
         getAdapter:  function (name) { return _adapterRegistry[name] || null; },

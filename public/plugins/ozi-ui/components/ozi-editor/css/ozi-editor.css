@@ -481,7 +481,9 @@
     line-height: var(--ozi-line-height-base, 1.5);
     background:  var(--ozi-editor-bg);
     overflow-y:  auto;
-    overflow-x:  hidden;
+    /* [3.x E9] auto, não hidden: uma tabela mais larga que o editor ficava cortada, sem como ver as colunas da
+       direita; agora rola dentro do conteúdo (a página não ganha rolagem) */
+    overflow-x:  auto;
     min-height:  200px;
     /* [2.7.0] containing block do modo livre de imagem — a <img> absoluta se
        posiciona contra o PADDING BOX daqui (mesma origem que offsetLeft/

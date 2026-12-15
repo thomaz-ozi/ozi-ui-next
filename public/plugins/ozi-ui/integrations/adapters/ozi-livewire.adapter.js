@@ -41,9 +41,14 @@
  *   - ozi-integrations.js (OZI.integrations.registerAdapter)
  *   - Livewire 3 ou 4 (detectado automaticamente)
  *   - Re-init pós-morph: papel do OZI.hooks (fontes livewire3/livewire4) — o
- *     adapter NÃO instala hooks de render próprios.
+ *     adapter não reinicia nada. Os únicos ganchos dele (3.x) são os do morph que
+ *     PRESERVAM a interface montada ao lado do campo ([6d]).
  *
  * Changelog:
+ *   - 3.x (2026-12-15, porte do ozi-editor, camada 5): o morph não apaga mais a interface que um plugin montou ao lado
+ *     do campo (ganchos `morph`/`morph.updating`/`morphed`, os mesmos no Livewire 3 e 4; só os hosts do componente
+ *     redesenhado, não os de um filho [wire:id]). O editor sai do `wire:ignore`; serve também aos outros (audio,
+ *     select) quando registrarem a interface no core.
  *   - 3.x (2026-12-10, porte do ozi-select, camada 3; #29 B5/B6): plugin portado não tem ficha: o core liga o
  *     controle de formulário (`el.value` + `input`/`change`) e o `wire:model` direto funciona por ele. Aqui entra
  *     `control(el, ns)`: `data-ozi-livewire-options="prop"` (`$wire.$watch` → setOptions, e o valor do modelo
@@ -550,12 +555,53 @@
     // [7] REGISTRO NO OZI.integrations
     // ─────────────────────────────────────────────
 
+    // ─────────────────────────────────────────────
+    // [6d] REDESENHO (3.x, camada 5 do editor) — o morph do Livewire compara o DOM com o HTML do servidor e
+    // apagaria o que um plugin montou ao lado do campo (o wrap do ozi-editor depois do <textarea>), mostrando
+    // o campo cru. Antes do morph, o core põe no HTML novo um marcador no lugar desse nó (_mirror) e o par
+    // nó × marcador é pulado (morph.updating → skip): o nó não sai do documento (foco, cursor, Ctrl+Z, popover
+    // e tela cheia continuam). Depois (_settle), o campo volta escondido. Sem wire:ignore e sem remontar.
+    // Os ganchos `morph`/`morph.updating`/`morphed` existem no Livewire 3 e no 4 (mesmos nomes e campos).
+    // ─────────────────────────────────────────────
+
+    var _mirrors = typeof WeakMap === 'function' ? new WeakMap() : null;
+
+    function _bindMorph() {
+        if (_bindMorph.done || !window.Livewire || typeof window.Livewire.hook !== 'function' || !_mirrors) return !!_bindMorph.done;
+        var I = window.OZI && window.OZI.integrations;
+        if (!I || typeof I._mirror !== 'function') return false;
+        _bindMorph.done = true;
+        window.Livewire.hook('morph', function (p) {
+            if (!p || !p.el || !p.toEl) return;
+            var root = p.el;
+            // só o que é deste componente: um filho Livewire tem o próprio morph
+            var st = I._mirror(root, p.toEl, function (host) {
+                var c = host.closest ? host.closest('[wire\\:id]') : null;
+                return !c || c === root;
+            });
+            if (st.placed.length || st.parked.length) _mirrors.set(root, st);
+        });
+        window.Livewire.hook('morph.updating', function (p) {
+            if (p && p.el && typeof p.skip === 'function' && I._isOwned(p.el)) p.skip();
+        });
+        window.Livewire.hook('morphed', function (p) {
+            if (!p || !p.el) return;
+            var st = _mirrors.get(p.el);
+            if (!st) return;
+            _mirrors.delete(p.el);
+            I._settle(st);
+        });
+        return true;
+    }
+
     function _boot() {
         var integrations = window.OZI && window.OZI.integrations;
         if (!integrations || !integrations.registerAdapter) {
             console.warn('[OZI:livewire] OZI.integrations não encontrado.');
             return;
         }
+
+        if (!_bindMorph()) document.addEventListener('livewire:init', _bindMorph, { once: true });
 
         integrations.registerAdapter({
             name:       'livewire',

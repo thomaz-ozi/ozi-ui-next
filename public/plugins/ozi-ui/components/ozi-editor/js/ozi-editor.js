@@ -1439,6 +1439,7 @@
             reg.warnSameForm(this.textarea);   // mesma chave no mesmo <form>: monta, mas avisa
         }
         _control(this.textarea);
+        _own(this, true);
 
         _emitEvent(this.textarea, 'ozi:init', this._detail('api'));
     };
@@ -1451,6 +1452,7 @@
         this._syncToTextarea();   // o textarea volta com o conteúdo
         (this._listeners || []).forEach(function (l) { l.target.removeEventListener(l.type, l.handler, l.opts); });
         this._listeners = [];
+        _own(this, false);
         if (this.wrap && this.wrap.parentNode) this.wrap.parentNode.removeChild(this.wrap);
         this.textarea.style.display = '';
         var reg = _reg();
@@ -3555,7 +3557,10 @@
 
     OziEditor.prototype._markInvalid = function () {
         _classListOp(this.wrap, _classMap('invalid', 'ozi-invalid'), 'add');
-        this.feedback.textContent = this._tooLong() ? this._maxMessage() : this.requiredMessage;
+        // [3.x V6, camada 5] erro do servidor no textarea (data-ozi-error="{{ $message }}"): a mensagem dele vence;
+        // sai quando a pessoa mexe (o ozi-validate tira o atributo no input do campo)
+        var server = String(this.textarea.getAttribute('data-ozi-error') || '').trim();
+        this.feedback.textContent = server || (this._tooLong() ? this._maxMessage() : this.requiredMessage);
         this.feedback.style.display = 'block';
         this.content.setAttribute('aria-invalid', 'true');   // [3.x E12]
     };
@@ -3781,6 +3786,13 @@
         if (on) { _expandedCount++; root.classList.add('ozi-editor-expanded-lock'); }
         else if (--_expandedCount <= 0) { _expandedCount = 0; root.classList.remove('ozi-editor-expanded-lock'); }
         this._setToolActive('expand', on);
+        // [3.x E14] a tela cheia cobre a página: o foco tem que estar dentro dela, senão o Esc (ouvido no wrap) não
+        // chega e o teclado fica preso atrás. O clique do mouse no botão não move o foco (mousedown com
+        // preventDefault), então leva-se o foco à área de edição (ou ao código) quando ele está fora.
+        if (on && !this.wrap.contains(document.activeElement)) {
+            var alvo = this.isSourceMode ? this.source : this.content;
+            if (alvo && typeof alvo.focus === 'function') alvo.focus({ preventScroll: true });
+        }
         var h = _h();
         Array.prototype.forEach.call(this.toolbar.querySelectorAll('[data-ozi-editor-tool="expand"] .ozi-editor-btn-icon'), function (icon) {
             if (h.icon) h.icon(icon, on ? 'fullscreen-exit' : 'fullscreen', { plugin: 'editor', fallback: 'expand' });
@@ -3958,6 +3970,27 @@
     function _control(el) {
         var integ = window.OZI && window.OZI.integrations;
         if (integ && typeof integ.control === 'function') integ.control(el, 'editor');
+    }
+
+    /* [3.x camada 5] o wrap mora fora do <textarea> do servidor: registrado no core, um redesenho do
+       framework (morph do Livewire) o estaciona e devolve em vez de apagar; o textarea volta escondido */
+    function _own(editor, on) {
+        var integ = window.OZI && window.OZI.integrations;
+        if (!integ || typeof integ._own !== 'function') return;
+        if (!on) { integ._disown(editor.wrap); return; }
+        var pos = null;
+        integ._own(editor.wrap, editor.textarea, {
+            keys: KEY_ATTRS,   // a chave do editor identifica o textarea no HTML novo (mesmo sem id)
+            // a seleção salva (a dos botões e do insert pela API) é um Range vivo: colapsaria para fora do wrap
+            park: function () {
+                pos = editor._savedRange && typeof integ._rangePos === 'function' ? integ._rangePos(editor._savedRange) : null;
+            },
+            restore: function (host) {
+                host.style.display = 'none';
+                if (pos && typeof integ._posRange === 'function') editor._savedRange = integ._posRange(pos) || editor._savedRange;
+                pos = null;
+            }
+        });
     }
 
     function _registerAdapter() {

@@ -442,7 +442,34 @@
                 this._insertHtmlAtCursor(html);
             }
 
+            /* [3.x E9, autor 15/12] o cursor vai para a 1ª célula (como nos editores de texto comuns): o
+               insertHTML deixa a seleção no <p> depois da tabela. Só a SELEÇÃO muda, o DOM não; então o
+               Ctrl+Z continua desfazendo a tabela inteira. */
+            this._caretToFirstCell();
+
             this._saveSelection();
+        };
+
+        OziEditor.prototype._caretToFirstCell = function () {
+            var sel = window.getSelection();
+            if (!sel || !sel.rangeCount) return;
+            var node = sel.getRangeAt(0).startContainer;
+            var el = node && (node.nodeType === 1 ? node : node.parentNode);
+            // o <p> de escape logo depois da tabela inserida; sem ele, o bloco onde a seleção ficou
+            var bloco = el;
+            while (bloco && bloco.parentNode !== this.content) bloco = bloco.parentNode;
+            var table = bloco && bloco.previousElementSibling;
+            if (!table || table.tagName !== 'TABLE') {
+                if (el && el.closest) table = el.closest('table');
+                if (!table || !this.content.contains(table)) return;
+            }
+            var cell = table.querySelector('th, td');
+            if (!cell) return;
+            var r = document.createRange();
+            r.selectNodeContents(cell);
+            r.collapse(true);
+            sel.removeAllRanges();
+            sel.addRange(r);
         };
 
         return {

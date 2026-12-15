@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite: o redesenho (morph) do Livewire preserva a interface montada</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .35rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+</style>
+<script>
+    // ── Livewire simulado ANTES do ozi.js: os ganchos com os nomes e campos do Livewire 3/4 ──
+    window.__ganchos = {};
+    window.Livewire = {
+        find: function () { return { set: function () {}, call: function () {}, $watch: function () {} }; },
+        on: function () {},
+        hook: function (nome, fn) { (window.__ganchos[nome] = window.__ganchos[nome] || []).push(fn); }
+    };
+    function disparar(nome, p) { (window.__ganchos[nome] || []).forEach(function (fn) { fn(p); }); }
+
+    // ── morph simulado: posicional como o do Alpine, com wire:key; um filho [wire:id] não é redesenhado pelo pai ──
+    function chave(el) { return el.getAttribute('wire:key'); }
+    function removendo(el) {
+        var pula = false;
+        disparar('morph.removing', { el: el, component: {}, skip: function () { pula = true; } });
+        return pula;
+    }
+    function remendar(f, t) {
+        var pula = false;
+        disparar('morph.updating', { el: f, toEl: t, component: {}, skip: function () { pula = true; },
+            childrenOnly: function () {}, skipChildren: function () {}, skipUntil: function () {} });
+        if (pula) return;
+        Array.prototype.slice.call(f.attributes).forEach(function (a) { if (!t.hasAttribute(a.name)) f.removeAttribute(a.name); });
+        Array.prototype.forEach.call(t.attributes, function (a) { if (f.getAttribute(a.name) !== a.value) f.setAttribute(a.name, a.value); });
+        if (f.tagName === 'TEXTAREA') return;
+        if (f.hasAttribute('wire:id')) return;   // filho Livewire: o morph dele é outro
+        if (!f.firstElementChild && !t.firstElementChild) {
+            if (f.textContent !== t.textContent) f.textContent = t.textContent;
+            return;
+        }
+        filhos(f, t);
+    }
+    function filhos(from, to) {
+        var f = from.firstElementChild;
+        Array.prototype.slice.call(to.children).forEach(function (t) {
+            if (f && chave(t) !== chave(f)) {
+                if (chave(t)) {
+                    var m = null;
+                    for (var x = f; x; x = x.nextElementSibling) if (chave(x) === chave(t)) { m = x; break; }
+                    if (m) { from.insertBefore(m, f); f = m; }
+                    else { from.insertBefore(t, f); return; }
+                } else if (chave(f)) { from.insertBefore(t, f); return; }
+            }
+            if (!f) { from.appendChild(t); return; }
+            if (f.tagName !== t.tagName) {
+                var prox = f.nextElementSibling;
+                if (removendo(f)) from.insertBefore(t, prox); else from.replaceChild(t, f);
+                f = prox;
+                return;
+            }
+            remendar(f, t);
+            f = f.nextElementSibling;
+        });
+        while (f) { var n = f.nextElementSibling; if (!removendo(f)) from.removeChild(f); f = n; }
+    }
+    function morph(el, html) {
+        var to = document.createElement(el.tagName);
+        Array.prototype.forEach.call(el.attributes, function (a) { to.setAttribute(a.name, a.value); });
+        to.innerHTML = html;
+        disparar('morph', { el: el, toEl: to, component: {} });
+        filhos(el, to);
+        disparar('morphed', { el: el, component: {} });
+    }
+
+    // o "servidor": o HTML do componente pelo estado
+    function render(st) {
+        return '<p id="topo">idas ' + st.idas + '</p>' +
+            (st.aviso ? '<p id="aviso">Aviso do servidor.</p>' : '') +
+            '<div wire:key="boxA"><textarea id="edA" data-ozi-editor-html="edA" data-ozi-editor-tools="[bold,italic]" wire:model="a">&lt;p&gt;Texto A&lt;/p&gt;</textarea>' +
+            '<small id="ecoA">eco ' + st.idas + '</small></div>' +
+            // sem id e sem wire:model (ex.: modo C, data-ozi-livewire-call): só a chave do editor o identifica
+            '<div wire:key="boxB"><textarea data-ozi-editor-html="edB" data-ozi-editor-tools="[bold,italic]">&lt;p&gt;Texto B&lt;/p&gt;</textarea></div>' +
+            (st.semC ? '' : '<div wire:key="boxC"><textarea id="edC" data-ozi-editor-html="edC" data-ozi-editor-tools="[bold]" wire:model="c">&lt;p&gt;C&lt;/p&gt;</textarea></div>') +
+            '<div wire:key="boxF"><span class="hostF"></span></div>' +
+            // o filho [wire:id]: na 1ª carga vem inteiro; no HTML do pai depois, só o esboço (como no Livewire)
+            (st.idas ? '<div wire:id="filho" wire:key="filho"></div>' :
+            '<div wire:id="filho" wire:key="filho"><textarea id="edD" data-ozi-editor-html="edD" data-ozi-editor-tools="[bold]" wire:model="d">&lt;p&gt;D&lt;/p&gt;</textarea></div>');
+    }
+</script>
+</head>
+<body>
+<h1>OZI-UI 3.x — Aceite <small>(o adapter Livewire e o core × o morph, camada 5 do ozi-editor)</small></h1>
+<p>Critério: sem <code>wire:ignore</code>, o redesenho do Livewire não apaga o editor. O wrap <strong>não sai do
+documento</strong> (é o mesmo nó; o Ctrl+Z nativo continua), o <code>&lt;textarea&gt;</code> volta escondido, o que o
+servidor mandou ao lado entra no lugar certo; sem id, o campo é achado pela chave do editor; sem identidade nenhuma
+e com a forma mudada, a reserva tira e devolve o nó com foco e seleção; campo removido pelo servidor leva a interface
+junto; <code>destroy</code> tira o registro; um filho <code>[wire:id]</code> não é mexido pelo morph do pai.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div id="cmp" wire:id="cmp"></div>
+<script>document.getElementById('cmp').innerHTML = render({ idas: 0 });</script>
+
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['editor', 'livewire'], lang: 'pt-BR' });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (ok || extra === undefined ? '' : ' — ' + extra);
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+    async function waitFor(fn, ms) { for (var t = 0; t < (ms || 3000); t += 50) { if (fn()) return true; await wait(50); } return false; }
+    function $(s) { return document.querySelector(s); }
+    function campo(k) { return $('[data-ozi-editor-html="' + k + '"]'); }
+    function wrap(k) { var t = campo(k); return t && t.nextElementSibling && t.nextElementSibling.classList.contains('ozi-editor-wrap') ? t.nextElementSibling : null; }
+    function conteudo(k) { var w = wrap(k); return w ? w.querySelector('.ozi-editor-content') : null; }
+    function escondido(k) { return getComputedStyle(campo(k)).display === 'none'; }
+    function cursorNoFim(el) {
+        el.focus();
+        var r = document.createRange(); r.selectNodeContents(el); r.collapse(false);
+        var s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    }
+    // quem saiu do documento durante o morph (o wrap não pode estar entre eles)
+    var saidas = [];
+    function anotar(ms) { ms.forEach(function (m) { Array.prototype.forEach.call(m.removedNodes, function (n) { saidas.push(n); }); }); }
+    var obs = new MutationObserver(anotar);
+    obs.observe(document.getElementById('cmp'), { childList: true, subtree: true });
+    // os registros chegam em microtarefa: lidos na hora, senão a conferência logo depois do morph não os vê
+    function saiu(n) { anotar(obs.takeRecords()); return saidas.indexOf(n) !== -1; }
+
+    var vered = document.getElementById('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 15s'; vered.className = 'fail'; }, 15000);
+
+    OZI.ready(function () {
+        (async function () {
+            var todos = true;
+            var I = OZI.integrations;
+            var cmp = document.getElementById('cmp');
+            todos = check('boot: os 4 editores montados (textarea escondido, wrap logo depois)',
+                await waitFor(function () { return ['edA', 'edB', 'edC', 'edD'].every(function (k) { return wrap(k) && escondido(k); }); }, 5000)) && todos;
+            todos = check('o adapter ligou os ganchos morph / morph.updating / morphed',
+                !!(__ganchos.morph && __ganchos['morph.updating'] && __ganchos.morphed)) && todos;
+
+            // ── A. com id: o servidor muda o eco ao lado; foco, cursor e Ctrl+Z continuam ──
+            var wA = wrap('edA'), cA = conteudo('edA'), wD = wrap('edD');
+            cursorNoFim(cA.querySelector('p') || cA);
+            document.execCommand('insertText', false, ' digitado');
+            await wait(30);
+            obs.takeRecords(); saidas = [];
+            morph(cmp, render({ idas: 1 }));
+            todos = check('A. o wrap é o MESMO nó, logo depois do textarea', wrap('edA') === wA) && todos;
+            todos = check('A. o wrap não saiu do documento durante o morph', !saiu(wA)) && todos;
+            todos = check('A. o textarea voltou escondido (o morph tirou o style)', escondido('edA')) && todos;
+            todos = check('A. o que o servidor mandou ao lado entrou depois do wrap ("eco 1")',
+                wA.nextElementSibling && wA.nextElementSibling.id === 'ecoA' && wA.nextElementSibling.textContent === 'eco 1',
+                wA.nextElementSibling && wA.nextElementSibling.outerHTML) && todos;
+            todos = check('A. nenhum marcador sobrou no DOM (um wrap por editor)', cmp.querySelectorAll('.ozi-editor-wrap').length === 4 &&
+                !Array.prototype.some.call(cmp.querySelectorAll('div'), function (d) { return !d.attributes.length && !d.childNodes.length; })) && todos;
+            todos = check('A. o foco continua no conteúdo', document.activeElement === cA, document.activeElement && document.activeElement.tagName) && todos;
+            document.execCommand('insertText', false, '!');
+            todos = check('A. o cursor também (continuar digitando cai no fim)', /Texto A digitado!/.test(OZI.components.editor.value('edA')), OZI.components.editor.value('edA')) && todos;
+            document.execCommand('undo'); document.execCommand('undo');
+            todos = check('A. Ctrl+Z (undo nativo) desfaz o que foi digitado ANTES do morph', !/digitado/.test(OZI.components.editor.value('edA')), OZI.components.editor.value('edA')) && todos;
+            todos = check('A. o filho [wire:id] não foi mexido pelo morph do pai', wrap('edD') === wD && !saiu(wD) && escondido('edD')) && todos;
+
+            // ── B. sem id: o servidor põe um aviso antes; achado pela chave do editor ──
+            var wB = wrap('edB'), cB = conteudo('edB');
+            cursorNoFim(cB.querySelector('p') || cB);
+            document.execCommand('insertText', false, ' bê');
+            obs.takeRecords(); saidas = [];
+            morph(cmp, render({ idas: 2, aviso: true }));
+            todos = check('B. aviso entrou e o wrap sem id é o mesmo nó, sem sair do documento',
+                !!$('#aviso') && wrap('edB') === wB && !saiu(wB) && escondido('edB'), String(saidas.length)) && todos;
+            todos = check('B. o foco continua', document.activeElement === cB) && todos;
+            document.execCommand('undo');
+            todos = check('B. Ctrl+Z ainda desfaz', !/bê/.test(OZI.components.editor.value('edB')), OZI.components.editor.value('edB')) && todos;
+
+            // ── C. reserva: host sem identidade nenhuma e a forma mudou antes dele ──
+            var hostF = $('.hostF');
+            var ui = document.createElement('div');
+            ui.className = 'uiF'; ui.contentEditable = 'true'; ui.textContent = 'interface montada';
+            hostF.style.display = 'none';
+            hostF.parentNode.insertBefore(ui, hostF.nextSibling);
+            var restaurou = 0;
+            I._own(ui, hostF, { restore: function (h) { h.style.display = 'none'; restaurou++; } });
+            ui.scrollTop = 0;
+            var r = document.createRange(); r.setStart(ui.firstChild, 3); r.setEnd(ui.firstChild, 9);
+            ui.focus(); getSelection().removeAllRanges(); getSelection().addRange(r);
+            morph(cmp, render({ idas: 3, aviso: false }));   // o aviso SAI: o caminho do host muda
+            todos = check('C. reserva: o nó sem identidade voltou depois do host (mesmo nó)', hostF.isConnected && hostF.nextSibling === ui) && todos;
+            todos = check('C. ... e o restore rodou (host escondido)', restaurou === 1 && getComputedStyle(hostF).display === 'none', 'restore ' + restaurou) && todos;
+            todos = check('C. ... com o foco e a seleção de antes', document.activeElement === ui && getSelection().toString() === 'erface', getSelection().toString()) && todos;
+            todos = check('C. os editores seguem inteiros', ['edA', 'edB', 'edC', 'edD'].every(function (k) { return wrap(k) && escondido(k); })) && todos;
+
+            // ── D. o servidor tira um campo: a interface sai junto, o registro também ──
+            var wC = wrap('edC');
+            morph(cmp, render({ idas: 4, semC: true }));
+            todos = check('D. campo removido: o wrap dele não ficou órfão na página', !campo('edC') && !wC.isConnected) && todos;
+            todos = check('D. ... e saiu do registro', !I._isOwned(wC)) && todos;
+            todos = check('D. os outros continuam', wrap('edA') === wA && wrap('edB') === wB && escondido('edA') && escondido('edB')) && todos;
+
+            // ── E. destroy tira o registro ──
+            todos = check('E. antes do destroy, o wrap está registrado', I._isOwned(wA)) && todos;
+            OZI.components.editor.destroy('edA');
+            todos = check('E. destroy: o wrap sai do registro e o textarea volta visível', !I._isOwned(wA) && !escondido('edA')) && todos;
+            morph(cmp, render({ idas: 5, semC: true }));
+            todos = check('E. o morph depois do destroy não recria nada (o textarea fica como o servidor manda)', !wrap('edA') && !wA.isConnected) && todos;
+
+            todos = check('nenhum erro JS', erros.length === 0, erros.join(' | ')) && todos;
+
+            clearTimeout(watchdog);
+            vered.textContent = todos ? '✓ PASSOU' : '✗ FALHOU';
+            vered.className = todos ? 'pass' : 'fail';
+        })().catch(function (e) {
+            clearTimeout(watchdog);
+            check('exceção no teste', false, e && e.stack);
+            vered.textContent = '✗ FALHOU'; vered.className = 'fail';
+        });
+    });
+</script>
+</body>
+</html>
