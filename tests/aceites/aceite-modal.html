@@ -18,7 +18,7 @@
 <h1>Aceite <code>ozi-modal</code> e <code>ozi-sidebar</code> <small>(K1, camada 1: motor <code>ozi-layer</code>, <code>#template</code>, B8 <code>OZI.destroy</code>)</small></h1>
 <p>Critério: abre no clique sobre <code>&lt;dialog&gt;.showModal()</code> (top layer, página inerte); título é o nome
 acessível; o foco entra no 1º campo e volta ao botão; Esc e o fundo fecham só a do topo (<code>-static</code> segura);
-<code>ozi:*-before-close</code> cancelável e <code>ozi:*-close</code> antes de sair do DOM; fechar destrói (os plugins de
+<code>ozi:*-close</code> cancelável e <code>ozi:*-closed</code> antes de sair do DOM (o padrão do ozi-alert); fechar destrói (os plugins de
 dentro pelo <code>OZI.destroy</code>), <code>-keep</code> oculta e guarda o digitado; o mesmo id não abre duas vezes;
 tamanhos e <code>-scroll</code>; sidebar nas 4 bordas, largura, com fundo e <code>-no-backdrop</code> (Popover API, página
 usável, modal por cima); API e W001.</p>
@@ -88,7 +88,7 @@ usável, modal por cima); API e W001.</p>
     }
 
     var eventos = [];
-    ['ozi:modal-open', 'ozi:modal-before-close', 'ozi:modal-close', 'ozi:sidebar-open', 'ozi:sidebar-close'].forEach(function (n) {
+    ['ozi:modal-open', 'ozi:modal-close', 'ozi:modal-closed', 'ozi:sidebar-open', 'ozi:sidebar-closed'].forEach(function (n) {
         document.addEventListener(n, function (e) { eventos.push({ n: n, d: e.detail, ligado: e.target.isConnected, alvo: e.target }); });
     });
     var ultimo = function (n) { for (var i = eventos.length - 1; i >= 0; i--) if (eventos[i].n === n) return eventos[i]; return null; };
@@ -127,18 +127,18 @@ usável, modal por cima); API e W001.</p>
         todos = check('2c Esc fecha só o do topo', abertas() === 'cliente' && !topo.el.isConnected, abertas()) && todos;
         todos = check('2d o foco volta a quem abriu o de cima', document.activeElement === $('b-dentro'), document.activeElement && document.activeElement.id) && todos;
 
-        // 3 — before-close cancelável
+        // 3 — ozi:modal-close cancelável
         var segura = function (e) { e.preventDefault(); };
-        document.addEventListener('ozi:modal-before-close', segura);
+        document.addEventListener('ozi:modal-close', segura);
         esc(); await wait(FECHA);
-        todos = check('3a ozi:modal-before-close cancelado segura o modal', dlg.isConnected && dlg.open) && todos;
-        document.removeEventListener('ozi:modal-before-close', segura);
+        todos = check('3a ozi:modal-close cancelado segura o modal', dlg.isConnected && dlg.open) && todos;
+        document.removeEventListener('ozi:modal-close', segura);
 
         // 4 — fechar pelo botão de dentro: close antes de sair do DOM, foco de volta, destruído
         $('b-cancelar').click(); await wait(FECHA);
-        ev = ultimo('ozi:modal-close');
+        ev = ultimo('ozi:modal-closed');
         todos = check('4a data-ozi-modal-close fecha e o modal sai do DOM', !dlg.isConnected && abertas() === '') && todos;
-        todos = check('4b ozi:modal-close sai antes de sair do DOM (chega ao document), source user', !!ev && ev.ligado && ev.d.source === 'user' && ev.d.name === 'cliente') && todos;
+        todos = check('4b ozi:modal-closed sai antes de sair do DOM (chega ao document), source user', !!ev && ev.ligado && ev.d.source === 'user' && ev.d.name === 'cliente') && todos;
         todos = check('4c o foco volta ao botão que abriu', document.activeElement === $('b-simples'), document.activeElement && document.activeElement.id) && todos;
         todos = check('4d sem camada, a página rola de novo', !document.documentElement.classList.contains('ozi-layer-open')) && todos;
 
@@ -156,8 +156,8 @@ usável, modal por cima); API e W001.</p>
         g.querySelector('.campo-fake').value = 'digitado';
         esc(); await wait(FECHA);
         todos = check('6a keep: fechar oculta (fica no DOM, fechado, sem desmontar)', g.isConnected && !g.open && destruidos === 0) && todos;
-        ev = ultimo('ozi:modal-close');
-        todos = check('6b ozi:modal-close com kept: true', !!ev && ev.d.kept === true) && todos;
+        ev = ultimo('ozi:modal-closed');
+        todos = check('6b ozi:modal-closed com kept: true', !!ev && ev.d.kept === true) && todos;
         $('b-keep').click();
         todos = check('6c reabrir pelo mesmo id mostra o mesmo modal, com o digitado', $('guardado') === g && g.open
             && g.querySelector('.campo-fake').value === 'digitado' && montados === 1) && todos;
@@ -214,7 +214,7 @@ usável, modal por cima); API e W001.</p>
         ev = ultimo('ozi:sidebar-open');
         todos = check('10b ozi:sidebar-open com component ozi-sidebar', !!ev && ev.d.component === 'ozi-sidebar') && todos;
         fundo(sd); await wait(FECHA);
-        todos = check('10c clique no fundo fecha o sidebar', !sd.isConnected && !!ultimo('ozi:sidebar-close')) && todos;
+        todos = check('10c clique no fundo fecha o sidebar', !sd.isConnected && !!ultimo('ozi:sidebar-closed')) && todos;
 
         // 11 — start + largura
         $('b-side-start').click(); await wait(400);

@@ -6,7 +6,7 @@
  *
  * 3.0 (2026-12-16) — K1, camada 1: novo. Casca fina sobre o motor modules/ozi-layer (<dialog>.showModal(), pilha,
  * Esc, foco, destruir por padrão / `keep` oculta). Conteúdo por `#template` (URL chega na camada 2). Vocabulário
- * (K1-c) e eventos (K1-d) provisórios: decididos com o autor sobre a tela.
+ * (K1-c) provisório; eventos (K1-d) no padrão do ozi-alert: -open, -close (cancelável), -closed (autor, 16/12).
  *
  * Dependências: ozi.js, modules/ozi-layer. Expõe: OZI.components.modal (open, close, destroy, inspect).
  */
@@ -34,8 +34,8 @@
         ],
         "events": [
             {"name": "ozi:modal-open", "detail": {"component": "'ozi-modal'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'template' | 'element'", "kept": "boolean"}},
-            {"name": "ozi:modal-before-close", "detail": {"component": "'ozi-modal'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'template' | 'element'", "kept": "boolean"}},
-            {"name": "ozi:modal-close", "detail": {"component": "'ozi-modal'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'template' | 'element'", "kept": "boolean"}}
+            {"name": "ozi:modal-close", "detail": {"component": "'ozi-modal'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'template' | 'element'", "kept": "boolean"}},
+            {"name": "ozi:modal-closed", "detail": {"component": "'ozi-modal'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'template' | 'element'", "kept": "boolean"}}
         ],
         "api": ["open", "close", "destroy", "inspect"],
         "slots": [],
@@ -79,8 +79,8 @@
         },
         emit: function (kind, el, detail) {
             if (kind === 'open')         return _emit(el, 'ozi:modal-open', detail, false);
-            if (kind === 'before-close') return _emit(el, 'ozi:modal-before-close', detail, true);
-            return _emit(el, 'ozi:modal-close', detail, false);
+            if (kind === 'close') return _emit(el, 'ozi:modal-close', detail, true);   // cancelável
+            return _emit(el, 'ozi:modal-closed', detail, false);
         }
     };
 

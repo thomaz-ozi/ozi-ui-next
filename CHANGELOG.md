@@ -19,8 +19,8 @@ listed where they changed.
   - `-no-backdrop` uses the Popover API: the page stays usable and scrolling with the panel open.
   - Closing destroys by default: the plugins inside are unmounted and the layer leaves the DOM. `-keep` only hides,
     and reopening by the same `-id` shows it again with what was typed.
-  - Events `ozi:modal-open`, `ozi:modal-before-close` (cancelable), `ozi:modal-close` (and the `ozi:sidebar-*`
-    ones). API `OZI.components.modal` / `OZI.components.sidebar`: `open`, `close`, `destroy`, `inspect`.
+  - Events as in `ozi-alert`: `ozi:modal-open` (after opening), `ozi:modal-close` (cancelable, before closing) and
+    `ozi:modal-closed` (after the animation, still in the DOM); the same `ozi:sidebar-*` ones. API `OZI.components.modal` / `OZI.components.sidebar`: `open`, `close`, `destroy`, `inspect`.
   - Content by URL, the loading and error states and the Livewire host come in the next layers.
 - **`OZI.destroy(root)`** (core): unmounts every plugin mounted inside an element (the instances in the core
   registry, and the APIs that destroy by scope).

@@ -15,8 +15,8 @@
  *   - Esc fecha só a do topo (o `static` segura); clique no fundo fecha (o `static` segura); o foco entra
  *     pelo `[autofocus]`, senão o 1º campo, senão o 1º botão do rodapé, senão o painel (nunca o X; autor, 16/12) e,
  *     ao fechar, volta a quem abriu; a página não rola atrás de uma camada com fundo.
- *   - Eventos (K1-d, provisórios até a decisão): ozi:{tipo}-open, ozi:{tipo}-before-close (cancelável),
- *     ozi:{tipo}-close (antes de sair do DOM, como o ozi:alert-closed).
+ *   - Eventos (K1-d, autor 16/12: o padrão do ozi-alert): ozi:{tipo}-open (depois de abrir), ozi:{tipo}-close
+ *     (cancelável, antes de fechar), ozi:{tipo}-closed (depois da animação, um instante antes de sair do DOM).
  *
  * Dependências: ozi.js (OZI.helpers, OZI.hooks, OZI.lang, OZI.destroy). Expõe: OZI.modules.layer.
  */
@@ -268,7 +268,7 @@
     function close(layer, source) {
         if (typeof layer === 'string') layer = get(layer);
         if (!layer || layer.closing || _stack.indexOf(layer) === -1) return false;
-        if (!layer.emit('before-close', layer.el, detailOf(layer, source))) return false;
+        if (!layer.emit('close', layer.el, detailOf(layer, source))) return false;
         layer.closing = true;
         animate(layer, false, function () {
             layer.closing = false;
@@ -278,7 +278,7 @@
             _stack.splice(_stack.indexOf(layer), 1);
             syncScrollLock();
             // antes de sair do DOM, para chegar ao document
-            layer.emit('close', layer.el, detailOf(layer, source));
+            layer.emit('closed', layer.el, detailOf(layer, source));
             if (layer.keep) _kept[layer.id] = layer;
             else discard(layer);
             var back = layer.trigger;
@@ -366,7 +366,7 @@
     /**
      * shell(spec) → a API pública de um tipo de camada.
      * spec = { ns: 'modal', options(conf) → { backdrop, classes[], style{}, frames },
-     *         emit(kind: 'open'|'before-close'|'close', el, detail) → boolean } — o componente emite os próprios eventos
+     *         emit(kind: 'open'|'close'|'closed', el, detail) → boolean } — o componente emite os próprios eventos
      */
     function shell(spec) {
         var ns = spec.ns, prefix = 'ozi-' + ns;
