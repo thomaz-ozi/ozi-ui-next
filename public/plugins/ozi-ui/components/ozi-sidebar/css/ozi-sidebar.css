@@ -1,0 +1,118 @@
+/*
+ * ozi-sidebar (K1, 3.0) — visual só por tokens --ozi-sidebar-*, com os valores do offcanvas do Bootstrap 5.3 como
+ * reserva. O elemento da camada (<dialog>, ou <div popover> sem fundo) É o painel encostado na borda: o clique fora
+ * dele é o clique no fundo.
+ */
+
+.ozi-sidebar {
+    box-sizing: border-box;
+    position: fixed;
+    inset: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    max-width: 100%;
+    max-height: 100%;
+    background: transparent;
+    color: var(--ozi-sidebar-color, inherit);
+    overflow: visible;
+    --ozi-sidebar-transition: var(--ozi-sidebar-transition-duration, 300ms);
+}
+
+.ozi-sidebar--start,
+.ozi-sidebar--end {
+    width: var(--ozi-sidebar-size, var(--ozi-sidebar-width, 400px));
+    height: 100%;
+}
+.ozi-sidebar--start { inset-inline-end: auto; }
+.ozi-sidebar--end   { inset-inline-start: auto; }
+
+.ozi-sidebar--top,
+.ozi-sidebar--bottom {
+    width: 100%;
+    height: var(--ozi-sidebar-size, var(--ozi-sidebar-height, 30vh));
+}
+.ozi-sidebar--top    { bottom: auto; }
+.ozi-sidebar--bottom { top: auto; }
+
+dialog.ozi-sidebar::backdrop {
+    background: var(--ozi-sidebar-backdrop, rgb(0 0 0 / 0.5));
+}
+
+/* sem fundo (Popover API): o UA põe moldura e centraliza o [popover]; aqui ele é o painel na borda */
+.ozi-sidebar--no-backdrop:popover-open {
+    box-shadow: var(--ozi-sidebar-shadow, 0 0.5rem 1rem rgb(0 0 0 / 0.15));
+}
+
+.ozi-sidebar-panel {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    background: var(--ozi-sidebar-bg, var(--ozi-color-white, #fff));
+    color: var(--ozi-sidebar-color, var(--ozi-color-gray-900, #212529));
+    outline: 0;
+}
+.ozi-sidebar--start  .ozi-sidebar-panel { border-inline-end: var(--ozi-sidebar-border-width, 1px) solid var(--ozi-sidebar-border-color, var(--ozi-border-color, rgb(0 0 0 / 0.175))); }
+.ozi-sidebar--end    .ozi-sidebar-panel { border-inline-start: var(--ozi-sidebar-border-width, 1px) solid var(--ozi-sidebar-border-color, var(--ozi-border-color, rgb(0 0 0 / 0.175))); }
+.ozi-sidebar--top    .ozi-sidebar-panel { border-bottom: var(--ozi-sidebar-border-width, 1px) solid var(--ozi-sidebar-border-color, var(--ozi-border-color, rgb(0 0 0 / 0.175))); }
+.ozi-sidebar--bottom .ozi-sidebar-panel { border-top: var(--ozi-sidebar-border-width, 1px) solid var(--ozi-sidebar-border-color, var(--ozi-border-color, rgb(0 0 0 / 0.175))); }
+
+.ozi-sidebar-header {
+    display: flex;
+    align-items: center;
+    gap: var(--ozi-sidebar-gap, 0.5rem);
+    padding: var(--ozi-sidebar-header-padding, 1rem);
+    background: var(--ozi-sidebar-header-bg, transparent);
+    color: var(--ozi-sidebar-header-color, inherit);
+    border-bottom: var(--ozi-sidebar-border-width, 1px) solid var(--ozi-sidebar-header-border-color, var(--ozi-sidebar-border-color, var(--ozi-border-color, rgb(0 0 0 / 0.175))));
+}
+
+.ozi-sidebar-icon { flex: none; font-size: 1.25em; line-height: 1; }
+
+.ozi-sidebar-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    font-size: var(--ozi-sidebar-title-size, 1.25rem);
+    font-weight: var(--ozi-sidebar-title-weight, 500);
+    line-height: 1.5;
+}
+
+.ozi-sidebar-close {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    margin: -0.25rem -0.25rem -0.25rem auto;
+    padding: 0;
+    border: 0;
+    border-radius: 0.375rem;
+    background: transparent;
+    color: inherit;
+    font-size: 1.25rem;
+    opacity: 0.6;
+    cursor: pointer;
+}
+.ozi-sidebar-close:hover { opacity: 1; }
+.ozi-sidebar-close:focus-visible { opacity: 1; outline: 2px solid currentColor; outline-offset: 2px; }
+
+.ozi-sidebar-body {
+    flex: 1 1 auto;
+    padding: var(--ozi-sidebar-padding, 1rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.ozi-sidebar-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--ozi-sidebar-gap, 0.5rem);
+    padding: var(--ozi-sidebar-footer-padding, 0.75rem 1rem);
+    border-top: var(--ozi-sidebar-border-width, 1px) solid var(--ozi-sidebar-border-color, var(--ozi-border-color, rgb(0 0 0 / 0.175)));
+}

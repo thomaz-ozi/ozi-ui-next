@@ -178,6 +178,18 @@ class OziAssetsTest extends TestCase
         );
     }
 
+    public function test_modal_and_sidebar_keys_bring_the_layer_engine(): void
+    {
+        $this->assertSame(
+            ['modules/ozi-layer/js/ozi-layer.js', 'components/ozi-modal/js/ozi-modal.js', 'components/ozi-sidebar/js/ozi-sidebar.js'],
+            $this->pluginPaths($this->assets()->scripts(['modal', 'sidebar']))
+        );
+        $this->assertSame(
+            ['shared/css/ozi-reset.css', 'modules/ozi-layer/css/ozi-layer.css', 'components/ozi-sidebar/css/ozi-sidebar.css'],
+            $this->pluginPaths($this->assets()->styles(['sidebar']))
+        );
+    }
+
     public function test_reset_is_not_duplicated_when_asked(): void
     {
         $paths = $this->pluginPaths($this->assets()->styles(['reset', 'toggle']));

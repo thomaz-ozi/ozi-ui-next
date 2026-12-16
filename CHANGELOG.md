@@ -7,6 +7,22 @@ listed where they changed.
 ## [Unreleased]
 
 ### Added
+- **`ozi-modal`** and **`ozi-sidebar`** (3.0, new, first layer): a modal and an offcanvas panel, built on click.
+  Keys `modal` and `sidebar` in `@oziScripts` / `@oziStyles` (they bring the internal `ozi-layer` engine).
+  - The button carries the attributes: `data-ozi-modal="#template"` (or `data-ozi-sidebar`), `-title`, `-icon`,
+    `-id`, `-static`, `-keep`; the modal adds `-size` (`sm`, `md`, `lg`, `xl`, `fullscreen`) and `-scroll`; the
+    sidebar adds `-position` (`start`, `end`, `top`, `bottom`), `-width` and `-no-backdrop`. A top-level `<footer>`
+    in the template becomes the footer; `data-ozi-modal-close` / `data-ozi-sidebar-close` close from inside.
+  - Over `<dialog>.showModal()`: top layer, no z-index, the page is inert. Layers stack without limit; Esc and the
+    backdrop close only the top one. Focus goes to the first field and back to the button.
+  - `-no-backdrop` uses the Popover API: the page stays usable and scrolling with the panel open.
+  - Closing destroys by default: the plugins inside are unmounted and the layer leaves the DOM. `-keep` only hides,
+    and reopening by the same `-id` shows it again with what was typed.
+  - Events `ozi:modal-open`, `ozi:modal-before-close` (cancelable), `ozi:modal-close` (and the `ozi:sidebar-*`
+    ones). API `OZI.components.modal` / `OZI.components.sidebar`: `open`, `close`, `destroy`, `inspect`.
+  - Content by URL, the loading and error states and the Livewire host come in the next layers.
+- **`OZI.destroy(root)`** (core): unmounts every plugin mounted inside an element (the instances in the core
+  registry, and the APIs that destroy by scope).
 - **`ozi-alert`** (3.0, new): the Bootstrap 5.3 alert, step by step, without depending on Bootstrap. Key `alert` in
   `@oziScripts` / `@oziStyles`.
   - `data-ozi-alert="danger"`: Bootstrap's 8 colors (`primary`, `secondary`, `success`, `danger`, `warning`,

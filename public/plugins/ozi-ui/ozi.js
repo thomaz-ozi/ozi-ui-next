@@ -37,6 +37,9 @@
  *   6. Carrega plugins declarados (default: todos)
  *   7. OZI.isReady = true → dispara callbacks OZI.ready()
  *
+ * 3.x (2026-12-16, K1/B8) — OZI.destroy(root): desmonta os plugins montados em `root` ou dentro dele (as instâncias
+ *   do registro do core e o destroy(escopo) de cada API). Base do fechar do modal e do sidebar.
+ *
  * 3.x (2026-12-08) — ozi-loader → ozi-assets (#35 item 1, B41): a lista do core carrega
  *   core/ozi-assets.js e o boot liga OZI.assets. OZI.loader passa a ser apelido com aviso
  *   (definido pelo próprio ozi-assets.js; sai na 4.0). O OZI nasce sem a chave `loader`.
@@ -230,6 +233,36 @@
     }
 
     OZI._log = _log;
+
+    /* ─────────────────────────────────────────────
+     * [7b] DESTROY (3.x, B8 — base do K1: fechar o modal desmonta o que há dentro)
+     * OZI.destroy(root): desmonta os plugins montados em `root` ou dentro dele. 1) toda instância do registro do
+     * core (OZI.helpers.registry: select, autocomplete, editor, satélites) que esteja ali, pelo destroy() dela;
+     * 2) a API que desmonta por escopo (destroy(escopo), como o auth) recebe o próprio root. Sem nome de plugin
+     * aqui (D15). Aceita elemento ou seletor; devolve quantas instâncias do registro desmontou.
+     * ───────────────────────────────────────────── */
+
+    OZI.destroy = function (root) {
+        if (typeof root === 'string') { try { root = document.querySelector(root); } catch (e) { root = null; } }
+        if (!root || (root.nodeType !== 1 && root.nodeType !== 9)) return 0;
+        var n = 0, h = OZI.helpers;
+        if (h && typeof h.instancesIn === 'function') {
+            h.instancesIn(root).forEach(function (r) {
+                if (!r.inst || typeof r.inst.destroy !== 'function') return;
+                try { r.inst.destroy(); n++; } catch (e) { _log('warn', 'destroy: ' + e); }
+            });
+        }
+        ['components', 'modules', 'behaviors'].forEach(function (kind) {
+            var group = OZI[kind] || {};
+            Object.keys(group).forEach(function (ns) {
+                var api = group[ns];
+                // destroy(escopo), como o auth; no select/editor o root não é instância (já saíram acima): não faz nada
+                if (!api || typeof api.destroy !== 'function') return;
+                try { api.destroy(root); } catch (e) { _log('warn', 'destroy ' + ns + ': ' + e); }
+            });
+        });
+        return n;
+    };
 
     /* ─────────────────────────────────────────────
      * [8] CARREGAMENTO INLINE DOS SUBSISTEMAS DO CORE

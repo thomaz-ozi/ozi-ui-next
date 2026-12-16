@@ -30,6 +30,9 @@ class OziAssets
         'auth'         => 'components/ozi-auth/css/ozi-auth.css',
         'check'        => 'components/ozi-check/css/ozi-check.css',
         'search'       => 'components/ozi-search/css/ozi-search.css',
+        'layer'        => 'modules/ozi-layer/css/ozi-layer.css',     // 3.x (K1): o motor do modal e do sidebar
+        'modal'        => 'components/ozi-modal/css/ozi-modal.css',  // 3.x (K1)
+        'sidebar'      => 'components/ozi-sidebar/css/ozi-sidebar.css',   // 3.x (K1)
         'alert'        => 'behaviors/ozi-alert/css/ozi-alert.css',   // 3.x (K4)
         'toggle'       => 'behaviors/ozi-toggle/css/ozi-toggle.css',
     ];
@@ -56,6 +59,9 @@ class OziAssets
         'auth'              => 'components/ozi-auth/js/ozi-auth.js',
         'check'               => 'components/ozi-check/js/ozi-check.js',
         'search'              => 'components/ozi-search/js/ozi-search.js',
+        'layer'               => 'modules/ozi-layer/js/ozi-layer.js',   // 3.x (K1): o motor do modal e do sidebar
+        'modal'               => 'components/ozi-modal/js/ozi-modal.js',   // 3.x (K1); rótulo do fechar = common.close do core
+        'sidebar'             => 'components/ozi-sidebar/js/ozi-sidebar.js',   // 3.x (K1)
         'alert'               => 'behaviors/ozi-alert/js/ozi-alert.js',   // 3.x (K4); rótulo do fechar = common.close do core
         'toggle'              => 'behaviors/ozi-toggle/js/ozi-toggle.js',
         // 'editor-plugin' saiu na 3.x (#52 E1, camada 1 do porte): o controle de formulário genérico do core
@@ -118,6 +124,8 @@ class OziAssets
         'editor-image'        => ['editor'],
         'auth'                => ['password'],
         'search-plugin'       => ['search'],
+        'modal'               => ['layer'],   // 3.x (K1)
+        'sidebar'             => ['layer'],   // 3.x (K1)
     ];
 
     protected array $groups = [

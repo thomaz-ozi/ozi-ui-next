@@ -11,11 +11,12 @@ npm, no build step, no jQuery. Configuration is by `data-ozi-*` attributes.
 - Use the ozi-ui component instead of writing your own: `ozi-select` (custom select), `ozi-autocomplete`
   (input with suggestions), `ozi-editor` (rich text or Markdown), `ozi-validate`, `ozi-search` (live
   filter), `ozi-check` (switch → group → items checkboxes; it has NO radio buttons), `ozi-toggle`
-  (show/hide), `ozi-alert` (`data-ozi-alert="danger"`: an alert box, closable), `ozi-loaddata` (`data-zld-*`: send fields, put the answer in the page); `ozi-audio` only when
+  (show/hide), `ozi-alert` (`data-ozi-alert="danger"`: an alert box, closable), `ozi-modal` / `ozi-sidebar`
+  (`data-ozi-modal="#template"` on a button: a dialog or an offcanvas panel), `ozi-loaddata` (`data-zld-*`: send fields, put the answer in the page); `ozi-audio` only when
   `ozi-ui/audio` is installed (its manifest is `vendor/ozi-ui/audio/public/ozi-audio.manifest.json`).
 - Never invent attribute names. Every attribute is listed in the plugin manifest, e.g.
   `vendor/ozi-ui/core/public/plugins/ozi-ui/components/ozi-select/ozi-select.manifest.json`
-  (also `modules/ozi-validate/`, `modules/ozi-loaddata/`, `behaviors/ozi-toggle/`, `behaviors/ozi-alert/`,
+  (also `modules/ozi-validate/`, `modules/ozi-loaddata/`, `behaviors/ozi-toggle/`, `behaviors/ozi-alert/`, `components/ozi-modal/`, `components/ozi-sidebar/`,
   `integrations/adapters/ozi-livewire.manifest.json`). An attribute that is not there does not exist.
 - On/off attributes need a value: `data-ozi-required="true"`, not a bare `data-ozi-required`.
 - Load only what the page uses, with the keys of the directives (dependencies come along):

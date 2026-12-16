@@ -157,8 +157,10 @@ AJAX without JavaScript: collect fields, validate, send, and render the response
 | `ozi-auth` | Sign-up / password forms: live rule checklist, confirmation, show/hide |
 | `ozi-toggle` | Show/hide and state toggles |
 | `ozi-alert` | Alerts: Bootstrap's 8 colors, dismissible, accessible, styled by tokens in every theme |
+| `ozi-modal` | Modal dialogs over `<dialog>`: stacked layers, focus, destroy or keep on close |
+| `ozi-sidebar` | Offcanvas panel on any edge, with or without backdrop (same engine as the modal) |
 
-**Internal modules** (loaded automatically as dependencies): `ozi-suggest`, `ozi-actions`,
+**Internal modules** (loaded automatically as dependencies): `ozi-layer`, `ozi-suggest`, `ozi-actions`,
 `ozi-password-rules`, `ozi-editor-sanitize`.
 
 **Satellite packages** (3.0): some plugins live in their own `ozi-ui/<name>` package and work like the core's
@@ -171,7 +173,7 @@ then works in `@oziScripts` / `@oziStyles`. Without Laravel, add its `ozi-satell
 **Blade directives.** `@oziStyles` and `@oziScripts` accept plugin keys or groups (`forms`,
 `auth`, `livewire`, `full`). With no argument they load everything. The keys are the plugin names
 without the `ozi-` prefix: `select`, `editor`, `editor-md`, `validate`, `loaddata`, `autocomplete`,
-`check`, `search`, `auth`, `toggle`, `alert` (and the key of each installed satellite, such as `audio`). An unknown key is
+`check`, `search`, `auth`, `toggle`, `alert`, `modal`, `sidebar` (and the key of each installed satellite, such as `audio`). An unknown key is
 ignored without an error, so `['ozi-validate']` loads nothing.
 
 `@oziScripts` resolves dependencies for you: `@oziScripts(['editor'])` also loads the validator and

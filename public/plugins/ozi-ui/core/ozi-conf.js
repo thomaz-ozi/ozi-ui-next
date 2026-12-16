@@ -33,6 +33,8 @@
  *      (OziAttrs.moved) diz no aviso o que instalar; o aviso sai uma vez por nome. O ?v= do CSS por tema é o
  *      `cache` do data-ozi-satellites (o mesmo dos outros arquivos do satélite) ou a versão da URL no CDN.
  *    - (2026-12-16, K4) entrada 'alert' (behaviors/ozi-alert), no 'all' antes do toggle.
+ *    - (2026-12-16, K1) entradas 'layer' (modules/ozi-layer, o motor), 'modal' e 'sidebar' (deps: layer), no 'all'
+ *      antes do alert.
  *
  *  v3.2.1 — [FIX] guarda de singleton (`if (window.OziConf) return`), como os demais arquivos do
  *    core. No `wire:navigate` o Livewire reexecuta os scripts do <body>, e a ordem de execução
@@ -191,6 +193,14 @@
             lang: null
         },
 
+        // 3.x (K1, 16/12): o motor das camadas do modal e do sidebar
+        'layer': {
+            deps: [],
+            js:   'modules/ozi-layer/js/ozi-layer.js',
+            css:  'modules/ozi-layer/css/ozi-layer.css',
+            lang: null
+        },
+
         'password-rules': {
             deps: [],
             js:   'modules/ozi-password-rules/js/ozi-password-rules.js',
@@ -221,6 +231,21 @@
         },
 
         // ── components ─────────────────────────────
+
+        // 3.x (K1, 16/12): novos. Sem lang próprio (o fechar usa o common.close do core)
+        'modal': {
+            deps: ['layer'],
+            js:   'components/ozi-modal/js/ozi-modal.js',
+            css:  'components/ozi-modal/css/ozi-modal.css',
+            lang: null
+        },
+
+        'sidebar': {
+            deps: ['layer'],
+            js:   'components/ozi-sidebar/js/ozi-sidebar.js',
+            css:  'components/ozi-sidebar/css/ozi-sidebar.css',
+            lang: null
+        },
 
         'select': {
             deps: ['load', 'suggest', 'validate'],
@@ -363,6 +388,9 @@
         'auth',
         'check',
         'search',
+        'layer',     // 3.x (K1): antes do modal e do sidebar (deps)
+        'modal',
+        'sidebar',
         'alert',
         'toggle',
         'search-plugin',

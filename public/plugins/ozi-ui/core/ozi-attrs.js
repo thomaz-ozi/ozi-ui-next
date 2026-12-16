@@ -212,6 +212,25 @@
             internal: []
         },
         // <<< manifest:suggest
+        // >>> manifest:layer — gerado de modules/ozi-layer/ozi-layer.manifest.json por tools/build-manifest.mjs; não editar à mão
+        layer: {
+            author: [],
+            internal: []
+        },
+        // <<< manifest:layer
+        // >>> manifest:modal — gerado de components/ozi-modal/ozi-modal.manifest.json por tools/build-manifest.mjs; não editar à mão
+        modal: {
+            author: ['', 'close', 'icon', 'id', 'keep', 'scroll', 'size', 'static', 'title'],
+            internal: []
+        },
+        // <<< manifest:modal
+        // >>> manifest:sidebar — gerado de components/ozi-sidebar/ozi-sidebar.manifest.json por tools/build-manifest.mjs; não editar à mão
+        sidebar: {
+            author: ['', 'close', 'icon', 'id', 'keep', 'no-backdrop', 'position', 'static',
+                'title', 'width'],
+            internal: []
+        },
+        // <<< manifest:sidebar
     };
 
     // atributos sem namespace de plugin (lidos por mais de um, ou pelo core)

@@ -25,6 +25,8 @@
  * Usado por: todos os plugins
  *
  * Changelog:
+ *   - 3.x (2026-12-16, K1/B8): instancesIn(root) — as instâncias de todos os registros montadas em `root` ou dentro
+ *       dele (base do OZI.destroy(root)).
  *   - 3.x (2026-12-12, porte do editor, E3): registry(attrs, tag) aceita uma lista de atributos de chave (o editor
  *       tem `data-ozi-editor-html` e `-md`): a chave é a do 1º atributo presente, e a ordem segue o documento.
  *   - 3.x (2026-12-11): registry(attr, tag) — instância por elemento (B9, decidido 01/12): WeakMap
@@ -432,9 +434,25 @@
      * @param {string} tag   nome do plugin nos avisos (ex.: 'select')
      * @returns {{ keyOf, set, remove, of, get, getAll, sweep, sameForm, warnSameForm }}
      */
+    // [3.x B8, K1] todos os registros, para o OZI.destroy(root) achar as instâncias de dentro de um elemento
+    var _registries = [];
+
+    /** Instâncias montadas em `root` ou dentro dele, de todos os registros: [{ el, inst }]. */
+    function instancesIn(root) {
+        var out = [];
+        if (!root || (root.nodeType !== 1 && root.nodeType !== 9)) return out;
+        _registries.forEach(function (getLive) {
+            getLive().forEach(function (r) {
+                if (r.el === root || (root.contains && root.contains(r.el))) out.push({ el: r.el, inst: r.inst });
+            });
+        });
+        return out;
+    }
+
     function registry(attr, tag) {
         var map   = new WeakMap();
         var live  = [];   // [{ el, inst }]
+        _registries.push(function () { return live; });
         var attrs = [].concat(attr);
         var sel   = attrs.map(function (a) { return '[' + a + ']'; }).join(', ');
 
@@ -971,6 +989,7 @@
 
         // [5c] registro de instâncias por elemento (3.x, B9)
         registry:       registry,
+        instancesIn:    instancesIn,   // 3.x (B8): base do OZI.destroy(root)
 
         // [6] eventos — contrato v2
         emit:           emit,

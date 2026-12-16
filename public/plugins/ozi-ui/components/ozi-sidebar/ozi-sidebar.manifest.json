@@ -1,0 +1,64 @@
+{
+ "_": "Fonte única dos atributos do ozi-sidebar (K1, 3.0). Lido por tools/build-manifest.mjs e pelo site. Formato 2: a fatia de execução é embutida no js/ozi-sidebar.js pelo build. Mesmo motor do ozi-modal (modules/ozi-layer). Vocabulário de K1-i e K1-k (D); eventos (K1-d) ainda P.",
+ "format": 2,
+ "plugin": "ozi-sidebar",
+ "namespace": "sidebar",
+ "type": "component",
+ "deps": ["layer"],
+ "groups": [
+  { "id": "trigger", "title": { "pt-BR": "Gatilho", "en": "Trigger", "es": "Disparador" },
+    "note": { "pt-BR": "Os atributos vão no botão que abre. O painel entra pela borda escolhida. **Com fundo por padrão** (`<dialog>.showModal()`, como o modal: a página fica inerte). Com `-no-backdrop`, a página segue usável e rolando com o painel aberto (Popover API: também no top layer, sem z-index). Um modal aberto depois fica por cima do painel; Esc fecha só a camada do topo; o foco volta ao botão.", "en": "The attributes go on the button that opens it. The panel slides in from the chosen edge. **With a backdrop by default** (`<dialog>.showModal()`, like the modal: the page is inert). With `-no-backdrop`, the page stays usable and scrolling with the panel open (Popover API: also in the top layer, without z-index). A modal opened later sits above the panel; Esc closes only the top layer; focus goes back to the button.", "es": "Los atributos van en el botón que abre. El panel entra por el borde elegido. **Con fondo por defecto** (`<dialog>.showModal()`, como el modal: la página queda inerte). Con `-no-backdrop`, la página sigue usable y desplazándose con el panel abierto (Popover API: también en el top layer, sin z-index). Un modal abierto después queda encima del panel; Esc cierra solo la capa de arriba; el foco vuelve al botón." } },
+  { "id": "close", "title": { "pt-BR": "Fechar", "en": "Closing", "es": "Cerrar" },
+    "note": { "pt-BR": "Como no modal: fechar destrói por padrão, `-keep` só oculta (o caso natural dos filtros), e saem o `ozi:sidebar-before-close` (cancelável) e o `ozi:sidebar-close`.", "en": "As in the modal: closing destroys by default, `-keep` only hides (the natural case for filters), and `ozi:sidebar-before-close` (cancelable) and `ozi:sidebar-close` are fired.", "es": "Como en el modal: cerrar destruye por defecto, `-keep` solo oculta (el caso natural de los filtros), y salen `ozi:sidebar-before-close` (cancelable) y `ozi:sidebar-close`." } }
+ ],
+ "attributes": [
+  { "name": "data-ozi-sidebar", "group": "trigger", "type": "string", "required": true, "example": "#filtros",
+    "desc": { "pt-BR": "O conteúdo: `#id` de um `<template>` (um `<footer>` de 1º nível dele vira o rodapé). URL chega na camada 2", "en": "The content: `#id` of a `<template>` (a top-level `<footer>` in it becomes the footer). URL arrives in layer 2", "es": "El contenido: `#id` de un `<template>` (un `<footer>` de 1er nivel se vuelve el pie). URL llega en la capa 2" } },
+  { "name": "data-ozi-sidebar-position", "group": "trigger", "type": "enum", "values": ["start", "end", "top", "bottom"], "default": "end", "example": "start",
+    "desc": { "pt-BR": "A borda de onde o painel entra (`start`/`end` seguem a direção do texto)", "en": "The edge the panel comes from (`start`/`end` follow the text direction)", "es": "El borde por donde entra el panel (`start`/`end` siguen la dirección del texto)" } },
+  { "name": "data-ozi-sidebar-width", "group": "trigger", "type": "string", "example": "680px",
+    "desc": { "pt-BR": "A largura (em `start`/`end`) ou a altura (em `top`/`bottom`), em qualquer unidade do CSS. Padrão: o token `--ozi-sidebar-width` (400px)", "en": "The width (on `start`/`end`) or the height (on `top`/`bottom`), in any CSS unit. Default: the `--ozi-sidebar-width` token (400px)", "es": "El ancho (en `start`/`end`) o la altura (en `top`/`bottom`), en cualquier unidad CSS. Por defecto: el token `--ozi-sidebar-width` (400px)" } },
+  { "name": "data-ozi-sidebar-title", "group": "trigger", "type": "string", "example": "Filtros",
+    "desc": { "pt-BR": "O título do cabeçalho (também é o nome acessível do painel)", "en": "The header title (also the panel's accessible name)", "es": "El título del encabezado (también es el nombre accesible del panel)" } },
+  { "name": "data-ozi-sidebar-icon", "group": "trigger", "type": "string", "example": "mdi mdi-filter",
+    "desc": { "pt-BR": "Classes de um ícone antes do título", "en": "Classes of an icon before the title", "es": "Clases de un ícono antes del título" } },
+  { "name": "data-ozi-sidebar-no-backdrop", "group": "trigger", "type": "flag",
+    "desc": { "pt-BR": "Sem fundo: a página segue usável e rolando com o painel aberto (o Esc ainda fecha)", "en": "No backdrop: the page stays usable and scrolling with the panel open (Esc still closes it)", "es": "Sin fondo: la página sigue usable y desplazándose con el panel abierto (Esc todavía lo cierra)" } },
+  { "name": "data-ozi-sidebar-static", "group": "close", "type": "flag",
+    "desc": { "pt-BR": "Não fecha pelo clique no fundo nem pelo Esc (só pelos botões)", "en": "Does not close by a click on the backdrop or by Esc (only by the buttons)", "es": "No cierra por el clic en el fondo ni por Esc (solo por los botones)" } },
+  { "name": "data-ozi-sidebar-keep", "group": "close", "type": "flag",
+    "desc": { "pt-BR": "Fechar só oculta; reabrir pelo mesmo `-id` mostra o mesmo painel. Pede `-id`", "en": "Closing only hides; reopening by the same `-id` shows the same panel. Needs `-id`", "es": "Cerrar solo oculta; reabrir por el mismo `-id` muestra el mismo panel. Requiere `-id`" } },
+  { "name": "data-ozi-sidebar-id", "group": "close", "type": "string", "example": "filtros",
+    "desc": { "pt-BR": "O id do painel (o `id` do elemento e o `name` dos eventos)", "en": "The panel id (the element `id` and the events' `name`)", "es": "El id del panel (el `id` del elemento y el `name` de los eventos)" } },
+  { "name": "data-ozi-sidebar-close", "group": "close", "type": "flag",
+    "desc": { "pt-BR": "Vai num botão **dentro** do painel: o clique fecha o painel", "en": "Goes on a button **inside** the panel: clicking it closes the panel", "es": "Va en un botón **dentro** del panel: el clic cierra el panel" } }
+ ],
+ "shared": [],
+ "internal": [],
+ "events": [
+  { "name": "ozi:sidebar-open", "detail": { "component": "'ozi-sidebar'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'template' | 'element'", "kept": "boolean" } },
+  { "name": "ozi:sidebar-before-close", "detail": { "component": "'ozi-sidebar'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'template' | 'element'", "kept": "boolean" } },
+  { "name": "ozi:sidebar-close", "detail": { "component": "'ozi-sidebar'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'template' | 'element'", "kept": "boolean" } }
+ ],
+ "lang": [],
+ "api": [
+  { "name": "open", "args": ["o: { template?, element?, title?, icon?, position?, width?, 'no-backdrop'?, static?, keep?, id? }"], "returns": "Element | null",
+    "desc": { "pt-BR": "Abre um painel (`source: 'api'`) e devolve o elemento", "en": "Opens a panel (`source: 'api'`) and returns the element", "es": "Abre un panel (`source: 'api'`) y devuelve el elemento" } },
+  { "name": "close", "args": ["id?: string"], "returns": "boolean",
+    "desc": { "pt-BR": "Fecha o painel do topo (ou o do id)", "en": "Closes the top panel (or the one with the id)", "es": "Cierra el panel de arriba (o el del id)" } },
+  { "name": "destroy", "args": ["id: string"], "returns": "boolean",
+    "desc": { "pt-BR": "Descarta um painel oculto (`-keep`)", "en": "Discards a hidden (`-keep`) panel", "es": "Descarta un panel oculto (`-keep`)" } },
+  { "name": "inspect", "args": ["el?: Element"], "returns": "object | null",
+    "desc": { "pt-BR": "Gancho do `OZI.inspect` (só leitura)", "en": "`OZI.inspect` hook (read-only)", "es": "Gancho de `OZI.inspect` (solo lectura)" } }
+ ],
+ "parts": [
+  { "name": "panel", "class": "ozi-sidebar-panel", "states": [], "desc": { "pt-BR": "O painel", "en": "The panel", "es": "El panel" } },
+  { "name": "header", "class": "ozi-sidebar-header", "states": [], "desc": { "pt-BR": "O cabeçalho (ícone, título, fechar)", "en": "The header (icon, title, close)", "es": "El encabezado (ícono, título, cerrar)" } },
+  { "name": "title", "class": "ozi-sidebar-title", "states": [], "desc": { "pt-BR": "O título", "en": "The title", "es": "El título" } },
+  { "name": "body", "class": "ozi-sidebar-body", "states": [], "desc": { "pt-BR": "O conteúdo (rola dentro do painel)", "en": "The content (scrolls inside the panel)", "es": "El contenido (se desplaza dentro del panel)" } },
+  { "name": "footer", "class": "ozi-sidebar-footer", "states": [], "desc": { "pt-BR": "O rodapé (do `<footer>` do template)", "en": "The footer (from the template's `<footer>`)", "es": "El pie (del `<footer>` del template)" } },
+  { "name": "close", "class": "ozi-sidebar-close", "states": [], "desc": { "pt-BR": "O botão de fechar do cabeçalho", "en": "The header close button", "es": "El botón de cerrar del encabezado" } }
+ ],
+ "slots": [],
+ "value": null
+}

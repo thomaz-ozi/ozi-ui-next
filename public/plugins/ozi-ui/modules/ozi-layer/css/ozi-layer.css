@@ -1,0 +1,8 @@
+/*
+ * ozi-layer — o que é comum às camadas (K1, 3.0). O visual de cada uma mora no CSS dela (ozi-modal, ozi-sidebar).
+ */
+
+/* a página não rola atrás de uma camada com fundo (o motor põe a classe e compensa a barra no padding do body) */
+html.ozi-layer-open {
+    overflow: hidden;
+}

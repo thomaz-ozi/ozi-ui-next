@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-modal e ozi-sidebar (K1, camada 1)</title>
+<link rel="stylesheet" href="../plugins/ozi-ui/themes/default/tokens.css">
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    #palco { margin-top: 1.5rem; display: flex; flex-wrap: wrap; gap: .5rem; }
+    #alto { height: 2000px; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-modal</code> e <code>ozi-sidebar</code> <small>(K1, camada 1: motor <code>ozi-layer</code>, <code>#template</code>, B8 <code>OZI.destroy</code>)</small></h1>
+<p>Critério: abre no clique sobre <code>&lt;dialog&gt;.showModal()</code> (top layer, página inerte); título é o nome
+acessível; o foco entra no 1º campo e volta ao botão; Esc e o fundo fecham só a do topo (<code>-static</code> segura);
+<code>ozi:*-before-close</code> cancelável e <code>ozi:*-close</code> antes de sair do DOM; fechar destrói (os plugins de
+dentro pelo <code>OZI.destroy</code>), <code>-keep</code> oculta e guarda o digitado; o mesmo id não abre duas vezes;
+tamanhos e <code>-scroll</code>; sidebar nas 4 bordas, largura, com fundo e <code>-no-backdrop</code> (Popover API, página
+usável, modal por cima); API e W001.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div id="palco">
+    <button id="b-simples" data-ozi-modal="#t-form" data-ozi-modal-title="Novo cliente" data-ozi-modal-id="cliente">modal</button>
+    <button id="b-lg" data-ozi-modal="#t-texto" data-ozi-modal-size="lg" data-ozi-modal-title="Grande">lg</button>
+    <button id="b-scroll" data-ozi-modal="#t-longo" data-ozi-modal-scroll data-ozi-modal-title="Rolável">scroll</button>
+    <button id="b-static" data-ozi-modal="#t-texto" data-ozi-modal-static data-ozi-modal-title="Estático">static</button>
+    <button id="b-keep" data-ozi-modal="#t-fake" data-ozi-modal-keep data-ozi-modal-id="guardado" data-ozi-modal-title="Guardado">keep</button>
+    <button id="b-fake" data-ozi-modal="#t-fake" data-ozi-modal-title="Destrói">destroy</button>
+    <button id="b-ruim" data-ozi-modal="#t-texto" data-ozi-modal-size="enorme">tamanho inválido</button>
+    <button id="b-side" data-ozi-sidebar="#t-texto" data-ozi-sidebar-title="Filtros">sidebar</button>
+    <button id="b-side-start" data-ozi-sidebar="#t-texto" data-ozi-sidebar-position="start" data-ozi-sidebar-width="300px" data-ozi-sidebar-title="Início">sidebar start</button>
+    <button id="b-side-livre" data-ozi-sidebar="#t-texto" data-ozi-sidebar-no-backdrop data-ozi-sidebar-title="Sem fundo">sidebar sem fundo</button>
+    <button id="b-fora">fora</button>
+</div>
+<div id="alto"></div>
+
+<template id="t-form">
+    <p>Dados do cliente.</p>
+    <input id="f-nome" name="nome">
+    <button id="b-dentro" data-ozi-modal="#t-texto" data-ozi-modal-title="Por cima">abrir outro</button>
+    <footer>
+        <button id="b-cancelar" data-ozi-modal-close>Cancelar</button>
+        <button id="b-salvar">Salvar</button>
+    </footer>
+</template>
+<template id="t-texto"><p class="texto">Só texto. <a href="#x" id="lnk">um link</a></p></template>
+<template id="t-longo"><div style="height: 3000px">longo</div></template>
+<template id="t-fake"><input class="campo-fake" data-fake></template>
+
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['modal', 'sidebar'], lang: 'pt-BR' });
+
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).join(' ')); return _warn.apply(console, arguments); };
+
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $ = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var esc = function () { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); };
+    var fundo = function (el) { el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); el.click(); };
+    var abertas = function () { return OZI.modules.layer.stack().map(function (l) { return l.id; }).join(','); };
+    var FECHA = 450;   // a animação de fechar (200 ms no modal, 300 no sidebar) + folga
+
+    // plugin de mentira no registro do core: prova o OZI.destroy(root) sem depender do select
+    var reg, montados = 0, destruidos = 0;
+    function montaFake(root) {
+        (root.querySelectorAll ? root : document).querySelectorAll('[data-fake]').forEach(function (el) {
+            if (reg.of(el)) return;
+            montados++;
+            reg.set(el, { destroy: function () { destruidos++; reg.remove(el); } });
+        });
+    }
+
+    var eventos = [];
+    ['ozi:modal-open', 'ozi:modal-before-close', 'ozi:modal-close', 'ozi:sidebar-open', 'ozi:sidebar-close'].forEach(function (n) {
+        document.addEventListener(n, function (e) { eventos.push({ n: n, d: e.detail, ligado: e.target.isConnected, alvo: e.target }); });
+    });
+    var ultimo = function (n) { for (var i = eventos.length - 1; i >= 0; i--) if (eventos[i].n === n) return eventos[i]; return null; };
+
+    OZI.ready(async function () {
+        var todos = true;
+        var modal = OZI.components && OZI.components.modal, side = OZI.components && OZI.components.sidebar;
+        reg = OZI.helpers.registry('data-fake', 'fake');
+        OZI.hooks.afterRender.register('teste:fake', montaFake);
+
+        todos = check('0 OZI.components.modal/sidebar, OZI.modules.layer e OZI.destroy expostos', !!modal && !!side && !!OZI.modules.layer
+            && typeof modal.open === 'function' && typeof side.close === 'function' && typeof OZI.destroy === 'function') && todos;
+
+        // 1 — abrir
+        $('b-simples').focus();
+        $('b-simples').click();
+        var dlg = $('cliente');
+        todos = check('1a o clique abre um <dialog> modal (top layer) com o id', !!dlg && dlg.tagName === 'DIALOG' && dlg.matches(':modal')) && todos;
+        var rotulo = dlg && dlg.getAttribute('aria-labelledby') ? $(dlg.getAttribute('aria-labelledby')) : null;
+        todos = check('1b o título é o nome acessível', !!rotulo && rotulo.textContent === 'Novo cliente', dlg && dlg.getAttribute('aria-labelledby')) && todos;
+        todos = check('1c o foco entra no 1º campo do conteúdo', document.activeElement === $('f-nome'), document.activeElement && document.activeElement.id) && todos;
+        todos = check('1d o <footer> do template vira o rodapé', !!dlg.querySelector('.ozi-modal-footer #b-cancelar')) && todos;
+        todos = check('1e a página não rola (html.ozi-layer-open)', document.documentElement.classList.contains('ozi-layer-open')) && todos;
+        var ev = ultimo('ozi:modal-open');
+        todos = check('1f ozi:modal-open chega ao document com name, source user, content template', !!ev && ev.d.name === 'cliente'
+            && ev.d.source === 'user' && ev.d.content === 'template' && ev.d.component === 'ozi-modal', ev && JSON.stringify(ev.d)) && todos;
+        todos = check('1g botão de fechar do cabeçalho com o rótulo do idioma', !!dlg.querySelector('.ozi-modal-close[aria-label="Fechar"]')) && todos;
+
+        // 2 — o mesmo id não abre de novo; modal sobre modal; Esc só no topo
+        modal.open({ template: '#t-form', id: 'cliente' });
+        todos = check('2a o mesmo id não abre um segundo', document.querySelectorAll('#cliente').length === 1 && abertas() === 'cliente', abertas()) && todos;
+        $('b-dentro').click();
+        var topo = OZI.modules.layer.top();
+        todos = check('2b modal por cima de modal (2 camadas, o 2º no topo)', OZI.modules.layer.stack().length === 2 && topo.el.matches(':modal') && topo.el !== dlg) && todos;
+        esc(); await wait(FECHA);
+        todos = check('2c Esc fecha só o do topo', abertas() === 'cliente' && !topo.el.isConnected, abertas()) && todos;
+        todos = check('2d o foco volta a quem abriu o de cima', document.activeElement === $('b-dentro'), document.activeElement && document.activeElement.id) && todos;
+
+        // 3 — before-close cancelável
+        var segura = function (e) { e.preventDefault(); };
+        document.addEventListener('ozi:modal-before-close', segura);
+        esc(); await wait(FECHA);
+        todos = check('3a ozi:modal-before-close cancelado segura o modal', dlg.isConnected && dlg.open) && todos;
+        document.removeEventListener('ozi:modal-before-close', segura);
+
+        // 4 — fechar pelo botão de dentro: close antes de sair do DOM, foco de volta, destruído
+        $('b-cancelar').click(); await wait(FECHA);
+        ev = ultimo('ozi:modal-close');
+        todos = check('4a data-ozi-modal-close fecha e o modal sai do DOM', !dlg.isConnected && abertas() === '') && todos;
+        todos = check('4b ozi:modal-close sai antes de sair do DOM (chega ao document), source user', !!ev && ev.ligado && ev.d.source === 'user' && ev.d.name === 'cliente') && todos;
+        todos = check('4c o foco volta ao botão que abriu', document.activeElement === $('b-simples'), document.activeElement && document.activeElement.id) && todos;
+        todos = check('4d sem camada, a página rola de novo', !document.documentElement.classList.contains('ozi-layer-open')) && todos;
+
+        // 5 — destruir por padrão: os plugins de dentro pelo OZI.destroy
+        montados = destruidos = 0;
+        $('b-fake').click();
+        todos = check('5a o plugin de dentro monta (afterRender na camada)', montados === 1, String(montados)) && todos;
+        modal.close(); await wait(FECHA);
+        todos = check('5b fechar desmonta o plugin de dentro (OZI.destroy)', destruidos === 1, String(destruidos)) && todos;
+
+        // 6 — keep: oculta, guarda o digitado, destroy(id) descarta
+        montados = destruidos = 0;
+        $('b-keep').click();
+        var g = $('guardado');
+        g.querySelector('.campo-fake').value = 'digitado';
+        esc(); await wait(FECHA);
+        todos = check('6a keep: fechar oculta (fica no DOM, fechado, sem desmontar)', g.isConnected && !g.open && destruidos === 0) && todos;
+        ev = ultimo('ozi:modal-close');
+        todos = check('6b ozi:modal-close com kept: true', !!ev && ev.d.kept === true) && todos;
+        $('b-keep').click();
+        todos = check('6c reabrir pelo mesmo id mostra o mesmo modal, com o digitado', $('guardado') === g && g.open
+            && g.querySelector('.campo-fake').value === 'digitado' && montados === 1) && todos;
+        esc(); await wait(FECHA);
+        todos = check('6d destroy(id) descarta o oculto (desmonta e tira do DOM)', modal.destroy('guardado') === true && !g.isConnected && destruidos === 1) && todos;
+
+        // 7 — static
+        $('b-static').click();
+        var st = OZI.modules.layer.top().el;
+        esc(); fundo(st); await wait(FECHA);
+        todos = check('7a static: Esc e fundo não fecham', st.isConnected && st.open) && todos;
+        st.querySelector('.ozi-modal-close').click(); await wait(FECHA);
+        todos = check('7b static: o botão de fechar fecha', !st.isConnected) && todos;
+
+        // 8 — fundo fecha; clique no painel não
+        $('b-lg').click();
+        var lg = OZI.modules.layer.top().el;
+        lg.querySelector('.texto').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        lg.querySelector('.texto').click(); await wait(FECHA);
+        todos = check('8a clique no painel não fecha', lg.isConnected && lg.open) && todos;
+        todos = check('8b -size="lg": largura máxima 800px', getComputedStyle(lg.querySelector('.ozi-modal-panel')).maxWidth === '800px',
+            getComputedStyle(lg.querySelector('.ozi-modal-panel')).maxWidth) && todos;
+        todos = check('8c sem campo, o foco vai ao link do conteúdo', document.activeElement === lg.querySelector('#lnk')) && todos;
+        fundo(lg); await wait(FECHA);
+        todos = check('8d clique no fundo fecha', !lg.isConnected) && todos;
+
+        // 9 — scroll
+        $('b-scroll').click();
+        var sc = OZI.modules.layer.top().el, corpo = sc.querySelector('.ozi-modal-body');
+        todos = check('9 -scroll: o corpo rola dentro, o painel cabe na tela', getComputedStyle(corpo).overflowY === 'auto'
+            && corpo.scrollHeight > corpo.clientHeight && sc.querySelector('.ozi-modal-panel').getBoundingClientRect().bottom <= innerHeight + 1) && todos;
+        modal.close(); await wait(FECHA);
+
+        // 10 — sidebar com fundo, na borda end
+        $('b-side').click();
+        var sd = OZI.modules.layer.top().el;
+        var r = sd.getBoundingClientRect();
+        await wait(400);
+        r = sd.getBoundingClientRect();
+        todos = check('10a sidebar: <dialog> modal, encostado na borda direita, 400px', sd.tagName === 'DIALOG' && sd.matches(':modal')
+            && Math.abs(r.right - document.documentElement.clientWidth) <= 1 && Math.round(r.width) === 400 && Math.round(r.height) === innerHeight,
+            [r.left, r.right, r.width, r.height].map(Math.round).join(',')) && todos;
+        ev = ultimo('ozi:sidebar-open');
+        todos = check('10b ozi:sidebar-open com component ozi-sidebar', !!ev && ev.d.component === 'ozi-sidebar') && todos;
+        fundo(sd); await wait(FECHA);
+        todos = check('10c clique no fundo fecha o sidebar', !sd.isConnected && !!ultimo('ozi:sidebar-close')) && todos;
+
+        // 11 — start + largura
+        $('b-side-start').click(); await wait(400);
+        sd = OZI.modules.layer.top().el; r = sd.getBoundingClientRect();
+        todos = check('11 -position="start" e -width="300px": encostado à esquerda, 300px', Math.round(r.left) === 0 && Math.round(r.width) === 300,
+            [r.left, r.width].map(Math.round).join(',')) && todos;
+        side.close(); await wait(FECHA);
+
+        // 12 — sem fundo: Popover API, página usável, modal por cima
+        $('b-side-livre').click(); await wait(400);
+        sd = OZI.modules.layer.top().el;
+        todos = check('12a -no-backdrop: [popover] aberto, não modal', sd.tagName === 'DIV' && sd.matches(':popover-open') && !sd.matches(':modal')) && todos;
+        todos = check('12b a página segue usável e rolando', !document.documentElement.classList.contains('ozi-layer-open')
+            && document.elementFromPoint(5, 5) !== sd && !$('b-fora').closest('[inert]')) && todos;
+        $('b-fora').focus();
+        todos = check('12c o foco pode sair para a página', document.activeElement === $('b-fora')) && todos;
+        $('b-lg').click();
+        var porCima = OZI.modules.layer.top().el;
+        var meio = document.elementFromPoint(innerWidth - 50, innerHeight / 2);
+        todos = check('12d um modal aberto depois fica por cima do sidebar', OZI.modules.layer.stack().length === 2 && porCima.contains(meio) || meio === porCima,
+            meio && (meio.className || meio.tagName)) && todos;
+        esc(); await wait(FECHA);
+        todos = check('12e Esc fecha o modal, o sidebar fica', !porCima.isConnected && sd.isConnected && sd.matches(':popover-open')) && todos;
+        esc(); await wait(FECHA);
+        todos = check('12f o 2º Esc fecha o sidebar', !sd.isConnected && abertas() === '') && todos;
+
+        // 13 — API
+        var el = modal.open({ template: '#t-texto', title: 'Pela API', id: 'api' });
+        ev = ultimo('ozi:modal-open');
+        todos = check('13a open() devolve o elemento, source api', !!el && el.id === 'api' && ev.d.source === 'api') && todos;
+        todos = check('13b close() fecha o do topo', modal.close() === true) && todos;
+        await wait(FECHA);
+        todos = check('13c close() sem camada = false', modal.close() === false && side.close('nada') === false) && todos;
+        avisos.length = 0;
+        todos = check('13d template que não existe: null e aviso', modal.open({ template: '#nao-existe' }) === null
+            && avisos.some(function (a) { return /nao-existe/.test(a); })) && todos;
+        var solto = document.createElement('div'); solto.id = 'solto'; solto.textContent = 'pronto';
+        el = modal.open({ element: solto, title: 'Elemento' });
+        todos = check('13e open({ element }) mostra o elemento pronto (content: element)', !!el && el.contains(solto) && ultimo('ozi:modal-open').d.content === 'element') && todos;
+        modal.close(); await wait(FECHA);
+
+        // 14 — OZI.destroy(root) sozinho (B8)
+        var caixa = document.createElement('div'), fora = document.createElement('div');
+        caixa.innerHTML = '<input data-fake>'; fora.innerHTML = '<input data-fake>';
+        document.body.appendChild(caixa); document.body.appendChild(fora);
+        montaFake(document); destruidos = 0;
+        var n = OZI.destroy(caixa);
+        todos = check('14 OZI.destroy(root) desmonta só o que está dentro', n === 1 && destruidos === 1 && !!reg.of(fora.firstChild) && !reg.of(caixa.firstChild), n + '/' + destruidos) && todos;
+        OZI.destroy(fora); caixa.remove(); fora.remove();
+
+        // 15 — W001 e valor inválido
+        avisos.length = 0;
+        $('b-ruim').click();
+        var ruim = OZI.modules.layer.top().el;
+        todos = check('15a tamanho inválido avisa e fica md', avisos.some(function (a) { return /data-ozi-modal-size="enorme"/.test(a); })
+            && ruim.classList.contains('ozi-modal--md'), avisos.join(' | ').slice(0, 160)) && todos;
+        modal.close(); await wait(FECHA);
+        var ruimApi = modal.open({ template: '#t-texto', size: 'enorme' });
+        todos = check('15d tamanho inválido pela API fica md', !!ruimApi && ruimApi.classList.contains('ozi-modal--md') && !ruimApi.classList.contains('ozi-modal--enorme')) && todos;
+        modal.close(); await wait(FECHA);
+        avisos.length = 0;
+        OZI.attrs.scan(document);
+        todos = check('15b W001 calado nos atributos do modal e do sidebar', !avisos.some(function (a) { return /OZI-W001/.test(a); }), avisos.join(' | ').slice(0, 200)) && todos;
+        $('b-fora').setAttribute('data-ozi-modal-tamanho', 'lg');
+        OZI.attrs.scan(document);
+        todos = check('15c W001 avisa atributo desconhecido do modal', avisos.some(function (a) { return /OZI-W001/.test(a) && /data-ozi-modal-tamanho/.test(a); })) && todos;
+        $('b-fora').removeAttribute('data-ozi-modal-tamanho');
+
+        vered.textContent = todos ? '✓ ACEITE ozi-modal: PASSOU' : '✗ ACEITE ozi-modal: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+    var vered = document.getElementById('veredito');
+</script>
+</body>
+</html>

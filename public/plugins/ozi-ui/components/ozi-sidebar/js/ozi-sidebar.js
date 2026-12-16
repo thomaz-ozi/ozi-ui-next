@@ -1,0 +1,118 @@
+/**
+ * ------------------------------------------
+ * ozi-sidebar
+ * ------------------------------------------
+ * Pacote ozi-ui/core 3.x — sem número próprio: a versão é a do pacote (#57).
+ *
+ * 3.0 (2026-12-16) — K1, camada 1: novo (offcanvas). Mesmo motor do ozi-modal (modules/ozi-layer). Com fundo por
+ * padrão (<dialog>.showModal()); `-no-backdrop` usa a Popover API (top layer, página usável) — K1-k. Conteúdo por
+ * `#template` (URL chega na camada 2). Eventos (K1-d) provisórios.
+ *
+ * Dependências: ozi.js, modules/ozi-layer. Expõe: OZI.components.sidebar (open, close, destroy, inspect).
+ */
+
+(function (window, document) {
+    'use strict';
+
+    if (Object.prototype.hasOwnProperty.call(window, 'OziSidebar')) return;
+
+    // >>> manifest:runtime — fatia de execução de components/ozi-sidebar/ozi-sidebar.manifest.json, gerada por tools/build-manifest.mjs; não editar à mão
+    var MANIFEST = {
+        "format": 2,
+        "plugin": "ozi-sidebar",
+        "namespace": "sidebar",
+        "attributes": [
+            {"name": "data-ozi-sidebar", "type": "string"},
+            {"name": "data-ozi-sidebar-position", "type": "enum", "default": "end", "values": ["start", "end", "top", "bottom"]},
+            {"name": "data-ozi-sidebar-width", "type": "string"},
+            {"name": "data-ozi-sidebar-title", "type": "string"},
+            {"name": "data-ozi-sidebar-icon", "type": "string"},
+            {"name": "data-ozi-sidebar-no-backdrop", "type": "flag"},
+            {"name": "data-ozi-sidebar-static", "type": "flag"},
+            {"name": "data-ozi-sidebar-keep", "type": "flag"},
+            {"name": "data-ozi-sidebar-id", "type": "string"},
+            {"name": "data-ozi-sidebar-close", "type": "flag"}
+        ],
+        "events": [
+            {"name": "ozi:sidebar-open", "detail": {"component": "'ozi-sidebar'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'template' | 'element'", "kept": "boolean"}},
+            {"name": "ozi:sidebar-before-close", "detail": {"component": "'ozi-sidebar'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'template' | 'element'", "kept": "boolean"}},
+            {"name": "ozi:sidebar-close", "detail": {"component": "'ozi-sidebar'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'template' | 'element'", "kept": "boolean"}}
+        ],
+        "api": ["open", "close", "destroy", "inspect"],
+        "slots": [],
+        "value": null
+    };
+    // <<< manifest:runtime
+
+    (function () {
+        var a = window.OziAttrs || (window.OZI && window.OZI.attrs);
+        if (a && typeof a._registerManifest === 'function') a._registerManifest(MANIFEST);
+    })();
+
+    var ATTRS = {
+        root:       'data-ozi-sidebar',
+        position:   'data-ozi-sidebar-position',
+        width:      'data-ozi-sidebar-width',
+        title:      'data-ozi-sidebar-title',
+        icon:       'data-ozi-sidebar-icon',
+        noBackdrop: 'data-ozi-sidebar-no-backdrop',
+        stat:       'data-ozi-sidebar-static',
+        keep:       'data-ozi-sidebar-keep',
+        id:         'data-ozi-sidebar-id',
+        close:      'data-ozi-sidebar-close'
+    };
+
+    var POSITIONS = { start: 1, end: 1, top: 1, bottom: 1 };
+
+    // de onde o painel entra (o motor anima o painel; `start`/`end` seguem a direção do texto)
+    function framesOf(pos) {
+        var rtl = document.documentElement.dir === 'rtl';
+        var from = {
+            start:  'translateX(' + (rtl ? '' : '-') + '100%)',
+            end:    'translateX(' + (rtl ? '-' : '') + '100%)',
+            top:    'translateY(-100%)',
+            bottom: 'translateY(100%)'
+        }[pos];
+        return [{ transform: from }, { transform: 'none' }];
+    }
+
+    function _emit(el, name, detail, cancelable) {
+        var h = window.OZI && window.OZI.helpers;
+        if (h && typeof h.emit === 'function') return h.emit(el, name, detail, { cancelable: !!cancelable });
+        return el.dispatchEvent(new CustomEvent(name, { bubbles: true, cancelable: !!cancelable, detail: detail }));
+    }
+
+    var spec = {
+        ns: 'sidebar',
+        options: function (o) {
+            var pos = POSITIONS[o.position] ? o.position : 'end';
+            var noBackdrop = !!(o['no-backdrop'] || o.noBackdrop);
+            var classes = ['ozi-sidebar--' + pos];
+            if (noBackdrop) classes.push('ozi-sidebar--no-backdrop');
+            var style = {};
+            if (o.width) style['--ozi-sidebar-size'] = String(o.width);
+            return { backdrop: !noBackdrop, classes: classes, style: style, frames: framesOf(pos) };
+        },
+        emit: function (kind, el, detail) {
+            if (kind === 'open')         return _emit(el, 'ozi:sidebar-open', detail, false);
+            if (kind === 'before-close') return _emit(el, 'ozi:sidebar-before-close', detail, true);
+            return _emit(el, 'ozi:sidebar-close', detail, false);
+        }
+    };
+
+    function start() {
+        var layer = window.OZI && window.OZI.modules && window.OZI.modules.layer;
+        if (!layer || typeof layer.shell !== 'function') {
+            if (window.console) console.warn('[OZI:sidebar] falta o modules/ozi-layer (deps do manifesto)');
+            return;
+        }
+        var api = layer.shell(spec);
+        api.attrs = ATTRS;
+        Object.defineProperty(window, 'OziSidebar', { value: api, enumerable: false, configurable: true });
+        window.OZI.components.sidebar = api;
+    }
+
+    if (window.OZI && window.OZI.modules && window.OZI.modules.layer) start();
+    else document.addEventListener('DOMContentLoaded', start);
+
+})(window, document);
