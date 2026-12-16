@@ -51,6 +51,8 @@ usável, modal por cima); API e W001.</p>
 </template>
 <template id="t-texto"><p class="texto">Só texto. <a href="#x" id="lnk">um link</a></p></template>
 <template id="t-longo"><div style="height: 3000px">longo</div></template>
+<template id="t-auto"><input id="a-campo"><button id="a-botao" autofocus>escolhido</button></template>
+<template id="t-confirma"><p>Só texto, com <a href="#y">um link</a>.</p><footer><button id="c-cancelar">Cancelar</button><button id="c-sim">Sim</button></footer></template>
 <template id="t-fake"><input class="campo-fake" data-fake></template>
 
 <script src="../plugins/ozi-ui/ozi.js"></script>
@@ -178,9 +180,20 @@ usável, modal por cima); API e W001.</p>
         todos = check('8a clique no painel não fecha', lg.isConnected && lg.open) && todos;
         todos = check('8b -size="lg": largura máxima 800px', getComputedStyle(lg.querySelector('.ozi-modal-panel')).maxWidth === '800px',
             getComputedStyle(lg.querySelector('.ozi-modal-panel')).maxWidth) && todos;
-        todos = check('8c sem campo, o foco vai ao link do conteúdo', document.activeElement === lg.querySelector('#lnk')) && todos;
+        todos = check('8c sem campo nem rodapé: o foco vai à janela, não ao link nem ao X', document.activeElement === lg.querySelector('.ozi-modal-panel'),
+            document.activeElement && (document.activeElement.id || document.activeElement.className)) && todos;
         fundo(lg); await wait(FECHA);
         todos = check('8d clique no fundo fecha', !lg.isConnected) && todos;
+
+        // 8e/8f — foco: autofocus primeiro; sem campo, o 1º botão do rodapé
+        modal.open({ template: '#t-auto', title: 'Autofocus' });
+        todos = check('8e o [autofocus] vence o 1º campo', document.activeElement && document.activeElement.id === 'a-botao',
+            document.activeElement && document.activeElement.id) && todos;
+        modal.close(); await wait(FECHA);
+        modal.open({ template: '#t-confirma', title: 'Confirma' });
+        todos = check('8f sem campo: o 1º botão do rodapé (Cancelar), não o link', document.activeElement && document.activeElement.id === 'c-cancelar',
+            document.activeElement && document.activeElement.id) && todos;
+        modal.close(); await wait(FECHA);
 
         // 9 — scroll
         $('b-scroll').click();

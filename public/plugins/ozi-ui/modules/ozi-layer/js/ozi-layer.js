@@ -12,8 +12,9 @@
  *     sem deixar a página inerte.
  *   - K1-b: fechar DESTRÓI por padrão (OZI.destroy(root), B8, e a camada sai do DOM); `keep` só oculta, e reabrir o
  *     mesmo id mostra a mesma camada, com o estado dos campos.
- *   - Esc fecha só a do topo (o `static` segura); clique no fundo fecha (o `static` segura); o foco entra no
- *     conteúdo e, ao fechar, volta a quem abriu; a página não rola atrás de uma camada com fundo.
+ *   - Esc fecha só a do topo (o `static` segura); clique no fundo fecha (o `static` segura); o foco entra
+ *     pelo `[autofocus]`, senão o 1º campo, senão o 1º botão do rodapé, senão o painel (nunca o X; autor, 16/12) e,
+ *     ao fechar, volta a quem abriu; a página não rola atrás de uma camada com fundo.
  *   - Eventos (K1-d, provisórios até a decisão): ozi:{tipo}-open, ozi:{tipo}-before-close (cancelável),
  *     ozi:{tipo}-close (antes de sair do DOM, como o ozi:alert-closed).
  *
@@ -49,6 +50,9 @@
 
     var FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), ' +
         'textarea:not([disabled]), [contenteditable=""], [contenteditable="true"], [tabindex]:not([tabindex="-1"])';
+    // campos de formulário (o passo 2 do foco): link e botão do conteúdo não contam
+    var FIELDS = 'input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), ' +
+        '[contenteditable=""], [contenteditable="true"]';
 
     var _stack = [];      // camadas abertas, da de baixo para a do topo
     var _kept  = {};      // id → camada oculta (keep)
@@ -201,14 +205,30 @@
         a.oncancel = done;
     }
 
+    function visibleIn(scope, selector) {
+        if (!scope) return null;
+        var list = scope.querySelectorAll(selector);
+        for (var i = 0; i < list.length; i++) if (list[i].getClientRects().length) return list[i];
+        return null;
+    }
+
+    /**
+     * Para onde vai o foco ao abrir (autor, 16/12): 1) o `[autofocus]` do conteúdo ou do rodapé (o dev escolhe);
+     * 2) o 1º campo de formulário do conteúdo; 3) o 1º focável do rodapé (numa confirmação, o "Cancelar");
+     * 4) o próprio painel (o leitor anuncia o título; o Tab segue dali). Nunca o fechar do cabeçalho.
+     */
+    function focusTarget(layer) {
+        var footer = layer.el.querySelector('.' + layer.prefix + '-footer');
+        var auto = visibleIn(layer.body, '[autofocus]') || visibleIn(footer, '[autofocus]');
+        return auto || visibleIn(layer.body, FIELDS) || visibleIn(footer, FOCUSABLE) || layer.panel;
+    }
+
     function show(layer) {
         if (layer.backdrop) layer.el.showModal();
         else layer.el.showPopover();
         _stack.push(layer);
         syncScrollLock();
-        // foco: o 1º focável do corpo (o fechar do cabeçalho não), senão o painel
-        var first = layer.body.querySelector(FOCUSABLE) || (layer.el.querySelector('.' + layer.prefix + '-footer') || layer.el).querySelector(FOCUSABLE);
-        (first || layer.panel).focus({ preventScroll: true });
+        focusTarget(layer).focus({ preventScroll: true });
         animate(layer, true, function () {});
         layer.emit('open', layer.el, detailOf(layer, layer.openSource));
     }

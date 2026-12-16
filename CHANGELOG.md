@@ -14,7 +14,8 @@ listed where they changed.
     sidebar adds `-position` (`start`, `end`, `top`, `bottom`), `-width` and `-no-backdrop`. A top-level `<footer>`
     in the template becomes the footer; `data-ozi-modal-close` / `data-ozi-sidebar-close` close from inside.
   - Over `<dialog>.showModal()`: top layer, no z-index, the page is inert. Layers stack without limit; Esc and the
-    backdrop close only the top one. Focus goes to the first field and back to the button.
+    backdrop close only the top one. Focus goes to the element with `autofocus`, else the first form field, else
+    the first footer button, else the dialog itself (never the close X); on close, back to the button.
   - `-no-backdrop` uses the Popover API: the page stays usable and scrolling with the panel open.
   - Closing destroys by default: the plugins inside are unmounted and the layer leaves the DOM. `-keep` only hides,
     and reopening by the same `-id` shows it again with what was typed.
