@@ -1,0 +1,152 @@
+/**
+ * ozi-alert.css
+ * Pacote ozi-ui/core 3.x — a versão é a do pacote (#57).
+ *
+ * 3.0 (2026-12-16) — K4: os passos do alert do Bootstrap 5.3 sem o Bootstrap.
+ *   - O CSS mira o ATRIBUTO [data-ozi-alert] (não classe posta pelo JS): o alert aparece pronto
+ *     antes do JS. Sem valor (ou cor desconhecida) = info.
+ *   - Visual só por tokens. Forma: --ozi-alert-padding-x/-y, -margin-bottom, -border-width, -radius,
+ *     -gap, -transition. Cor: --ozi-alert-{cor}-bg/-color/-border, definidos pelos temas
+ *     (themes/{default,bootstrap5,tailwind,_template}); os valores de reserva abaixo são os do default.
+ *   - Por alert: --ozi-alert-bg, --ozi-alert-color, --ozi-alert-border-color e --ozi-alert-link-color
+ *     (os papéis do --bs-alert-*); dá para trocar um alert só com style="--ozi-alert-bg: …".
+ *   - Partes públicas (manifesto): .ozi-alert-title, .ozi-alert-link, .ozi-alert-icon, .ozi-alert-close.
+ */
+
+[data-ozi-alert] {
+    --ozi-alert-bg:           var(--ozi-alert-info-bg,     color-mix(in srgb, var(--ozi-color-info, #06b6d4) 10%, #ffffff));
+    --ozi-alert-color:        var(--ozi-alert-info-color,  color-mix(in srgb, var(--ozi-color-info, #06b6d4) 40%, #000000));
+    --ozi-alert-border-color: var(--ozi-alert-info-border, color-mix(in srgb, var(--ozi-color-info, #06b6d4) 30%, #ffffff));
+    --ozi-alert-link-color:   var(--ozi-alert-color);
+
+    /* bloco, como o .alert do BS: texto solto com <a> no meio continua uma linha só */
+    position: relative;
+    display: block;
+    padding: var(--ozi-alert-padding-y, 1rem) var(--ozi-alert-padding-x, 1rem);
+    margin-bottom: var(--ozi-alert-margin-bottom, 1rem);
+    color: var(--ozi-alert-color);
+    background-color: var(--ozi-alert-bg);
+    border: var(--ozi-alert-border-width, 1px) solid var(--ozi-alert-border-color);
+    border-radius: var(--ozi-alert-radius, 0.375rem);
+}
+
+/* com ícone: o texto recua e o ícone fica no canto (o BS pede d-flex à mão) */
+[data-ozi-alert]:has(> .ozi-alert-icon) {
+    padding-left: calc(var(--ozi-alert-padding-x, 1rem) + 1.25em + var(--ozi-alert-gap, 0.75rem));
+}
+
+/* o último bloco não empurra o fundo (o BS faz o mesmo com o .mb-0 à mão) */
+[data-ozi-alert] > :last-child:not(.ozi-alert-close),
+[data-ozi-alert] > :nth-last-child(2):has(+ .ozi-alert-close) {
+    margin-bottom: 0;
+}
+
+/* ─── as 8 cores ─────────────────────────────────── */
+
+[data-ozi-alert="primary"] {
+    --ozi-alert-bg:           var(--ozi-alert-primary-bg,     color-mix(in srgb, var(--ozi-color-primary, #3b82f6) 10%, #ffffff));
+    --ozi-alert-color:        var(--ozi-alert-primary-color,  color-mix(in srgb, var(--ozi-color-primary, #3b82f6) 40%, #000000));
+    --ozi-alert-border-color: var(--ozi-alert-primary-border, color-mix(in srgb, var(--ozi-color-primary, #3b82f6) 30%, #ffffff));
+}
+
+[data-ozi-alert="secondary"] {
+    --ozi-alert-bg:           var(--ozi-alert-secondary-bg,     color-mix(in srgb, var(--ozi-color-secondary, #6b7280) 10%, #ffffff));
+    --ozi-alert-color:        var(--ozi-alert-secondary-color,  color-mix(in srgb, var(--ozi-color-secondary, #6b7280) 40%, #000000));
+    --ozi-alert-border-color: var(--ozi-alert-secondary-border, color-mix(in srgb, var(--ozi-color-secondary, #6b7280) 30%, #ffffff));
+}
+
+[data-ozi-alert="success"] {
+    --ozi-alert-bg:           var(--ozi-alert-success-bg,     color-mix(in srgb, var(--ozi-color-success, #22c55e) 10%, #ffffff));
+    --ozi-alert-color:        var(--ozi-alert-success-color,  color-mix(in srgb, var(--ozi-color-success, #22c55e) 40%, #000000));
+    --ozi-alert-border-color: var(--ozi-alert-success-border, color-mix(in srgb, var(--ozi-color-success, #22c55e) 30%, #ffffff));
+}
+
+[data-ozi-alert="danger"] {
+    --ozi-alert-bg:           var(--ozi-alert-danger-bg,     color-mix(in srgb, var(--ozi-color-danger, #ef4444) 10%, #ffffff));
+    --ozi-alert-color:        var(--ozi-alert-danger-color,  color-mix(in srgb, var(--ozi-color-danger, #ef4444) 40%, #000000));
+    --ozi-alert-border-color: var(--ozi-alert-danger-border, color-mix(in srgb, var(--ozi-color-danger, #ef4444) 30%, #ffffff));
+}
+
+[data-ozi-alert="warning"] {
+    --ozi-alert-bg:           var(--ozi-alert-warning-bg,     color-mix(in srgb, var(--ozi-color-warning, #f59e0b) 10%, #ffffff));
+    --ozi-alert-color:        var(--ozi-alert-warning-color,  color-mix(in srgb, var(--ozi-color-warning, #f59e0b) 40%, #000000));
+    --ozi-alert-border-color: var(--ozi-alert-warning-border, color-mix(in srgb, var(--ozi-color-warning, #f59e0b) 30%, #ffffff));
+}
+
+[data-ozi-alert="light"] {
+    --ozi-alert-bg:           var(--ozi-alert-light-bg,     var(--ozi-color-gray-50,  #f9fafb));
+    --ozi-alert-color:        var(--ozi-alert-light-color,  var(--ozi-color-gray-700, #374151));
+    --ozi-alert-border-color: var(--ozi-alert-light-border, var(--ozi-color-gray-200, #e5e7eb));
+}
+
+[data-ozi-alert="dark"] {
+    --ozi-alert-bg:           var(--ozi-alert-dark-bg,     var(--ozi-color-gray-300, #d1d5db));
+    --ozi-alert-color:        var(--ozi-alert-dark-color,  var(--ozi-color-gray-800, #1f2937));
+    --ozi-alert-border-color: var(--ozi-alert-dark-border, var(--ozi-color-gray-400, #9ca3af));
+}
+
+/* ─── partes ─────────────────────────────────────── */
+
+[data-ozi-alert] .ozi-alert-title {
+    margin-top: 0;
+    margin-bottom: 0.5rem;
+    color: inherit;
+}
+
+[data-ozi-alert] .ozi-alert-link {
+    font-weight: 700;
+    color: var(--ozi-alert-link-color);
+}
+
+[data-ozi-alert] > .ozi-alert-icon {
+    position: absolute;
+    top: calc(var(--ozi-alert-padding-y, 1rem) + 0.125em);
+    left: var(--ozi-alert-padding-x, 1rem);
+    width: 1.25em;
+    height: 1.25em;
+    fill: currentColor;
+}
+
+[data-ozi-alert] hr {
+    width: 100%;
+    margin: 0.75rem 0;
+    border: 0;
+    border-top: 1px solid currentColor;
+    opacity: 0.25;
+}
+
+/* ─── fechar (passo 5) ───────────────────────────── */
+
+[data-ozi-alert][data-ozi-alert-dismissible] {
+    padding-right: calc(var(--ozi-alert-padding-x, 1rem) * 3);
+}
+
+[data-ozi-alert] .ozi-alert-close {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: calc(var(--ozi-alert-padding-y, 1rem) * 1.25) var(--ozi-alert-padding-x, 1rem);
+    margin: 0;
+    font-size: 1rem;
+    line-height: 1;
+    color: inherit;
+    background: transparent;
+    border: 0;
+    border-radius: var(--ozi-alert-radius, 0.375rem);
+    opacity: 0.6;
+    cursor: pointer;
+}
+
+[data-ozi-alert] .ozi-alert-close:hover {
+    opacity: 1;
+}
+
+[data-ozi-alert] .ozi-alert-close:focus-visible {
+    opacity: 1;
+    outline: 2px solid currentColor;
+    outline-offset: -4px;
+}

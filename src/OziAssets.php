@@ -30,6 +30,7 @@ class OziAssets
         'auth'         => 'components/ozi-auth/css/ozi-auth.css',
         'check'        => 'components/ozi-check/css/ozi-check.css',
         'search'       => 'components/ozi-search/css/ozi-search.css',
+        'alert'        => 'behaviors/ozi-alert/css/ozi-alert.css',   // 3.x (K4)
         'toggle'       => 'behaviors/ozi-toggle/css/ozi-toggle.css',
     ];
 
@@ -55,6 +56,7 @@ class OziAssets
         'auth'              => 'components/ozi-auth/js/ozi-auth.js',
         'check'               => 'components/ozi-check/js/ozi-check.js',
         'search'              => 'components/ozi-search/js/ozi-search.js',
+        'alert'               => 'behaviors/ozi-alert/js/ozi-alert.js',   // 3.x (K4); rótulo do fechar = common.close do core
         'toggle'              => 'behaviors/ozi-toggle/js/ozi-toggle.js',
         // 'editor-plugin' saiu na 3.x (#52 E1, camada 1 do porte): o controle de formulário genérico do core
         'search-plugin'       => 'integrations/plugins/ozi-search.plugin.js',

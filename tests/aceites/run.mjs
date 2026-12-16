@@ -51,6 +51,8 @@ const EMULATE_MEDIA = {
     'aceite-white-label-sistema-escuro.html': [{ name: 'prefers-color-scheme', value: 'dark' }],
     // #44 T-c (3.x): slide e fade do ozi-toggle com duração 0 quando o sistema pede menos movimento
     'aceite-toggle-v3-movimento-reduzido.html': [{ name: 'prefers-reduced-motion', value: 'reduce' }],
+    // K4 (3.x): o fechar do ozi-alert sem animação quando o sistema pede menos movimento
+    'aceite-alert-movimento-reduzido.html': [{ name: 'prefers-reduced-motion', value: 'reduce' }],
 };
 
 // Erro que escape (DevTools caiu, navegador morreu…): sem isto o processo morria com código 1

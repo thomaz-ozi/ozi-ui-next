@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-alert nos temas (K4, passo 7)</title>
+<link id="tok" rel="stylesheet" href="../plugins/ozi-ui/themes/default/tokens.css">
+<link id="drk" rel="stylesheet" href="../plugins/ozi-ui/themes/default/dark.css">
+<link rel="stylesheet" href="../plugins/ozi-ui/behaviors/ozi-alert/css/ozi-alert.css">
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    /* simula o Bootstrap trocando as --bs-*-subtle num pedaço da página (data-bs-theme por elemento) */
+    #bs-local[data-bs-theme="dark"] { --bs-danger-bg-subtle: rgb(9, 8, 7); }
+    #bs-claro[data-bs-theme="light"] { --bs-danger-bg-subtle: rgb(7, 8, 9); }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-alert</code> nos temas <small>(K4, passo 7: tokens e cores)</small></h1>
+<p>Critério: contraste do texto e do link ≥ 4,5:1 nas 8 cores, no claro e no escuro, nos temas default, tailwind e
+bootstrap5 (este sem o CSS do Bootstrap: os valores de reserva). Mais: o tailwind lê a paleta do <code>@theme</code> do app
+(<code>--color-*</code>); o bootstrap5 segue o <code>data-bs-theme</code> de um pedaço da página; o default segue a
+<code>--ozi-color-*</code> (white-label).</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando…</div>
+
+<div id="palco"></div>
+<div id="bs-local" data-bs-theme="dark"><div id="a-bs-local" data-ozi-alert="danger">pedaço escuro</div></div>
+<div id="bs-claro" data-bs-theme="light"><div id="a-bs-claro" data-ozi-alert="danger">pedaço claro</div></div>
+
+<script>
+    var CORES = ['primary', 'secondary', 'success', 'danger', 'warning', 'info', 'light', 'dark'];
+    var BASE = '../plugins/ozi-ui/themes/';
+    var palco = document.getElementById('palco');
+    CORES.forEach(function (c) {
+        palco.insertAdjacentHTML('beforeend', '<div id="a-' + c + '" data-ozi-alert="' + c + '">' + c + ' com <a class="ozi-alert-link" href="#">link</a></div>');
+    });
+
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $ = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var _cv = document.createElement('canvas'); _cv.width = _cv.height = 1;
+    var _cx = _cv.getContext('2d', { willReadFrequently: true });
+    function px(cor) { _cx.clearRect(0, 0, 1, 1); _cx.fillStyle = 'rgba(0,0,0,0)'; _cx.fillStyle = cor; _cx.fillRect(0, 0, 1, 1); var d = _cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; }
+    function sobre(c, b) { var a = c[3]; return [c[0] * a + b[0] * (1 - a), c[1] * a + b[1] * (1 - a), c[2] * a + b[2] * (1 - a), 1]; }
+    function lum(c) {
+        var v = c.slice(0, 3).map(function (x) { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); });
+        return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+    }
+    function razao(a, b) { var l1 = lum(a), l2 = lum(b); return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05); }
+    function pagina() {
+        var s = document.createElement('span'); s.style.color = 'var(--ozi-color-white, #fff)'; document.body.appendChild(s);
+        var p = px(getComputedStyle(s).color); s.remove();
+        return p[3] < 1 ? sobre(p, [255, 255, 255, 1]) : p;
+    }
+    // pior contraste (texto e link) entre as 8 cores
+    function pior() {
+        var pg = pagina(), min = 99, onde = '';
+        CORES.forEach(function (c) {
+            var el = $('a-' + c), link = el.querySelector('a');
+            var bg = sobre(px(getComputedStyle(el).backgroundColor), pg);
+            [['texto', getComputedStyle(el).color], ['link', getComputedStyle(link).color]].forEach(function (p) {
+                var r = razao(sobre(px(p[1]), bg), bg);
+                if (r < min) { min = r; onde = c + ' ' + p[0]; }
+            });
+        });
+        // o fundo mais claro entre as 8 (no escuro tem de ser escuro de verdade, não o claro com contraste)
+        var claroMax = Math.max.apply(null, CORES.map(function (c) { return lum(sobre(px(getComputedStyle($('a-' + c)).backgroundColor), pg)); }));
+        return { min: min, onde: onde, fundo: claroMax };
+    }
+    function trocar(link, href) {
+        return new Promise(function (ok) {
+            var l = $(link);
+            if (l.getAttribute('href') === href) return ok();
+            l.onload = function () { ok(); };
+            l.setAttribute('href', href);
+        }).then(function () { return wait(30); });
+    }
+    var html = document.documentElement;
+
+    window.addEventListener('load', async function () {
+        var todos = true;
+        var TEMAS = [
+            ['default', function () { html.setAttribute('data-ozi-theme', 'dark'); }],
+            ['tailwind', function () { html.setAttribute('data-ozi-theme', 'dark'); }],
+            ['bootstrap5', function () { html.setAttribute('data-ozi-theme', 'dark'); html.setAttribute('data-bs-theme', 'dark'); }]
+        ];
+        for (var i = 0; i < TEMAS.length; i++) {
+            var t = TEMAS[i][0];
+            html.removeAttribute('data-ozi-theme'); html.removeAttribute('data-bs-theme');
+            await trocar('tok', BASE + t + '/tokens.css');
+            await trocar('drk', BASE + t + '/dark.css');
+            var claro = pior();
+            TEMAS[i][1]();
+            await wait(30);
+            var escuro = pior();
+            todos = check(t + ': contraste ≥ 4,5:1 nas 8 cores, claro', claro.min >= 4.5, 'pior ' + claro.min.toFixed(2) + ' (' + claro.onde + ')') && todos;
+            todos = check(t + ': contraste ≥ 4,5:1 nas 8 cores, escuro', escuro.min >= 4.5, 'pior ' + escuro.min.toFixed(2) + ' (' + escuro.onde + ')') && todos;
+            todos = check(t + ': no escuro os 8 fundos são escuros (luminância < 0,2)', escuro.fundo < 0.2, 'mais claro ' + escuro.fundo.toFixed(3)) && todos;
+
+            if (t === 'default') {
+                html.removeAttribute('data-ozi-theme');
+                var antes = getComputedStyle($('a-primary')).backgroundColor;
+                html.style.setProperty('--ozi-color-primary', '#7c3aed');
+                await wait(30);
+                var depois = getComputedStyle($('a-primary')).backgroundColor;
+                html.style.removeProperty('--ozi-color-primary');
+                todos = check('default: o primary segue a --ozi-color-primary do app (white-label)', antes !== depois, antes + ' → ' + depois) && todos;
+            }
+            if (t === 'tailwind') {
+                html.removeAttribute('data-ozi-theme');
+                html.style.setProperty('--color-red-50', 'rgb(1, 2, 3)');
+                await wait(30);
+                var lido = px(getComputedStyle($('a-danger')).backgroundColor).slice(0, 3).join(',');
+                html.style.removeProperty('--color-red-50');
+                todos = check('tailwind: lê a paleta do @theme do app (--color-red-50 → fundo do danger)', lido === '1,2,3', lido) && todos;
+            }
+            if (t === 'bootstrap5') {
+                html.removeAttribute('data-ozi-theme'); html.removeAttribute('data-bs-theme');
+                await wait(30);
+                var local = px(getComputedStyle($('a-bs-local')).backgroundColor).slice(0, 3).join(',');
+                var fora = px(getComputedStyle($('a-danger')).backgroundColor).slice(0, 3).join(',');
+                todos = check('bootstrap5: segue o data-bs-theme de um pedaço da página', local === '9,8,7' && fora !== '9,8,7', local + ' / fora ' + fora) && todos;
+                html.setAttribute('data-bs-theme', 'dark');
+                await wait(30);
+                var claroLocal = px(getComputedStyle($('a-bs-claro')).backgroundColor).slice(0, 3).join(',');
+                html.removeAttribute('data-bs-theme');
+                todos = check('bootstrap5: pedaço claro numa página escura (data-bs-theme="light")', claroLocal === '7,8,9', claroLocal) && todos;
+            }
+        }
+        var v = $('veredito');
+        v.textContent = todos ? '✓ ACEITE ozi-alert temas: PASSOU' : '✗ ACEITE ozi-alert temas: FALHOU';
+        v.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

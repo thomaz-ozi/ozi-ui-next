@@ -41,6 +41,32 @@
     --ozi-editor-toolbar-bg:    #1f2937;
     --ozi-editor-content-bg:    #111827;
     --ozi-auth-dropdown-bg:     #1f2937;
+
+    /* [3.x K4] alert: fundo 950 meio transparente, texto 200, borda 800 */
+    --ozi-alert-primary-bg:           color-mix(in srgb, var(--color-blue-950, #172554) 50%, transparent);
+    --ozi-alert-primary-color:        var(--color-blue-200, #bfdbfe);
+    --ozi-alert-primary-border:       var(--color-blue-800, #1e40af);
+    --ozi-alert-secondary-bg:         color-mix(in srgb, var(--color-slate-950, #020617) 50%, transparent);
+    --ozi-alert-secondary-color:      var(--color-slate-200, #e2e8f0);
+    --ozi-alert-secondary-border:     var(--color-slate-800, #1e293b);
+    --ozi-alert-success-bg:           color-mix(in srgb, var(--color-green-950, #052e16) 50%, transparent);
+    --ozi-alert-success-color:        var(--color-green-200, #bbf7d0);
+    --ozi-alert-success-border:       var(--color-green-800, #166534);
+    --ozi-alert-danger-bg:            color-mix(in srgb, var(--color-red-950, #450a0a) 50%, transparent);
+    --ozi-alert-danger-color:         var(--color-red-200, #fecaca);
+    --ozi-alert-danger-border:        var(--color-red-800, #991b1b);
+    --ozi-alert-warning-bg:           color-mix(in srgb, var(--color-amber-950, #451a03) 50%, transparent);
+    --ozi-alert-warning-color:        var(--color-amber-200, #fde68a);
+    --ozi-alert-warning-border:       var(--color-amber-800, #92400e);
+    --ozi-alert-info-bg:              color-mix(in srgb, var(--color-cyan-950, #083344) 50%, transparent);
+    --ozi-alert-info-color:           var(--color-cyan-200, #a5f3fc);
+    --ozi-alert-info-border:          var(--color-cyan-800, #155e75);
+    --ozi-alert-light-bg:             color-mix(in srgb, var(--color-gray-800, #1f2937) 50%, transparent);
+    --ozi-alert-light-color:          var(--color-gray-200, #e5e7eb);
+    --ozi-alert-light-border:         var(--color-gray-700, #374151);
+    --ozi-alert-dark-bg:              var(--color-gray-700, #374151);
+    --ozi-alert-dark-color:           var(--color-gray-100, #f3f4f6);
+    --ozi-alert-dark-border:          var(--color-gray-600, #4b5563);
 }
 
 /* auto — respeita preferência do sistema (paridade com o bloco .dark acima) */
@@ -69,5 +95,31 @@
         --ozi-editor-toolbar-bg:    #1f2937;
         --ozi-editor-content-bg:    #111827;
         --ozi-auth-dropdown-bg:     #1f2937;
+
+        /* [3.x K4] alert: fundo 950 meio transparente, texto 200, borda 800 */
+        --ozi-alert-primary-bg:           color-mix(in srgb, var(--color-blue-950, #172554) 50%, transparent);
+        --ozi-alert-primary-color:        var(--color-blue-200, #bfdbfe);
+        --ozi-alert-primary-border:       var(--color-blue-800, #1e40af);
+        --ozi-alert-secondary-bg:         color-mix(in srgb, var(--color-slate-950, #020617) 50%, transparent);
+        --ozi-alert-secondary-color:      var(--color-slate-200, #e2e8f0);
+        --ozi-alert-secondary-border:     var(--color-slate-800, #1e293b);
+        --ozi-alert-success-bg:           color-mix(in srgb, var(--color-green-950, #052e16) 50%, transparent);
+        --ozi-alert-success-color:        var(--color-green-200, #bbf7d0);
+        --ozi-alert-success-border:       var(--color-green-800, #166534);
+        --ozi-alert-danger-bg:            color-mix(in srgb, var(--color-red-950, #450a0a) 50%, transparent);
+        --ozi-alert-danger-color:         var(--color-red-200, #fecaca);
+        --ozi-alert-danger-border:        var(--color-red-800, #991b1b);
+        --ozi-alert-warning-bg:           color-mix(in srgb, var(--color-amber-950, #451a03) 50%, transparent);
+        --ozi-alert-warning-color:        var(--color-amber-200, #fde68a);
+        --ozi-alert-warning-border:       var(--color-amber-800, #92400e);
+        --ozi-alert-info-bg:              color-mix(in srgb, var(--color-cyan-950, #083344) 50%, transparent);
+        --ozi-alert-info-color:           var(--color-cyan-200, #a5f3fc);
+        --ozi-alert-info-border:          var(--color-cyan-800, #155e75);
+        --ozi-alert-light-bg:             color-mix(in srgb, var(--color-gray-800, #1f2937) 50%, transparent);
+        --ozi-alert-light-color:          var(--color-gray-200, #e5e7eb);
+        --ozi-alert-light-border:         var(--color-gray-700, #374151);
+        --ozi-alert-dark-bg:              var(--color-gray-700, #374151);
+        --ozi-alert-dark-color:           var(--color-gray-100, #f3f4f6);
+        --ozi-alert-dark-border:          var(--color-gray-600, #4b5563);
     }
 }

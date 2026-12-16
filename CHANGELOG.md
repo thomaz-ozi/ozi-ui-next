@@ -6,6 +6,23 @@ listed where they changed.
 
 ## [Unreleased]
 
+### Added
+- **`ozi-alert`** (3.0, new): the Bootstrap 5.3 alert, step by step, without depending on Bootstrap. Key `alert` in
+  `@oziScripts` / `@oziStyles`.
+  - `data-ozi-alert="danger"`: Bootstrap's 8 colors (`primary`, `secondary`, `success`, `danger`, `warning`,
+    `info`, `light`, `dark`); no value = `info`. The CSS targets the attribute, so the alert is styled before the JS
+    runs.
+  - Parts you write, as in Bootstrap: `.ozi-alert-title`, `.ozi-alert-link`, `.ozi-alert-icon`.
+  - `data-ozi-alert-dismissible` adds the close button (labeled in the page language); a button of yours with
+    `data-ozi-alert-close` also closes it. Closing fades out (`prefers-reduced-motion`: at once) and removes the
+    alert. If focus was inside, it moves to the next focusable element.
+  - Events `ozi:alert-close` (cancelable) and `ozi:alert-closed` (fired just before the alert leaves the page, so a
+    listener on `document` gets it). API `OZI.behaviors.alert.close(el)`.
+  - `role="alert"` on `danger`/`warning`, `role="status"` on the others; icons without a label get `aria-hidden`.
+  - Look only by tokens `--ozi-alert-*`, in every theme: `bootstrap5` uses the `--bs-{color}-*-subtle` variables
+    (and follows `data-bs-theme`); `tailwind` reads the app palette (`--color-red-50`…) from `@theme`.
+- Manifest format 2: `"empty"` (the value of a bare attribute) also works on `enum` attributes.
+
 ### Changed
 - **The package version comes from the git tag only** (3.x). `composer.json` no longer has a `"version"`
   field. Asset URLs (`?v=`) and `php artisan ozi:upgrade` read the installed version from Composer

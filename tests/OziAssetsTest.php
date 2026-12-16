@@ -164,6 +164,20 @@ class OziAssetsTest extends TestCase
         );
     }
 
+    /** 3.x (K4): o ozi-alert é chave do @oziScripts/@oziStyles, sem deps e sem lang próprio (o fechar usa o common.close). */
+    public function test_alert_key_emits_its_script_and_style(): void
+    {
+        $scripts = $this->assets()->scripts(['alert']);
+
+        $this->assertSame(['behaviors/ozi-alert/js/ozi-alert.js'], $this->pluginPaths($scripts));
+        $this->assertStringNotContainsString('ozi-alert/lang', $scripts);
+        $this->assertStringNotContainsString('OZI-W002', $scripts);
+        $this->assertSame(
+            ['shared/css/ozi-reset.css', 'behaviors/ozi-alert/css/ozi-alert.css'],
+            $this->pluginPaths($this->assets()->styles(['alert']))
+        );
+    }
+
     public function test_reset_is_not_duplicated_when_asked(): void
     {
         $paths = $this->pluginPaths($this->assets()->styles(['reset', 'toggle']));

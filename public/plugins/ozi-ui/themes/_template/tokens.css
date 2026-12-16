@@ -102,6 +102,40 @@
     /* --ozi-auth-dropdown-bg:     ; */
     /* --ozi-auth-dropdown-shadow: ; */
 
+    /* ─── ALERT (K4) ─────────────────────────────────────── */
+    /* forma + 3 por cor (as 8 do Bootstrap); confira o contraste do texto (≥ 4,5:1) */
+    /* --ozi-alert-padding-x:             ; */
+    /* --ozi-alert-padding-y:             ; */
+    /* --ozi-alert-margin-bottom:         ; */
+    /* --ozi-alert-border-width:          ; */
+    /* --ozi-alert-radius:                ; */
+    /* --ozi-alert-gap:                   ; */
+    /* --ozi-alert-transition:            ; */
+    /* --ozi-alert-primary-bg:            ; */
+    /* --ozi-alert-primary-color:         ; */
+    /* --ozi-alert-primary-border:        ; */
+    /* --ozi-alert-secondary-bg:          ; */
+    /* --ozi-alert-secondary-color:       ; */
+    /* --ozi-alert-secondary-border:      ; */
+    /* --ozi-alert-success-bg:            ; */
+    /* --ozi-alert-success-color:         ; */
+    /* --ozi-alert-success-border:        ; */
+    /* --ozi-alert-danger-bg:             ; */
+    /* --ozi-alert-danger-color:          ; */
+    /* --ozi-alert-danger-border:         ; */
+    /* --ozi-alert-warning-bg:            ; */
+    /* --ozi-alert-warning-color:         ; */
+    /* --ozi-alert-warning-border:        ; */
+    /* --ozi-alert-info-bg:               ; */
+    /* --ozi-alert-info-color:            ; */
+    /* --ozi-alert-info-border:           ; */
+    /* --ozi-alert-light-bg:              ; */
+    /* --ozi-alert-light-color:           ; */
+    /* --ozi-alert-light-border:          ; */
+    /* --ozi-alert-dark-bg:               ; */
+    /* --ozi-alert-dark-color:            ; */
+    /* --ozi-alert-dark-border:           ; */
+
     /* ─── PROGRESS BAR (loaddata) ────────────────────────── */
     /* --ozi-progress-height:      ; */
     /* --ozi-progress-color:       ; */

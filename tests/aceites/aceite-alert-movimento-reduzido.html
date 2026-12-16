@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-alert com prefers-reduced-motion (K4)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-alert</code>: <code>prefers-reduced-motion: reduce</code> <small>(K4, passo 5)</small></h1>
+<p>Critério: com o sistema pedindo menos movimento (o runner emula a mídia nesta página), fechar não anima: o
+<code>ozi:alert-closed</code> sai e o alert deixa o DOM na hora, mesmo com <code>--ozi-alert-transition</code> longo.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div id="a" data-ozi-alert="warning" data-ozi-alert-dismissible style="--ozi-alert-transition: 2s">fecha na hora</div>
+
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['alert'] });
+
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var vered = document.getElementById('veredito');
+
+    OZI.ready(function () {
+        var todos = true;
+        var a = document.getElementById('a');
+        todos = check('pré: o runner emulou prefers-reduced-motion: reduce', matchMedia('(prefers-reduced-motion: reduce)').matches) && todos;
+        var fechou = false;
+        document.addEventListener('ozi:alert-closed', function () { fechou = true; });
+        a.querySelector('.ozi-alert-close').click();
+        // sem animação, o resultado é síncrono: nada de esperar
+        todos = check('fecha na hora: closed emitido e fora do DOM, sem animação (2 s ignorados)', fechou && !a.isConnected && a.getAnimations().length === 0) && todos;
+
+        vered.textContent = todos ? '✓ ACEITE ozi-alert movimento reduzido: PASSOU' : '✗ ACEITE ozi-alert movimento reduzido: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

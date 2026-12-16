@@ -172,7 +172,8 @@ function validate(m) {
         if (!f2 && a.default !== undefined && typeof a.default !== 'string') fail(`${where}: "${n}": default deve ser texto`);
         if (f2 && a.default !== undefined && a.default !== null && !['string', 'number', 'boolean'].includes(typeof a.default)) fail(`${where}: "${n}": default deve ser texto, número, booleano ou null`);
         if (a.type === 'int' && a.default != null && !Number.isInteger(a.default) && !(typeof a.default === 'string' && /^-?\d+$/.test(a.default))) fail(`${where}: "${n}": default de int deve ser inteiro`);
-        if (a.empty !== undefined && !(f2 && a.type === 'int' && Number.isInteger(a.empty))) fail(`${where}: "${n}": "empty" só em int do formato 2, inteiro`);
+        // [3.x K4] enum também aceita "empty" (data-ozi-alert sem valor = info), desde que seja um dos values
+        if (a.empty !== undefined && !(f2 && ((a.type === 'int' && Number.isInteger(a.empty)) || (a.type === 'enum' && Array.isArray(a.values) && a.values.includes(a.empty))))) fail(`${where}: "${n}": "empty" só em int (inteiro) ou enum (um dos values) do formato 2`);
         if (a.min !== undefined && !(a.type === 'int' && Number.isInteger(a.min))) fail(`${where}: "${n}": "min" só em int, inteiro`);
         for (const l of LANGS) if (!a.desc || !String(a.desc[l] || '').trim()) fail(`${where}: "${n}" sem descrição ${l}`);
     }

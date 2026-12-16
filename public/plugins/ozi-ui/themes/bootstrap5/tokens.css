@@ -103,3 +103,42 @@
     --ozi-auth-dropdown-bg:         var(--bs-body-bg,      #ffffff);
     --ozi-auth-dropdown-shadow:     var(--ozi-shadow-md);
 }
+
+/* ─── ALERT (K4, 3.0) ─────────────────────────────
+   As cores do .alert do BS 5.3 (--bs-{cor}-bg-subtle / -text-emphasis / -border-subtle). No :root e em todo
+   [data-bs-theme]: o BS troca essas variáveis por elemento, então os tokens são resolvidos de novo onde o
+   data-bs-theme muda (o escuro vem do próprio BS, o dark.css só dá o valor de reserva). */
+:root,
+[data-bs-theme] {
+    --ozi-alert-padding-x:            1rem;
+    --ozi-alert-padding-y:            1rem;
+    --ozi-alert-margin-bottom:        1rem;
+    --ozi-alert-border-width:         var(--bs-border-width, 1px);
+    --ozi-alert-radius:               var(--bs-border-radius, 0.375rem);
+    --ozi-alert-gap:                  0.75rem;
+    --ozi-alert-transition:           150ms;
+    --ozi-alert-primary-bg:           var(--bs-primary-bg-subtle, #cfe2ff);
+    --ozi-alert-primary-color:        var(--bs-primary-text-emphasis, #052c65);
+    --ozi-alert-primary-border:       var(--bs-primary-border-subtle, #9ec5fe);
+    --ozi-alert-secondary-bg:         var(--bs-secondary-bg-subtle, #e2e3e5);
+    --ozi-alert-secondary-color:      var(--bs-secondary-text-emphasis, #2b2f32);
+    --ozi-alert-secondary-border:     var(--bs-secondary-border-subtle, #c4c8cb);
+    --ozi-alert-success-bg:           var(--bs-success-bg-subtle, #d1e7dd);
+    --ozi-alert-success-color:        var(--bs-success-text-emphasis, #0a3622);
+    --ozi-alert-success-border:       var(--bs-success-border-subtle, #a3cfbb);
+    --ozi-alert-danger-bg:            var(--bs-danger-bg-subtle, #f8d7da);
+    --ozi-alert-danger-color:         var(--bs-danger-text-emphasis, #58151c);
+    --ozi-alert-danger-border:        var(--bs-danger-border-subtle, #f1aeb5);
+    --ozi-alert-warning-bg:           var(--bs-warning-bg-subtle, #fff3cd);
+    --ozi-alert-warning-color:        var(--bs-warning-text-emphasis, #664d03);
+    --ozi-alert-warning-border:       var(--bs-warning-border-subtle, #ffe69c);
+    --ozi-alert-info-bg:              var(--bs-info-bg-subtle, #cff4fc);
+    --ozi-alert-info-color:           var(--bs-info-text-emphasis, #055160);
+    --ozi-alert-info-border:          var(--bs-info-border-subtle, #9eeaf9);
+    --ozi-alert-light-bg:             var(--bs-light-bg-subtle, #fcfcfd);
+    --ozi-alert-light-color:          var(--bs-light-text-emphasis, #495057);
+    --ozi-alert-light-border:         var(--bs-light-border-subtle, #e9ecef);
+    --ozi-alert-dark-bg:              var(--bs-dark-bg-subtle, #ced4da);
+    --ozi-alert-dark-color:           var(--bs-dark-text-emphasis, #495057);
+    --ozi-alert-dark-border:          var(--bs-dark-border-subtle, #adb5bd);
+}

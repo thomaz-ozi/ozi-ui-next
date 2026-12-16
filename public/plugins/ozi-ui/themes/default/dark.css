@@ -37,6 +37,26 @@
         --ozi-editor-toolbar-bg:    var(--ozi-color-gray-100);
         --ozi-editor-content-bg:    var(--ozi-color-gray-50);
         --ozi-auth-dropdown-bg:     var(--ozi-color-gray-100);
+
+        /* [3.x K4] alert: fundo 20% com preto, texto 60% com branco, borda 60% com preto (light/dark: o cinza invertido) */
+        --ozi-alert-primary-bg:           color-mix(in srgb, var(--ozi-color-primary) 20%, #000000);
+        --ozi-alert-primary-color:        color-mix(in srgb, var(--ozi-color-primary) 60%, #ffffff);
+        --ozi-alert-primary-border:       color-mix(in srgb, var(--ozi-color-primary) 60%, #000000);
+        --ozi-alert-secondary-bg:         color-mix(in srgb, var(--ozi-color-secondary) 20%, #000000);
+        --ozi-alert-secondary-color:      color-mix(in srgb, var(--ozi-color-secondary) 60%, #ffffff);
+        --ozi-alert-secondary-border:     color-mix(in srgb, var(--ozi-color-secondary) 60%, #000000);
+        --ozi-alert-success-bg:           color-mix(in srgb, var(--ozi-color-success) 20%, #000000);
+        --ozi-alert-success-color:        color-mix(in srgb, var(--ozi-color-success) 60%, #ffffff);
+        --ozi-alert-success-border:       color-mix(in srgb, var(--ozi-color-success) 60%, #000000);
+        --ozi-alert-danger-bg:            color-mix(in srgb, var(--ozi-color-danger) 20%, #000000);
+        --ozi-alert-danger-color:         color-mix(in srgb, var(--ozi-color-danger) 60%, #ffffff);
+        --ozi-alert-danger-border:        color-mix(in srgb, var(--ozi-color-danger) 60%, #000000);
+        --ozi-alert-warning-bg:           color-mix(in srgb, var(--ozi-color-warning) 20%, #000000);
+        --ozi-alert-warning-color:        color-mix(in srgb, var(--ozi-color-warning) 60%, #ffffff);
+        --ozi-alert-warning-border:       color-mix(in srgb, var(--ozi-color-warning) 60%, #000000);
+        --ozi-alert-info-bg:              color-mix(in srgb, var(--ozi-color-info) 20%, #000000);
+        --ozi-alert-info-color:           color-mix(in srgb, var(--ozi-color-info) 60%, #ffffff);
+        --ozi-alert-info-border:          color-mix(in srgb, var(--ozi-color-info) 60%, #000000);
     }
 }
 
@@ -65,4 +85,24 @@
     --ozi-editor-toolbar-bg:    var(--ozi-color-gray-100);
     --ozi-editor-content-bg:    var(--ozi-color-gray-50);
     --ozi-auth-dropdown-bg:     var(--ozi-color-gray-100);
+
+    /* [3.x K4] alert: fundo 20% com preto, texto 60% com branco, borda 60% com preto (light/dark: o cinza invertido) */
+    --ozi-alert-primary-bg:           color-mix(in srgb, var(--ozi-color-primary) 20%, #000000);
+    --ozi-alert-primary-color:        color-mix(in srgb, var(--ozi-color-primary) 60%, #ffffff);
+    --ozi-alert-primary-border:       color-mix(in srgb, var(--ozi-color-primary) 60%, #000000);
+    --ozi-alert-secondary-bg:         color-mix(in srgb, var(--ozi-color-secondary) 20%, #000000);
+    --ozi-alert-secondary-color:      color-mix(in srgb, var(--ozi-color-secondary) 60%, #ffffff);
+    --ozi-alert-secondary-border:     color-mix(in srgb, var(--ozi-color-secondary) 60%, #000000);
+    --ozi-alert-success-bg:           color-mix(in srgb, var(--ozi-color-success) 20%, #000000);
+    --ozi-alert-success-color:        color-mix(in srgb, var(--ozi-color-success) 60%, #ffffff);
+    --ozi-alert-success-border:       color-mix(in srgb, var(--ozi-color-success) 60%, #000000);
+    --ozi-alert-danger-bg:            color-mix(in srgb, var(--ozi-color-danger) 20%, #000000);
+    --ozi-alert-danger-color:         color-mix(in srgb, var(--ozi-color-danger) 60%, #ffffff);
+    --ozi-alert-danger-border:        color-mix(in srgb, var(--ozi-color-danger) 60%, #000000);
+    --ozi-alert-warning-bg:           color-mix(in srgb, var(--ozi-color-warning) 20%, #000000);
+    --ozi-alert-warning-color:        color-mix(in srgb, var(--ozi-color-warning) 60%, #ffffff);
+    --ozi-alert-warning-border:       color-mix(in srgb, var(--ozi-color-warning) 60%, #000000);
+    --ozi-alert-info-bg:              color-mix(in srgb, var(--ozi-color-info) 20%, #000000);
+    --ozi-alert-info-color:           color-mix(in srgb, var(--ozi-color-info) 60%, #ffffff);
+    --ozi-alert-info-border:          color-mix(in srgb, var(--ozi-color-info) 60%, #000000);
 }

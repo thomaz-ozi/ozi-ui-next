@@ -32,6 +32,7 @@
  *      A entrada 'audio' saiu: vem do satélite ozi-ui/audio 1.0.0. Plugin desconhecido que virou satélite
  *      (OziAttrs.moved) diz no aviso o que instalar; o aviso sai uma vez por nome. O ?v= do CSS por tema é o
  *      `cache` do data-ozi-satellites (o mesmo dos outros arquivos do satélite) ou a versão da URL no CDN.
+ *    - (2026-12-16, K4) entrada 'alert' (behaviors/ozi-alert), no 'all' antes do toggle.
  *
  *  v3.2.1 — [FIX] guarda de singleton (`if (window.OziConf) return`), como os demais arquivos do
  *    core. No `wire:navigate` o Livewire reexecuta os scripts do <body>, e a ordem de execução
@@ -296,6 +297,14 @@
         // (uso zero medido na F0). Substitutos: receitas Alpine em
         // ozi-ui-docs/v2/referencia/_meta/receitas-alpine.md. Codigo na tag v1-final.
 
+        // 3.x (K4, 16/12): novo. Sem lang próprio (o botão de fechar usa o common.close do core)
+        'alert': {
+            deps: [],
+            js:   'behaviors/ozi-alert/js/ozi-alert.js',
+            css:  'behaviors/ozi-alert/css/ozi-alert.css',
+            lang: null
+        },
+
         'toggle': {
             deps: [],
             js:   'behaviors/ozi-toggle/js/ozi-toggle.js',
@@ -354,6 +363,7 @@
         'auth',
         'check',
         'search',
+        'alert',
         'toggle',
         'search-plugin',
         'livewire'

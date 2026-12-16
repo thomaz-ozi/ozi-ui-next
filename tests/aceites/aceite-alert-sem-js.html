@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-alert só com o CSS (K4)</title>
+<link rel="stylesheet" href="../plugins/ozi-ui/themes/default/tokens.css">
+<link rel="stylesheet" href="../plugins/ozi-ui/behaviors/ozi-alert/css/ozi-alert.css">
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-alert</code> só com o CSS <small>(K4: o CSS mira o atributo)</small></h1>
+<p>Critério: sem nenhum JS do OZI na página, o alert já aparece pronto: fundo, texto e borda da cor, padding e raio
+dos tokens, sem valor = <code>info</code>, texto solto com link no meio numa linha só, ícone no canto. Nada de
+<code>role</code> (isso é do JS).</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando…</div>
+
+<div id="a-danger" data-ozi-alert="danger">Erro ao salvar. <a id="lnk" class="ozi-alert-link" href="#x">Tentar de novo</a> agora.</div>
+<div id="a-info" data-ozi-alert="info">info</div>
+<div id="a-vazio" data-ozi-alert>sem valor</div>
+<div id="a-icone" data-ozi-alert="success"><svg id="ic" class="ozi-alert-icon" viewBox="0 0 24 24"><path d="M2 2h20v20H2z"/></svg><span id="txt">com ícone</span></div>
+<div id="a-ultimo" data-ozi-alert="primary"><p id="p1">um</p><p id="p2">dois</p></div>
+
+<script>
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $ = function (id) { return document.getElementById(id); };
+    var cs = function (id) { return getComputedStyle($(id)); };
+    window.addEventListener('load', function () {
+        var todos = true;
+        todos = check('pré: nenhum JS do OZI carregado', typeof window.OZI === 'undefined' && !document.querySelector('script[src*="ozi"]')) && todos;
+        var d = cs('a-danger');
+        todos = check('fundo, texto e borda da cor (danger ≠ info)', d.backgroundColor !== cs('a-info').backgroundColor && d.borderTopStyle === 'solid'
+            && d.borderTopColor !== d.backgroundColor && d.color !== 'rgb(0, 0, 0)', d.backgroundColor + ' / ' + d.color) && todos;
+        todos = check('forma dos tokens: padding 16px, raio 6px, borda 1px, margem 16px', d.paddingTop === '16px' && d.paddingLeft === '16px'
+            && d.borderTopLeftRadius === '6px' && d.borderTopWidth === '1px' && d.marginBottom === '16px') && todos;
+        todos = check('sem valor = info', cs('a-vazio').backgroundColor === cs('a-info').backgroundColor) && todos;
+        todos = check('texto solto com link no meio fica numa linha só (bloco, não flex)', d.display === 'block'
+            && Math.abs($('lnk').getBoundingClientRect().top - $('a-danger').getBoundingClientRect().top - 17) < 4) && todos;
+        var ic = $('ic').getBoundingClientRect(), tx = $('txt').getBoundingClientRect();
+        todos = check('ícone no canto e o texto recuado', ic.right <= tx.left && Math.abs(ic.top - tx.top) < 8, Math.round(ic.right) + ' ≤ ' + Math.round(tx.left)) && todos;
+        todos = check('último bloco sem margem de baixo (como o .mb-0 do BS)', getComputedStyle($('p2')).marginBottom === '0px' && getComputedStyle($('p1')).marginBottom !== '0px') && todos;
+        todos = check('sem role (o role é do JS)', !document.querySelector('[data-ozi-alert][role]')) && todos;
+        var v = $('veredito');
+        v.textContent = todos ? '✓ ACEITE ozi-alert sem JS: PASSOU' : '✗ ACEITE ozi-alert sem JS: FALHOU';
+        v.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

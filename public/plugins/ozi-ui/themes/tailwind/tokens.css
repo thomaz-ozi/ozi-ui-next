@@ -91,6 +91,41 @@
     --ozi-auth-dropdown-bg:     #ffffff;
     --ozi-auth-dropdown-shadow: var(--ozi-shadow-md);
 
+    /* [3.x K4] alert. Forma: os padrões do .alert do BS 5.3. Cor: a paleta do Tailwind pelas variáveis do
+       @theme do app (B46: mudou --color-red-50 no @theme, o alert acompanha); sem a variável, o padrão do
+       Tailwind. Fundo 50, texto 800, borda 200 */
+    --ozi-alert-padding-x:            1rem;
+    --ozi-alert-padding-y:            1rem;
+    --ozi-alert-margin-bottom:        1rem;
+    --ozi-alert-border-width:         var(--ozi-border-width);
+    --ozi-alert-radius:               var(--ozi-radius-md);
+    --ozi-alert-gap:                  0.75rem;
+    --ozi-alert-transition:           150ms;
+    --ozi-alert-primary-bg:           var(--color-blue-50, #eff6ff);
+    --ozi-alert-primary-color:        var(--color-blue-800, #1e40af);
+    --ozi-alert-primary-border:       var(--color-blue-200, #bfdbfe);
+    --ozi-alert-secondary-bg:         var(--color-slate-50, #f8fafc);
+    --ozi-alert-secondary-color:      var(--color-slate-800, #1e293b);
+    --ozi-alert-secondary-border:     var(--color-slate-200, #e2e8f0);
+    --ozi-alert-success-bg:           var(--color-green-50, #f0fdf4);
+    --ozi-alert-success-color:        var(--color-green-800, #166534);
+    --ozi-alert-success-border:       var(--color-green-200, #bbf7d0);
+    --ozi-alert-danger-bg:            var(--color-red-50, #fef2f2);
+    --ozi-alert-danger-color:         var(--color-red-800, #991b1b);
+    --ozi-alert-danger-border:        var(--color-red-200, #fecaca);
+    --ozi-alert-warning-bg:           var(--color-amber-50, #fffbeb);
+    --ozi-alert-warning-color:        var(--color-amber-800, #92400e);
+    --ozi-alert-warning-border:       var(--color-amber-200, #fde68a);
+    --ozi-alert-info-bg:              var(--color-cyan-50, #ecfeff);
+    --ozi-alert-info-color:           var(--color-cyan-800, #155e75);
+    --ozi-alert-info-border:          var(--color-cyan-200, #a5f3fc);
+    --ozi-alert-light-bg:             var(--color-gray-50, #f9fafb);
+    --ozi-alert-light-color:          var(--color-gray-700, #374151);
+    --ozi-alert-light-border:         var(--color-gray-200, #e5e7eb);
+    --ozi-alert-dark-bg:              var(--color-gray-300, #d1d5db);
+    --ozi-alert-dark-color:           var(--color-gray-800, #1f2937);
+    --ozi-alert-dark-border:          var(--color-gray-400, #9ca3af);
+
     --ozi-progress-height:      3px;
     --ozi-progress-color:       var(--ozi-color-primary);
     --ozi-progress-success-color:#22c55e;

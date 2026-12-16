@@ -1,6 +1,9 @@
 {
  "_": "Gerado por tools/build-manifest.mjs a partir dos manifestos e do core/ozi-attrs.js; não editar à mão. Lido pelo `php artisan ozi:check --lint` (o mesmo registro do aviso OZI-W001 do navegador).",
  "known": [
+  "data-ozi-alert",
+  "data-ozi-alert-close",
+  "data-ozi-alert-dismissible",
   "data-ozi-auth-check",
   "data-ozi-auth-class",
   "data-ozi-auth-confirm",
@@ -253,6 +256,9 @@
   "data-ozi-validate-group"
  ],
  "author": [
+  "data-ozi-alert",
+  "data-ozi-alert-close",
+  "data-ozi-alert-dismissible",
   "data-ozi-auth-check",
   "data-ozi-auth-class",
   "data-ozi-auth-confirm",
@@ -493,6 +499,7 @@
   }
  ],
  "namespaces": [
+  "alert",
   "auth",
   "autocomplete",
   "check",

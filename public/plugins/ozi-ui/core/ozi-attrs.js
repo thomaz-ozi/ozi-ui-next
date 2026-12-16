@@ -39,6 +39,7 @@
  *        known(), meta(), gone(name), hintText(hint) }.
  *
  * Changelog:
+ *   - 3.x (2026-12-16, K4 ozi-alert): `"empty"` do manifesto também em `enum` (presença sem valor = um dos values).
  *   - 3.x (2026-12-15, porta dos satélites, #63 item 3): o `_registerManifest` de um namespace fora do registro
  *       gerado (plugin de satélite) põe os atributos da fatia no registro do W001 e varre a página de novo;
  *       atributo de satélite já no _pluginMap e ainda sem manifesto espera (no CDN o plugin chega depois da 1ª
@@ -172,6 +173,12 @@
             internal: []
         },
         // <<< manifest:search
+        // >>> manifest:alert — gerado de behaviors/ozi-alert/ozi-alert.manifest.json por tools/build-manifest.mjs; não editar à mão
+        alert: {
+            author: ['', 'close', 'dismissible'],
+            internal: []
+        },
+        // <<< manifest:alert
         // >>> manifest:toggle — gerado de behaviors/ozi-toggle/ozi-toggle.manifest.json por tools/build-manifest.mjs; não editar à mão
         toggle: {
             author: ['content', 'hide', 'icon', 'options', 'show', 'slide', 'trigger'],
@@ -618,6 +625,8 @@
                 if (FALSE_WORDS[v.toLowerCase()]) return { ok: true, value: false };
                 return { ok: false };
             case 'enum':
+                // [3.x K4] presença sem valor ("empty" do manifesto): data-ozi-alert = info
+                if (v === '' && a.empty !== undefined) return { ok: true, value: a.empty, empty: true };
                 return (a.values || []).indexOf(v) > -1 ? { ok: true, value: v } : { ok: false };
             default:
                 return { ok: true, value: v };

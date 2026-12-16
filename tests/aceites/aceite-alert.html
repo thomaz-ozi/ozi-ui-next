@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-alert (K4)</title>
+<link rel="stylesheet" href="../plugins/ozi-ui/themes/default/tokens.css">
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    #palco { margin-top: 1.5rem; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-alert</code> <small>(K4, 3.0: os 8 passos do alert do Bootstrap 5.3)</small></h1>
+<p>Critério: as 8 cores e o <code>info</code> sem valor; partes; <code>role</code> pela cor; ícone com
+<code>aria-hidden</code>; botão de fechar criado com o rótulo do idioma; fechar some, sai do DOM, leva o foco ao
+próximo focável; <code>ozi:alert-close</code> cancelável e <code>ozi:alert-closed</code> antes de sair do DOM (chega ao
+<code>document</code>); API <code>OZI.behaviors.alert.close</code>; inspect; W001.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div id="palco">
+    <div id="a-primary" data-ozi-alert="primary">primary</div>
+    <div id="a-secondary" data-ozi-alert="secondary">secondary</div>
+    <div id="a-success" data-ozi-alert="success">success</div>
+    <div id="a-danger" data-ozi-alert="danger">danger</div>
+    <div id="a-warning" data-ozi-alert="warning">warning</div>
+    <div id="a-info" data-ozi-alert="info">info</div>
+    <div id="a-light" data-ozi-alert="light">light</div>
+    <div id="a-dark" data-ozi-alert="dark">dark</div>
+    <div id="a-vazio" data-ozi-alert>sem valor</div>
+    <div id="a-invalido" data-ozi-alert="erro">cor inválida</div>
+    <div id="a-role" data-ozi-alert="danger" role="note">role do dev</div>
+
+    <div id="a-partes" data-ozi-alert="warning" data-ozi-alert-dismissible>
+        <svg id="ic1" class="ozi-alert-icon" viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21z"/></svg>
+        <h4 id="tit" class="ozi-alert-title">Atenção</h4>
+        Seu cadastro vence em 3 dias. <a id="lnk" href="#perfil" class="ozi-alert-link">Atualizar agora</a>.
+        <a id="lnk2" href="#outro">link comum</a>
+    </div>
+
+    <div id="a-icone-rotulado" data-ozi-alert="info"><svg id="ic2" class="ozi-alert-icon" aria-label="Informação" viewBox="0 0 24 24"><path d="M2 2h20v20H2z"/></svg> ícone com rótulo</div>
+
+    <form id="f" onsubmit="window.__enviou = true; return false;">
+        <div id="a-proprio" data-ozi-alert="success" data-ozi-alert-dismissible>
+            Salvo. <button id="b-proprio" data-ozi-alert-close>OK</button>
+        </div>
+    </form>
+
+    <button id="antes">antes</button>
+    <div id="a-foco" data-ozi-alert="info" data-ozi-alert-dismissible>Foco <button id="dentro">dentro</button></div>
+    <button id="depois">depois</button>
+
+    <div id="a-cancela" data-ozi-alert="danger" data-ozi-alert-dismissible>cancelável</div>
+    <div id="a-api" data-ozi-alert="primary"><span id="api-dentro">fechado pela API</span></div>
+    <div id="a-anim" data-ozi-alert="secondary" style="--ozi-alert-transition: 400ms">com animação</div>
+</div>
+
+<div id="fim">
+    <button id="so-antes">só antes</button>
+    <div id="a-ultimo" data-ozi-alert="light" data-ozi-alert-dismissible>último da página</div>
+</div>
+
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['alert'], lang: 'pt-BR' });
+
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).join(' ')); return _warn.apply(console, arguments); };
+
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $ = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    // qualquer cor CSS (rgb, color(srgb …), color-mix) → [r, g, b, a] pelo canvas
+    var _cv = document.createElement('canvas'); _cv.width = _cv.height = 1;
+    var _cx = _cv.getContext('2d', { willReadFrequently: true });
+    function px(cor) { _cx.clearRect(0, 0, 1, 1); _cx.fillStyle = '#000'; _cx.fillStyle = cor; _cx.fillRect(0, 0, 1, 1); return Array.prototype.slice.call(_cx.getImageData(0, 0, 1, 1).data); }
+    var bg = function (el) { return px(getComputedStyle(el).backgroundColor).join(','); };
+
+    OZI.ready(async function () {
+        var todos = true;
+        var api = OZI.behaviors && OZI.behaviors.alert;
+        todos = check('OZI.behaviors.alert exposto (close, inspect)', !!api && typeof api.close === 'function' && typeof api.inspect === 'function') && todos;
+
+        // passo 1 — as 8 cores e o info sem valor
+        var cores = ['primary', 'secondary', 'success', 'danger', 'warning', 'info', 'light', 'dark'];
+        var fundos = cores.map(function (c) { return bg($('a-' + c)); });
+        var unicos = fundos.filter(function (v, i) { return fundos.indexOf(v) === i; });
+        todos = check('1a as 8 cores têm 8 fundos diferentes', unicos.length === 8, unicos.length + ' fundos') && todos;
+        todos = check('1b sem valor = info (mesmo fundo e mesma borda)', bg($('a-vazio')) === bg($('a-info'))
+            && getComputedStyle($('a-vazio')).borderTopColor === getComputedStyle($('a-info')).borderTopColor) && todos;
+        todos = check('1c cor inválida = info no visual', bg($('a-invalido')) === bg($('a-info'))) && todos;
+        todos = check('1d cor inválida avisa no console (valores aceitos)', avisos.some(function (a) { return /data-ozi-alert="erro"/.test(a) && /primary/.test(a); }),
+            avisos.filter(function (a) { return /alert/.test(a); }).join(' | ').slice(0, 160)) && todos;
+        todos = check('1e sem valor não avisa', !avisos.some(function (a) { return /data-ozi-alert=""/.test(a); })) && todos;
+
+        // passos 2–4 — partes
+        var lnk = getComputedStyle($('lnk')), alerta = getComputedStyle($('a-partes'));
+        todos = check('2 .ozi-alert-link na cor do texto do alert, em negrito', lnk.color === alerta.color && Number(lnk.fontWeight) >= 700,
+            lnk.color + ' / ' + lnk.fontWeight) && todos;
+        todos = check('2b <a> sem a classe fica como link comum (não é negrito)', Number(getComputedStyle($('lnk2')).fontWeight) < 700) && todos;
+        todos = check('3 .ozi-alert-title herda a cor e sem margem em cima', getComputedStyle($('tit')).color === alerta.color && getComputedStyle($('tit')).marginTop === '0px') && todos;
+        var ic = $('ic1').getBoundingClientRect(), txt = $('tit').getBoundingClientRect();
+        todos = check('4 ícone no canto, à esquerda do texto, sem sobrepor', ic.right <= txt.left && Math.abs(ic.top - txt.top) < 24,
+            Math.round(ic.right) + ' ≤ ' + Math.round(txt.left)) && todos;
+
+        // passo 8 — role e ícone
+        todos = check('8a role="alert" em danger e warning', $('a-danger').getAttribute('role') === 'alert' && $('a-warning').getAttribute('role') === 'alert') && todos;
+        todos = check('8b role="status" nas outras 6', ['primary', 'secondary', 'success', 'info', 'light', 'dark'].every(function (c) { return $('a-' + c).getAttribute('role') === 'status'; })) && todos;
+        todos = check('8c o role escrito pelo dev vale', $('a-role').getAttribute('role') === 'note') && todos;
+        todos = check('8d sem valor (info) = role="status"', $('a-vazio').getAttribute('role') === 'status') && todos;
+        todos = check('8e ícone sem rótulo ganha aria-hidden="true"', $('ic1').getAttribute('aria-hidden') === 'true') && todos;
+        todos = check('8f ícone com aria-label fica como está', !$('ic2').hasAttribute('aria-hidden')) && todos;
+
+        // passo 5 — botão criado
+        var btn = $('a-partes').querySelector('.ozi-alert-close');
+        todos = check('5a dismissible cria <button type="button" class="ozi-alert-close" data-ozi-alert-close>', !!btn && btn.type === 'button' && btn.hasAttribute('data-ozi-alert-close')) && todos;
+        todos = check('5b rótulo do idioma (pt-BR: "Fechar")', !!btn && btn.getAttribute('aria-label') === 'Fechar', btn && btn.getAttribute('aria-label')) && todos;
+        todos = check('5c botão próprio com data-ozi-alert-close: nenhum outro criado', $('a-proprio').querySelectorAll('button').length === 1) && todos;
+        OZI.hooks.afterRender.run(document);
+        todos = check('5d montar de novo (afterRender) não duplica o botão', $('a-partes').querySelectorAll('.ozi-alert-close').length === 1) && todos;
+        var bb = btn.getBoundingClientRect(), ab = $('a-partes').getBoundingClientRect();
+        todos = check('5e botão no canto de cima à direita', Math.abs(bb.right - ab.right) < 2 && Math.abs(bb.top - ab.top) < 2) && todos;
+
+        // passos 5/6 — fechar pelo clique: ordem dos eventos, closed antes de sair do DOM, chega ao document
+        var log = [];
+        document.addEventListener('ozi:alert-close', function (e) { log.push(['close', e.target.id, e.detail, e.cancelable, e.target.isConnected]); });
+        document.addEventListener('ozi:alert-closed', function (e) { log.push(['closed', e.target.id, e.detail, e.cancelable, e.target.isConnected]); });
+        btn.click();
+        await wait(400);
+        var c1 = log.filter(function (l) { return l[1] === 'a-partes'; });
+        todos = check('6a clique: ozi:alert-close e depois ozi:alert-closed, os dois no document', c1.length === 2 && c1[0][0] === 'close' && c1[1][0] === 'closed') && todos;
+        todos = check('6b ozi:alert-close é cancelável; closed não', c1[0] && c1[0][3] === true && c1[1] && c1[1][3] === false) && todos;
+        todos = check('6c ozi:alert-closed sai com o alert ainda no DOM', c1[1] && c1[1][4] === true) && todos;
+        var d = c1[0] && c1[0][2];
+        todos = check('6d detail { component, name, value, source: "user", variant }', !!d && d.component === 'ozi-alert' && d.name === 'a-partes'
+            && d.value === null && d.source === 'user' && d.variant === 'warning', JSON.stringify(d)) && todos;
+        todos = check('5f depois de fechar, o alert saiu do DOM', !$('a-partes')) && todos;
+
+        // botão próprio dentro de form: fecha e não envia
+        window.__enviou = false;
+        $('b-proprio').click();
+        await wait(300);
+        todos = check('5g botão próprio (submit num form) fecha sem enviar o form', !$('a-proprio') && window.__enviou === false) && todos;
+
+        // foco automático: o próximo focável depois do alert
+        $('dentro').focus();
+        $('a-foco').querySelector('.ozi-alert-close').click();
+        await wait(300);
+        todos = check('5h foco estava dentro: vai ao próximo focável depois do alert', document.activeElement === $('depois'), document.activeElement && document.activeElement.id) && todos;
+        $('a-ultimo').querySelector('.ozi-alert-close').focus();
+        $('a-ultimo').querySelector('.ozi-alert-close').click();
+        await wait(300);
+        todos = check('5i sem próximo: vai ao anterior', document.activeElement === $('so-antes'), document.activeElement && document.activeElement.id) && todos;
+        $('antes').focus();
+        api.close($('a-cancela'));   // será cancelado abaixo? não: este fecha sem o foco estar dentro
+        await wait(300);
+        todos = check('5j foco fora do alert: não mexe', document.activeElement === $('antes')) && todos;
+
+        // cancelar
+        var c2 = document.createElement('div');
+        c2.id = 'a-cancela2'; c2.setAttribute('data-ozi-alert', 'danger'); c2.textContent = 'cancelado';
+        $('palco').appendChild(c2);
+        var cancela = function (e) { if (e.target === c2) e.preventDefault(); };
+        document.addEventListener('ozi:alert-close', cancela);
+        var r = api.close(c2);
+        await wait(300);
+        todos = check('6e ozi:alert-close cancelado: o alert fica e a API devolve false', r === false && c2.isConnected) && todos;
+        document.removeEventListener('ozi:alert-close', cancela);
+
+        // API com elemento de dentro
+        var n = log.length;
+        var r2 = api.close($('api-dentro'));
+        await wait(300);
+        var c3 = log.slice(n).filter(function (l) { return l[1] === 'a-api'; });
+        todos = check('6f API: close(elemento de dentro) fecha o alert, source "api", devolve true', r2 === true && !$('a-api') && c3.length === 2 && c3[0][2].source === 'api') && todos;
+        todos = check('6g API: close() fora de alert devolve false', api.close($('antes')) === false && api.close(null) === false) && todos;
+
+        // animação: some com opacidade e só sai do DOM no fim
+        var an = $('a-anim');
+        api.close(an);
+        await wait(80);
+        var meio = an.isConnected && an.getAnimations().length === 1 && Number(getComputedStyle(an).opacity) < 1;
+        todos = check('5k some com opacidade (token --ozi-alert-transition) e ainda está no DOM no meio', meio, 'opacidade ' + getComputedStyle(an).opacity) && todos;
+        await wait(450);
+        todos = check('5l ao fim da animação, sai do DOM', !an.isConnected) && todos;
+
+        // alert que chega depois: o clique é do document; o afterRender monta role e botão
+        var novo = document.createElement('div');
+        novo.id = 'a-novo'; novo.setAttribute('data-ozi-alert', 'success'); novo.setAttribute('data-ozi-alert-dismissible', '');
+        novo.innerHTML = 'chegou depois <button id="b-novo" type="button" data-ozi-alert-close>x</button>';
+        $('palco').appendChild(novo);
+        $('b-novo').click();
+        await wait(300);
+        todos = check('7a alert que chega depois fecha sem montar (delegação no document)', !novo.isConnected) && todos;
+        var novo2 = document.createElement('div');
+        novo2.setAttribute('data-ozi-alert', 'warning'); novo2.setAttribute('data-ozi-alert-dismissible', ''); novo2.textContent = 'morph';
+        $('palco').appendChild(novo2);
+        OZI.hooks.afterRender.run($('palco'));
+        todos = check('7b afterRender (morph, ozi-load) monta role e botão', novo2.getAttribute('role') === 'alert' && !!novo2.querySelector('.ozi-alert-close')) && todos;
+
+        // inspect
+        var insp = api.inspect($('a-invalido'));
+        todos = check('9a inspect: cor, role e o problema da cor inválida', insp.mounted && insp.state.variant === 'info' && insp.state.role === 'status'
+            && insp.problems && insp.problems[0].code === 'invalid-variant', JSON.stringify(insp)) && todos;
+        var insp2 = api.inspect(novo2);
+        todos = check('9b inspect: dismissible com botão', insp2.state.dismissible === true && insp2.state.closeButton === true && !insp2.problems) && todos;
+
+        // W001
+        avisos.length = 0;
+        OZI.attrs.scan(document);
+        todos = check('10a W001 calado nos atributos do alert', !avisos.some(function (a) { return /OZI-W001/.test(a); }), avisos.join(' | ').slice(0, 200)) && todos;
+        novo2.setAttribute('data-ozi-alert-fechar', '');
+        OZI.attrs.scan(document);
+        todos = check('10b W001 avisa atributo desconhecido do alert', avisos.some(function (a) { return /OZI-W001/.test(a) && /data-ozi-alert-fechar/.test(a); })) && todos;
+
+        vered.textContent = todos ? '✓ ACEITE ozi-alert: PASSOU' : '✗ ACEITE ozi-alert: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+    var vered = document.getElementById('veredito');
+</script>
+</body>
+</html>

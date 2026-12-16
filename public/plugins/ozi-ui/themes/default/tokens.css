@@ -153,6 +153,42 @@
     --ozi-auth-dropdown-bg:         var(--ozi-color-white);
     --ozi-auth-dropdown-shadow:     var(--ozi-shadow-md);
 
+    /* ─── COMPONENTES — ALERT (K4, 3.0) ─────────────── */
+    /* forma: os padrões do .alert do Bootstrap 5.3 */
+    --ozi-alert-padding-x:            1rem;
+    --ozi-alert-padding-y:            1rem;
+    --ozi-alert-margin-bottom:        1rem;
+    --ozi-alert-border-width:         var(--ozi-border-width);
+    --ozi-alert-radius:               var(--ozi-radius-md);
+    --ozi-alert-gap:                  0.75rem;
+    --ozi-alert-transition:           150ms;
+    /* cor (white-label: sai da --ozi-color-*): fundo 10% e borda 30% com branco, texto 40% com preto
+       (o "subtle" e o "emphasis" do BS); light e dark saem do cinza, que o dark.css já inverte */
+    --ozi-alert-primary-bg:           color-mix(in srgb, var(--ozi-color-primary) 10%, #ffffff);
+    --ozi-alert-primary-color:        color-mix(in srgb, var(--ozi-color-primary) 40%, #000000);
+    --ozi-alert-primary-border:       color-mix(in srgb, var(--ozi-color-primary) 30%, #ffffff);
+    --ozi-alert-secondary-bg:         color-mix(in srgb, var(--ozi-color-secondary) 10%, #ffffff);
+    --ozi-alert-secondary-color:      color-mix(in srgb, var(--ozi-color-secondary) 40%, #000000);
+    --ozi-alert-secondary-border:     color-mix(in srgb, var(--ozi-color-secondary) 30%, #ffffff);
+    --ozi-alert-success-bg:           color-mix(in srgb, var(--ozi-color-success) 10%, #ffffff);
+    --ozi-alert-success-color:        color-mix(in srgb, var(--ozi-color-success) 40%, #000000);
+    --ozi-alert-success-border:       color-mix(in srgb, var(--ozi-color-success) 30%, #ffffff);
+    --ozi-alert-danger-bg:            color-mix(in srgb, var(--ozi-color-danger) 10%, #ffffff);
+    --ozi-alert-danger-color:         color-mix(in srgb, var(--ozi-color-danger) 40%, #000000);
+    --ozi-alert-danger-border:        color-mix(in srgb, var(--ozi-color-danger) 30%, #ffffff);
+    --ozi-alert-warning-bg:           color-mix(in srgb, var(--ozi-color-warning) 10%, #ffffff);
+    --ozi-alert-warning-color:        color-mix(in srgb, var(--ozi-color-warning) 40%, #000000);
+    --ozi-alert-warning-border:       color-mix(in srgb, var(--ozi-color-warning) 30%, #ffffff);
+    --ozi-alert-info-bg:              color-mix(in srgb, var(--ozi-color-info) 10%, #ffffff);
+    --ozi-alert-info-color:           color-mix(in srgb, var(--ozi-color-info) 40%, #000000);
+    --ozi-alert-info-border:          color-mix(in srgb, var(--ozi-color-info) 30%, #ffffff);
+    --ozi-alert-light-bg:             var(--ozi-color-gray-50);
+    --ozi-alert-light-color:          var(--ozi-color-gray-700);
+    --ozi-alert-light-border:         var(--ozi-color-gray-200);
+    --ozi-alert-dark-bg:              var(--ozi-color-gray-300);
+    --ozi-alert-dark-color:           var(--ozi-color-gray-800);
+    --ozi-alert-dark-border:          var(--ozi-color-gray-400);
+
     /* ─── COMPONENTES — LOADDATA ────────────────────── */
 
     --ozi-progress-height:          3px;
