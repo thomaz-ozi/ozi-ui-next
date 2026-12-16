@@ -5,8 +5,9 @@
  * Pacote ozi-ui/core 3.x — sem número próprio: a versão é a do pacote (#57).
  *
  * 3.0 (2026-12-16) — K1, camada 1: novo. Casca fina sobre o motor modules/ozi-layer (<dialog>.showModal(), pilha,
- * Esc, foco, destruir por padrão / `keep` oculta). Conteúdo por `#template` (URL chega na camada 2). Vocabulário
- * (K1-c) provisório; eventos (K1-d) no padrão do ozi-alert: -open, -close (cancelável), -closed (autor, 16/12).
+ * Esc, foco, destruir por padrão / `keep` oculta). Conteúdo por `#template` ou URL (camada 2: o motor busca pelo ozi-load). Vocabulário
+ * (K1-c) provisório; eventos (K1-d) no padrão do ozi-alert: -open, -close (cancelável), -closed (autor, 16/12);
+ * camada 2: -error (cancelável) no conteúdo por URL que falhou.
  *
  * Dependências: ozi.js, modules/ozi-layer. Expõe: OZI.components.modal (open, close, destroy, inspect).
  */
@@ -33,9 +34,10 @@
             {"name": "data-ozi-modal-close", "type": "flag"}
         ],
         "events": [
-            {"name": "ozi:modal-open", "detail": {"component": "'ozi-modal'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'template' | 'element'", "kept": "boolean"}},
-            {"name": "ozi:modal-close", "detail": {"component": "'ozi-modal'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'template' | 'element'", "kept": "boolean"}},
-            {"name": "ozi:modal-closed", "detail": {"component": "'ozi-modal'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'template' | 'element'", "kept": "boolean"}}
+            {"name": "ozi:modal-open", "detail": {"component": "'ozi-modal'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'template' | 'url' | 'element'", "kept": "boolean"}},
+            {"name": "ozi:modal-close", "detail": {"component": "'ozi-modal'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'template' | 'url' | 'element'", "kept": "boolean"}},
+            {"name": "ozi:modal-closed", "detail": {"component": "'ozi-modal'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'template' | 'url' | 'element'", "kept": "boolean"}},
+            {"name": "ozi:modal-error", "detail": {"component": "'ozi-modal'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'url'", "kept": "boolean", "reason": "'http' | 'network' | 'timeout' | 'parse'", "status": "number", "url": "string"}}
         ],
         "api": ["open", "close", "destroy", "inspect"],
         "slots": [],
@@ -80,6 +82,7 @@
         emit: function (kind, el, detail) {
             if (kind === 'open')         return _emit(el, 'ozi:modal-open', detail, false);
             if (kind === 'close') return _emit(el, 'ozi:modal-close', detail, true);   // cancelável
+            if (kind === 'error') return _emit(el, 'ozi:modal-error', detail, true);   // cancelável (camada 2)
             return _emit(el, 'ozi:modal-closed', detail, false);
         }
     };

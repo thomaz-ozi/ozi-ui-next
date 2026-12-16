@@ -180,12 +180,17 @@ class OziAssetsTest extends TestCase
 
     public function test_modal_and_sidebar_keys_bring_the_layer_engine(): void
     {
+        $paths = $this->pluginPaths($this->assets()->scripts(['modal', 'sidebar']));
         $this->assertSame(
             ['modules/ozi-layer/js/ozi-layer.js', 'components/ozi-modal/js/ozi-modal.js', 'components/ozi-sidebar/js/ozi-sidebar.js'],
-            $this->pluginPaths($this->assets()->scripts(['modal', 'sidebar']))
+            array_values(array_slice($paths, -3))
         );
+        // K1 camada 2: o conteúdo por URL vem pelo ozi-load, que chega antes do motor
+        $this->assertContains(self::LOADDATA, $paths);
+        $this->assertLessThan(array_search('modules/ozi-layer/js/ozi-layer.js', $paths), array_search(self::LOADDATA, $paths));
         $this->assertSame(
-            ['shared/css/ozi-reset.css', 'modules/ozi-layer/css/ozi-layer.css', 'components/ozi-sidebar/css/ozi-sidebar.css'],
+            ['shared/css/ozi-reset.css', 'modules/ozi-validate/css/ozi-validate.css', 'modules/ozi-load/css/ozi-load.css',
+             'modules/ozi-layer/css/ozi-layer.css', 'components/ozi-sidebar/css/ozi-sidebar.css'],
             $this->pluginPaths($this->assets()->styles(['sidebar']))
         );
     }
@@ -274,6 +279,16 @@ class OziAssetsTest extends TestCase
         $this->assertContains('shared/lang/pt-BR.js', $paths);
         $this->assertContains('components/ozi-select/lang/pt-BR.js', $paths);
         $this->assertNotContains('components/ozi-editor/lang/pt-BR.js', $paths, 'só o lang do que foi carregado');
+    }
+
+    /** K1 camada 2: o modal traz o dicionário do motor (o erro do conteúdo por URL) e o do load. */
+    public function test_modal_brings_the_layer_and_load_dictionaries(): void
+    {
+        $this->app->setLocale('pt_BR');
+        $paths = $this->langPaths((new OziAssets())->setBase('/p/')->setVersion('T')->scripts(['modal']));
+
+        $this->assertContains('modules/ozi-layer/lang/pt-BR.js', $paths);
+        $this->assertContains('modules/ozi-load/lang/pt-BR.js', $paths);
     }
 
     public function test_dictionaries_come_after_the_boot_and_before_the_plugins(): void

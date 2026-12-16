@@ -34,6 +34,7 @@
  *      `cache` do data-ozi-satellites (o mesmo dos outros arquivos do satélite) ou a versão da URL no CDN.
  *    - (2026-12-16, K4) entrada 'alert' (behaviors/ozi-alert), no 'all' antes do toggle.
  *    - (2026-12-16, K1) entradas 'layer' (modules/ozi-layer, o motor), 'modal' e 'sidebar' (deps: layer), no 'all'
+ *    - (2026-12-16, K1 camada 2) 'layer' depende do 'load' (conteúdo por URL) e tem lang/{lang}.js
  *      antes do alert.
  *
  *  v3.2.1 — [FIX] guarda de singleton (`if (window.OziConf) return`), como os demais arquivos do
@@ -195,10 +196,10 @@
 
         // 3.x (K1, 16/12): o motor das camadas do modal e do sidebar
         'layer': {
-            deps: [],
+            deps: ['load'],
             js:   'modules/ozi-layer/js/ozi-layer.js',
             css:  'modules/ozi-layer/css/ozi-layer.css',
-            lang: null
+            lang: 'modules/ozi-layer/lang/{lang}.js'
         },
 
         'password-rules': {

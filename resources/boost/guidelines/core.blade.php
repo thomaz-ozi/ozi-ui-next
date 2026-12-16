@@ -12,7 +12,7 @@ npm, no build step, no jQuery. Configuration is by `data-ozi-*` attributes.
   (input with suggestions), `ozi-editor` (rich text or Markdown), `ozi-validate`, `ozi-search` (live
   filter), `ozi-check` (switch → group → items checkboxes; it has NO radio buttons), `ozi-toggle`
   (show/hide), `ozi-alert` (`data-ozi-alert="danger"`: an alert box, closable), `ozi-modal` / `ozi-sidebar`
-  (`data-ozi-modal="#template"` on a button: a dialog or an offcanvas panel), `ozi-loaddata` (`data-zld-*`: send fields, put the answer in the page); `ozi-audio` only when
+  (`data-ozi-modal="#template"` or `data-ozi-modal="/route"` on a button: a dialog or an offcanvas panel; a route returns an HTML fragment, its `<script>` does not run), `ozi-loaddata` (`data-zld-*`: send fields, put the answer in the page); `ozi-audio` only when
   `ozi-ui/audio` is installed (its manifest is `vendor/ozi-ui/audio/public/ozi-audio.manifest.json`).
 - Never invent attribute names. Every attribute is listed in the plugin manifest, e.g.
   `vendor/ozi-ui/core/public/plugins/ozi-ui/components/ozi-select/ozi-select.manifest.json`

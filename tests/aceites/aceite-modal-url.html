@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-modal e ozi-sidebar (K1, camada 2: conteúdo por URL)</title>
+<link rel="stylesheet" href="../plugins/ozi-ui/themes/default/tokens.css">
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    #palco { margin-top: 1.5rem; display: flex; flex-wrap: wrap; gap: .5rem; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-modal</code> e <code>ozi-sidebar</code> <small>(K1, camada 2: conteúdo por URL)</small></h1>
+<p>Critério (os 5 pontos do autor, ozi-modal.md §8): valor sem <code>#</code> é URL, buscada pelo <code>ozi-load</code> (GET, sem
+a barra global); a camada abre na hora, o "carregando" só depois de 150 ms, o conteúdo entra e os plugins montam; erro
+dentro da camada com <code>ozi:*-error</code> cancelável, bloco <code>danger</code>/<code>role="alert"</code> e o foco no
+botão (401/419: sessão expirou + recarregar; o resto: tentar de novo); fechar no meio aborta sem erro; sem
+<code>-keep</code> busca de novo, com <code>-keep</code> guarda só o que chegou; o mesmo botão não abre duas;
+<code>&lt;script&gt;</code> da resposta não roda e avisa uma vez.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div id="palco">
+    <button id="b-lento" data-ozi-modal="fx/lento" data-ozi-modal-title="Remoto">lento</button>
+    <button id="b-rapido" data-ozi-modal="fx/rapido" data-ozi-modal-title="Rápido">rápido</button>
+    <button id="b-500" data-ozi-modal="fx/500" data-ozi-modal-title="Erro">500</button>
+    <button id="b-401" data-ozi-modal="fx/401" data-ozi-modal-title="Sessão">401</button>
+    <button id="b-419" data-ozi-modal="fx/419" data-ozi-modal-title="CSRF">419</button>
+    <button id="b-rede" data-ozi-modal="fx/rede" data-ozi-modal-title="Rede">rede</button>
+    <button id="b-trava" data-ozi-modal="fx/trava" data-ozi-modal-title="Trava">timeout</button>
+    <button id="b-uma" data-ozi-modal="fx/falha-uma" data-ozi-modal-title="Falha uma vez">falha uma vez</button>
+    <button id="b-conta" data-ozi-modal="fx/conta" data-ozi-modal-title="Conta">sem keep</button>
+    <button id="b-keep" data-ozi-modal="fx/guarda" data-ozi-modal-keep data-ozi-modal-id="guarda" data-ozi-modal-title="Guarda">keep</button>
+    <button id="b-keep-lento" data-ozi-modal="fx/lento-guarda" data-ozi-modal-keep data-ozi-modal-id="guardaLento" data-ozi-modal-title="Guarda lento">keep lento</button>
+    <button id="b-keep-erro" data-ozi-modal="fx/500-guarda" data-ozi-modal-keep data-ozi-modal-id="guardaErro" data-ozi-modal-title="Guarda erro">keep erro</button>
+    <button id="b-script" data-ozi-modal="fx/script" data-ozi-modal-title="Script">script</button>
+    <button id="b-side" data-ozi-sidebar="fx/rapido" data-ozi-sidebar-title="Filtros remotos">sidebar</button>
+    <button id="b-side-500" data-ozi-sidebar="fx/500" data-ozi-sidebar-title="Filtros com erro">sidebar 500</button>
+</div>
+
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['modal', 'sidebar'], lang: 'pt-BR', modules: { load: { timeout: 600 } } });
+
+    // dublê do fetch (hermético): a URL diz o que responder
+    var pedidos = [];
+    var contagem = {};
+    var CONTEUDO = '<p class="resp">conteúdo remoto</p><input id="u-campo" class="campo-fake" data-fake>'
+        + '<footer><button id="u-ok" data-ozi-modal-close>OK</button></footer>';
+    window.fetch = function (url, opts) {
+        opts = opts || {};
+        var u = String(url).replace(/^.*\/fx\//, 'fx/').replace(/\?.*$/, '');
+        pedidos.push({ url: u, method: opts.method });
+        contagem[u] = (contagem[u] || 0) + 1;
+        var atraso = /lento/.test(u) ? 400 : 30;
+        var html = function (corpo, st) { return new Response(corpo, { status: st || 200, headers: { 'content-type': 'text/html' } }); };
+        return new Promise(function (ok, falha) {
+            var abortar = function () {
+                var e; try { e = new DOMException('The operation was aborted.', 'AbortError'); } catch (x) { e = new Error('aborted'); e.name = 'AbortError'; }
+                falha(e);
+            };
+            if (opts.signal && opts.signal.aborted) return abortar();
+            if (opts.signal) opts.signal.addEventListener('abort', abortar);
+            if (u === 'fx/trava') return;   // nunca responde: o timeout do load (600 ms) decide
+            setTimeout(function () {
+                if (u === 'fx/rede') return falha(new TypeError('Failed to fetch'));
+                if (/^fx\/500/.test(u)) return ok(html('<h1>Whoops</h1>', 500));
+                if (u === 'fx/401') return ok(html('não autenticado', 401));
+                if (u === 'fx/419') return ok(html('page expired', 419));
+                if (u === 'fx/falha-uma' && contagem[u] === 1) return ok(html('instável', 503));
+                if (u === 'fx/script') return ok(html('<p class="resp">com script</p><script>window.__rodou = 1;<\/script>'
+                    + '<script type="application/json" id="dados">{"a":1}<\/script>'));
+                if (u === 'fx/conta' || u === 'fx/guarda') return ok(html('<p class="resp">pedido ' + contagem[u] + '</p><input id="g-campo">'));
+                ok(html(CONTEUDO));
+            }, atraso);
+        });
+    };
+
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).join(' ')); return _warn.apply(console, arguments); };
+
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    // exceção no meio do roteiro vira falha visível (sem isso a página só pararia, sem veredito)
+    window.addEventListener('unhandledrejection', function (e) {
+        check('exceção no roteiro', false, String(e.reason && (e.reason.stack || e.reason)).slice(0, 300));
+        vered.textContent = '✗ ACEITE ozi-modal URL: FALHOU';
+    });
+    var $ = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var FECHA = 450;
+    var topo = function () { var l = OZI.modules.layer.top(); return l ? l.el : null; };
+    var corpo = function (el) { return el ? el.querySelector('.ozi-modal-body, .ozi-sidebar-body') : null; };
+    var foco = function () { var a = document.activeElement; return a ? (a.id || a.className || a.tagName) : '-'; };
+
+    var reg, montados = 0;
+    function montaFake(root) {
+        (root.querySelectorAll ? root : document).querySelectorAll('[data-fake]').forEach(function (el) {
+            if (reg.of(el)) return;
+            montados++;
+            reg.set(el, { destroy: function () { reg.remove(el); } });
+        });
+    }
+
+    // o "carregando" aparece? (um observador registra cada entrada)
+    var viuCarregando = 0;
+    new MutationObserver(function (ms) {
+        ms.forEach(function (m) { m.addedNodes.forEach(function (n) {
+            if (n.nodeType === 1 && n.matches('.ozi-modal-loading, .ozi-sidebar-loading')) viuCarregando++;
+        }); });
+    }).observe(document.body, { childList: true, subtree: true });
+
+    var eventos = [];
+    ['ozi:modal-open', 'ozi:modal-error', 'ozi:modal-closed', 'ozi:sidebar-error', 'ozi:load-done', 'ozi:load-cancel', 'ozi:load-error'].forEach(function (n) {
+        document.addEventListener(n, function (e) { eventos.push({ n: n, d: e.detail, alvo: e.target }); });
+    });
+    var ultimo = function (n) { for (var i = eventos.length - 1; i >= 0; i--) if (eventos[i].n === n) return eventos[i]; return null; };
+    var quantos = function (n) { return eventos.filter(function (e) { return e.n === n; }).length; };
+
+    OZI.ready(async function () {
+        var todos = true;
+        var modal = OZI.components.modal, side = OZI.components.sidebar;
+        reg = OZI.helpers.registry('data-fake', 'fake');
+        OZI.hooks.afterRender.register('teste:fake', montaFake);
+
+        todos = check('0 o motor trouxe o ozi-load (dependência do layer)', !!(OZI.modules.load && typeof OZI.modules.load.send === 'function')) && todos;
+
+        // 1 — abre na hora, carregando depois de 150 ms, conteúdo chega e monta
+        $('b-lento').focus();
+        $('b-lento').click();
+        var dlg = topo();
+        var c = corpo(dlg);
+        todos = check('1a abre na hora (dialog modal, título, corpo vazio e aria-busy)', !!dlg && dlg.matches(':modal')
+            && !!dlg.querySelector('.ozi-modal-title') && dlg.querySelector('.ozi-modal-title').textContent === 'Remoto'
+            && c.children.length === 0 && c.getAttribute('aria-busy') === 'true') && todos;
+        todos = check('1b o foco fica no painel enquanto carrega (nunca o X)', document.activeElement === dlg.querySelector('.ozi-modal-panel'), foco()) && todos;
+        var ev = ultimo('ozi:modal-open');
+        todos = check('1c ozi:modal-open na abertura, content url', !!ev && ev.d.content === 'url' && ev.d.source === 'user', ev && JSON.stringify(ev.d)) && todos;
+        await wait(80);
+        todos = check('1d antes de 150 ms, sem "carregando"', !c.querySelector('.ozi-modal-loading')) && todos;
+        await wait(140);
+        var ld = c.querySelector('.ozi-modal-loading');
+        todos = check('1e depois de 150 ms, o "carregando" (role status, barra e "Carregando...")', !!ld && ld.getAttribute('role') === 'status'
+            && !!ld.querySelector('.ozi-modal-loading-bar') && /Carregando/.test(ld.textContent), ld && ld.outerHTML.slice(0, 120)) && todos;
+        todos = check('1f sem a barra global do ozi-load', !document.querySelector('.ozi-load-progress-loading')) && todos;
+        await wait(350);
+        todos = check('1g o conteúdo chegou e o carregando saiu', !!c.querySelector('.resp') && !c.querySelector('.ozi-modal-loading') && !c.hasAttribute('aria-busy')) && todos;
+        todos = check('1h o <footer> da resposta vira o rodapé', !!dlg.querySelector('.ozi-modal-footer #u-ok') && !c.querySelector('footer')) && todos;
+        todos = check('1i os plugins do conteúdo montaram (afterRender)', montados === 1 && !!reg.of($('u-campo')), 'montados=' + montados) && todos;
+        todos = check('1j o foco vai ao 1º campo do conteúdo', document.activeElement === $('u-campo'), foco()) && todos;
+        var done = ultimo('ozi:load-done');
+        todos = check('1k a chegada é o ozi:load-done saindo da camada', !!done && done.alvo === dlg) && todos;
+        todos = check('1l o pedido foi um GET à URL do gatilho', pedidos.length === 1 && pedidos[0].url === 'fx/lento' && pedidos[0].method === 'GET', JSON.stringify(pedidos)) && todos;
+        $('u-ok').click(); await wait(FECHA);
+        todos = check('1m fechar volta o foco ao botão', document.activeElement === $('b-lento') && !dlg.isConnected, foco()) && todos;
+
+        // 2 — rápido: o carregando nem aparece
+        viuCarregando = 0;
+        $('b-rapido').click();
+        await wait(200);
+        todos = check('2a resposta rápida: o "carregando" não pisca', viuCarregando === 0 && !!corpo(topo()).querySelector('.resp'), 'viu=' + viuCarregando) && todos;
+        modal.close(); await wait(FECHA);
+
+        // 3 — erros dentro da camada
+        $('b-500').click(); await wait(120);
+        dlg = topo(); c = corpo(dlg);
+        var err = ultimo('ozi:modal-error');
+        todos = check('3a ozi:modal-error com reason http, status 500 e a url', !!err && err.d.reason === 'http' && err.d.status === 500
+            && err.d.url === 'fx/500' && err.d.component === 'ozi-modal' && err.d.content === 'url' && err.alvo === dlg, err && JSON.stringify(err.d)) && todos;
+        var bloco = c.querySelector('.ozi-modal-error');
+        todos = check('3b bloco data-ozi-alert="danger" com role="alert"', !!bloco && bloco.getAttribute('data-ozi-alert') === 'danger' && bloco.getAttribute('role') === 'alert') && todos;
+        todos = check('3c "Não foi possível carregar." + "Status 500"', !!bloco && /Não foi possível carregar\./.test(bloco.textContent) && /Status 500/.test(bloco.textContent), bloco && bloco.textContent) && todos;
+        var btn = c.querySelector('.ozi-modal-retry');
+        todos = check('3d botão "Tentar de novo" com o foco', !!btn && btn.textContent === 'Tentar de novo' && document.activeElement === btn, foco()) && todos;
+        todos = check('3e a camada fica aberta', dlg.isConnected && dlg.open) && todos;
+        modal.close(); await wait(FECHA);
+
+        $('b-401').click(); await wait(120);
+        c = corpo(topo());
+        btn = c.querySelector('.ozi-modal-retry');
+        todos = check('3f 401: "Sua sessão expirou." + "Recarregar a página" (sem o status)', /Sua sessão expirou\./.test(c.textContent) && !/Status/.test(c.textContent)
+            && !!btn && btn.textContent === 'Recarregar a página' && document.activeElement === btn, c.textContent) && todos;
+        modal.close(); await wait(FECHA);
+        $('b-419').click(); await wait(120);
+        c = corpo(topo());
+        todos = check('3g 419: também sessão expirada', /Sua sessão expirou\./.test(c.textContent) && ultimo('ozi:modal-error').d.status === 419) && todos;
+        modal.close(); await wait(FECHA);
+
+        $('b-rede').click(); await wait(120);
+        c = corpo(topo());
+        err = ultimo('ozi:modal-error');
+        todos = check('3h rede: reason network e "Verifique sua conexão."', !!err && err.d.reason === 'network' && err.d.status === 0
+            && /Verifique sua conexão\./.test(c.textContent), err && JSON.stringify(err.d)) && todos;
+        modal.close(); await wait(FECHA);
+
+        $('b-trava').click(); await wait(800);
+        c = corpo(topo());
+        err = ultimo('ozi:modal-error');
+        todos = check('3i timeout: reason timeout e o texto do load', !!err && err.d.reason === 'timeout' && /demorou demais/.test(c.textContent), err && err.d.reason) && todos;
+        modal.close(); await wait(FECHA);
+
+        // tentar de novo repete o pedido, com o carregando
+        $('b-uma').click(); await wait(120);
+        c = corpo(topo());
+        todos = check('3j 1ª vez falha (503)', !!c.querySelector('.ozi-modal-error') && /Status 503/.test(c.textContent)) && todos;
+        c.querySelector('.ozi-modal-retry').click();
+        todos = check('3k "Tentar de novo" limpa o erro e marca aria-busy', !c.querySelector('.ozi-modal-error') && c.getAttribute('aria-busy') === 'true') && todos;
+        await wait(120);
+        todos = check('3l o 2º pedido traz o conteúdo e o foco vai ao campo', contagem['fx/falha-uma'] === 2 && !!c.querySelector('.resp')
+            && document.activeElement === c.querySelector('#u-campo'), foco()) && todos;
+        modal.close(); await wait(FECHA);
+
+        // ozi:modal-error cancelado: o app mostra o seu; a camada fica aberta com o corpo vazio
+        var cancela = function (e) { e.preventDefault(); };
+        document.addEventListener('ozi:modal-error', cancela);
+        $('b-500').click(); await wait(120);
+        dlg = topo(); c = corpo(dlg);
+        todos = check('3m erro cancelado: aberta, corpo vazio, sem o bloco', dlg.open && c.children.length === 0 && !c.hasAttribute('aria-busy')) && todos;
+        document.removeEventListener('ozi:modal-error', cancela);
+        modal.close(); await wait(FECHA);
+
+        // 4 — fechar e reabrir
+        var erros0 = quantos('ozi:modal-error'), cancels0 = quantos('ozi:load-cancel');
+        $('b-lento').click(); await wait(60);
+        dlg = topo();
+        modal.close(); await wait(FECHA + 400);
+        var cancel = ultimo('ozi:load-cancel');
+        todos = check('4a fechar no meio aborta (ozi:load-cancel reason abort) sem ozi:modal-error', quantos('ozi:load-cancel') === cancels0 + 1
+            && cancel.d && cancel.d.reason === 'abort' && quantos('ozi:modal-error') === erros0 && !dlg.isConnected, cancel && JSON.stringify(cancel.d)) && todos;
+
+        $('b-conta').click(); await wait(120); modal.close(); await wait(FECHA);
+        $('b-conta').click(); await wait(120);
+        todos = check('4b sem -keep, cada abertura busca de novo', contagem['fx/conta'] === 2 && /pedido 2/.test(corpo(topo()).textContent)) && todos;
+        modal.close(); await wait(FECHA);
+
+        $('b-keep').click(); await wait(120);
+        $('g-campo').value = 'digitado';
+        modal.close(); await wait(FECHA);
+        todos = check('4c -keep com conteúdo que chegou fica oculto', !!OZI.modules.layer.get('guarda') && !$('guarda').open) && todos;
+        $('b-keep').click(); await wait(120);
+        todos = check('4d reabrir mostra o guardado sem buscar (e o digitado)', contagem['fx/guarda'] === 1 && /pedido 1/.test(corpo(topo()).textContent)
+            && $('g-campo').value === 'digitado', 'pedidos=' + contagem['fx/guarda']) && todos;
+        modal.close(); await wait(FECHA);
+        modal.destroy('guarda');
+
+        $('b-keep-lento').click(); await wait(60);
+        modal.close(); await wait(FECHA);
+        todos = check('4e -keep fechado no meio do carregamento não fica', !OZI.modules.layer.get('guardaLento') && !$('guardaLento')) && todos;
+        $('b-keep-lento').click(); await wait(500);
+        todos = check('4f e a próxima abertura busca de novo', contagem['fx/lento-guarda'] === 2 && !!corpo(topo()).querySelector('.resp')) && todos;
+        modal.close(); await wait(FECHA);
+        modal.destroy('guardaLento');
+
+        $('b-keep-erro').click(); await wait(120);
+        modal.close(); await wait(FECHA);
+        todos = check('4g -keep fechado com erro não fica', !OZI.modules.layer.get('guardaErro') && !$('guardaErro')) && todos;
+
+        var antes = pedidos.length;
+        $('b-lento').click(); $('b-lento').click();
+        await wait(20);
+        todos = check('4h sem -id, o mesmo botão não abre uma 2ª camada', OZI.modules.layer.stack().length === 1 && pedidos.length === antes + 1,
+            'camadas=' + OZI.modules.layer.stack().length) && todos;
+        modal.close(); await wait(FECHA + 400);
+
+        // 5 — scripts
+        avisos.length = 0;
+        $('b-script').click(); await wait(120);
+        c = corpo(topo());
+        todos = check('5a <script> da resposta não roda', window.__rodou === undefined && !!c.querySelector('.resp')) && todos;
+        var aviso = avisos.filter(function (a) { return /<script>/.test(a) && /afterRender/.test(a) && /ozi:load-done/.test(a); });
+        todos = check('5b aviso de desenvolvimento aponta o afterRender e o ozi:load-done', aviso.length === 1, avisos.join(' | ').slice(0, 200)) && todos;
+        modal.close(); await wait(FECHA);
+        $('b-script').click(); await wait(120);
+        aviso = avisos.filter(function (a) { return /<script>/.test(a); });
+        todos = check('5c o aviso sai uma vez só', aviso.length === 1) && todos;
+        modal.close(); await wait(FECHA);
+
+        // 6 — sidebar e API
+        $('b-side').click(); await wait(150);
+        var s = topo();
+        todos = check('6a sidebar por URL: abre e o conteúdo chega', !!s && s.classList.contains('ozi-sidebar') && !!corpo(s).querySelector('.resp')) && todos;
+        side.close(); await wait(FECHA);
+        $('b-side-500').click(); await wait(150);
+        s = topo();
+        err = ultimo('ozi:sidebar-error');
+        todos = check('6b sidebar: ozi:sidebar-error e o bloco de erro', !!err && err.d.component === 'ozi-sidebar' && err.d.status === 500
+            && !!s.querySelector('.ozi-sidebar-error[role="alert"] .ozi-sidebar-retry')) && todos;
+        side.close(); await wait(FECHA);
+        var api = modal.open({ url: 'fx/rapido', title: 'Pela API' });
+        await wait(120);
+        todos = check('6c modal.open({ url }) devolve o elemento e o conteúdo chega', !!api && api.tagName === 'DIALOG' && !!corpo(api).querySelector('.resp')
+            && ultimo('ozi:modal-open').d.source === 'api') && todos;
+        modal.close(); await wait(FECHA);
+
+        // 7 — W001
+        avisos.length = 0;
+        OZI.attrs.scan(document);
+        todos = check('7 W001 calado', !avisos.some(function (a) { return /OZI-W001/.test(a); }), avisos.join(' | ').slice(0, 200)) && todos;
+
+        vered.textContent = todos ? '✓ ACEITE ozi-modal URL: PASSOU' : '✗ ACEITE ozi-modal URL: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+    var vered = document.getElementById('veredito');
+</script>
+</body>
+</html>

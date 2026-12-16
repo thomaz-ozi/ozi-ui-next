@@ -18,7 +18,19 @@
  *   - Eventos (K1-d, autor 16/12: o padrão do ozi-alert): ozi:{tipo}-open (depois de abrir), ozi:{tipo}-close
  *     (cancelável, antes de fechar), ozi:{tipo}-closed (depois da animação, um instante antes de sair do DOM).
  *
- * Dependências: ozi.js (OZI.helpers, OZI.hooks, OZI.lang, OZI.destroy). Expõe: OZI.modules.layer.
+ * 3.0 (2026-12-16) — K1, camada 2: conteúdo por URL (os 5 pontos decididos com o autor, ozi-modal.md §8).
+ *   - Valor do gatilho que não começa com `#` (ou `open({ url })`) é URL: busca pelo OZI.modules.load.send() (GET,
+ *     sem a barra global, CSRF/timeout/actions do load; ozi:load-* saem da camada). Daí a dependência do `load`.
+ *   - Abre na hora com título e X; o "carregando" (barra fina e texto) só depois de 150 ms; o conteúdo entra quando
+ *     chega e os plugins de dentro montam (afterRender). A chegada é o ozi:load-done da camada (sem evento novo).
+ *   - Erro dentro da camada: ozi:{tipo}-error (cancelável; + reason, status, url); bloco data-ozi-alert="danger" com
+ *     role="alert" e o foco no botão: 401/419 "Sua sessão expirou." + "Recarregar a página"; o resto "Não foi
+ *     possível carregar." + o detalhe + "Tentar de novo" (repete o pedido).
+ *   - Fechar no meio aborta (ozi:load-cancel, sem erro); sem `keep` cada abertura busca de novo; com `keep` guarda só
+ *     o conteúdo que chegou; sem id, o mesmo botão não abre uma 2ª camada enquanto a dele está aberta.
+ *   - <script> da resposta não roda; em desenvolvimento, um aviso (uma vez) aponta o afterRender e o ozi:load-done.
+ *
+ * Dependências: ozi.js (OZI.helpers, OZI.hooks, OZI.lang, OZI.destroy), modules/ozi-load. Expõe: OZI.modules.layer.
  */
 
 (function (window, document) {
@@ -253,7 +265,8 @@
         var layer = {
             id: o.id || (o.prefix + '-' + (++_seq)), prefix: o.prefix, el: b.el, panel: b.panel, body: b.body,
             backdrop: !!o.backdrop, keep: !!o.keep, isStatic: !!o.static, source: o.source || 'element',
-            trigger: o.trigger || document.activeElement, frames: o.frames, emit: o.emit, openSource: o.openSource
+            trigger: o.trigger || document.activeElement, frames: o.frames, emit: o.emit, openSource: o.openSource,
+            url: o.url || null, state: o.url ? 'loading' : 'ready', abort: null
         };
         b.el.setAttribute('id', layer.id);
         bindLayer(layer);
@@ -262,6 +275,7 @@
         var hooks = window.OZI && window.OZI.hooks;
         if (hooks && hooks.afterRender && typeof hooks.afterRender.run === 'function') hooks.afterRender.run(b.el, { source: 'layer' });
         show(layer);
+        if (layer.url) fetchInto(layer);   // camada 2: abre na hora, o conteúdo chega depois
         return layer;
     }
 
@@ -270,6 +284,8 @@
         if (!layer || layer.closing || _stack.indexOf(layer) === -1) return false;
         if (!layer.emit('close', layer.el, detailOf(layer, source))) return false;
         layer.closing = true;
+        // fechar no meio do carregamento cancela o pedido (o ozi-load emite ozi:load-cancel, reason 'abort')
+        if (layer.abort) { var ctrl = layer.abort; layer.abort = null; ctrl.abort(); }
         animate(layer, false, function () {
             layer.closing = false;
             var hadFocus = layer.el.contains(document.activeElement);
@@ -279,7 +295,8 @@
             syncScrollLock();
             // antes de sair do DOM, para chegar ao document
             layer.emit('closed', layer.el, detailOf(layer, source));
-            if (layer.keep) _kept[layer.id] = layer;
+            // keep só guarda conteúdo que chegou: erro ou carregamento no meio não ficam (a próxima abertura busca)
+            if (layer.keep && layer.state === 'ready') _kept[layer.id] = layer;
             else discard(layer);
             var back = layer.trigger;
             if (hadFocus || !document.activeElement || document.activeElement === document.body) {
@@ -306,6 +323,163 @@
     function get(id) {
         for (var i = _stack.length - 1; i >= 0; i--) if (_stack[i].id === id) return _stack[i];
         return _kept[id] || null;
+    }
+
+
+    // ---------------------------------------------
+    // [3b] CONTEÚDO POR URL (camada 2; decidido com o autor, 16/12, ozi-modal.md §8)
+    // ---------------------------------------------
+
+    var LOADING_DELAY = 150;   // o "carregando" só aparece se o conteúdo demorar mais que isso (não pisca)
+
+    // <script> que rodaria numa página (sem type, ou um type de JS); o JSON do select (application/json) não conta
+    var EXEC_SCRIPT = /^(|text\/javascript|application\/javascript|module|text\/ecmascript|application\/ecmascript)$/i;
+
+    function runAfterRender(root) {
+        var hooks = window.OZI && window.OZI.hooks;
+        if (hooks && hooks.afterRender && typeof hooks.afterRender.run === 'function') hooks.afterRender.run(root, { source: 'layer' });
+    }
+
+    /** O <footer> de 1º nível vai para o rodapé (a mesma regra do template, autor 16/12). */
+    function splitFooter(frag) {
+        var footer = null;
+        for (var n = frag.firstElementChild; n; n = n.nextElementSibling) {
+            if (n.tagName === 'FOOTER') {
+                footer = document.createDocumentFragment();
+                while (n.firstChild) footer.appendChild(n.firstChild);
+                frag.removeChild(n);
+                break;
+            }
+        }
+        return footer;
+    }
+
+    function setFooter(layer, footer) {
+        var old = layer.panel.querySelector('.' + layer.prefix + '-footer');
+        if (old) old.parentNode.removeChild(old);
+        if (!footer || !footer.childNodes.length) return;
+        var f = document.createElement('footer');
+        f.className = layer.prefix + '-footer';
+        f.appendChild(footer);
+        layer.panel.appendChild(f);
+    }
+
+    /** O foco só muda se ainda estiver no painel (o usuário não foi para outro lugar enquanto carregava). */
+    function refocus(layer, target) {
+        if (top() !== layer) return;
+        var a = document.activeElement;
+        if (a === layer.panel || a === document.body || !a) (target || focusTarget(layer)).focus({ preventScroll: true });
+    }
+
+    function showLoading(layer) {
+        var p = layer.prefix;
+        var box = document.createElement('div');
+        box.className = p + '-loading';
+        box.setAttribute('role', 'status');
+        var bar = document.createElement('span');
+        bar.className = p + '-loading-bar';
+        bar.setAttribute('aria-hidden', 'true');
+        var txt = document.createElement('span');
+        txt.className = p + '-loading-text';
+        txt.textContent = t('common.loading', 'Carregando...');
+        box.appendChild(bar);
+        box.appendChild(txt);
+        layer.body.appendChild(box);
+    }
+
+    /** Busca a URL da camada pelo ozi-load (GET, sem a barra global) e põe o resultado no corpo. */
+    function fetchInto(layer) {
+        var load = window.OZI && window.OZI.modules && window.OZI.modules.load;
+        layer.state = 'loading';
+        layer.body.innerHTML = '';
+        setFooter(layer, null);
+        layer.body.setAttribute('aria-busy', 'true');
+        if (!load || typeof load.send !== 'function') {
+            devWarn('layer:no-load', { 'pt-BR': 'conteúdo por URL sem o ozi-load carregado (o motor das camadas depende dele)', en: 'content by URL without ozi-load loaded (the layer engine depends on it)', es: 'contenido por URL sin ozi-load cargado (el motor de las capas depende de él)' }, 'layer');
+            fail(layer, { reason: 'network', status: 0 });
+            return;
+        }
+        var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+        layer.abort = ctrl;
+        var timer = setTimeout(function () { if (layer.abort === ctrl && layer.state === 'loading') showLoading(layer); }, LOADING_DELAY);
+        var settle = function (r) {
+            clearTimeout(timer);
+            if (layer.abort !== ctrl) return;   // fechou (o close zera o abort), ou outro pedido (Tentar de novo) assumiu
+            layer.abort = null;
+            if (r.canceled) return;
+            layer.body.removeAttribute('aria-busy');
+            if (r.ok) fill(layer, r); else fail(layer, r);
+        };
+        load.send({ url: layer.url, modeMethod: 'GET', progress: false, signal: ctrl ? ctrl.signal : null }, null, layer.el)
+            .then(function (r) { settle(r || { ok: false, reason: 'network', status: 0 }); },
+                  function (e) { settle({ ok: false, reason: 'network', status: 0, error: e }); });
+    }
+
+    function fill(layer, r) {
+        // resposta JSON: o ozi-load já rodou as `actions`; o corpo fica vazio (conteúdo vindo de JSON: em observação)
+        var html = !r.isJson && typeof r.html === 'string' ? r.html : '';
+        var tpl = document.createElement('template');
+        tpl.innerHTML = html;   // <script> entra inerte: não roda (autor, 16/12)
+        var scripts = Array.prototype.filter.call(tpl.content.querySelectorAll('script'), function (s) {
+            return EXEC_SCRIPT.test(String(s.getAttribute('type') || '').trim());
+        });
+        if (scripts.length) {
+            devWarn('layer:script:' + layer.url, {
+                'pt-BR': layer.prefix + ': a resposta de "' + layer.url + '" traz <script>, que não roda (como no ozi-load). Ponha o JS na página: num hook OZI.hooks.afterRender.register(id, fn(root)) ou ouvindo o ozi:load-done da camada.',
+                en:      layer.prefix + ': the response of "' + layer.url + '" has a <script>, which does not run (as in ozi-load). Put the JS in the page: in an OZI.hooks.afterRender.register(id, fn(root)) hook or listening to the layer\'s ozi:load-done.',
+                es:      layer.prefix + ': la respuesta de "' + layer.url + '" trae <script>, que no se ejecuta (como en ozi-load). Ponga el JS en la página: en un hook OZI.hooks.afterRender.register(id, fn(root)) o escuchando el ozi:load-done de la capa.'
+            }, 'layer');
+        }
+        var frag = tpl.content;
+        var footer = splitFooter(frag);
+        layer.body.innerHTML = '';
+        layer.body.appendChild(frag);
+        setFooter(layer, footer);
+        layer.state = 'ready';
+        runAfterRender(layer.el);   // os plugins do conteúdo montam (os já montados ficam)
+        refocus(layer);
+    }
+
+    function fail(layer, r) {
+        var p = layer.prefix, status = Number(r.status) || 0;
+        var reason = r.reason || (status ? 'http' : 'network');
+        layer.state = 'error';
+        layer.body.innerHTML = '';
+        var d = detailOf(layer, layer.openSource);
+        d.reason = reason; d.status = status; d.url = layer.url;
+        // cancelável: quem cancela mostra o próprio erro (a camada fica aberta, com o corpo vazio)
+        if (!layer.emit('error', layer.el, d)) return;
+
+        var session = status === 401 || status === 419;
+        var box = document.createElement('div');
+        box.className = p + '-error';
+        box.setAttribute('data-ozi-alert', 'danger');
+        box.setAttribute('role', 'alert');
+        var title = document.createElement('p');
+        title.className = 'ozi-alert-title ' + p + '-error-title';
+        title.textContent = session ? t('layer.sessionExpired', 'Sua sessão expirou.') : t('load.network', 'Não foi possível carregar.');
+        box.appendChild(title);
+        if (!session) {
+            var hint = document.createElement('p');
+            hint.className = p + '-error-detail';
+            hint.textContent = reason === 'timeout' ? t('load.timeout', 'O servidor demorou demais para responder.')
+                : reason === 'http' ? t('load.status', 'Status {status}').split('{status}').join(String(status))
+                : reason === 'parse' ? t('load.invalidJson', 'Resposta JSON inválida.')
+                : t('load.networkHint', 'Verifique sua conexão.');
+            box.appendChild(hint);
+        }
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = p + '-retry';
+        btn.textContent = session ? t('layer.reloadPage', 'Recarregar a página') : t('layer.retry', 'Tentar de novo');
+        btn.addEventListener('click', function () {
+            if (session) window.location.reload();
+            else fetchInto(layer);
+        });
+        box.appendChild(btn);
+        layer.body.appendChild(box);
+        runAfterRender(box);   // o ozi-alert, se carregado, dá o visual (o role escrito aqui vale)
+        refocus(layer, btn);
     }
 
 
@@ -356,17 +530,15 @@
         var id = String(ref || '').replace(/^#/, '');
         var tpl = id ? document.getElementById(id) : null;
         if (!tpl || tpl.tagName !== 'TEMPLATE') return null;
-        var frag = tpl.content.cloneNode(true), footer = null;
-        for (var n = frag.firstElementChild; n; n = n.nextElementSibling) {
-            if (n.tagName === 'FOOTER') { footer = document.createDocumentFragment(); while (n.firstChild) footer.appendChild(n.firstChild); frag.removeChild(n); break; }
-        }
-        return { content: frag, footer: footer };
+        var frag = tpl.content.cloneNode(true);
+        return { content: frag, footer: splitFooter(frag) };
     }
 
     /**
      * shell(spec) → a API pública de um tipo de camada.
      * spec = { ns: 'modal', options(conf) → { backdrop, classes[], style{}, frames },
-     *         emit(kind: 'open'|'close'|'closed', el, detail) → boolean } — o componente emite os próprios eventos
+     *         emit(kind: 'open'|'close'|'closed'|'error', el, detail) → boolean } — o componente emite os próprios eventos
+     *         ('close' e 'error' são canceláveis)
      */
     function shell(spec) {
         var ns = spec.ns, prefix = 'ozi-' + ns;
@@ -381,13 +553,14 @@
         function openWith(o, source) {
             o = o || {};
             if (o.id && _kept[o.id]) return open({ id: o.id, trigger: o.trigger, openSource: source });
+            // sem -id, o mesmo botão não abre uma 2ª camada enquanto a dele está aberta (clique duplo = um pedido)
+            if (!o.id && o.trigger) {
+                for (var i = 0; i < _stack.length; i++) if (_stack[i].prefix === prefix && _stack[i].trigger === o.trigger) return _stack[i];
+            }
             var c = null;
             if (o.element && o.element.nodeType === 1) c = { content: o.element, footer: null };
             else if (o.template) c = fromTemplate(o.template);
-            else if (o.url) {
-                devWarn(ns + ':url', { 'pt-BR': prefix + ': conteúdo por URL chega na camada 2 do K1 (por enquanto, só #template)', en: prefix + ': content by URL arrives in K1 layer 2 (for now, #template only)', es: prefix + ': contenido por URL llega en la capa 2 del K1 (por ahora, solo #template)' }, ns);
-                return null;
-            }
+            else if (o.url) c = { content: null, footer: null };   // camada 2: o conteúdo chega pelo ozi-load
             if (!c) {
                 devWarn(ns + ':template:' + (o.template || ''), { 'pt-BR': prefix + ': não achei o <template> "' + (o.template || '') + '"', en: prefix + ': <template> "' + (o.template || '') + '" not found', es: prefix + ': no encontré el <template> "' + (o.template || '') + '"' }, ns);
                 return null;
@@ -397,7 +570,9 @@
                 prefix: prefix, id: o.id || null, title: o.title, icon: o.icon, keep: !!o.keep, 'static': !!o['static'],
                 backdrop: opt.backdrop, classes: opt.classes, style: opt.style, frames: opt.frames,
                 content: c.content, footer: c.footer, closeAttr: CLOSE, emit: spec.emit,
-                source: o.element ? 'element' : 'template', trigger: o.trigger, openSource: source
+                source: o.element ? 'element' : (o.url && !o.template ? 'url' : 'template'),
+                url: o.element || o.template ? null : (o.url ? String(o.url) : null),
+                trigger: o.trigger, openSource: source
             });
         }
 

@@ -157,7 +157,7 @@ AJAX without JavaScript: collect fields, validate, send, and render the response
 | `ozi-auth` | Sign-up / password forms: live rule checklist, confirmation, show/hide |
 | `ozi-toggle` | Show/hide and state toggles |
 | `ozi-alert` | Alerts: Bootstrap's 8 colors, dismissible, accessible, styled by tokens in every theme |
-| `ozi-modal` | Modal dialogs over `<dialog>`: stacked layers, focus, destroy or keep on close |
+| `ozi-modal` | Modal dialogs over `<dialog>`: stacked layers, focus, destroy or keep on close, content from a `<template>` or a URL |
 | `ozi-sidebar` | Offcanvas panel on any edge, with or without backdrop (same engine as the modal) |
 
 **Internal modules** (loaded automatically as dependencies): `ozi-layer`, `ozi-suggest`, `ozi-actions`,

@@ -6,7 +6,8 @@
  *
  * 3.0 (2026-12-16) — K1, camada 1: novo (offcanvas). Mesmo motor do ozi-modal (modules/ozi-layer). Com fundo por
  * padrão (<dialog>.showModal()); `-no-backdrop` usa a Popover API (top layer, página usável) — K1-k. Conteúdo por
- * `#template` (URL chega na camada 2). Eventos (K1-d) no padrão do ozi-alert: -open, -close (cancelável), -closed.
+ * `#template` ou URL (camada 2: o motor busca pelo ozi-load). Eventos (K1-d) no padrão do ozi-alert: -open, -close
+ * (cancelável), -closed; camada 2: -error (cancelável) no conteúdo por URL que falhou.
  *
  * Dependências: ozi.js, modules/ozi-layer. Expõe: OZI.components.sidebar (open, close, destroy, inspect).
  */
@@ -34,9 +35,10 @@
             {"name": "data-ozi-sidebar-close", "type": "flag"}
         ],
         "events": [
-            {"name": "ozi:sidebar-open", "detail": {"component": "'ozi-sidebar'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'template' | 'element'", "kept": "boolean"}},
-            {"name": "ozi:sidebar-close", "detail": {"component": "'ozi-sidebar'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'template' | 'element'", "kept": "boolean"}},
-            {"name": "ozi:sidebar-closed", "detail": {"component": "'ozi-sidebar'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'template' | 'element'", "kept": "boolean"}}
+            {"name": "ozi:sidebar-open", "detail": {"component": "'ozi-sidebar'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'template' | 'url' | 'element'", "kept": "boolean"}},
+            {"name": "ozi:sidebar-close", "detail": {"component": "'ozi-sidebar'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'template' | 'url' | 'element'", "kept": "boolean"}},
+            {"name": "ozi:sidebar-closed", "detail": {"component": "'ozi-sidebar'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'template' | 'url' | 'element'", "kept": "boolean"}},
+            {"name": "ozi:sidebar-error", "detail": {"component": "'ozi-sidebar'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'url'", "kept": "boolean", "reason": "'http' | 'network' | 'timeout' | 'parse'", "status": "number", "url": "string"}}
         ],
         "api": ["open", "close", "destroy", "inspect"],
         "slots": [],
@@ -96,6 +98,7 @@
         emit: function (kind, el, detail) {
             if (kind === 'open')         return _emit(el, 'ozi:sidebar-open', detail, false);
             if (kind === 'close') return _emit(el, 'ozi:sidebar-close', detail, true);   // cancelável
+            if (kind === 'error') return _emit(el, 'ozi:sidebar-error', detail, true);   // cancelável (camada 2)
             return _emit(el, 'ozi:sidebar-closed', detail, false);
         }
     };

@@ -13,7 +13,7 @@
  ],
  "attributes": [
   { "name": "data-ozi-modal", "group": "trigger", "type": "string", "required": true, "example": "#form-cliente",
-    "desc": { "pt-BR": "O conteúdo: `#id` de um `<template>` (um `<footer>` de 1º nível dele vira o rodapé). URL chega na camada 2", "en": "The content: `#id` of a `<template>` (a top-level `<footer>` in it becomes the footer). URL arrives in layer 2", "es": "El contenido: `#id` de un `<template>` (un `<footer>` de 1er nivel se vuelve el pie). URL llega en la capa 2" } },
+    "desc": { "pt-BR": "O conteúdo: `#id` de um `<template>` (um `<footer>` de 1º nível dele vira o rodapé), ou uma URL (o resto: busca pelo ozi-load, GET; um `<footer>` de 1º nível da resposta também vira o rodapé; `<script>` da resposta não roda)", "en": "The content: `#id` of a `<template>` (a top-level `<footer>` in it becomes the footer), or a URL (anything else: fetched by ozi-load, GET; a top-level `<footer>` in the response also becomes the footer; `<script>` in the response does not run)", "es": "El contenido: `#id` de un `<template>` (un `<footer>` de 1er nivel se vuelve el pie), o una URL (lo demás: buscada por ozi-load, GET; un `<footer>` de 1er nivel de la respuesta también se vuelve el pie; `<script>` de la respuesta no se ejecuta)" } },
   { "name": "data-ozi-modal-title", "group": "trigger", "type": "string", "example": "Novo cliente",
     "desc": { "pt-BR": "O título do cabeçalho (também é o nome acessível do modal)", "en": "The header title (also the modal's accessible name)", "es": "El título del encabezado (también es el nombre accesible del modal)" } },
   { "name": "data-ozi-modal-icon", "group": "trigger", "type": "string", "example": "mdi mdi-account",
@@ -34,13 +34,14 @@
  "shared": [],
  "internal": [],
  "events": [
-  { "name": "ozi:modal-open", "detail": { "component": "'ozi-modal'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'template' | 'element'", "kept": "boolean" } },
-  { "name": "ozi:modal-close", "detail": { "component": "'ozi-modal'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'template' | 'element'", "kept": "boolean" } },
-  { "name": "ozi:modal-closed", "detail": { "component": "'ozi-modal'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'template' | 'element'", "kept": "boolean" } }
+  { "name": "ozi:modal-open", "detail": { "component": "'ozi-modal'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'template' | 'url' | 'element'", "kept": "boolean" } },
+  { "name": "ozi:modal-close", "detail": { "component": "'ozi-modal'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'template' | 'url' | 'element'", "kept": "boolean" } },
+  { "name": "ozi:modal-closed", "detail": { "component": "'ozi-modal'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'template' | 'url' | 'element'", "kept": "boolean" } },
+  { "name": "ozi:modal-error", "cancelable": true, "detail": { "component": "'ozi-modal'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'url'", "kept": "boolean", "reason": "'http' | 'network' | 'timeout' | 'parse'", "status": "number", "url": "string" } }
  ],
  "lang": [],
  "api": [
-  { "name": "open", "args": ["o: { template?, element?, title?, icon?, size?, scroll?, static?, keep?, id? }"], "returns": "Element | null",
+  { "name": "open", "args": ["o: { template?, url?, element?, title?, icon?, size?, scroll?, static?, keep?, id? }"], "returns": "Element | null",
     "desc": { "pt-BR": "Abre um modal (`source: 'api'`) e devolve o elemento. `element` recebe um elemento pronto (a integração Livewire usa)", "en": "Opens a modal (`source: 'api'`) and returns the element. `element` takes a ready element (the Livewire integration uses it)", "es": "Abre un modal (`source: 'api'`) y devuelve el elemento. `element` recibe un elemento listo (la integración Livewire lo usa)" } },
   { "name": "close", "args": ["id?: string"], "returns": "boolean",
     "desc": { "pt-BR": "Fecha o modal do topo (ou o do id). `false` se o `ozi:modal-close` foi cancelado", "en": "Closes the top modal (or the one with the id). `false` if `ozi:modal-close` was canceled", "es": "Cierra el modal de arriba (o el del id). `false` si `ozi:modal-close` fue cancelado" } },
@@ -55,6 +56,9 @@
   { "name": "title", "class": "ozi-modal-title", "states": [], "desc": { "pt-BR": "O título", "en": "The title", "es": "El título" } },
   { "name": "body", "class": "ozi-modal-body", "states": [], "desc": { "pt-BR": "O conteúdo, sem reset: o grid do projeto funciona dentro", "en": "The content, without reset: the project's grid works inside", "es": "El contenido, sin reset: el grid del proyecto funciona dentro" } },
   { "name": "footer", "class": "ozi-modal-footer", "states": [], "desc": { "pt-BR": "O rodapé (do `<footer>` do template)", "en": "The footer (from the template's `<footer>`)", "es": "El pie (del `<footer>` del template)" } },
+  { "name": "loading", "class": "ozi-modal-loading", "states": [], "desc": { "pt-BR": "O carregando do modal por URL (barra fina e texto; só depois de 150 ms)", "en": "The loading state of the modal by URL (thin bar and text; only after 150 ms)", "es": "El cargando del modal por URL (barra fina y texto; solo después de 150 ms)" } },
+  { "name": "error", "class": "ozi-modal-error", "states": [], "desc": { "pt-BR": "O erro do conteúdo por URL (`data-ozi-alert=\"danger\"`, `role=\"alert\"`)", "en": "The content-by-URL error (`data-ozi-alert=\"danger\"`, `role=\"alert\"`)", "es": "El error del contenido por URL (`data-ozi-alert=\"danger\"`, `role=\"alert\"`)" } },
+  { "name": "retry", "class": "ozi-modal-retry", "states": [], "desc": { "pt-BR": "O botão do erro (Tentar de novo / Recarregar a página)", "en": "The error button (Try again / Reload the page)", "es": "El botón del error (Intentar de nuevo / Recargar la página)" } },
   { "name": "close", "class": "ozi-modal-close", "states": [], "desc": { "pt-BR": "O botão de fechar do cabeçalho", "en": "The header close button", "es": "El botón de cerrar del encabezado" } }
  ],
  "slots": [],

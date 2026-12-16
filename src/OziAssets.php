@@ -94,6 +94,7 @@ class OziAssets
         'editor'       => 'components/ozi-editor/lang/{lang}.js',
         'auth'         => 'components/ozi-auth/lang/{lang}.js',
         'search'       => 'components/ozi-search/lang/{lang}.js',
+        'layer'        => 'modules/ozi-layer/lang/{lang}.js',   // 3.x (K1 camada 2): erro do conteúdo por URL
     ];
 
 
@@ -124,6 +125,7 @@ class OziAssets
         'editor-image'        => ['editor'],
         'auth'                => ['password'],
         'search-plugin'       => ['search'],
+        'layer'               => ['load'],    // 3.x (K1 camada 2): conteúdo por URL pelo ozi-load
         'modal'               => ['layer'],   // 3.x (K1)
         'sidebar'             => ['layer'],   // 3.x (K1)
     ];

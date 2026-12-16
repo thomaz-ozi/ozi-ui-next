@@ -7,7 +7,7 @@ listed where they changed.
 ## [Unreleased]
 
 ### Added
-- **`ozi-modal`** and **`ozi-sidebar`** (3.0, new, first layer): a modal and an offcanvas panel, built on click.
+- **`ozi-modal`** and **`ozi-sidebar`** (3.0, new, layers 1 and 2): a modal and an offcanvas panel, built on click.
   Keys `modal` and `sidebar` in `@oziScripts` / `@oziStyles` (they bring the internal `ozi-layer` engine).
   - The button carries the attributes: `data-ozi-modal="#template"` (or `data-ozi-sidebar`), `-title`, `-icon`,
     `-id`, `-static`, `-keep`; the modal adds `-size` (`sm`, `md`, `lg`, `xl`, `fullscreen`) and `-scroll`; the
@@ -21,7 +21,20 @@ listed where they changed.
     and reopening by the same `-id` shows it again with what was typed.
   - Events as in `ozi-alert`: `ozi:modal-open` (after opening), `ozi:modal-close` (cancelable, before closing) and
     `ozi:modal-closed` (after the animation, still in the DOM); the same `ozi:sidebar-*` ones. API `OZI.components.modal` / `OZI.components.sidebar`: `open`, `close`, `destroy`, `inspect`.
-  - Content by URL, the loading and error states and the Livewire host come in the next layers.
+  - Content by URL: a value that does not start with `#` (or `open({ url })`) is fetched with `ozi-load` (GET,
+    no global progress bar; CSRF, timeout and `actions` as in any `ozi-load` request). The layer opens at once with
+    its title and X; a thin loading bar and "Loading..." appear only after 150 ms; the content goes in when it
+    arrives and its plugins mount. A top-level `<footer>` in the response becomes the footer. The arrival is the
+    `ozi:load-done` of the layer element.
+  - Errors stay inside the layer: `ozi:modal-error` / `ozi:sidebar-error` (cancelable, with `reason`, `status` and
+    `url`), then a `data-ozi-alert="danger"` block with `role="alert"` and the focus on its button: 401/419 say the
+    session expired and offer to reload the page; the others say it could not load, with the detail, and offer to
+    try again.
+  - Closing during the load aborts it (`ozi:load-cancel`, no error). Without `-keep` every opening fetches again;
+    with `-keep` only content that arrived is kept. The same button does not open a second layer while its own is
+    open. `<script>` tags in the response do not run (a development warning says so once).
+  - The `modal` and `sidebar` keys now also bring `ozi-load` and the `ozi-layer` dictionary.
+  - The Livewire host comes in a later layer.
 - **`OZI.destroy(root)`** (core): unmounts every plugin mounted inside an element (the instances in the core
   registry, and the APIs that destroy by scope).
 - **`ozi-alert`** (3.0, new): the Bootstrap 5.3 alert, step by step, without depending on Bootstrap. Key `alert` in
