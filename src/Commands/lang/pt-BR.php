@@ -54,6 +54,9 @@ return [
     'check.hint.suggest'   => ' — você quis dizer {list}?',
     'check.hint.gone'      => ' — ele saiu na {since}',
     'check.hint.gone_prefix' => ' — saiu na {since}',
+    'check.sat_keys'       => 'satélite: {list}',
+    'check.sat_manifest'   => 'OZI-W002 satélite <fg=white>{package}</>, plugin <fg=white>\'{key}\'</>: manifesto <fg=white>{path}</> ilegível (atributos dele não conferidos)',
+    'check.moved'          => "OZI-W001 <fg=white>{where}</> <fg=white>'{name}'</> é do pacote <fg=white>{package}</> (saiu do core na {since}): instale com composer require {package}",
     'check.hint.or'        => ' ou ',
     'check.registry.receitas Alpine' => 'receitas Alpine',
 
@@ -65,6 +68,7 @@ return [
     'upgrade.dry_note'     => '(--dry-run: nada é gravado)',
     'upgrade.installed'    => 'Versão instalada: <fg=white>{v}</>',
     'upgrade.before'       => '(antes: {v})',
+    'upgrade.satellite'    => 'Satélite: <fg=white>{package} {v}</> <fg=gray>(o CHANGELOG dele vem no pacote dele)</>',
     'upgrade.no_published' => 'Sem cópia publicada em public/: os assets saem do pacote pela rota ozi-ui.asset. Nada a copiar.',
     'upgrade.pkg_missing'  => 'pasta de assets do pacote não encontrada: {path}',
     'upgrade.copy_same'    => 'Cópia publicada <fg=white>{path}</> já igual ao pacote <fg=gray>({n} arquivos)</>',

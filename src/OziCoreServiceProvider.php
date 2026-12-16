@@ -39,6 +39,13 @@ class OziCoreServiceProvider extends ServiceProvider
             __DIR__ . '/../config/ozi-ui.php' => config_path('ozi-ui.php'),
         ], 'ozi-ui');
 
+        // 3.x (porta dos satélites): cada satélite registrado sai no mesmo publish, em satellites/<nome>.
+        // Os satélites registram no register() deles, que roda antes de qualquer boot().
+        $base = trim((string) config('ozi-ui.base_path', 'plugins/ozi-ui'), '/');
+        foreach (OziSatellites::roots() as $name => $root) {
+            $this->publishes([$root => public_path($base . '/satellites/' . $name)], 'ozi-ui');
+        }
+
         $this->registerAssetRoute();
 
         if ($this->app->runningInConsole()) {
@@ -90,10 +97,17 @@ class OziCoreServiceProvider extends ServiceProvider
 
         $assetsRoot = $this->assetsRoot;
         $mimes      = $this->mimes;
+        // 3.x (porta dos satélites): `satellites/<nome>/…` sai da pasta do satélite. Só escalares no `use`.
+        $satellites = OziSatellites::roots();
 
-        Route::get($base . '/{path}', static function (string $path) use ($assetsRoot, $mimes) {
-            $root = realpath($assetsRoot);
-            $file = realpath($assetsRoot . '/' . $path);
+        Route::get($base . '/{path}', static function (string $path) use ($assetsRoot, $mimes, $satellites) {
+            $from = $assetsRoot;
+            if (preg_match('#^satellites/([a-z][a-z0-9-]*)/(.+)$#', $path, $m) && isset($satellites[$m[1]])) {
+                $from = $satellites[$m[1]];
+                $path = $m[2];
+            }
+            $root = realpath($from);
+            $file = realpath($from . '/' . $path);
 
             // 404 se: base inacessível, path traversal para fora da raiz, ou não é arquivo.
             abort_if(

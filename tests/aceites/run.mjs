@@ -80,7 +80,8 @@ function findBrowser() {
 const site = mkdtempSync(join(tmpdir(), 'ozi-aceites-'));
 cpSync(join(ROOT, 'public/plugins/ozi-ui'), join(site, 'plugins/ozi-ui'), { recursive: true });
 // .css só dos temas gerados pelo prompt oficial (A16), que o aceite-temas-gerados.html carrega
-cpSync(PAGES_DIR, join(site, 'teste-v2'), { recursive: true, filter: (p) => statSync(p).isDirectory() || p.endsWith('.html') || /[\\/]temas-gerados[\\/].*\.css$/.test(p) });
+// 3.x: as pastas _satelite-* (satélite de mentira da porta dos satélites) vão inteiras (descritor, JS, CSS, ícones)
+cpSync(PAGES_DIR, join(site, 'teste-v2'), { recursive: true, filter: (p) => statSync(p).isDirectory() || p.endsWith('.html') || /[\\/]temas-gerados[\\/].*\.css$/.test(p) || /[\\/]_satelite-[^\\/]+[\\/]/.test(p) });
 
 const server = createServer((req, res) => {
     const path = join(site, decodeURIComponent(new URL(req.url, 'http://x').pathname));

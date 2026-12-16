@@ -188,6 +188,7 @@
   "data-ozi-pattern-message",
   "data-ozi-required",
   "data-ozi-required-message",
+  "data-ozi-satellites",
   "data-ozi-search",
   "data-ozi-search-col-class",
   "data-ozi-search-container",
@@ -507,6 +508,13 @@
    "prefix": "data-ozi-paste",
    "since": "2.0",
    "hint": "receitas Alpine"
+  }
+ ],
+ "movedPrefixes": [
+  {
+   "prefix": "data-ozi-audio",
+   "package": "ozi-ui/audio",
+   "since": "3.0"
   }
  ],
  "namespaces": [

@@ -233,7 +233,8 @@
             deps: ['validate', 'editor-sanitize'],
             js:   'components/ozi-editor/js/ozi-editor.js',
             css:  'components/ozi-editor/css/ozi-editor.css',
-            lang: 'components/ozi-editor/lang/{lang}.js'
+            lang: 'components/ozi-editor/lang/{lang}.js',
+            icons: 'components/ozi-editor/svg/'   // [3.x] pasta com icons.json (OZI.helpers.icon); era a lista ICON_BUNDLES
         },
 
         'editor-md': {
@@ -263,14 +264,16 @@
             deps: ['load'],
             js:   'components/ozi-audio/js/ozi-audio.js',
             css:  'components/ozi-audio/css/ozi-audio.css',
-            lang: 'components/ozi-audio/lang/{lang}.js'
+            lang: 'components/ozi-audio/lang/{lang}.js',
+            icons: 'components/ozi-audio/svg/'
         },
 
         'auth': {
             deps: ['password-rules'],
             js:   'components/ozi-auth/js/ozi-auth.js',
             css:  'components/ozi-auth/css/ozi-auth.css',
-            lang: 'components/ozi-auth/lang/{lang}.js'
+            lang: 'components/ozi-auth/lang/{lang}.js',
+            icons: 'components/ozi-auth/svg/'
         },
 
         'check': {
@@ -465,6 +468,8 @@
 
         function resolvePath(path) {
             if (!path) return null;
+            // [3.x] entrada de satélite já vem com a URL inteira (base do satélite, não a do core)
+            if (_isAbsolute(path)) return path.replace('{lang}', locale);
             return base + path.replace('{lang}', locale);
         }
 
@@ -474,6 +479,103 @@
             css:  resolvePath(def.css),
             lang: resolvePath(def.lang)
         };
+    }
+
+    /* ─────────────────────────────────────────────
+     * [7b] SATÉLITES (3.x, porta interna, #63 item 3)
+     *
+     * Interno (com `_`), fora da doc; congelado até a 4.0. Um satélite (`ozi-ui/<nome>`) põe as entradas
+     * dele no _pluginMap, no formato do mapa, com caminhos relativos à base dele:
+     *   - @oziScripts: o core/ozi-assets-boot.js, com o que o PHP mandou no `data-ozi-satellites`;
+     *   - CDN/standalone: o `ozi-satellite.js` do satélite, carregado pelo ozi.js a partir do
+     *     `oziConf({ satellites: [url] })`.
+     * Entram na ordem do 'all' depois dos plugins do core e antes das integrações. Chave que já existe no
+     * core não é trocada (avisa); dependência desconhecida avisa e sai. Repetir o mesmo satélite não faz nada.
+     * ───────────────────────────────────────────── */
+
+    var _satellites = {};   // nome → { package, version, base, keys }
+    var FIRST_INTEGRATION = 'search-plugin';
+    var FILE_FIELDS = ['js', 'css', 'lang', 'icons', 'manifest'];
+
+    function _isAbsolute(path) { return /^(?:[a-z][a-z0-9+.-]*:)?\/\//i.test(path) || String(path).charAt(0) === '/'; }
+
+    function _satWarn(key, text) {
+        var h = window.OziHelpers || (window.OZI && window.OZI.helpers);
+        if (h && typeof h._devWarn === 'function') h._devWarn('satellite:' + key, text, 'conf');
+    }
+
+    /** versão pela URL do CDN (`…@1.0.0/…`, `…@v1.2.3-beta.1/…`), senão '?' */
+    function _versionFromUrl(url) {
+        var m = /@v?(\d+\.\d+\.\d+(?:-[0-9a-z.]+)?)\//i.exec(String(url || ''));
+        return m ? m[1] : '?';
+    }
+
+    /**
+     * @param {object} entries  { chave: { deps, js, css, lang, icons, manifest } } (relativos a info.base)
+     * @param {object} info     { package: 'ozi-ui/audio', base: 'https://…/satellites/audio/', version?: '1.0.0' }
+     * @returns {string[]} chaves que entraram
+     */
+    function _addPlugins(entries, info) {
+        info = info || {};
+        var pkg  = String(info.package || '');
+        var m    = /^ozi-ui\/([a-z][a-z0-9-]*)$/.exec(pkg);
+        if (!m || m[1] === 'core') {
+            _satWarn('package:' + pkg, {
+                'pt-BR': 'satélite "' + pkg + '" recusado: a porta só aceita pacotes ozi-ui/<nome>.',
+                en:      'satellite "' + pkg + '" refused: the port only accepts ozi-ui/<name> packages.',
+                es:      'satélite "' + pkg + '" rechazado: la puerta solo acepta paquetes ozi-ui/<nombre>.'
+            });
+            return [];
+        }
+        var name = m[1];
+        if (_satellites[name]) return _satellites[name].keys.slice();   // wire:navigate roda o boot de novo
+
+        var base = String(info.base || '').replace(/\/?$/, '/');
+        var own  = Object.keys(entries || {});
+        var keys = [];
+        own.forEach(function (key) {
+            var e = entries[key];
+            if (!e || typeof e !== 'object' || !e.js) return;
+            if (_pluginMap[key]) {
+                _satWarn('clash:' + key, {
+                    'pt-BR': 'satélite "' + pkg + '": a chave "' + key + '" já existe no core; o plugin do satélite ficou de fora.',
+                    en:      'satellite "' + pkg + '": the key "' + key + '" already exists in the core; the satellite plugin was left out.',
+                    es:      'satélite "' + pkg + '": la clave "' + key + '" ya existe en el core; el plugin del satélite quedó fuera.'
+                });
+                return;
+            }
+            var def = { deps: [], satellite: name };
+            (Array.isArray(e.deps) ? e.deps : []).forEach(function (dep) {
+                if (_pluginMap[dep] || own.indexOf(dep) > -1) { def.deps.push(dep); return; }
+                _satWarn('dep:' + key + ':' + dep, {
+                    'pt-BR': 'satélite "' + pkg + '", plugin "' + key + '": dependência "' + dep + '" desconhecida.',
+                    en:      'satellite "' + pkg + '", plugin "' + key + '": unknown dependency "' + dep + '".',
+                    es:      'satélite "' + pkg + '", plugin "' + key + '": dependencia "' + dep + '" desconocida.'
+                });
+            });
+            FILE_FIELDS.forEach(function (f) {
+                var p = e[f];
+                def[f] = p ? (_isAbsolute(p) ? String(p) : base + String(p).replace(/^\.?\//, '')) : null;
+            });
+            _pluginMap[key] = def;
+            keys.push(key);
+        });
+
+        // ordem do 'all': core → satélites → integrações
+        var at = _allPlugins.indexOf(FIRST_INTEGRATION);
+        if (at < 0) at = _allPlugins.length;
+        _allPlugins.splice.apply(_allPlugins, [at, 0].concat(keys));
+
+        _satellites[name] = { package: pkg, version: String(info.version || _versionFromUrl(base)), base: base, keys: keys };
+        return keys.slice();
+    }
+
+    // o ozi-satellite.js faz `(window.__oziSatellites = window.__oziSatellites || []).push({…})`: antes do core
+    // vira fila (drenada aqui); depois, o push abaixo põe na hora (o caso do ozi.js, que o carrega no boot)
+    function _drainQueue() {
+        var q = Array.isArray(window.__oziSatellites) ? window.__oziSatellites : [];
+        window.__oziSatellites = { push: function (s) { if (s) _addPlugins(s.plugins, s); } };
+        q.forEach(function (s) { if (s) _addPlugins(s.plugins, s); });
     }
 
     /* ─────────────────────────────────────────────
@@ -581,9 +683,23 @@
             var conf    = _conf || _defaults;
             var plugins = _resolvePlugins(conf.plugins || 'all');
             return plugins.indexOf(name) !== -1;
+        },
+
+        // [3.x] porta dos satélites (interno, congelado até a 4.0; ver [7b])
+        _addPlugins: _addPlugins,
+
+        /** [3.x] satélites que entraram: { nome: { package, version, base, keys } } (cópia; o OZI.inspect mostra) */
+        _satellites: function () {
+            var out = {};
+            Object.keys(_satellites).forEach(function (n) {
+                var s = _satellites[n];
+                out[n] = { package: s.package, version: s.version, base: s.base, keys: s.keys.slice() };
+            });
+            return out;
         }
     };
 
     window.OziConf = OziConf;
+    _drainQueue();
 
 })(window);

@@ -511,6 +511,17 @@ listed where they changed.
   - `OZI.inspect()` shows where each value came from and keeps the plugin's own events in its history (not only
     `ozi:change`).
 
+- **Satellite packages** (3.x, groundwork for `ozi-ui/audio`). Some plugins move out of the core into their own
+  `ozi-ui/<name>` packages. Installing one is enough: `composer require ozi-ui/audio` registers it, and its keys work
+  in `@oziScripts` / `@oziStyles` like the core's, with their own version in `?v=`. Without Laravel, add its file to
+  `oziConf({ satellites: ['…/ozi-satellite.js'] })`. A satellite's files are served under
+  `plugins/ozi-ui/satellites/<name>/` and published with `vendor:publish --tag=ozi-ui`.
+  - `OZI.inspect()` lists the versions (`versions: { core, satellites }`).
+  - `php artisan ozi:check` and `ozi:upgrade` show one line per installed satellite; `ozi:check --lint` knows its
+    attributes. A problem in a satellite's files is an OZI-W002 warning, never an error, and the page goes on.
+  - An attribute of a plugin that moved to a satellite that is not installed says which package to install, in the
+    browser (development) and in `ozi:check --lint`.
+
 ### Removed
 - **`toggle-plugin`** (the toggle's Livewire integration file). The toggle has no form value: to send its state to
   the server, listen to `ozi:toggle-change`. Asking for `toggle-plugin` in `@oziScripts` warns that it was removed

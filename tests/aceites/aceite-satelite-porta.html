@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite porta dos satélites (CDN/standalone)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<h1>Aceite porta dos satélites <small>(#63 item 3 — CDN/standalone, satélite de mentira <code>ozi-ui/sonda</code>)</small></h1>
+<p>Critério: <code>oziConf({ satellites: [url] })</code> carrega o <code>ozi-satellite.js</code> antes da lista de
+plugins; as entradas entram no <code>_pluginMap</code> com a base do satélite, depois do core e antes das integrações;
+o plugin carrega com as dependências antes, o idioma, o CSS e o ícone dele; o OZI-W001 conhece os atributos pela fatia
+do manifesto (sem aviso falso e com sugestão para erro de digitação); o <code>OZI.inspect</code> mostra a versão e o
+componente; o <code>OZI.manifest()</code> busca o manifesto pela entrada. Chave do core, pacote de fora e dependência
+desconhecida são recusados com aviso.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div id="s1" data-ozi-sonda="um"></div>
+<div id="s2" data-ozi-sonda="dois" data-ozi-sonda-label="rotulo"></div>
+<div id="sTypo" data-ozi-sonda="tres" data-ozi-sonda-lable="x"></div>
+
+<script>
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).map(String).join(' ')); return _warn.apply(console, arguments); };
+</script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['sonda'], lang: 'pt-BR', satellites: ['_satelite-sonda/public/ozi-satellite.js'] });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $id  = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    // o nome acusado (o 1º entre aspas depois do código), não o da sugestão
+    var w001 = function (attr) { return avisos.filter(function (a) { var m = /OZI-W001[^"]*"([^"]+)"/.exec(a); return !!m && m[1] === attr; }); };
+
+    var vered = $id('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 10s'; vered.className = 'fail'; }, 10000);
+
+    OZI.ready(async function () {
+        var todos = true;
+        try {
+            await wait(150);   // ícone (fetch) e a varredura depois do registro do manifesto
+
+            // ── 1. entradas no _pluginMap
+            var sats = OziConf._satellites();
+            var s = sats.sonda;
+            todos = check('1a o satélite entrou: pacote, versão "?" (sem @x.y.z na URL) e a base dele',
+                !!s && s.package === 'ozi-ui/sonda' && s.version === '?' && /\/teste-v2\/_satelite-sonda\/public\/$/.test(s.base) &&
+                s.keys.join() === 'sonda', JSON.stringify(sats)) && todos;
+            var e = OziConf.getPluginMap().sonda;
+            todos = check('1b entrada com a URL inteira (base do satélite), deps e marca do satélite',
+                !!e && e.satellite === 'sonda' && e.js === s.base + 'js/ozi-sonda.js' && e.icons === s.base + 'svg/' &&
+                e.deps.join() === 'load', JSON.stringify(e)) && todos;
+            var all = OziConf.getAllPlugins();
+            todos = check('1c ordem do "all": depois do core (toggle) e antes das integrações (search-plugin)',
+                all.indexOf('sonda') > all.indexOf('toggle') && all.indexOf('sonda') < all.indexOf('search-plugin'), all.join(',')) && todos;
+            var list = OziConf.getLoadList().map(function (p) { return p.name; });
+            todos = check('1d a lista de carregamento traz as dependências antes do sonda',
+                list.indexOf('load') > -1 && list.indexOf('load') < list.indexOf('sonda') && list[list.length - 1] === 'sonda', list.join(',')) && todos;
+
+            // ── 2. o plugin carregou com o que é dele
+            todos = check('2a plugin carregado depois do ozi-load (deps do descritor)',
+                !!(OZI.components && OZI.components.sonda) && window.__sondaLoadAntes === true) && todos;
+            todos = check('2b idioma do satélite (sonda.ready em pt-BR)',
+                $id('s2').textContent.indexOf('Sonda pronta: rotulo') > -1, $id('s2').textContent) && todos;
+            todos = check('2c CSS do satélite aplicado', getComputedStyle($id('s1')).color === 'rgb(1, 2, 3)', getComputedStyle($id('s1')).color) && todos;
+            var res = (performance.getEntriesByType('resource') || []).map(function (r) { return r.name; });
+            todos = check('2d ícone pela entrada "icons" (icons.json do satélite; nada em components/ozi-sonda/)',
+                !!$id('s1').querySelector('svg[data-sonda-icon="ping"]') &&
+                res.some(function (n) { return /_satelite-sonda\/public\/svg\/icons\.json$/.test(n); }) &&
+                !res.some(function (n) { return n.indexOf('components/ozi-sonda') > -1; }), res.filter(function (n) { return /sonda|svg/.test(n); }).join(' ')) && todos;
+
+            // ── 3. OZI-W001 pela fatia do manifesto
+            todos = check('3a sem W001 para os atributos do satélite (autor e o interno -mounted)',
+                !w001('data-ozi-sonda').length && !w001('data-ozi-sonda-label').length && !w001('data-ozi-sonda-mounted').length &&
+                OZI.attrs.isKnown('data-ozi-sonda-mounted'), avisos.join(' | ')) && todos;
+            var typo = w001('data-ozi-sonda-lable');
+            todos = check('3b erro de digitação num atributo do satélite avisa, uma vez, com a sugestão certa',
+                typo.length === 1 && typo[0].indexOf('data-ozi-sonda-label') > -1, typo.join(' | ')) && todos;
+            todos = check('3c o namespace entrou no registro (OZI.attrs.meta) como os do core',
+                OZI.attrs.meta().namespaces.indexOf('sonda') > -1) && todos;
+            todos = check('3d plugin que ainda mora no core não vira "instale": OZI.attrs.moved("data-ozi-audio-url") é null',
+                OZI.attrs.moved('data-ozi-audio-url') === null) && todos;
+
+            // ── 4. inspect e manifesto
+            var page = await OZI.inspect(undefined, { print: false });
+            todos = check('4a inspect(): versions com o core e o satélite',
+                !!page.versions && page.versions.satellites.sonda === '?' && !!page.versions.core, JSON.stringify(page.versions)) && todos;
+            var comp = (page.components || []).filter(function (c) { return c.plugin === 'sonda'; });
+            todos = check('4b inspect(): os 3 componentes do satélite no resumo', comp.length === 3, JSON.stringify(comp)) && todos;
+            var one = await OZI.inspect($id('s1'), { print: false });
+            todos = check('4c inspect(el): carregado, montado, chave "um", sem problema',
+                one.plugin === 'sonda' && one.loaded && one.mounted === true && one.key === 'um' && one.problems.length === 0,
+                JSON.stringify(one.problems)) && todos;
+            var full = await OZI.manifest('sonda');
+            todos = check('4d OZI.manifest("sonda") busca o completo pela entrada (base do satélite)',
+                !!full && full.plugin === 'ozi-sonda' && full.attributes.length === 2 && full.internal[0] === 'data-ozi-sonda-mounted') && todos;
+
+            // ── 5. recusas
+            var antes = avisos.length;
+            var again = OziConf._addPlugins({ sonda: { js: 'js/ozi-sonda.js' } }, { package: 'ozi-ui/sonda', base: '/x/' });
+            todos = check('5a repetir o satélite (wire:navigate) não duplica nada',
+                again.join() === 'sonda' && OziConf.getAllPlugins().filter(function (k) { return k === 'sonda'; }).length === 1 &&
+                OziConf.getPluginMap().sonda.js === s.base + 'js/ozi-sonda.js') && todos;
+            var selJs = OziConf.getPluginMap().select.js;
+            var clash = OziConf._addPlugins({ select: { js: 'js/x.js' }, novo: { js: 'js/n.js', deps: ['load', 'naoexiste'] } },
+                                            { package: 'ozi-ui/outro', base: '/o/' });
+            var avClash = avisos.slice(antes).filter(function (a) { return a.indexOf('"select"') > -1 && a.indexOf('ozi-ui/outro') > -1; });
+            todos = check('5b chave do core: o satélite não troca a entrada (avisa); a outra chave entra',
+                clash.join() === 'novo' && OziConf.getPluginMap().select.js === selJs && avClash.length === 1, avClash.join(' | ')) && todos;
+            var avDep = avisos.slice(antes).filter(function (a) { return a.indexOf('naoexiste') > -1; });
+            todos = check('5c dependência desconhecida: avisa e sai (fica só o load)',
+                OziConf.getPluginMap().novo.deps.join() === 'load' && avDep.length === 1, avDep.join(' | ')) && todos;
+            var fora = OziConf._addPlugins({ x: { js: 'x.js' } }, { package: 'acme/x', base: '/a/' });
+            var core = OziConf._addPlugins({ y: { js: 'y.js' } }, { package: 'ozi-ui/core', base: '/c/' });
+            todos = check('5d pacote fora de ozi-ui/* (e o próprio ozi-ui/core) recusado',
+                fora.length === 0 && core.length === 0 && !OziConf.getPluginMap().x && !OziConf.getPluginMap().y) && todos;
+            var cdn = OziConf._addPlugins({ z: { js: 'z.js' } }, { package: 'ozi-ui/zeta', base: 'https://cdn.example/gh/thomaz-ozi/ozi-ui-satellite-zeta@1.2.3/public/' });
+            todos = check('5e versão pela URL do CDN (@1.2.3)', cdn.join() === 'z' && OziConf._satellites().zeta.version === '1.2.3') && todos;
+
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            todos = false;
+        }
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE porta dos satélites: PASSOU' : '✗ ACEITE porta dos satélites: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

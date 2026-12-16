@@ -176,6 +176,9 @@ function validate(m) {
             }
         }
         if (!('value' in d)) fail(`${where}: formato 2 precisa de "value" (null se o plugin não tem valor de formulário)`);
+        // [3.x, B51 / porta dos satélites] de onde vem a chave da instância no OZI.inspect quando não é o valor do
+        // atributo do plugin (o audio guarda pelo id). Só "id" por enquanto.
+        if (d.instanceKey !== undefined && d.instanceKey !== 'id') fail(`${where}: "instanceKey" só aceita "id"`);
     }
     for (const n of d.internal || []) {
         if (!n.startsWith(base + '-')) fail(`${where}: interno "${n}" fora do namespace ${base}`);
@@ -464,6 +467,10 @@ for (const m of manifests) {
                 slots: (d.slots || []).map((x) => (typeof x === 'string' ? x : x.name)),
                 value: d.value === undefined ? null : d.value,
             };
+            // [3.x, porta dos satélites] o W001 de um plugin de satélite sai da fatia (não há REGISTRY gerado para
+            // ele no core): os internos vão junto, só quando há. instanceKey: a chave da instância no inspect (B51)
+            if ((d.internal || []).length) slice.internal = d.internal.slice().sort();
+            if (d.instanceKey) slice.instanceKey = d.instanceKey;
             const mainSrc = read(main);
             const eol = mainSrc.includes('\r\n') ? '\r\n' : '\n';
             const norm = mainSrc.replace(/\r\n/g, '\n');
@@ -559,6 +566,8 @@ const registryJson = JSON.stringify({
     author:       sorted(reg.author),
     special:      Object.fromEntries(Object.keys(special).sort().map((k) => [k, special[k]])),
     gonePrefixes: jsLiteral('GONE_PREFIXES') || [],
+    // [3.x, porta dos satélites] plugin que virou satélite: o ozi:check e o ozi:upgrade dizem "instale ozi-ui/<nome>"
+    movedPrefixes: jsLiteral('MOVED_PREFIXES') || [],
     namespaces:   reg.namespaces.slice().sort(),
     zld:          { known: sorted(reg.zldKnown), author: sorted(reg.zldAuthor) },
 }, null, 1) + '\n';

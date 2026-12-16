@@ -61,6 +61,10 @@ class OziUpgradeCommand extends Command
         $this->newLine();
         $this->line('  ' . $this->t('upgrade.installed', ['v' => OziVersion::label()])
             . ($prev !== null && $prev !== '' && $prev !== $version ? ' <fg=gray>' . $this->t('upgrade.before', ['v' => $prev]) . '</>' : ''));
+        // 3.x (#63): uma linha por satélite; o CHANGELOG listado abaixo é só o do core
+        foreach (app(OziAssets::class)->getSatellites() as $s) {
+            $this->line('  ' . $this->t('upgrade.satellite', ['package' => $s['package'], 'v' => $s['version']]));
+        }
         $this->newLine();
 
         // ── 1. cópia publicada ───────────────────────────────────────────

@@ -21,6 +21,9 @@ final class OziVersion
     /** @var array{0:?string,1:?string}|null  só para testes */
     private static ?array $fake = null;
 
+    /** @var array<string,array{0:?string,1:?string}> só para testes: pacote => [pretty, reference] */
+    private static array $fakes = [];
+
     /** Versão de lançamento sem o "v" da tag; null num branch de desenvolvimento ou se desconhecida. */
     public static function release(?string $pretty = null): ?string
     {
@@ -55,6 +58,29 @@ final class OziVersion
         return $pretty !== null && $pretty !== '' && self::release($pretty) === null;
     }
 
+    /**
+     * [3.x, porta dos satélites] ?v= de outro pacote ozi-ui/* (satélite): o mesmo cálculo, pelo InstalledVersions dele.
+     * Sem o pacote no InstalledVersions, "dev".
+     */
+    public static function cacheKeyOf(string $package): string
+    {
+        [$pretty, $reference] = self::read($package);
+        return self::cacheKey($pretty ?? '', $reference);
+    }
+
+    /** [3.x] texto para pessoas da versão de outro pacote: "1.0.0", "1.x-dev (abc1234)" ou "?". */
+    public static function labelOf(string $package): string
+    {
+        [$pretty, $reference] = self::read($package);
+        return self::label($pretty ?? '', $reference);
+    }
+
+    /** Testes: simula outro pacote (satélite) no InstalledVersions. */
+    public static function fakePackage(string $package, ?string $pretty, ?string $reference = null): void
+    {
+        self::$fakes[$package] = [$pretty, $reference];
+    }
+
     /** Testes: simula o que o InstalledVersions diria (pretty null = pacote não instalado). */
     public static function fake(?string $pretty, ?string $reference = null): void
     {
@@ -64,7 +90,8 @@ final class OziVersion
     /** Testes: volta a ler o InstalledVersions. */
     public static function reset(): void
     {
-        self::$fake = null;
+        self::$fake  = null;
+        self::$fakes = [];
     }
 
     /** Valores passados (testes) ou os do InstalledVersions. @return array{0:?string,1:?string} */
@@ -74,16 +101,17 @@ final class OziVersion
     }
 
     /** @return array{0:?string,1:?string} [pretty_version, reference] */
-    private static function read(): array
+    private static function read(string $package = self::PACKAGE): array
     {
-        if (self::$fake !== null) return self::$fake;
+        if ($package === self::PACKAGE && self::$fake !== null) return self::$fake;
+        if (isset(self::$fakes[$package])) return self::$fakes[$package];
         if (!class_exists(\Composer\InstalledVersions::class)
-            || !\Composer\InstalledVersions::isInstalled(self::PACKAGE)) {
+            || !\Composer\InstalledVersions::isInstalled($package)) {
             return [null, null];
         }
         return [
-            \Composer\InstalledVersions::getPrettyVersion(self::PACKAGE),
-            \Composer\InstalledVersions::getReference(self::PACKAGE),
+            \Composer\InstalledVersions::getPrettyVersion($package),
+            \Composer\InstalledVersions::getReference($package),
         ];
     }
 

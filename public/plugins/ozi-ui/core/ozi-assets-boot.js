@@ -5,6 +5,9 @@
  *  Ver: 1.2.0
  *  2026-12-02
  *
+ *  3.x (porta dos satélites, #63 item 3): lê `data-ozi-satellites` da própria tag (o OziAssets.php emite as
+ *    entradas de cada satélite registrado) e as põe no _pluginMap pelo OziConf._addPlugins (interno).
+ *
  *  v1.2.0 (pacote 2.14.0, B39 da v3 antecipada) — `OZI.version` e `OZI.ready(fn)` também no
  *    caminho @oziScripts, como no ozi.js. `OZI.version` é a versão do ozi.js (o mesmo valor nos
  *    dois caminhos, decisão do autor em 02/12; o aceite-oziscripts-ready confere contra o ozi.js).
@@ -70,6 +73,18 @@
         window.OziConf.init();
         window.OziConf.apply({ core: { urlBase: base }, lang: locale });
         OZI.conf = window.OziConf.get();
+    }
+
+    // 3.x (porta dos satélites, #63 item 3): o PHP manda as entradas de cada satélite registrado
+    // (OziSatellites), com a base e a versão dele; entram no _pluginMap antes dos plugins rodarem
+    var sats = me ? me.getAttribute('data-ozi-satellites') : null;
+    if (sats && window.OziConf && typeof window.OziConf._addPlugins === 'function') {
+        try {
+            var list = JSON.parse(sats) || {};
+            Object.keys(list).forEach(function (n) { window.OziConf._addPlugins(list[n].plugins, list[n]); });
+        } catch (e) {
+            if (window.console) console.warn('[OZI] data-ozi-satellites inválido:', e && e.message);
+        }
     }
 
     function initLang() {

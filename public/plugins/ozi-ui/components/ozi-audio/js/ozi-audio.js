@@ -211,7 +211,8 @@
         ],
         "api": ["init", "get", "getAll", "play", "pause", "record", "recordPause", "recordResume", "stopRecord", "save", "value", "discard", "destroy", "inspect"],
         "slots": [],
-        "value": "string | null"
+        "value": "string | null",
+        "instanceKey": "id"
     };
     // <<< manifest:runtime
 

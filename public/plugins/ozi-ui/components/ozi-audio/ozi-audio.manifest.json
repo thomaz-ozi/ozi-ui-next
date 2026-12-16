@@ -5,6 +5,7 @@
  "namespace": "audio",
  "type": "component",
  "deps": ["load"],
+ "instanceKey": "id",
  "groups": [
   { "id": "mode", "title": { "pt-BR": "Modo e áudio", "en": "Mode and audio", "es": "Modo y audio" },
     "note": { "pt-BR": "Todos os atributos vão num `<div>` vazio: o componente monta os controles dentro dele. Sem `id`, ele ganha um (`ozi-audio-N`), que é a chave da API (`OZI.components.audio.play('id')`).", "en": "All attributes go on an empty `<div>`: the component builds the controls inside it. Without an `id`, it gets one (`ozi-audio-N`), which is the API key (`OZI.components.audio.play('id')`).", "es": "Todos los atributos van en un `<div>` vacío: el componente arma los controles dentro. Sin `id`, recibe uno (`ozi-audio-N`), que es la clave de la API (`OZI.components.audio.play('id')`)." } },

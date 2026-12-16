@@ -276,6 +276,27 @@
     }
 
     /* ─────────────────────────────────────────────
+     * [8b] SATÉLITES NO CDN/STANDALONE (3.x, porta interna, #63 item 3)
+     *
+     * oziConf({ satellites: ['https://…/ozi-satellite.js'] }) antes do boot: cada arquivo (gerado do
+     * ozi-satellite.json pelo build do satélite) põe as entradas dele no _pluginMap
+     * (OziConf._addPlugins, pela fila window.__oziSatellites) ANTES da lista de carregamento ser
+     * resolvida e antes da 1ª varredura do OZI-W001. Arquivo que falha avisa e o boot segue.
+     * ───────────────────────────────────────────── */
+
+    function _loadSatellites(list) {
+        if (!Array.isArray(list) || !list.length) return Promise.resolve();
+        return list.reduce(function (chain, url) {
+            return chain.then(function () {
+                if (typeof url !== 'string' || !url) return null;
+                return _loadScript(url, false).catch(function () {
+                    _log('warn', 'satélite não carregou: ' + url);
+                });
+            });
+        }, Promise.resolve());
+    }
+
+    /* ─────────────────────────────────────────────
      * [9] PONTE DE HOOKS — REMOVIDA no corte 2.0.0
      *
      * A ponte zldConf.zldHooks -> OZI.hooks que vivia aqui (_bridgeHooks)
@@ -326,6 +347,7 @@
         _log('info', 'iniciando boot...');
 
         _loadCoreSystems()
+            .then(function () { return _loadSatellites(_pendingConf && _pendingConf.satellites); })
             .then(function () {
 
                 if (typeof window.OziConf === 'undefined') {

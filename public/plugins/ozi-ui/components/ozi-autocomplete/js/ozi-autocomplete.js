@@ -197,7 +197,8 @@
         ],
         "api": ["init", "get", "getAll", "value", "item", "clear", "setOptions", "reload", "destroy", "inspect"],
         "slots": [],
-        "value": "string | null"
+        "value": "string | null",
+        "internal": ["data-ozi-autocomplete-hidden"]
     };
     // <<< manifest:runtime
 

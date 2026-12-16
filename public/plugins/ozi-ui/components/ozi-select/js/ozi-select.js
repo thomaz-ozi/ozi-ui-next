@@ -339,7 +339,8 @@
         ],
         "api": ["init", "get", "getAll", "value", "items", "clear", "open", "close", "disable", "enable", "required", "setOptions", "reload", "destroy", "inspect"],
         "slots": ["footer"],
-        "value": {"single": "string | null", "multiple": "string[]"}
+        "value": {"single": "string | null", "multiple": "string[]"},
+        "internal": ["data-ozi-select-action", "data-ozi-select-creatable-option", "data-ozi-select-generated-hidden"]
     };
     // <<< manifest:runtime
 

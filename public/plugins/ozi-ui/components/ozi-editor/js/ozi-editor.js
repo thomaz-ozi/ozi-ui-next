@@ -552,7 +552,8 @@
         ],
         "api": ["init", "get", "getAll", "value", "disable", "enable", "expand", "collapse", "reload", "destroy", "insert", "getSelection", "registerCommandEngine", "registerConverters", "md", "inspect"],
         "slots": [],
-        "value": "string"
+        "value": "string",
+        "internal": ["data-ozi-editor-collapse-id", "data-ozi-editor-collapse-panel", "data-ozi-editor-image-align", "data-ozi-editor-image-align-icon", "data-ozi-editor-image-align-pending", "data-ozi-editor-image-alt-input", "data-ozi-editor-image-apply", "data-ozi-editor-image-file-input", "data-ozi-editor-image-filename", "data-ozi-editor-image-height-input", "data-ozi-editor-image-remove", "data-ozi-editor-image-url-input", "data-ozi-editor-image-width-input", "data-ozi-editor-link-apply", "data-ozi-editor-link-input", "data-ozi-editor-link-remove", "data-ozi-editor-popover-id", "data-ozi-editor-popover-wrap", "data-ozi-editor-scroll-dir", "data-ozi-editor-swatch", "data-ozi-editor-swatch-custom", "data-ozi-editor-swatch-none", "data-ozi-editor-table-action", "data-ozi-editor-table-apply", "data-ozi-editor-table-col", "data-ozi-editor-table-cols", "data-ozi-editor-table-grid", "data-ozi-editor-table-header", "data-ozi-editor-table-panel", "data-ozi-editor-table-row", "data-ozi-editor-table-rows", "data-ozi-editor-table-size-label", "data-ozi-editor-tool", "data-ozi-editor-tool-blocked", "data-ozi-editor-tool-pending", "data-ozi-editor-toolbar-bp", "data-ozi-editor-toolbar-bp-until", "data-ozi-editor-type"]
     };
     // <<< manifest:runtime
 

@@ -4,6 +4,7 @@ namespace OziUI\Core\Commands;
 
 use Illuminate\Console\Command;
 use OziUI\Core\OziAssets;
+use OziUI\Core\OziSatellites;
 
 /**
  * Verificação do ecossistema ozi-ui (v2).
@@ -26,6 +27,8 @@ use OziUI\Core\OziAssets;
  *   4. Deriva OziAssets ↔ _pluginMap (dois sentidos, com exceções documentadas)
  *   4c. Deriva do `deps:` — o $scriptDeps do OziAssets espelha o _pluginMap
  *   5. config/ozi-ui.php disponível (publicado OU merge do pacote)
+ *   5b. 3.x (#63): uma linha por satélite instalado (pacote, versão, chaves) e os problemas dos descritores
+ *       (OZI-W002, contam como o 6). O --lint usa os manifestos dos satélites e a tabela movedPrefixes.
  *   6. Chaves do @oziScripts/@oziStyles nas views (OZI-W002, só avisa)
  *   7. Com --lint (2.12.0, N7 do roadmap "pronto para IA"): os data-ozi-* / data-zld-* das views
  *      contra o registro dos manifestos (OZI-W001, o mesmo do aviso do navegador, lido de
@@ -204,9 +207,14 @@ class OziCheckCommand extends Command
             $allOk = false;
         }
 
+        // ── 5b. Satélites (3.x, #63; porta-satelites.md P5) ──────────────
+        // Uma linha por satélite instalado e os problemas dos descritores (OZI-W002, como no @oziScripts).
+        // Ficam fora da deriva do check 4: o _pluginMap do core não os conhece.
+        $w002 = $this->checkSatellites($assets);
+
         // ── 6. Chaves do @oziScripts/@oziStyles nos Blade (OZI-W002, 2.10.0) ──
         // Só avisa (não muda o código de saída): é a mesma regra do aviso em runtime.
-        $w002 = $this->checkBladeKeys(app(OziAssets::class));
+        $w002 += $this->checkBladeKeys(app(OziAssets::class));
 
         // ── 7. --lint: atributos das views e plugins carregados (OZI-W001 / OZI-W003, 2.12.0) ──
         $lintFound = 0;
@@ -261,9 +269,10 @@ class OziCheckCommand extends Command
             return 0;
         }
 
+        $found     = 0;
+        $reg       = $this->withSatellites($reg, $assets, $found);
         $known     = array_flip($reg['known']);
         $zldKnown  = array_flip($reg['zld']['known'] ?? []);
-        $found     = 0;
         $used      = [];   // chave do @oziScripts => "arquivo:linha" do 1º uso
         $loaded    = [];   // chaves carregadas (união de todos os @oziScripts)
         $loadsAll  = false;
@@ -310,6 +319,15 @@ class OziCheckCommand extends Command
                         $this->line('  <fg=yellow>⚠</> ' . $this->t('check.renamed', [
                             'where' => $where, 'old' => $raw, 'new' => 'data-ozi-load-' . substr($name, 9)]));
                         if (!isset($used['load'])) $used['load'] = $where;
+                        continue;
+                    }
+
+                    // 3.x (#63): prefixo de um plugin que saiu do core para um satélite não instalado
+                    $moved = $isZld || isset($known[$name]) ? null : $this->movedTo($name, $reg);
+                    if ($moved !== null) {
+                        $found++;
+                        $this->line('  <fg=yellow>⚠</> ' . $this->t('check.moved', [
+                            'where' => $where, 'name' => $raw, 'package' => $moved['package'], 'since' => $moved['since'] ?? '3.0']));
                         continue;
                     }
 
@@ -427,8 +445,87 @@ class OziCheckCommand extends Command
         foreach ($namespaces as $ns) {
             $base = 'data-ozi-' . $ns;
             if ($name === $base || str_starts_with($name, $base . '-')) {
+                if (isset($this->satelliteKeys[$ns])) return $this->satelliteKeys[$ns];
                 return $ns === 'livewire' ? 'livewire-adapter' : $ns;
             }
+        }
+        return null;
+    }
+
+    /** Namespace de satélite => chave do @oziScripts dele (preenchido pelo withSatellites). */
+    protected array $satelliteKeys = [];
+
+    /**
+     * Satélites (3.x, #63; porta-satelites.md P5): uma linha por satélite instalado, com a versão e as chaves,
+     * e os problemas achados nos descritores (OZI-W002). Sem satélite e sem problema, não escreve nada.
+     * Devolve quantos problemas achou.
+     */
+    protected function checkSatellites(OziAssets $assets): int
+    {
+        $sats     = $assets->getSatellites();
+        $problems = OziSatellites::problemMessages($this->textLocale());
+        if ($sats === [] && $problems === []) return 0;
+
+        foreach ($sats as $s) {
+            $this->line(sprintf('  <fg=green>✔</> <fg=white>%s</> <fg=gray>%s · %s</>',
+                $s['package'], $s['version'], $this->t('check.sat_keys', ['list' => implode(', ', array_keys($s['plugins']))])));
+        }
+        foreach ($problems as $msg) {
+            $this->line('  <fg=yellow>⚠</> ' . $msg);
+        }
+        $this->newLine();
+
+        return count($problems);
+    }
+
+    /**
+     * --lint: junta ao registro do core os atributos dos satélites instalados, lidos do manifesto completo de
+     * cada plugin (campo `manifest` do descritor), com as mesmas regras do build-manifest: atributo próprio
+     * (não `shared`) vale como do autor, o `internal` só como conhecido. Namespace que o core já tem fica com o
+     * core. Manifesto ilegível é um achado.
+     */
+    protected function withSatellites(array $reg, OziAssets $assets, int &$found): array
+    {
+        $kept = $assets->getSatellites();
+        foreach (OziSatellites::all() as $name => $sat) {
+            if (!isset($kept[$name])) continue;
+            foreach ($kept[$name]['plugins'] as $key => $entry) {
+                if (empty($entry['manifest'])) continue;
+                $data = json_decode((string) @file_get_contents($sat['root'] . '/' . $entry['manifest']), true);
+                if (!is_array($data) || empty($data['namespace']) || !is_string($data['namespace'])) {
+                    $found++;
+                    $this->line('  <fg=yellow>⚠</> ' . $this->t('check.sat_manifest', [
+                        'package' => $sat['package'], 'key' => $key, 'path' => $entry['manifest']]));
+                    continue;
+                }
+                $ns = $data['namespace'];
+                if (in_array($ns, $reg['namespaces'] ?? [], true)) continue;
+                $reg['namespaces'][]      = $ns;
+                $this->satelliteKeys[$ns] = $key;
+                foreach ((array) ($data['attributes'] ?? []) as $a) {
+                    if (!is_array($a) || !empty($a['shared']) || empty($a['name'])) continue;
+                    $names = str_contains($a['name'], '{')
+                        ? array_map(fn ($v) => preg_replace('/\{\w+\}/', (string) $v, $a['name'], 1), (array) ($a['variants'] ?? []))
+                        : [$a['name']];
+                    foreach ($names as $n) { $reg['known'][] = $n; $reg['author'][] = $n; }
+                }
+                foreach ((array) ($data['internal'] ?? []) as $n) $reg['known'][] = (string) $n;
+            }
+        }
+        return $reg;
+    }
+
+    /**
+     * Tabela `movedPrefixes` do registro (3.x, #63): o atributo é de um plugin que saiu do core para um satélite,
+     * e o satélite não está instalado (o namespace dele não entrou no registro). Devolve a linha da tabela ou null.
+     */
+    protected function movedTo(string $name, array $reg): ?array
+    {
+        foreach ($reg['movedPrefixes'] ?? [] as $m) {
+            $prefix = (string) ($m['prefix'] ?? '');
+            if ($prefix === '' || ($name !== $prefix && !str_starts_with($name, $prefix . '-'))) continue;
+            if (in_array(substr($prefix, strlen('data-ozi-')), $reg['namespaces'] ?? [], true)) return null;
+            return $m;
         }
         return null;
     }

@@ -163,7 +163,8 @@
         ],
         "api": ["send", "inspect", "applyTriggerState", "syncRelatedTriggers", "initInteractiveValidation", "evalAllTriggers", "renderDependencies"],
         "slots": [],
-        "value": null
+        "value": null,
+        "internal": ["data-ozi-load-busy", "data-ozi-load-disabled", "data-ozi-load-show-errors", "data-ozi-load-valid"]
     };
     // <<< manifest:runtime
 

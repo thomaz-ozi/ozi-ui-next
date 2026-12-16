@@ -54,6 +54,9 @@ return [
     'check.hint.suggest'   => ' — did you mean {list}?',
     'check.hint.gone'      => ' — it was removed in {since}',
     'check.hint.gone_prefix' => ' — removed in {since}',
+    'check.sat_keys'       => 'satellite: {list}',
+    'check.sat_manifest'   => 'OZI-W002 satellite <fg=white>{package}</>, plugin <fg=white>\'{key}\'</>: manifest <fg=white>{path}</> unreadable (its attributes are not checked)',
+    'check.moved'          => "OZI-W001 <fg=white>{where}</> <fg=white>'{name}'</> belongs to the <fg=white>{package}</> package (moved out of the core in {since}): install it with composer require {package}",
     'check.hint.or'        => ' or ',
     'check.registry.receitas Alpine' => 'Alpine recipes',
 
@@ -65,6 +68,7 @@ return [
     'upgrade.dry_note'     => '(--dry-run: nothing is written)',
     'upgrade.installed'    => 'Installed version: <fg=white>{v}</>',
     'upgrade.before'       => '(before: {v})',
+    'upgrade.satellite'    => 'Satellite: <fg=white>{package} {v}</> <fg=gray>(its CHANGELOG ships in its own package)</>',
     'upgrade.no_published' => 'No published copy in public/: the assets come from the package through the ozi-ui.asset route. Nothing to copy.',
     'upgrade.pkg_missing'  => 'package assets folder not found: {path}',
     'upgrade.copy_same'    => 'Published copy <fg=white>{path}</> already matches the package <fg=gray>({n} files)</>',

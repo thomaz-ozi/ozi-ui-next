@@ -180,7 +180,8 @@
         ],
         "api": ["container", "field", "reset", "isRequired", "applyState", "registerAdapter", "initInteractive", "getAdapters", "inspect"],
         "slots": [],
-        "value": null
+        "value": null,
+        "internal": ["data-ozi-validate-feedback"]
     };
     // <<< manifest:runtime
 

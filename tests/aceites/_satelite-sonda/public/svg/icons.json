@@ -1,0 +1,6 @@
+{
+ "_": "fixture da porta dos satélites (num satélite de verdade, o build-icons gera)",
+ "icons": {
+  "ping": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" data-sonda-icon=\"ping\"><circle cx=\"12\" cy=\"12\" r=\"6\" fill=\"currentColor\"/></svg>"
+ }
+}

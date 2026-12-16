@@ -690,11 +690,17 @@
     var _iconText    = {};
     var _iconBundles = {};
 
-    /* plugins que publicam svg/icons.json (gerado por tools/build-icons.mjs).
-       Lista fechada de proposito: tentar o pacote de um plugin que nao tem
-       seria um 404 no console do host em toda pagina. O check do build
-       (--check no CI) garante que o arquivo existe e esta em dia. */
-    var ICON_BUNDLES = { editor: true, audio: true, auth: true };   // [3.x] auth: olho e dado (camada 3 do porte)
+    /* [3.x, porta dos satélites] plugins que publicam svg/icons.json (gerado por tools/build-icons.mjs): toda
+       entrada do _pluginMap com `icons` (a pasta). Era a lista fechada ICON_BUNDLES (editor, audio, auth):
+       continua fechada (sem `icons`, nem tenta, para não dar 404 no console do host), só que declarada na
+       entrada, onde o satélite também declara a dele (URL inteira, na base do satélite). */
+    function _iconEntry(plugin) {
+        if (!plugin) return null;
+        var map = null;
+        try { map = window.OziConf && window.OziConf.getPluginMap && window.OziConf.getPluginMap(); } catch (e) { map = null; }
+        var e = map && map[plugin];
+        return e && e.icons ? e : null;
+    }
 
     function _fetchIconText(url) {
         if (!_iconText[url]) {
@@ -712,7 +718,7 @@
        (e fica null — sem repetir o pedido) se o arquivo nao veio ou nao e o
        formato esperado; quem chama cai no arquivo avulso. */
     function _iconBundle(plugin, dirUrl, conf) {
-        if (!plugin || !ICON_BUNDLES[plugin]) return Promise.resolve(null);
+        if (!_iconEntry(plugin)) return Promise.resolve(null);
         if (conf && conf.core && conf.core.iconBundle === false) return Promise.resolve(null);
         var url = dirUrl + 'icons.json';
         if (!_iconBundles[url]) {
@@ -739,9 +745,14 @@
         var urlBase = (conf && conf.core && conf.core.urlBase) || '/plugins/ozi-ui/';
         if (urlBase.charAt(urlBase.length - 1) !== '/') urlBase += '/';
 
-        var dir = options.plugin
-            ? urlBase + 'components/ozi-' + options.plugin + '/svg/'
-            : urlBase + 'core/svg/';
+        // [3.x] pasta dos ícones: a da entrada (`icons`; a do satélite já vem inteira), senão a de sempre
+        var entry = _iconEntry(options.plugin);
+        var own   = entry ? String(entry.icons).replace(/\/?$/, '/') : null;
+        var dir = own
+            ? (/^(?:[a-z][a-z0-9+.-]*:)?\/\//i.test(own) || own.charAt(0) === '/' ? own : urlBase + own)
+            : options.plugin
+                ? urlBase + 'components/ozi-' + options.plugin + '/svg/'
+                : urlBase + 'core/svg/';
         var path = dir + 'icon-' + name + '.svg';
 
         return _iconBundle(options.plugin, dir, conf)

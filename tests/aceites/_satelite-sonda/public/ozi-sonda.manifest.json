@@ -1,0 +1,18 @@
+{
+ "_": "fixture da porta dos satélites: manifesto completo mínimo do ozi-sonda",
+ "format": 2,
+ "plugin": "ozi-sonda",
+ "namespace": "sonda",
+ "type": "component",
+ "deps": ["load"],
+ "groups": [{ "id": "main", "title": { "pt-BR": "Sonda", "en": "Probe", "es": "Sonda" } }],
+ "attributes": [
+  { "name": "data-ozi-sonda", "type": "string", "group": "main", "desc": { "pt-BR": "chave", "en": "key", "es": "clave" } },
+  { "name": "data-ozi-sonda-label", "type": "string", "group": "main", "desc": { "pt-BR": "rótulo", "en": "label", "es": "rótulo" } }
+ ],
+ "internal": ["data-ozi-sonda-mounted"],
+ "events": [],
+ "api": [],
+ "slots": [],
+ "value": null
+}

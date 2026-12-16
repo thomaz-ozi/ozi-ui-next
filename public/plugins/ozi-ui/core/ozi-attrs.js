@@ -39,6 +39,12 @@
  *        known(), meta(), gone(name), hintText(hint) }.
  *
  * Changelog:
+ *   - 3.x (2026-12-15, porta dos satélites, #63 item 3): o `_registerManifest` de um namespace fora do registro
+ *       gerado (plugin de satélite) põe os atributos da fatia no registro do W001 e varre a página de novo;
+ *       atributo de satélite já no _pluginMap e ainda sem manifesto espera (no CDN o plugin chega depois da 1ª
+ *       varredura). MOVED_PREFIXES: plugin que saiu do core para um satélite avisa "instale ozi-ui/<nome>"
+ *       (API `moved(name)`). `data-ozi-satellites` (boot do @oziScripts) entra nos internos. O manifesto
+ *       completo de um satélite vem da URL da entrada (`manifest`).
  *   - 3.x (2026-12-11): `data-ozi-mark` (a <mark> do OZI.helpers.highlight) entra nos internos compartilhados:
  *       o scan do afterRender acusava OZI-W001 com a lista do autocomplete aberta (achado do anel 2).
  *   - 3.x (2026-12-08, versão = a do pacote, #57) — manifesto formato 2 em tempo de execução (#41 B34/B36,
@@ -214,7 +220,7 @@
         'data-ozi-error', 'data-ozi-match', 'data-ozi-email-message', 'data-ozi-url-message',
         'data-ozi-number-message', 'data-ozi-minlength-message', 'data-ozi-maxlength-message',
         'data-ozi-min-message', 'data-ozi-max-message', 'data-ozi-pattern-message', 'data-ozi-match-message'];
-    var SHARED_INTERNAL = ['data-ozi-base', 'data-ozi-locale', 'data-ozi-debug', 'data-ozi-component-hidden', 'data-ozi-group',
+    var SHARED_INTERNAL = ['data-ozi-base', 'data-ozi-locale', 'data-ozi-debug', 'data-ozi-satellites', 'data-ozi-component-hidden', 'data-ozi-group',
         'data-ozi-group-toggle', 'data-ozi-heading', 'data-ozi-class', 'data-ozi-img-tmp', 'data-ozi-page',
         // [3.x #49 A9] a <mark> do OZI.helpers.highlight (search, autocomplete). Achado do anel 2 do autocomplete: o
         // scan do afterRender (morph do Livewire) via a lista aberta e acusava OZI-W001
@@ -237,6 +243,13 @@
     var GONE_PREFIXES = [
         { prefix: 'data-ozi-copy', since: '2.0', hint: 'receitas Alpine' },
         { prefix: 'data-ozi-paste', since: '2.0', hint: 'receitas Alpine' }
+    ];
+    // [3.x, porta dos satélites] plugin que saiu do core para um satélite: atributo com o prefixo e sem o
+    // satélite carregado avisa "instale o pacote" (não o "desconhecido"). Único lugar em que o core cita um
+    // satélite pelo nome; o build-manifest leva a tabela para o ozi-attrs.json (ozi:check e ozi:upgrade).
+    // Só vale quando o namespace não está no registro: enquanto o plugin mora no core, não avisa.
+    var MOVED_PREFIXES = [
+        { prefix: 'data-ozi-audio', package: 'ozi-ui/audio', since: '3.0' }
     ];
 
     var _known  = {};   // nome -> true
@@ -267,6 +280,7 @@
             gone:       'Ele saiu na {since}.',
             goneHint:   'Ele saiu na {since}; use {hint}.',
             hintAlpineRecipes: 'receitas Alpine',
+            moved:      'O plugin saiu do core na {since} e virou o satélite {package}: instale com "composer require {package}" (ou, sem Laravel, o oziConf({ satellites })).',
             more:       'Lista de atributos: {url}'
         } },
         'en': { attrs: {
@@ -276,6 +290,7 @@
             gone:       'It was removed in {since}.',
             goneHint:   'It was removed in {since}; use {hint}.',
             hintAlpineRecipes: 'Alpine recipes',
+            moved:      'The plugin left the core in {since} and became the satellite {package}: install it with "composer require {package}" (or, without Laravel, oziConf({ satellites })).',
             more:       'Attribute list: {url}'
         } },
         'es': { attrs: {
@@ -285,6 +300,7 @@
             gone:       'Se eliminó en la {since}.',
             goneHint:   'Se eliminó en la {since}; use {hint}.',
             hintAlpineRecipes: 'recetas de Alpine',
+            moved:      'El plugin salió del core en la {since} y pasó a ser el satélite {package}: instálelo con "composer require {package}" (o, sin Laravel, oziConf({ satellites })).',
             more:       'Lista de atributos: {url}'
         } }
     };
@@ -425,6 +441,28 @@
         return null;
     }
 
+    /** [3.x] atributo de plugin que virou satélite, com o satélite ausente: { prefix, package, since } ou null */
+    function _moved(name) {
+        for (var i = 0; i < MOVED_PREFIXES.length; i++) {
+            var g = MOVED_PREFIXES[i];
+            if (name !== g.prefix && name.indexOf(g.prefix + '-') !== 0) continue;
+            return REGISTRY[g.prefix.slice('data-ozi-'.length)] ? null : g;
+        }
+        return null;
+    }
+
+    /**
+     * [3.x] namespace de um satélite já no _pluginMap e cujo plugin ainda não registrou o manifesto (no CDN ele
+     * chega depois da 1ª varredura): os atributos dele esperam; o registro do manifesto varre de novo.
+     */
+    function _pending(name) {
+        var ns = String(name).slice('data-ozi-'.length).split('-')[0];
+        if (!ns || REGISTRY[ns]) return false;
+        var map = {};
+        try { map = (window.OziConf && window.OziConf.getPluginMap && window.OziConf.getPluginMap()) || {}; } catch (e) {}
+        return !!(map[ns] && map[ns].satellite);
+    }
+
     function isKnown(name) { return !!_known[String(name || '').toLowerCase()]; }
 
 
@@ -448,7 +486,11 @@
         var tag  = ns ? '[OZI:' + ns + ']' : '[OZI]';
         var msg  = tag + ' ' + _t('unknown', { name: name });
         var gone = _gone(name);
-        if (gone) {
+        var moved = gone ? null : _moved(name);
+        if (moved) {
+            msg = '[OZI:' + moved.prefix.slice('data-ozi-'.length) + '] ' + _t('unknown', { name: name }) + ' ' +
+                  _t('moved', { since: moved.since, package: moved.package });
+        } else if (gone) {
             msg += ' ' + (gone.hint ? _t('goneHint', { since: gone.since, hint: _hintText(gone.hint) })
                                     : _t('gone', { since: gone.since }));
         } else {
@@ -469,6 +511,7 @@
         for (var i = 0; i < attrs.length; i++) {
             var name = attrs[i].name;
             if (name.indexOf('data-ozi-') !== 0 || _known[name]) continue;
+            if (_pending(name)) continue;   // [3.x] satélite a caminho: a varredura do registro dele confere
             _warnOnce(el, name);
         }
     }
@@ -507,8 +550,35 @@
         return h && typeof h._devWarn === 'function' ? h : null;
     }
 
+    /**
+     * [3.x, porta dos satélites] namespace que não veio no REGISTRY gerado (plugin de satélite): os atributos da
+     * fatia entram no registro do OZI-W001 (`attributes` = de autor; `internal` = nomes completos) e a página é
+     * varrida de novo, para conferir o que esperou (_pending). Namespace do core não muda: o gerado é a fonte.
+     */
+    function _addNamespace(slice) {
+        var ns = slice.namespace;
+        if (REGISTRY[ns] || !/^[a-z]+$/.test(ns)) return false;
+        var base = 'data-ozi-' + ns, author = [], internal = [];
+        (slice.attributes || []).forEach(function (a) {
+            if (!a || !a.name || a.name.indexOf('{') > -1) return;
+            if (a.name !== base && a.name.indexOf(base + '-') !== 0) return;   // compartilhado não entra
+            author.push(a.name === base ? '' : a.name.slice(base.length + 1));
+        });
+        (slice.internal || []).forEach(function (n) {
+            if (String(n).indexOf(base + '-') === 0) internal.push(String(n).slice(base.length + 1));
+        });
+        REGISTRY[ns] = { author: author, internal: internal };
+        author.forEach(function (s) { var n = s ? base + '-' + s : base; _known[n] = true; _author.push(n); });
+        internal.forEach(function (s) { _known[base + '-' + s] = true; });
+        return true;
+    }
+
     function registerManifest(slice) {
         if (!slice || !slice.namespace || slice.format !== 2) return false;
+        if (_addNamespace(slice) && document.readyState !== 'loading') {
+            // a 1ª varredura já pode ter passado; antes do DOMContentLoaded ela ainda vai rodar
+            try { scan(document); } catch (e) {}
+        }
         _runtime[slice.namespace] = slice;
         if (typeof api !== 'undefined' && typeof api._onManifest === 'function') {
             try { api._onManifest(slice); } catch (e) {}
@@ -624,6 +694,8 @@
         try { map = (window.OziConf && window.OziConf.getPluginMap && window.OziConf.getPluginMap()) || {}; } catch (e) {}
         var entry = map[ns];
         if (!entry || !entry.js) return null;
+        // [3.x] satélite: o descritor diz onde está o manifesto (URL inteira, base do satélite)
+        if (entry.manifest) return entry.manifest;
         var dir = entry.js.replace(/\/[^\/]+$/, '');
         if (/\/js$/.test(dir)) dir = dir.replace(/\/js$/, '');
         return base + dir + '/' + name;
@@ -672,7 +744,12 @@
             return g ? { since: g.since, hint: g.hint || null } : null;
         },
         /** [1.2.1] a dica de um atributo que saiu, no idioma ativo (a do registro é a chave) */
-        hintText: function (hint) { return _hintText(hint); }
+        hintText: function (hint) { return _hintText(hint); },
+        /** [3.x] atributo de plugin que virou satélite, sem o satélite: { package, since } ou null */
+        moved:   function (name) {
+            var g = _moved(String(name || '').toLowerCase());
+            return g ? { package: g.package, since: g.since, message: _t('moved', { since: g.since, package: g.package }) } : null;
+        }
     };
 
     window.OziAttrs = api;

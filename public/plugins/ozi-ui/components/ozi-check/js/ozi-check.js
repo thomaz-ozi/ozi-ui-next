@@ -155,7 +155,8 @@
         ],
         "api": ["init", "refresh", "getGroups", "getGroupElements", "isGroupEnabled", "setGroupEnabledState", "setAllItems", "syncGroup", "syncAllGroups", "inspect"],
         "slots": [],
-        "value": null
+        "value": null,
+        "internal": ["data-ozi-check-limited"]
     };
     // <<< manifest:runtime
 

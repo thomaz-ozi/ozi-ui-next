@@ -175,11 +175,94 @@ class OziAssets
                     'renamed' => "OZI-W002 la clave '%s' en %s se renombró a '%s' en la 3.0 (todavía funciona; se elimina en la 4.0)."],
     ];
 
+    /*
+     | 3.x (porta dos satélites, #63 item 3): as chaves de cada satélite registrado (OziSatellites) entram nas
+     | listas acima no construtor, com o caminho `satellites/<nome>/<arquivo>` (mesma base, mesma rota-fallback).
+     | As listas só do core ficam guardadas para o `ozi:check` (a deriva _pluginMap ↔ OziAssets é do core).
+     */
+
+    /** @var array{scripts:array,styles:array,deps:array} as listas do core, sem os satélites */
+    protected array $core = ['scripts' => [], 'styles' => [], 'deps' => []];
+
+    /** @var array<string,array> nome => { package, version, plugins } dos satélites que entraram */
+    protected array $satellites = [];
+
+    /** @var array<string,string> nome do satélite => ?v= dele */
+    protected array $satelliteVersions = [];
+
+    /** Primeira chave de integração: os satélites entram antes dela (core → satélites → integrações). */
+    protected const FIRST_INTEGRATION = 'search-plugin';
+
+    /** Chave do _pluginMap (JS) → chave do @oziScripts, onde diferem. */
+    protected const JS_KEYS = ['password-rules' => 'password', 'livewire' => 'livewire-adapter'];
+
     public function __construct()
     {
         $this->base    = rtrim(asset(config('ozi-ui.base_path', 'plugins/ozi-ui')), '/') . '/';
         $this->version = $this->resolveVersion();
         $this->locale  = $this->resolveLocale();
+        $this->core    = ['scripts' => $this->availableScripts, 'styles' => $this->availableStyles, 'deps' => $this->scriptDeps];
+        $this->mergeSatellites();
+    }
+
+    /** Junta os satélites registrados às listas; o que não cabe vira problema (OZI-W002) e fica de fora. */
+    protected function mergeSatellites(): void
+    {
+        $coreKeys = array_keys($this->availableScripts);
+        $scripts  = [];
+
+        foreach (OziSatellites::all() as $name => $sat) {
+            $prefix = 'satellites/' . $name . '/';
+            $own    = array_keys($sat['plugins']);
+            $kept   = [];
+
+            foreach ($sat['plugins'] as $key => $entry) {
+                if (in_array($key, $coreKeys, true) || isset($this->availableStyles[$key]) || isset($this->groups[$key])) {
+                    OziSatellites::problem('clash', ['package' => $sat['package'], 'key' => $key]);
+                    continue;
+                }
+                $deps = [];
+                foreach ($entry['deps'] as $dep) {
+                    $php = self::JS_KEYS[$dep] ?? $dep;
+                    if (in_array($php, $coreKeys, true) || in_array($dep, $own, true)) { $deps[] = $php; continue; }
+                    OziSatellites::problem('dep', ['package' => $sat['package'], 'key' => $key, 'dep' => $dep]);
+                }
+                $scripts[$key] = $prefix . $entry['js'];
+                if ($entry['css'])  $this->availableStyles[$key] = $prefix . $entry['css'];
+                if ($entry['lang']) $this->availableLangs[$key]  = $prefix . $entry['lang'];
+                if ($deps !== [])   $this->scriptDeps[$key]      = $deps;
+                $kept[$key] = $entry;
+            }
+            if ($kept === []) continue;
+
+            foreach ($sat['groups'] as $group => $keys) {
+                // só grupo que já existe no core; o 'full' (vazio = todos) já os inclui
+                if (!isset($this->groups[$group]) || $this->groups[$group] === []) {
+                    if (!isset($this->groups[$group])) OziSatellites::problem('group', ['package' => $sat['package'], 'group' => $group]);
+                    continue;
+                }
+                foreach ($keys as $k) {
+                    if (isset($kept[$k]) && !in_array($k, $this->groups[$group], true)) $this->groups[$group][] = $k;
+                }
+            }
+
+            $this->satellites[$name] = [
+                'package' => $sat['package'],
+                'version' => OziVersion::labelOf($sat['package']),
+                'plugins' => $kept,
+            ];
+            $this->satelliteVersions[$name] = OziVersion::cacheKeyOf($sat['package']);
+        }
+
+        if ($scripts === []) return;
+
+        // ordem canônica: plugins do core → plugins dos satélites → integrações
+        $merged = [];
+        foreach ($this->availableScripts as $key => $file) {
+            if ($key === self::FIRST_INTEGRATION) $merged += $scripts;
+            $merged[$key] = $file;
+        }
+        $this->availableScripts = $merged + $scripts;
     }
 
     /**
@@ -282,7 +365,9 @@ class OziAssets
                  . ' data-ozi-base="' . htmlspecialchars($this->base, ENT_QUOTES) . '"'
                  . ' data-ozi-locale="' . htmlspecialchars($this->locale, ENT_QUOTES) . '"'
                  // 2.10.0: o aviso OZI-W001 (core/ozi-attrs.js) segue o APP_DEBUG (decisão #25)
-                 . ' data-ozi-debug="' . ($this->isDebug() ? '1' : '0') . '"></script>';
+                 . ' data-ozi-debug="' . ($this->isDebug() ? '1' : '0') . '"'
+                 // 3.x (porta dos satélites): as entradas de cada satélite, para o _pluginMap do JS
+                 . $this->satellitesAttr() . '></script>';
 
         $head = '<script src="' . $helpersUrl . '"></script>' . "\n"
               . '<script>' . $bridge . '</script>' . "\n"
@@ -319,7 +404,7 @@ class OziAssets
 
         // ready por último: liga os hooks do Livewire e sobe OZI.isReady depois dos plugins
         // o aviso vai no TOPO: o fim da saída é sempre o ozi-assets-ready.js
-        return $this->unknownKeysWarning('@oziScripts')
+        return $this->unknownKeysWarning('@oziScripts', true)
              . $head . "\n" . $body . "\n" . '<script src="' . $readyUrl . '"></script>';
     }
 
@@ -356,7 +441,7 @@ class OziAssets
 
             $file = str_replace('{lang}', $this->locale, $template);
 
-            if (is_file($published . '/' . $file) || is_file($package . '/' . $file)) {
+            if (is_file($published . '/' . $file) || is_file($package . '/' . $file) || $this->isSatelliteFile($file)) {
                 $files[] = $file;
             }
         }
@@ -465,7 +550,52 @@ class OziAssets
 
     protected function url(string $file): string
     {
-        return $this->base . $file . '?v=' . $this->version;
+        return $this->base . $file . '?v=' . ($this->satelliteOf($file) !== null
+            ? $this->satelliteVersions[$this->satelliteOf($file)]
+            : $this->version);
+    }
+
+    /** Nome do satélite dono de `satellites/<nome>/…`, ou null (arquivo do core). */
+    protected function satelliteOf(string $file): ?string
+    {
+        if (!str_starts_with($file, 'satellites/')) return null;
+        $name = explode('/', $file)[1] ?? '';
+        return isset($this->satelliteVersions[$name]) ? $name : null;
+    }
+
+    /** O arquivo `satellites/<nome>/…` existe na pasta do satélite (ou na cópia publicada, conferida antes)? */
+    protected function isSatelliteFile(string $file): bool
+    {
+        $name = $this->satelliteOf($file);
+        if ($name === null) return false;
+        $root = OziSatellites::roots()[$name] ?? null;
+        return $root !== null && is_file($root . '/' . substr($file, strlen('satellites/' . $name . '/')));
+    }
+
+    /**
+     * ` data-ozi-satellites='…'` para o boot: por satélite, o pacote, a versão (texto), a base dos arquivos e as
+     * entradas no formato do _pluginMap (caminhos relativos à base). Vazio sem satélite.
+     */
+    protected function satellitesAttr(): string
+    {
+        if ($this->satellites === []) return '';
+        $out = [];
+        foreach ($this->satellites as $name => $s) {
+            $out[$name] = [
+                'package' => $s['package'],
+                'version' => $s['version'],
+                'base'    => $this->base . 'satellites/' . $name . '/',
+                'plugins' => $s['plugins'],
+            ];
+        }
+        $json = json_encode($out, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        return ' data-ozi-satellites="' . htmlspecialchars((string) $json, ENT_QUOTES) . '"';
+    }
+
+    /** Satélites que entraram nas listas: nome => { package, version, plugins }. Para o ozi:check e testes. */
+    public function getSatellites(): array
+    {
+        return $this->satellites;
     }
 
     /** ?v= dos assets: versão da tag ou, num branch, branch + hash do commit (3.x, #56; OziVersion). */
@@ -552,9 +682,13 @@ class OziAssets
      * O aviso OZI-W002 da última chamada. Com APP_DEBUG: comentário HTML + console.warn (o resto
      * da página não muda). Sem APP_DEBUG: só Log::warning, e nada vai para o HTML.
      */
-    protected function unknownKeysWarning(string $directive): string
+    protected function unknownKeysWarning(string $directive, bool $withSatellites = false): string
     {
         $messages = $this->unknownKeyMessages($directive);
+        // 3.x: problema de descritor de satélite sai uma vez por página, no @oziScripts
+        if ($withSatellites) {
+            foreach (OziSatellites::problemMessages($this->locale) as $m) $messages[] = '[OZI] ' . $m;
+        }
         if ($messages === []) return '';
 
         if (!$this->isDebug()) {
@@ -583,22 +717,22 @@ class OziAssets
         return function_exists('config') && (bool) config('app.debug');
     }
 
-    /** Exposto para verificação cruzada com o _pluginMap (php artisan ozi:check). */
+    /** Exposto para verificação cruzada com o _pluginMap (php artisan ozi:check). Só o core: sem os satélites. */
     public function getAvailableScripts(): array
     {
-        return $this->availableScripts;
+        return $this->core['scripts'];
     }
 
-    /** Exposto para verificação cruzada com o _pluginMap (php artisan ozi:check). */
+    /** Exposto para verificação cruzada com o _pluginMap (php artisan ozi:check). Só o core: sem os satélites. */
     public function getAvailableStyles(): array
     {
-        return $this->availableStyles;
+        return $this->core['styles'];
     }
 
-    /** Exposto para verificação cruzada com o `deps:` do _pluginMap (php artisan ozi:check). */
+    /** Exposto para verificação cruzada com o `deps:` do _pluginMap (php artisan ozi:check). Só o core. */
     public function getScriptDeps(): array
     {
-        return $this->scriptDeps;
+        return $this->core['deps'];
     }
 
     /**

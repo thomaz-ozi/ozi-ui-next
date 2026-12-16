@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite porta dos satélites: sem o satélite</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<h1>Aceite porta dos satélites: sem o satélite <small>(#63 item 3 — o lado negativo)</small></h1>
+<p>Critério: o <code>ozi-satellite.js</code> que não carrega avisa e o boot segue; sem o satélite, o plugin não carrega
+e os atributos dele são desconhecidos (OZI-W001), sem quebrar a página.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div id="s1" data-ozi-sonda="um"></div>
+
+<script>
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).map(String).join(' ')); return _warn.apply(console, arguments); };
+</script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['toggle'], lang: 'pt-BR', satellites: ['_satelite-sonda/public/nao-existe.js'] });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var vered = document.getElementById('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 10s'; vered.className = 'fail'; }, 10000);
+
+    OZI.ready(async function () {
+        var todos = true;
+        try {
+            await new Promise(function (r) { setTimeout(r, 100); });
+            var falha = avisos.filter(function (a) { return a.indexOf('nao-existe.js') > -1; });
+            todos = check('1 o satélite que não carrega avisa e o boot segue (OZI.ready chegou; toggle carregado)',
+                falha.length === 1 && !!(OZI.behaviors && OZI.behaviors.toggle), falha.join(' | ')) && todos;
+            todos = check('2 sem o satélite: nada no _pluginMap e o plugin não carrega',
+                !OziConf.getPluginMap().sonda && !(OZI.components && OZI.components.sonda) &&
+                Object.keys(OziConf._satellites()).length === 0) && todos;
+            var w = avisos.filter(function (a) { return a.indexOf('OZI-W001') > -1 && a.indexOf('"data-ozi-sonda"') > -1; });
+            todos = check('3 os atributos dele são desconhecidos (OZI-W001), uma vez', w.length === 1, w.join(' | ')) && todos;
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            todos = false;
+        }
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE porta dos satélites (sem): PASSOU' : '✗ ACEITE porta dos satélites (sem): FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

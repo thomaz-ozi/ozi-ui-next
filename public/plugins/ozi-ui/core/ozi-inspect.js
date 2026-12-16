@@ -6,6 +6,10 @@
  * 2026-12-08
  *
  * Changelog:
+ *   - 3.x (2026-12-15) — porta dos satélites (#63 item 3): o resumo da página traz `versions` ({ core,
+ *       satellites: { nome: versão } }); atributo de plugin que virou satélite, sem o satélite, vira o problema
+ *       `satellite-missing` (com o pacote a instalar); a chave da instância vem do `instanceKey` do manifesto
+ *       (B51: saiu o caso `ns === 'audio'`); um satélite entra no resumo pelo registro do W001, como os do core.
  *   - 3.x (2026-12-12) — porte do editor (E3): o editor entra na instância por elemento; a chave repetida dele vira
  *       `duplicate-key-form` (só no mesmo <form>), como no select e no autocomplete. Saíram `duplicate-key` (página) e
  *       `stale-instance`: o registro do core varre quem saiu do DOM sem destroy.
@@ -535,7 +539,12 @@
             if (n.indexOf('data-ozi-') !== 0 || a.isKnown(n)) continue;
             var p = { code: 'OZI-W001', attr: n };
             var g = a.gone ? a.gone(n) : null;
-            if (g) {
+            var mv = !g && a.moved ? a.moved(n) : null;
+            if (mv) {
+                // [3.x, porta dos satélites] plugin que virou satélite, sem o satélite na página
+                p.code = 'satellite-missing'; p.package = mv.package; p.since = mv.since;
+                p.message = mv.message;
+            } else if (g) {
                 p.gone = g.since; if (g.hint) p.hint = g.hint;
                 p.message = _t('unknown', { name: n }) + ': ' + (g.hint
                     ? _t('goneHint', { since: g.since, hint: a.hintText ? a.hintText(g.hint) : g.hint })
@@ -624,7 +633,8 @@
     // ─────────────────────────────────────────────
 
     function _keyOf(root, ns, manifest) {
-        if (ns === 'audio' && root.id) return root.id;   // o audio guarda a instância pelo id (o valor é o modo)
+        // [3.x B51] a chave da instância vem do manifesto ("instanceKey": "id": o audio guarda pelo id, o valor é o modo)
+        if (manifest && manifest.instanceKey === 'id' && root.id) return root.id;
         var base = ns === 'load' ? null : root.getAttribute('data-ozi-' + ns);
         if (base) return base;
         var keyed = KEYED[ns] ? [].concat(KEYED[ns]) : [];
@@ -760,6 +770,7 @@
         try {
             if (result.components) {
                 console.groupCollapsed('[OZI] ' + _t('title') + ' — ' + result.summary);
+                if (result.versions) console.log('versions', result.versions);
                 if (console.table) console.table(result.components);
                 console.groupEnd();
                 return;
@@ -775,6 +786,19 @@
                 console.groupEnd();
             });
         } catch (e) { /* impressão nunca quebra o inspect */ }
+    }
+
+    /**
+     * [3.x, porta dos satélites] versões na página: { core, satellites: { audio: '1.0.0' } }. A do satélite vem do
+     * PHP (`data-ozi-satellites`) ou, no CDN, da URL (`@1.0.0/`), senão '?'.
+     */
+    function _versions() {
+        var O = window.OZI || {}, sats = {};
+        try {
+            var s = (window.OziConf && typeof window.OziConf._satellites === 'function') ? window.OziConf._satellites() : {};
+            Object.keys(s).forEach(function (n) { sats[n] = s[n].version; });
+        } catch (e) { /* segue sem */ }
+        return { core: O.version || null, satellites: sats };
     }
 
     function inspect(target, opts) {
@@ -793,7 +817,8 @@
                              codes: c.problems.map(function (p) { return p.code; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(' ') };
                 });
                 var withP = comps.filter(function (c) { return c.problems > 0; }).length;
-                return done({ summary: _t('summary', { n: comps.length, p: withP }), components: comps, problems: withP });
+                return done({ summary: _t('summary', { n: comps.length, p: withP }), components: comps, problems: withP,
+                              versions: _versions() });
             });
         }
 
