@@ -99,7 +99,6 @@
     --ozi-editor-toolbar-bg:        var(--bs-tertiary-bg,  #f8f9fa);
     --ozi-editor-content-bg:        var(--bs-body-bg,      #ffffff);
 
-    --ozi-audio-bg:                 var(--bs-tertiary-bg,  #f8f9fa);
 
     --ozi-auth-dropdown-bg:         var(--bs-body-bg,      #ffffff);
     --ozi-auth-dropdown-shadow:     var(--ozi-shadow-md);

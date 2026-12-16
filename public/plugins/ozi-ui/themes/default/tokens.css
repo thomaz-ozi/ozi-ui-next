@@ -145,18 +145,6 @@
     --ozi-editor-content-bg:        var(--ozi-color-white);
     --ozi-editor-placeholder-color: var(--ozi-color-gray-400);
 
-    /* ─── COMPONENTES — AUDIO ───────────────────────── */
-
-    --ozi-audio-bg:                 var(--ozi-color-gray-50);
-    --ozi-audio-border:             var(--ozi-border-color);
-    --ozi-audio-radius:             var(--ozi-radius-lg);
-    --ozi-audio-btn-color:          var(--ozi-color-primary);
-    --ozi-audio-btn-hover-bg:       var(--ozi-color-primary-light);
-    --ozi-audio-progress-track:     var(--ozi-color-gray-200);
-    --ozi-audio-progress-fill:      var(--ozi-color-primary);
-    --ozi-audio-record-color:       var(--ozi-color-danger);
-    --ozi-audio-record-active-bg:   var(--ozi-color-danger-light);
-
     /* ─── COMPONENTES — AUTH ────────────────────────── */
 
     --ozi-auth-rule-valid-color:    var(--ozi-color-success);

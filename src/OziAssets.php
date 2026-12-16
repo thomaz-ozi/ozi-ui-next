@@ -30,7 +30,6 @@ class OziAssets
         'auth'         => 'components/ozi-auth/css/ozi-auth.css',
         'check'        => 'components/ozi-check/css/ozi-check.css',
         'search'       => 'components/ozi-search/css/ozi-search.css',
-        'audio'        => 'components/ozi-audio/css/ozi-audio.css',
         'toggle'       => 'behaviors/ozi-toggle/css/ozi-toggle.css',
     ];
 
@@ -56,7 +55,6 @@ class OziAssets
         'auth'              => 'components/ozi-auth/js/ozi-auth.js',
         'check'               => 'components/ozi-check/js/ozi-check.js',
         'search'              => 'components/ozi-search/js/ozi-search.js',
-        'audio'               => 'components/ozi-audio/js/ozi-audio.js',
         'toggle'              => 'behaviors/ozi-toggle/js/ozi-toggle.js',
         // 'editor-plugin' saiu na 3.x (#52 E1, camada 1 do porte): o controle de formulário genérico do core
         'search-plugin'       => 'integrations/plugins/ozi-search.plugin.js',
@@ -88,7 +86,6 @@ class OziAssets
         'editor'       => 'components/ozi-editor/lang/{lang}.js',
         'auth'         => 'components/ozi-auth/lang/{lang}.js',
         'search'       => 'components/ozi-search/lang/{lang}.js',
-        'audio'        => 'components/ozi-audio/lang/{lang}.js',
     ];
 
 
@@ -117,7 +114,6 @@ class OziAssets
         'editor-md'           => ['editor'],
         'editor-table'        => ['editor'],
         'editor-image'        => ['editor'],
-        'audio'             => ['load'],
         'auth'                => ['password'],
         'search-plugin'       => ['search'],
     ];
@@ -125,7 +121,8 @@ class OziAssets
     protected array $groups = [
         'auth'     => ['validate', 'password', 'auth', 'check', 'toggle'],
         'forms'    => ['validate', 'actions', 'load', 'select', 'autocomplete'],
-        'livewire' => ['select', 'autocomplete', 'audio', 'auth', 'editor', 'search-plugin', 'livewire-adapter'],
+        // 3.x (#63): o 'audio' entra aqui pelo descritor do satélite ozi-ui/audio ("groups": { "livewire": [...] })
+        'livewire' => ['select', 'autocomplete', 'auth', 'editor', 'search-plugin', 'livewire-adapter'],
         'shims-v1' => ['change-v1-shim', 'check-v1-shim'], // transição v1→v2; removível no corte
         'full'     => [], // array vazio = todos
     ];
@@ -161,17 +158,24 @@ class OziAssets
     /** @var array<string,string> renomeadas usadas na última chamada: antiga => nova */
     protected array $renamedUsed = [];
 
+    // 3.x (#63): chave de um plugin que saiu do core para um satélite; sem o satélite instalado, o W002 diz qual
+    // pacote instalar (com ele, a chave vem do descritor e não chega aqui). Mesma tabela do MOVED_PREFIXES do JS.
+    protected array $movedKeys = ['audio' => ['package' => 'ozi-ui/audio', 'since' => '3.0']];
+
     protected array $removedKeys = ['copy' => '2.0', 'paste' => '2.0', 'toggle-plugin' => '3.0', 'check-plugin' => '3.0', 'select-plugin' => '3.0', 'autocomplete-plugin' => '3.0', 'audio-plugin' => '3.0', 'auth-plugin' => '3.0', 'editor-plugin' => '3.0'];
 
     protected const W002_TEXT = [
         'pt-BR' => ['unknown' => "OZI-W002 chave desconhecida '%s' em %s.", 'suggest' => "Você quis dizer '%s'?",
                     'removed' => 'Ela saiu na %s.', 'more' => 'Lista de chaves: %s',
+                    'moved' => 'Saiu do core na %s e é do pacote %s: instale com composer require %s.',
                     'renamed' => "OZI-W002 a chave '%s' em %s foi renomeada para '%s' na 3.0 (ainda funciona; sai na 4.0)."],
         'en'    => ['unknown' => "OZI-W002 unknown key '%s' in %s.", 'suggest' => "Did you mean '%s'?",
                     'removed' => 'It was removed in %s.', 'more' => 'Key list: %s',
+                    'moved' => 'It moved out of the core in %s and belongs to the %s package: install it with composer require %s.',
                     'renamed' => "OZI-W002 the key '%s' in %s was renamed to '%s' in 3.0 (it still works; removed in 4.0)."],
         'es'    => ['unknown' => "OZI-W002 clave desconocida '%s' en %s.", 'suggest' => "¿Quiso decir '%s'?",
                     'removed' => 'Se eliminó en la %s.', 'more' => 'Lista de claves: %s',
+                    'moved' => 'Salió del core en la %s y es del paquete %s: instálelo con composer require %s.',
                     'renamed' => "OZI-W002 la clave '%s' en %s se renombró a '%s' en la 3.0 (todavía funciona; se elimina en la 4.0)."],
     ];
 
@@ -584,6 +588,8 @@ class OziAssets
             $out[$name] = [
                 'package' => $s['package'],
                 'version' => $s['version'],
+                // o ?v= dos arquivos do satélite: o _themeCss usa o mesmo no CSS por tema
+                'cache'   => $this->satelliteVersions[$name] ?? null,
                 'base'    => $this->base . 'satellites/' . $name . '/',
                 'plugins' => $s['plugins'],
             ];
@@ -662,7 +668,10 @@ class OziAssets
         foreach (array_keys($this->unknownKeys) as $key) {
             $message = sprintf($t['unknown'], $key, $directive);
 
-            if (isset($this->removedKeys[$key])) {
+            if (isset($this->movedKeys[$key])) {
+                $m = $this->movedKeys[$key];
+                $message .= ' ' . sprintf($t['moved'], $m['since'], $m['package'], $m['package']);
+            } elseif (isset($this->removedKeys[$key])) {
                 $message .= ' ' . sprintf($t['removed'], $this->removedKeys[$key]);
             } elseif (($suggestion = $this->suggestKey((string) $key)) !== null) {
                 $message .= ' ' . sprintf($t['suggest'], $suggestion);

@@ -78,23 +78,37 @@ final class OziSatellites
                 continue;
             }
             $clean = ['deps' => array_values(array_map('strval', (array) ($entry['deps'] ?? [])))];
+            // o arquivo tem de existir dentro de "assets" (o {lang} é conferido com o pt-BR, que todo plugin tem)
+            $inside = function ($rel, string $field) use ($root, $package, $key): ?string {
+                $rel = ltrim(str_replace('\\', '/', (string) $rel), '/');
+                $hit = realpath($root . '/' . str_replace('{lang}', 'pt-BR', $rel));
+                if (str_contains($rel, '..') || $hit === false || !str_starts_with($hit, $root . DIRECTORY_SEPARATOR)) {
+                    self::problem('file', ['package' => $package, 'key' => $key, 'field' => $field, 'path' => $rel]);
+                    return null;
+                }
+                return $rel;
+            };
             $ok = true;
             foreach (self::FILE_FIELDS as $field) {
                 $rel = $entry[$field] ?? null;
                 if ($rel === null || $rel === '') { $clean[$field] = null; continue; }
-                $rel = ltrim(str_replace('\\', '/', (string) $rel), '/');
-                // o arquivo tem de existir dentro de "assets" (o {lang} é conferido com o pt-BR, que todo plugin tem)
-                $probe = $root . '/' . str_replace('{lang}', 'pt-BR', $rel);
-                $hit = realpath($probe);
-                if (str_contains($rel, '..') || $hit === false || !str_starts_with($hit, $root . DIRECTORY_SEPARATOR)) {
-                    self::problem('file', ['package' => $package, 'key' => $key, 'field' => $field, 'path' => $rel]);
-                    if ($field === 'js') $ok = false;
-                    $clean[$field] = null;
-                    continue;
-                }
-                $clean[$field] = $rel;
+                $clean[$field] = $inside($rel, $field);
+                if ($clean[$field] === null && $field === 'js') $ok = false;
             }
             if (!$ok) continue;
+            // CSS por tema (`oziConf({ theme })`): o JS põe o do tema ativo (OziConf._themeCss)
+            if (is_array($entry['themes'] ?? null)) {
+                $themes = [];
+                foreach ($entry['themes'] as $theme => $rel) {
+                    if (!preg_match('/^[a-z][a-z0-9_-]*$/', (string) $theme) || !is_string($rel) || $rel === '') {
+                        self::problem('file', ['package' => $package, 'key' => $key, 'field' => 'themes.' . $theme, 'path' => (string) (is_string($rel) ? $rel : '')]);
+                        continue;
+                    }
+                    $hit = $inside($rel, 'themes.' . $theme);
+                    if ($hit !== null) $themes[(string) $theme] = $hit;
+                }
+                if ($themes !== []) $clean['themes'] = $themes;
+            }
             $plugins[$key] = $clean;
         }
         if ($plugins === []) return self::problem('empty', ['package' => $package]);

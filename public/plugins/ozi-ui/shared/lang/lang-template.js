@@ -123,17 +123,7 @@
         }
     });
 
-    // ─── OZI-AUDIO ───────────────────────────────────────
-    lang.register('XX', {
-        audio: {
-            ready:          '',
-            recording:      '',
-            processing:     '',
-            micUnavailable: '',
-            player:         '',
-            recorder:       ''
-        }
-    });
+    // (OZI-AUDIO saiu na 3.0 com o satélite ozi-ui/audio: o modelo do idioma é o lang/pt-BR.js dele)
 
     // ─── OZI-AUTH ────────────────────────────────────────
     lang.register('XX', {

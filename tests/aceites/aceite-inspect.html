@@ -39,7 +39,6 @@ duplicada, instância presa fora do DOM, seção de tema e CSS faltando.</p>
     <input id="ac" data-ozi-autocomplete="cidade">
     <script type="application/json" data-ozi-autocomplete-options="cidade">[{"value":"1","label":"Campinas"}]</script>
 
-    <div id="au" data-ozi-audio="player" data-ozi-audio-url="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA="></div>
 
     <form id="fauth" novalidate>
         <input id="amail" type="email" data-ozi-auth-mail value="a@b.com">
@@ -69,7 +68,8 @@ duplicada, instância presa fora do DOM, seção de tema e CSS faltando.</p>
 <script src="../plugins/ozi-ui/ozi.js"></script>
 <script>
     // toggle de propósito FORA da lista: o inspect tem que acusar "não carregado"
-    oziConf({ plugins: ['select', 'editor', 'autocomplete', 'audio', 'auth', 'check', 'search', 'validate', 'loaddata'], lang: 'pt-BR' });
+    // 3.x (#63): o audio saiu para o satélite ozi-ui/audio (o inspect dele está lá: aceite-audio-inspect.html)
+    oziConf({ plugins: ['select', 'editor', 'autocomplete', 'auth', 'check', 'search', 'validate', 'loaddata'], lang: 'pt-BR' });
 
     var erros = [];
     window.addEventListener('error', function (ev) {
@@ -106,9 +106,6 @@ duplicada, instância presa fora do DOM, seção de tema e CSS faltando.</p>
             window.fetch = realFetch;
             todos = check('editor: config pela fatia embutida (sem pedido de manifesto pela rede, formato 2)',
                 pediu.length === 0 && codes(rmu).indexOf('manifest-unavailable') === -1 && !!cfg(rmu, 'data-ozi-editor-html'), pediu.join(' | ') || rmu) && todos;
-            var rau0 = await OZI.inspect('#au');
-            todos = check('audio: config pela fatia embutida (sem rede, formato 2)',
-                codes(rau0).indexOf('manifest-unavailable') === -1 && !!cfg(rau0, 'data-ozi-audio') && cfg(rau0, 'data-ozi-audio-volume').value === true, rau0.config) && todos;
             var rs = await OZI.inspect('#busca');
             todos = check('search: gancho com query, 2 itens, 2 visíveis; config pela fatia embutida (sem rede)',
                 rs.state && rs.state.items === 2 && rs.state.visible === 2 && rs.mounted === true &&
@@ -192,8 +189,6 @@ duplicada, instância presa fora do DOM, seção de tema e CSS faltando.</p>
             // 5. os demais ganchos
             var ra = await OZI.inspect('#ac');
             todos = check('5a autocomplete: mounted + state', ra.mounted === true && ra.state && ra.state.options === 1, ra.state) && todos;
-            var rau = await OZI.inspect('#au');
-            todos = check('5b audio: mounted + mode player', rau.mounted === true && rau.state && rau.state.mode === 'player', rau.state) && todos;
             var rauth = await OZI.inspect('#apass');
             var authTxt = JSON.stringify(rauth);
             todos = check('5c auth: campo -> <form>, regras e config com origem', rauth.plugin === 'auth' && /form/.test(rauth.root) && rauth.state && rauth.state.rules && cfg(rauth, 'data-ozi-auth-pass-min'), rauth) && todos;

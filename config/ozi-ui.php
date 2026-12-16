@@ -26,7 +26,6 @@ return [
         'ozi-search',
         'ozi-editor',
         'ozi-autocomplete',
-        'ozi-audio',
         'ozi-addons',
     ],
 

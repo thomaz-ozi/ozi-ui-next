@@ -46,9 +46,9 @@ lá o `OziAssets.php` escreve as tags no servidor.
 // carregar um plugin sob demanda, depois do boot
 OZI.ready(function () {
     var base = OZI.conf.core.urlBase;
-    OZI.assets.loadCSS(base + 'components/ozi-audio/css/ozi-audio.css');
-    OZI.assets.loadJS(base + 'components/ozi-audio/js/ozi-audio.js').then(function () {
-        OZI.components.audio.init(document);
+    OZI.assets.loadCSS(base + 'components/ozi-search/css/ozi-search.css');
+    OZI.assets.loadJS(base + 'components/ozi-search/js/ozi-search.js').then(function () {
+        OZI.components.search.init(document);
     });
 });
 ```

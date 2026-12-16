@@ -93,15 +93,7 @@ OZI.lang.register('XX', {
         placeholder: ''
     },
 
-    // ─── OZI-AUDIO (ozi-audio/lang/XX.js) ────────
-    audio: {
-        ready:          '',
-        recording:      '',
-        processing:     '',
-        micUnavailable: '',
-        player:         '',
-        recorder:       ''
-    },
+    // (OZI-AUDIO saiu na 3.0 com o satélite ozi-ui/audio: o modelo do idioma é o lang/pt-BR.js dele)
 
     // ─── OZI-AUTH (ozi-auth/lang/XX.js) ──────────
     auth: {

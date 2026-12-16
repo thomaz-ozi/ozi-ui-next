@@ -160,19 +160,6 @@
     font-size:     var(--ozi-font-size-xs);
 }
 
-/* ─── AUDIO — shell alinhado ao Tailwind ────────────────── */
-/* O componente ozi-audio tem CSS próprio (components/ozi-audio/css) baseado
- * em tokens; aqui só o container recebe o look de card Tailwind. */
-
-.ozi-audio__main {
-    background:    var(--ozi-audio-bg);
-    border:        var(--ozi-border-width) solid var(--ozi-border-color);
-    border-radius: var(--ozi-radius-lg);      /* rounded-lg */
-    padding:       .75rem;
-}
-.ozi-audio__progress,
-.ozi-audio__volume-bar { accent-color: var(--ozi-color-primary); }
-
 /* ─── VALIDAÇÃO — integração com Tailwind ───────────────── */
 
 /* [FIX v1.0.3] O classMap.invalid deste tema é `border-red-500 text-red-600 ring-1 ring-red-500`,

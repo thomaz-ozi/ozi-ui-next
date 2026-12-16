@@ -521,6 +521,11 @@ class OziCheckCommand extends Command
      */
     protected function movedTo(string $name, array $reg): ?array
     {
+        // como o _warnOnce do navegador: nome que saiu (special.gone ou gonePrefixes) fica com a dica de "saiu"
+        if (!empty($reg['special'][$name]['gone'])) return null;
+        foreach ($reg['gonePrefixes'] ?? [] as $g) {
+            if ($name === $g['prefix'] || str_starts_with($name, $g['prefix'] . '-')) return null;
+        }
         foreach ($reg['movedPrefixes'] ?? [] as $m) {
             $prefix = (string) ($m['prefix'] ?? '');
             if ($prefix === '' || ($name !== $prefix && !str_starts_with($name, $prefix . '-'))) continue;

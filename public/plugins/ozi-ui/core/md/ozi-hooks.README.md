@@ -104,7 +104,7 @@ Retorna lista de IDs registrados. Útil para debug.
 
 ```js
 OZI.hooks.afterRender.getRegistered();
-// ['component:select', 'component:editor', 'component:audio', ...]
+// ['component:select', 'component:editor', 'component:auth', ...]
 ```
 
 ---
@@ -186,7 +186,7 @@ Erros em um hook não interrompem os outros:
 ```
 hook 'component:select' — ok
 hook 'component:editor' — erro → logado, continua
-hook 'component:audio'  — ok
+hook 'component:auth'   — ok
 ```
 
 ---

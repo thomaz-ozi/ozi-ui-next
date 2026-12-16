@@ -36,7 +36,6 @@
         --ozi-select-bg:            var(--ozi-color-gray-100);
         --ozi-editor-toolbar-bg:    var(--ozi-color-gray-100);
         --ozi-editor-content-bg:    var(--ozi-color-gray-50);
-        --ozi-audio-bg:             var(--ozi-color-gray-100);
         --ozi-auth-dropdown-bg:     var(--ozi-color-gray-100);
     }
 }
@@ -65,6 +64,5 @@
     --ozi-select-bg:            var(--ozi-color-gray-100);
     --ozi-editor-toolbar-bg:    var(--ozi-color-gray-100);
     --ozi-editor-content-bg:    var(--ozi-color-gray-50);
-    --ozi-audio-bg:             var(--ozi-color-gray-100);
     --ozi-auth-dropdown-bg:     var(--ozi-color-gray-100);
 }

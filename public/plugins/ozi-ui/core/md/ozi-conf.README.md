@@ -145,13 +145,6 @@ Também dá para declarar no markup, sem JS: `<html data-ozi-theme-mode="app">`.
 | `uicolor` | string | `'var(--ozi-color-primary)'` | Cor de destaque da toolbar |
 | `autoObserve` | boolean | `false` | MutationObserver automático |
 
-### `plugins.audio`
-
-| Opção | Tipo | Default | Descrição |
-|---|---|---|---|
-| `iconBase` | string | `'auto'` | Sistema de ícones: `'auto'` \| `'svg'` \| `'fa'` |
-| `autoObserve` | boolean | `false` | MutationObserver automático |
-
 ### `plugins.auth` (3.x: `components: { auth: {…} }`)
 
 A chave é o nome do atributo sem o prefixo. O padrão vem do manifesto do `ozi-auth` (o `ozi-conf` não traz mais

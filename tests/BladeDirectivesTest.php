@@ -20,8 +20,10 @@ class BladeDirectivesTest extends TestCase
         $scripts = Blade::render('@oziScripts');
         $styles  = Blade::render('@oziStyles');
 
-        $this->assertStringContainsString('components/ozi-audio/js/ozi-audio.js', $scripts);
+        $this->assertStringContainsString('behaviors/ozi-toggle/js/ozi-toggle.js', $scripts);
         $this->assertStringContainsString('behaviors/ozi-toggle/css/ozi-toggle.css', $styles);
+        // 3.x (#63): o audio saiu para o satélite ozi-ui/audio; sem ele instalado, "tudo" não o traz
+        $this->assertStringNotContainsString('ozi-audio', $scripts . $styles);
     }
 
     public function test_ozi_styles_with_keys(): void

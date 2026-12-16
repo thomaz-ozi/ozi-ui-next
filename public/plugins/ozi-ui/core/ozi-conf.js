@@ -26,6 +26,12 @@
  *    - (2026-12-15, camada 3 do editor, #52 E8) entradas 'editor-table' e 'editor-image': as ferramentas table e
  *      image saíram do ozi-editor.js para módulos (no 'all', depois do editor). Sem a chave na lista, o
  *      editor pede o arquivo quando uma toolbar declara a ferramenta.
+ *    - (2026-12-15/16, porta dos satélites, #63) [7b]: `_addPlugins` (entradas de um satélite ozi-ui/<nome>, no 'all'
+ *      depois dos plugins do core e antes das integrações), fila `__oziSatellites` (CDN), `_satellites()`, `icons`
+ *      na entrada e `_themeCss(chave)` (CSS do plugin por tema, entrada `themes`, troca com o oziConf({ theme })).
+ *      A entrada 'audio' saiu: vem do satélite ozi-ui/audio 1.0.0. Plugin desconhecido que virou satélite
+ *      (OziAttrs.moved) diz no aviso o que instalar; o aviso sai uma vez por nome. O ?v= do CSS por tema é o
+ *      `cache` do data-ozi-satellites (o mesmo dos outros arquivos do satélite) ou a versão da URL no CDN.
  *
  *  v3.2.1 — [FIX] guarda de singleton (`if (window.OziConf) return`), como os demais arquivos do
  *    core. No `wire:navigate` o Livewire reexecuta os scripts do <body>, e a ordem de execução
@@ -260,13 +266,7 @@
             lang: null
         },
 
-        'audio': {
-            deps: ['load'],
-            js:   'components/ozi-audio/js/ozi-audio.js',
-            css:  'components/ozi-audio/css/ozi-audio.css',
-            lang: 'components/ozi-audio/lang/{lang}.js',
-            icons: 'components/ozi-audio/svg/'
-        },
+        // 'audio' saiu na 3.0 para o satélite ozi-ui/audio (#63): a entrada vem dele, pela porta ([7b])
 
         'auth': {
             deps: ['password-rules'],
@@ -351,7 +351,6 @@
         'editor-md',
         'editor-table',
         'editor-image',
-        'audio',
         'auth',
         'check',
         'search',
@@ -432,6 +431,8 @@
         return out;
     }
 
+    var _unknownWarned = {};   // [3.x] o aviso de plugin desconhecido sai uma vez por nome (getLoadList/hasPlugin repetem)
+
     function _resolvePlugins(requested) {
         var list = requested === 'all' ? _allPlugins.slice() : (Array.isArray(requested) ? requested : []);
 
@@ -442,7 +443,11 @@
         function add(name) {
             if (seen[name]) return;
             if (!_pluginMap[name]) {
-                console.warn('[OZI:conf] plugin desconhecido ignorado: "' + name + '"');
+                // [3.x] plugin que virou satélite: a mensagem diz o que instalar (a do ozi-attrs, no idioma ativo)
+                if (_unknownWarned[name]) return;
+                _unknownWarned[name] = 1;
+                var mv = window.OziAttrs && typeof window.OziAttrs.moved === 'function' ? window.OziAttrs.moved('data-ozi-' + name) : null;
+                console.warn('[OZI:conf] plugin desconhecido ignorado: "' + name + '"' + (mv ? ' — ' + mv.message : ''));
                 return;
             }
             // deps primeiro
@@ -553,10 +558,13 @@
                     es:      'satélite "' + pkg + '", plugin "' + key + '": dependencia "' + dep + '" desconocida.'
                 });
             });
-            FILE_FIELDS.forEach(function (f) {
-                var p = e[f];
-                def[f] = p ? (_isAbsolute(p) ? String(p) : base + String(p).replace(/^\.?\//, '')) : null;
-            });
+            var abs = function (p) { return _isAbsolute(p) ? String(p) : base + String(p).replace(/^\.?\//, ''); };
+            FILE_FIELDS.forEach(function (f) { def[f] = e[f] ? abs(e[f]) : null; });
+            // CSS do plugin por tema ({ default: 'themes/default/x.css', … }): o _themeCss põe o do tema ativo
+            if (e.themes && typeof e.themes === 'object') {
+                def.themes = {};
+                Object.keys(e.themes).forEach(function (t) { if (e.themes[t]) def.themes[t] = abs(e.themes[t]); });
+            }
             _pluginMap[key] = def;
             keys.push(key);
         });
@@ -566,8 +574,54 @@
         if (at < 0) at = _allPlugins.length;
         _allPlugins.splice.apply(_allPlugins, [at, 0].concat(keys));
 
-        _satellites[name] = { package: pkg, version: String(info.version || _versionFromUrl(base)), base: base, keys: keys };
+        // cache: o valor do ?v= que o @oziScripts usa nos arquivos do satélite (a version é o rótulo, "1.x-dev (abc1234)")
+        _satellites[name] = { package: pkg, version: String(info.version || _versionFromUrl(base)), base: base, keys: keys,
+                              cache: info.cache ? String(info.cache) : null };
         return keys.slice();
+    }
+
+    /**
+     * CSS do plugin para o tema ativo (`oziConf({ theme })`), da entrada `themes` do satélite. O plugin chama ao
+     * carregar (só ele sabe que está na página); a troca de tema pelo oziConf troca o arquivo. Tema sem arquivo =
+     * nenhum (o plugin fica com o CSS dele). Devolve a URL posta, ou null.
+     */
+    var _themeLinks = {};   // chave → <link>
+    var _themeKeys  = {};   // chaves que pediram (a troca de tema refaz todas, também as sem arquivo no tema atual)
+    function _themeCss(key) {
+        var e = _pluginMap[key];
+        if (!e || !e.themes || typeof document === 'undefined') return null;
+        _themeKeys[key] = true;
+        var url  = e.themes[(_conf || _defaults).theme] || null;
+        var link = _themeLinks[key];
+        if (!url) {
+            if (link && link.parentNode) link.parentNode.removeChild(link);
+            delete _themeLinks[key];
+            return null;
+        }
+        var s = e.satellite && _satellites[e.satellite];
+        var v = s ? (s.cache || (s.version !== '?' ? s.version : '')) : '';
+        if (v) url += (url.indexOf('?') < 0 ? '?' : '&') + 'v=' + encodeURIComponent(v);
+        if (!link) {
+            link = document.createElement('link');
+            link.rel = 'stylesheet';
+            link.setAttribute('data-ozi-theme-css', key);
+            // antes do CSS do próprio plugin, como o <link> de um tema (a ordem de hoje: o CSS do componente
+            // vence no empate; os tokens do tema valem em qualquer ordem)
+            var head = document.head || document.documentElement, own = null;
+            if (e.css) {
+                var a = document.createElement('a');
+                a.href = String(e.css);
+                var file = a.href.split('?')[0];   // URL resolvida, como o l.href
+                Array.prototype.forEach.call(document.querySelectorAll('link[rel="stylesheet"]'), function (l) {
+                    if (!own && String(l.href || '').split('?')[0] === file) own = l;
+                });
+            }
+            if (own && own.parentNode) own.parentNode.insertBefore(link, own);
+            else head.insertBefore(link, head.firstChild);
+            _themeLinks[key] = link;
+        }
+        if (link.getAttribute('href') !== url) link.setAttribute('href', url);
+        return url;
     }
 
     // o ozi-satellite.js faz `(window.__oziSatellites = window.__oziSatellites || []).push({…})`: antes do core
@@ -625,6 +679,8 @@
                 _conf.theme = userConfig.theme;
                 var preset  = _presets[_conf.theme] || _presets['default'];
                 _conf.classMap = _deepMerge({}, preset);
+                // [3.x] CSS por tema dos plugins de satélite já postos na página
+                Object.keys(_themeKeys).forEach(_themeCss);
             }
 
             // merge do restante (exceto theme que já foi tratado)
@@ -687,6 +743,7 @@
 
         // [3.x] porta dos satélites (interno, congelado até a 4.0; ver [7b])
         _addPlugins: _addPlugins,
+        _themeCss: _themeCss,
 
         /** [3.x] satélites que entraram: { nome: { package, version, base, keys } } (cópia; o OZI.inspect mostra) */
         _satellites: function () {

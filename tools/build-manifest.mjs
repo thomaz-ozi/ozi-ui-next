@@ -34,6 +34,10 @@
 //
 // Uso:  node tools/build-manifest.mjs [dir plugins/ozi-ui] [--check]   (padrão: public/plugins/ozi-ui)
 //   --check  não grava; sai com 1 se o registro gerado estiver desatualizado ou houver deriva (CI).
+//       node tools/build-manifest.mjs --satellite <raiz do satélite> [--check]
+//   [3.x, porta dos satélites] mesmas conferências para os plugins de um satélite (ozi-ui/<nome>): os manifestos e
+//   os arquivos vêm do ozi-satellite.json (campos manifest, js, lang), o código conferido é o da pasta "assets" dele e
+//   as deps são as do descritor. Não toca no registro do core (o W001 do satélite sai da fatia, no navegador).
 // Sem dependência npm. Saída determinística.
 
 import { readdirSync, readFileSync, writeFileSync, existsSync, statSync } from 'node:fs';
@@ -41,7 +45,17 @@ import { join, resolve, relative, sep } from 'node:path';
 
 const args  = process.argv.slice(2);
 const check = args.includes('--check');
-const root  = resolve(args.find((a) => !a.startsWith('--')) || 'public/plugins/ozi-ui');
+const satAt = args.indexOf('--satellite');
+const SAT   = satAt > -1 ? resolve(args[satAt + 1] || '.') : null;
+let satDesc = null;
+if (SAT) {
+    const descFile = join(SAT, 'ozi-satellite.json');
+    try { satDesc = JSON.parse(readFileSync(descFile, 'utf8').replace(/^﻿/, '')); }
+    catch (e) { console.error(`build-manifest: ${descFile} ausente ou inválido (${e.message})`); process.exit(2); }
+}
+// satélite: o código conferido é o da pasta "assets" do descritor (fora tests/, tools/, vendor/)
+const root  = SAT ? join(SAT, satDesc.assets || 'public')
+    : resolve(args.find((a) => !a.startsWith('--')) || 'public/plugins/ozi-ui');
 const ATTRS_FILE = join(root, 'core', 'ozi-attrs.js');
 
 const LANGS = ['pt-BR', 'en', 'es'];
@@ -50,7 +64,7 @@ const LANGS = ['pt-BR', 'en', 'es'];
 const TYPES = ['flag', 'bool', 'string', 'int', 'enum', 'url', 'list', 'map'];
 const KINDS = ['components', 'modules', 'behaviors'];
 
-if (!existsSync(ATTRS_FILE)) {
+if (!SAT && !existsSync(ATTRS_FILE)) {
     console.error(`build-manifest: não achei ${ATTRS_FILE}`);
     process.exit(2);
 }
@@ -64,7 +78,19 @@ const fail = (msg) => { problems++; console.log(`ERRO     ${msg}`); };
 // ─── manifestos ──────────────────────────────────────────────────────────────────────────────
 
 const manifests = [];
-for (const kind of KINDS) {
+// satélite: { entry do descritor } por manifesto; a pasta do código é a "assets" do descritor
+if (SAT) {
+    for (const [key, entry] of Object.entries(satDesc.plugins || {})) {
+        if (!entry.manifest) { console.log(`info     ${key}: sem "manifest" no descritor (nada a conferir)`); continue; }
+        const file = join(root, entry.manifest);
+        let data;
+        try { data = JSON.parse(read(file)); }
+        catch (e) { fail(`${rel(file)}: ausente ou JSON inválido (${e.message})`); continue; }
+        if (data.namespace !== key) fail(`${rel(file)}: "namespace" "${data.namespace}" ≠ chave "${key}" do descritor`);
+        manifests.push({ file, dir: root, kind: `${data.type}s`, data, entry });
+    }
+}
+for (const kind of SAT ? [] : KINDS) {
     const kindDir = join(root, kind);
     if (!existsSync(kindDir)) continue;
     for (const dir of readdirSync(kindDir).sort()) {
@@ -79,7 +105,7 @@ for (const kind of KINDS) {
 // [2.11.9] integrações: integrations/adapters/{nome}.manifest.json ("type": "integration"). O JS
 // do plugin vem da lista "js" do manifesto (o adapter não fica numa pasta própria com js/).
 const adaptersDir = join(root, 'integrations', 'adapters');
-if (existsSync(adaptersDir)) {
+if (!SAT && existsSync(adaptersDir)) {
     for (const f of readdirSync(adaptersDir).sort()) {
         if (!f.endsWith('.manifest.json')) continue;
         const file = join(adaptersDir, f);
@@ -110,7 +136,8 @@ function validate(m) {
     if (f2 && d.manifest !== undefined) fail(`${where}: formato 2 usa "format": 2, sem "manifest"`);
     if (!ns || !/^[a-z]+$/.test(ns)) { fail(`${where}: "namespace" ausente ou inválido`); return false; }
     if (d.plugin !== `ozi-${ns}`) fail(`${where}: "plugin" deve ser "ozi-${ns}"`);
-    if (m.kind.slice(0, -1) !== d.type) fail(`${where}: "type" deve ser "${m.kind.slice(0, -1)}" (pasta ${m.kind}/)`);
+    if (!KINDS.concat('integrations').includes(m.kind)) fail(`${where}: "type" inválido (${d.type})`);
+    else if (m.kind.slice(0, -1) !== d.type) fail(`${where}: "type" deve ser "${m.kind.slice(0, -1)}" (pasta ${m.kind}/)`);
     if (m.kind === 'integrations') {
         if (!Array.isArray(d.js) || !d.js.length) fail(`${where}: integração precisa de "js" (arquivos do plugin, relativos a plugins/ozi-ui)`);
         else for (const j of d.js) if (!existsSync(join(root, j))) fail(`${where}: "js" aponta "${j}", que não existe`);
@@ -309,8 +336,8 @@ function attrsInCode(base, families = []) {
 
 // ─── 2/3. por manifesto: registro + deriva ───────────────────────────────────────────────────
 
-const conf = stripComments(read(join(root, 'core', 'ozi-conf.js')));
-let attrsJs = read(ATTRS_FILE);
+const conf = SAT ? '' : stripComments(read(join(root, 'core', 'ozi-conf.js')));
+let attrsJs = SAT ? '' : read(ATTRS_FILE);
 const attrsJsOriginal = attrsJs;
 
 function wrapList(prefix, items, indent) {
@@ -347,7 +374,9 @@ for (const m of manifests) {
         `${ind}// <<< manifest:${ns}`,
     ].join('\n');
     const reBlock = new RegExp(`^[ \\t]*// >>> manifest:${ns}\\b[^\\n]*\\n[\\s\\S]*?^[ \\t]*// <<< manifest:${ns}[^\\n]*$`, 'm');
-    if (!inW001(d)) {
+    if (SAT) {
+        // satélite: sem registro no core (a fatia leva o W001)
+    } else if (!inW001(d)) {
         if (reBlock.test(attrsJs)) fail(`core/ozi-attrs.js tem marcadores de ${ns}, mas o prefixo ${base} fica fora do W001`);
     } else if (!reBlock.test(attrsJs)) fail(`core/ozi-attrs.js sem os marcadores // >>> manifest:${ns} ... // <<< manifest:${ns}`);
     else attrsJs = attrsJs.replace(reBlock, block);
@@ -403,8 +432,8 @@ for (const m of manifests) {
     // deriva: chaves i18n (cada lang/{l}.js do plugin)
     const langDecl = new Set(d.lang || []);
     for (const l of LANGS) {
-        const lf = join(m.dir, 'lang', `${l}.js`);
-        if (!existsSync(lf)) { if (langDecl.size) fail(`${where}: falta lang/${l}.js`); continue; }
+        const lf = m.entry ? (m.entry.lang ? join(m.dir, m.entry.lang.replace('{lang}', l)) : '') : join(m.dir, 'lang', `${l}.js`);
+        if (!lf || !existsSync(lf)) { if (langDecl.size) fail(`${where}: falta lang/${l}.js`); continue; }
         const src = stripComments(read(lf));
         // cada lang/{l}.js registra um bloco só (`{ns}: { chave: 'texto', ... }`); o texto pode ter
         // `{query}`, então nada de casar até o primeiro `}`: cada linha `chave: '...'` é uma chave
@@ -429,8 +458,9 @@ for (const m of manifests) {
         else fail(`${where}: chave "${k}" declarada e nenhum JS do pacote a lê (texto fixo no lugar?)`);
     }
 
-    // deriva: deps × _pluginMap
-    const pm = conf.match(new RegExp(`'${ns}'\\s*:\\s*\\{\\s*deps\\s*:\\s*\\[([^\\]]*)\\]`));
+    // deriva: deps × _pluginMap (satélite: × deps do descritor)
+    const pm = m.entry ? [null, (m.entry.deps || []).map((x) => `'${x}'`).join(',')]
+        : conf.match(new RegExp(`'${ns}'\\s*:\\s*\\{\\s*deps\\s*:\\s*\\[([^\\]]*)\\]`));
     if (!pm) fail(`${where}: plugin '${ns}' sem deps no _pluginMap do core/ozi-conf.js`);
     else {
         const deps = [...pm[1].matchAll(/'([a-z-]+)'/g)].map((x) => x[1]).sort().join(',');
@@ -450,7 +480,7 @@ for (const m of manifests) {
 
     // [3.x] formato 2: fatia de execução embutida no JS principal do plugin
     if (d.format === 2 && m.kind !== 'integrations') {
-        const main = join(m.dir, 'js', `${d.plugin}.js`);
+        const main = m.entry ? join(m.dir, m.entry.js || '') : join(m.dir, 'js', `${d.plugin}.js`);
         if (!existsSync(main)) fail(`${where}: formato 2 sem o JS principal ${rel(main)}`);
         else {
             const pick = (a) => {
@@ -507,6 +537,11 @@ for (const m of manifests) {
 }
 
 // ─── gravação ────────────────────────────────────────────────────────────────────────────────
+
+if (SAT) {
+    if (problems) { console.log(`\n${problems} problema(s).`); process.exit(1); }
+    process.exit(0);
+}
 
 if (attrsJs !== attrsJsOriginal) {
     if (check) fail('core/ozi-attrs.js desatualizado: rode node tools/build-manifest.mjs');

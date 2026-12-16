@@ -10,7 +10,7 @@
 
     window.__sondaLoadAntes = !!(window.OZI && window.OZI.modules && window.OZI.modules.load);
 
-    // >>> manifest:runtime — escrita à mão na fixture (num satélite de verdade, o build-manifest gera)
+    // >>> manifest:runtime — fatia de execução de ozi-sonda.manifest.json, gerada por tools/build-manifest.mjs; não editar à mão
     var MANIFEST = {
         "format": 2,
         "plugin": "ozi-sonda",
@@ -20,7 +20,7 @@
             {"name": "data-ozi-sonda-label", "type": "string"}
         ],
         "events": [],
-        "api": ["init", "inspect"],
+        "api": [],
         "slots": [],
         "value": null,
         "internal": ["data-ozi-sonda-mounted"]

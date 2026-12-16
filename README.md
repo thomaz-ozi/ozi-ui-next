@@ -155,19 +155,23 @@ AJAX without JavaScript: collect fields, validate, send, and render the response
 | `ozi-check` | Styled checkbox and radio groups |
 | `ozi-search` | Live filtering of page content |
 | `ozi-auth` | Sign-up / password forms: live rule checklist, confirmation, show/hide |
-| `ozi-audio` | Audio recording and playback |
 | `ozi-toggle` | Show/hide and state toggles |
 
 **Internal modules** (loaded automatically as dependencies): `ozi-suggest`, `ozi-actions`,
 `ozi-password-rules`, `ozi-editor-sanitize`.
+
+**Satellite packages** (3.0): some plugins live in their own `ozi-ui/<name>` package and work like the core's
+once installed. `ozi-audio` (audio recording and playback) is `composer require ozi-ui/audio`; its key `audio`
+then works in `@oziScripts` / `@oziStyles`. Without Laravel, add its `ozi-satellite.js` to
+`oziConf({ satellites: [...] })`.
 
 ## Installation details
 
 **Blade directives.** `@oziStyles` and `@oziScripts` accept plugin keys or groups (`forms`,
 `auth`, `livewire`, `full`). With no argument they load everything. The keys are the plugin names
 without the `ozi-` prefix: `select`, `editor`, `editor-md`, `validate`, `loaddata`, `autocomplete`,
-`check`, `search`, `auth`, `audio`, `toggle`. An unknown key is ignored without an error, so
-`['ozi-validate']` loads nothing.
+`check`, `search`, `auth`, `toggle` (and the key of each installed satellite, such as `audio`). An unknown key is
+ignored without an error, so `['ozi-validate']` loads nothing.
 
 `@oziScripts` resolves dependencies for you: `@oziScripts(['editor'])` also loads the validator and
 the sanitizer it needs. `@oziStyles` does not, so list `validate` there to style the error messages.

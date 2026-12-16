@@ -168,7 +168,11 @@ class OziCheckLintTest extends TestCase
 
         [, $out] = $this->lint();
 
+        // 3.x (#63): sem o satélite ozi-ui/audio, data-ozi-audio-* diz qual pacote instalar; o que já tinha saído
+        // antes (data-ozi-audio-preview, 2.2) fica com a dica de "saiu", como o aviso do navegador
+        $this->assertStringContainsString("'data-ozi-audio' é do pacote ozi-ui/audio (saiu do core na 3.0): instale com composer require ozi-ui/audio", $out);
         $this->assertStringContainsString("'data-ozi-audio-preview' — ele saiu na 2.2", $out);
+        $this->assertStringNotContainsString("'data-ozi-audio-preview' é do pacote", $out);
         $this->assertStringContainsString("'data-ozi-check-all' — você quis dizer 'data-ozi-check-group'?", $out);
         $this->assertStringContainsString("'data-ozi-copy' — saiu na 2.0 (receitas Alpine)", $out);
     }
@@ -225,7 +229,7 @@ class OziCheckLintTest extends TestCase
     public function test_scripts_without_list_load_everything(): void
     {
         $this->writeView('layout', "@oziScripts\n");
-        $this->writeView('form', "<textarea data-ozi-editor-html=\"x\"></textarea>\n<div data-ozi-audio=\"player\"></div>\n");
+        $this->writeView('form', "<textarea data-ozi-editor-html=\"x\"></textarea>\n<div data-ozi-select=\"uf\"></div>\n");
 
         [$exit, $out] = $this->lint();
 

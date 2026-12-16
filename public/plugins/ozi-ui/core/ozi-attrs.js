@@ -43,7 +43,8 @@
  *       gerado (plugin de satélite) põe os atributos da fatia no registro do W001 e varre a página de novo;
  *       atributo de satélite já no _pluginMap e ainda sem manifesto espera (no CDN o plugin chega depois da 1ª
  *       varredura). MOVED_PREFIXES: plugin que saiu do core para um satélite avisa "instale ozi-ui/<nome>"
- *       (API `moved(name)`). `data-ozi-satellites` (boot do @oziScripts) entra nos internos. O manifesto
+ *       (API `moved(name)`). `data-ozi-satellites` (boot do @oziScripts) e `data-ozi-theme-css` (o <link> do
+ *       OziConf._themeCss, achado do anel 2 do audio) entram nos internos. O manifesto
  *       completo de um satélite vem da URL da entrada (`manifest`).
  *   - 3.x (2026-12-11): `data-ozi-mark` (a <mark> do OZI.helpers.highlight) entra nos internos compartilhados:
  *       o scan do afterRender acusava OZI-W001 com a lista do autocomplete aberta (achado do anel 2).
@@ -150,13 +151,6 @@
                 'tool', 'tool-blocked', 'tool-pending', 'toolbar-bp', 'toolbar-bp-until', 'type']
         },
         // <<< manifest:editor
-        // >>> manifest:audio — gerado de components/ozi-audio/ozi-audio.manifest.json por tools/build-manifest.mjs; não editar à mão
-        audio: {
-            author: ['', 'bg', 'log', 'max-duration', 'required', 'required-message', 'save-field',
-                'save-url', 'saved', 'speed', 'title', 'url', 'volume'],
-            internal: []
-        },
-        // <<< manifest:audio
         // >>> manifest:auth — gerado de components/ozi-auth/ozi-auth.manifest.json por tools/build-manifest.mjs; não editar à mão
         auth: {
             author: ['check', 'class', 'confirm', 'disable', 'dropdown', 'generate', 'list-id',
@@ -224,7 +218,10 @@
         'data-ozi-group-toggle', 'data-ozi-heading', 'data-ozi-class', 'data-ozi-img-tmp', 'data-ozi-page',
         // [3.x #49 A9] a <mark> do OZI.helpers.highlight (search, autocomplete). Achado do anel 2 do autocomplete: o
         // scan do afterRender (morph do Livewire) via a lista aberta e acusava OZI-W001
-        'data-ozi-mark'];
+        'data-ozi-mark',
+        // [3.x #63] o <link> do CSS de um plugin por tema (OziConf._themeCss). Achado do anel 2 do audio: a varredura
+        // depois do wire:navigate via o link no <head> e acusava OZI-W001
+        'data-ozi-theme-css'];
 
     // nomes que existiram ou que parecem certos, com a resposta pronta
     var SPECIAL = {

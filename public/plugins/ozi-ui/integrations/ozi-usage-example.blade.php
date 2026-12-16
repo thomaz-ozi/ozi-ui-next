@@ -26,7 +26,8 @@
 
 @oziStyles(['select', 'autocomplete', 'editor', 'loaddata'])
 
-@oziScripts(['forms', 'editor', 'audio', 'auth', 'check', 'search', 'toggle', 'livewire'])
+{{-- 'audio' vem do satélite ozi-ui/audio (composer require ozi-ui/audio): instalado, a chave vale aqui --}}
+@oziScripts(['forms', 'editor', 'auth', 'check', 'search', 'toggle', 'livewire'])
 
 {{-- [2] Tema classmap — só se o app usa bootstrap5/tailwind --}}
 <script src="{{ asset('plugins/ozi-ui/themes/bootstrap5/classmap.js') }}"></script>

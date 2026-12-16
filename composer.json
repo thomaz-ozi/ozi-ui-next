@@ -24,6 +24,9 @@
   "require-dev": {
     "orchestra/testbench": "^8.0|^9.0|^10.0|^11.0"
   },
+  "suggest": {
+    "ozi-ui/audio": "The ozi-audio player and recorder (left the core in 3.0)."
+  },
   "autoload": {
     "psr-4": {
       "OziUI\\Core\\": "src/"

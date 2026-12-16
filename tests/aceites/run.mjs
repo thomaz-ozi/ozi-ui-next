@@ -11,6 +11,10 @@
 // são cópia fiel das do dev-hard, sem edição.
 //
 // Uso:  node tests/aceites/run.mjs [pagina.html ...]
+//       node tests/aceites/run.mjs --satellite <raiz do satélite> [pagina.html ...]
+//   [3.x, porta dos satélites] com --satellite, as páginas são as do tests/aceites do satélite, e os arquivos dele
+//   (pasta "assets" do ozi-satellite.json) ficam em plugins/ozi-ui/satellites/<nome>/, ao lado dos do core: a página
+//   carrega o satélite como no CDN, por oziConf({ satellites: ['../plugins/ozi-ui/satellites/<nome>/ozi-satellite.js'] }).
 // Env:  BROWSER=/caminho/do/navegador   PAGE_TIMEOUT=30 (s por página)   WINDOW=800x600
 //
 // ⚠️ Aceite headless mede estado (classList, valor, eventos), não pintura: verde aqui não prova
@@ -24,7 +28,10 @@ import { join, extname, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT      = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const PAGES_DIR = join(ROOT, 'tests/aceites');
+const ARGS      = process.argv.slice(2);
+const SAT_AT    = ARGS.indexOf('--satellite');
+const SAT       = SAT_AT > -1 ? resolve(ARGS.splice(SAT_AT, 2)[1] || '.') : null;
+const PAGES_DIR = join(SAT || ROOT, 'tests/aceites');
 const TIMEOUT   = Number(process.env.PAGE_TIMEOUT || 30) * 1000;
 const GH        = !!process.env.GITHUB_ACTIONS;
 const [WIN_W, WIN_H] = (process.env.WINDOW || '800x600').split('x').map(Number);
@@ -82,6 +89,12 @@ cpSync(join(ROOT, 'public/plugins/ozi-ui'), join(site, 'plugins/ozi-ui'), { recu
 // .css só dos temas gerados pelo prompt oficial (A16), que o aceite-temas-gerados.html carrega
 // 3.x: as pastas _satelite-* (satélite de mentira da porta dos satélites) vão inteiras (descritor, JS, CSS, ícones)
 cpSync(PAGES_DIR, join(site, 'teste-v2'), { recursive: true, filter: (p) => statSync(p).isDirectory() || p.endsWith('.html') || /[\\/]temas-gerados[\\/].*\.css$/.test(p) || /[\\/]_satelite-[^\\/]+[\\/]/.test(p) });
+if (SAT) {
+    const desc = JSON.parse(readFileSync(join(SAT, 'ozi-satellite.json'), 'utf8').replace(/^﻿/, ''));
+    const name = String(desc.package || '').replace(/^ozi-ui\//, '');
+    if (!/^[a-z][a-z0-9-]*$/.test(name)) { console.error(`--satellite: "package" inválido (${desc.package})`); process.exit(2); }
+    cpSync(join(SAT, desc.assets || 'public'), join(site, 'plugins/ozi-ui/satellites', name), { recursive: true });
+}
 
 const server = createServer((req, res) => {
     const path = join(site, decodeURIComponent(new URL(req.url, 'http://x').pathname));
@@ -212,8 +225,8 @@ async function runPage(page) {
 }
 
 // ── execução ────────────────────────────────────────────────────────────────
-const pages = process.argv.slice(2).length
-    ? process.argv.slice(2)
+const pages = ARGS.length
+    ? ARGS
     // "_*.html" são fixtures carregadas por outras páginas (iframe/fetch), não aceites
     : readdirSync(PAGES_DIR).filter((f) => f.endsWith('.html') && !f.startsWith('_')).sort();
 

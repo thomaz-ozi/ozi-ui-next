@@ -521,8 +521,20 @@ listed where they changed.
     attributes. A problem in a satellite's files is an OZI-W002 warning, never an error, and the page goes on.
   - An attribute of a plugin that moved to a satellite that is not installed says which package to install, in the
     browser (development) and in `ozi:check --lint`.
+  - A satellite can ship CSS per theme (`themes` in its descriptor, e.g. `themes/bootstrap5/ozi-audio.css`). The
+    one for the active theme is added before the plugin's own CSS and swapped when `oziConf({ theme })` changes it.
 
 ### Removed
+- **`ozi-audio` left the core: it is now the satellite `ozi-ui/audio`** (1.0.0). Install it with
+  `composer require ozi-ui/audio` and nothing else changes: the `audio` key, the attributes, the events and the
+  `livewire` group work as before. The audio parts of the core themes (tokens, dark mode, Bootstrap and Tailwind
+  adjustments) and the clarity skin go with it. Without the package:
+  - `@oziScripts(['audio'])` / `@oziStyles(['audio'])` warn (OZI-W002) with the `composer require` line, and the rest
+    still loads;
+  - a `data-ozi-audio*` attribute on the page and `'audio'` in `oziConf({ plugins })` warn the same in the browser
+    (development);
+  - `ozi:check --lint` says the same for each attribute. A name that had already left before (such as
+    `data-ozi-audio-preview`, removed in 2.2) keeps its own message.
 - **`toggle-plugin`** (the toggle's Livewire integration file). The toggle has no form value: to send its state to
   the server, listen to `ozi:toggle-change`. Asking for `toggle-plugin` in `@oziScripts` warns that it was removed
   in 3.0, and the rest still loads.

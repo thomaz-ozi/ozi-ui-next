@@ -105,12 +105,48 @@ class OziSatellitesTest extends TestCase
         $this->assertSame('svg/', $data['sonda']['plugins']['sonda']['icons']);
     }
 
+    /** Entrada `themes` (CSS por tema, ozi-ui/audio 1.0): só arquivos de dentro do satélite e nomes válidos. */
+    public function test_themes_entry_keeps_valid_files_and_warns_the_rest(): void
+    {
+        OziSatellites::reset();
+        config(['app.debug' => true]);
+        $file = $this->descriptor([
+            'format'  => 1,
+            'package' => 'ozi-ui/tem',
+            'plugins' => ['tem' => ['js' => 'js/x.js', 'themes' => [
+                'default'    => 'css/t.css',
+                'bootstrap5' => 'css/falta.css',
+                'tailwind'   => '../fora.css',
+                'Mau Nome'   => 'css/t.css',
+            ]]],
+        ]);
+        file_put_contents(dirname($file) . '/public/css/t.css', '/* t */');
+        OziSatellites::register($file);
+
+        $this->assertSame(['default' => 'css/t.css'], OziSatellites::all()['tem']['plugins']['tem']['themes']);
+
+        $html = $this->assets()->scripts(['tem']);
+        $text = $this->inPtBr($html);
+        $this->assertStringContainsString('"themes.bootstrap5" aponta "css/falta.css"', $text);
+        $this->assertStringContainsString('"themes.tailwind" aponta "../fora.css"', $text);
+        $this->assertStringContainsString('"themes.Mau Nome"', $text);
+
+        $this->assertSame(1, preg_match('# data-ozi-satellites="([^"]+)"#', $html, $m));
+        $data = json_decode(html_entity_decode($m[1], ENT_QUOTES), true);
+        $this->assertSame(['default' => 'css/t.css'], $data['tem']['plugins']['tem']['themes'], 'o JS recebe o mapa (o _themeCss põe o do tema ativo)');
+    }
+
     public function test_branch_install_shows_branch_and_hash(): void
     {
         OziVersion::fakePackage('ozi-ui/sonda', '1.x-dev', 'abc1234def5678');
         $out = $this->emitted($this->assets()->scripts(['sonda']));
         $this->assertSame('1.x-dev.abc1234', $out[self::JS]);
         $this->assertSame('1.x-dev (abc1234)', OziVersion::labelOf('ozi-ui/sonda'));
+        // o boot leva o rótulo (inspect) e o ?v= (o _themeCss põe o mesmo no CSS por tema)
+        $this->assertSame(1, preg_match('# data-ozi-satellites="([^"]+)"#', $this->assets()->scripts(['sonda']), $m));
+        $data = json_decode(html_entity_decode($m[1], ENT_QUOTES), true);
+        $this->assertSame('1.x-dev (abc1234)', $data['sonda']['version']);
+        $this->assertSame('1.x-dev.abc1234', $data['sonda']['cache']);
         $this->assertSame('dev', OziVersion::cacheKeyOf('ozi-ui/nao-instalado'));
     }
 

@@ -50,9 +50,6 @@
 .ozi-editor-btn           { /* color: var(--ozi-color-gray-700); */ }
 .ozi-editor-btn--active   { /* background: var(--ozi-color-primary-light); color: var(--ozi-color-primary); */ }
 
-/* ─── AUDIO — ozi-audio (o componente tem CSS próprio) ──── */
-.ozi-audio__main          { /* background: var(--ozi-audio-bg); border: var(--ozi-border-width) solid var(--ozi-border-color); border-radius: var(--ozi-radius-lg); */ }
-
 /* ─── VALIDAÇÃO ─────────────────────────────────────────── */
 /* Select/autocomplete aplicam `.ozi-invalid` no controle — já coberto por
    default/overrides.css (border-color: var(--ozi-invalid-border)).
