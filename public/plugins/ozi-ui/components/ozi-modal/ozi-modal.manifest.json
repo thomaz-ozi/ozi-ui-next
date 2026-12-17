@@ -34,9 +34,9 @@
  "shared": [],
  "internal": [],
  "events": [
-  { "name": "ozi:modal-open", "detail": { "component": "'ozi-modal'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'template' | 'url' | 'element'", "kept": "boolean" } },
-  { "name": "ozi:modal-close", "detail": { "component": "'ozi-modal'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'template' | 'url' | 'element'", "kept": "boolean" } },
-  { "name": "ozi:modal-closed", "detail": { "component": "'ozi-modal'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'template' | 'url' | 'element'", "kept": "boolean" } },
+  { "name": "ozi:modal-open", "detail": { "component": "'ozi-modal'", "name": "string", "value": "null | boolean", "source": "'user' | 'api'", "content": "'template' | 'url' | 'element' | 'confirm' | 'alert'", "kept": "boolean" } },
+  { "name": "ozi:modal-close", "detail": { "component": "'ozi-modal'", "name": "string", "value": "null | boolean", "source": "'user' | 'api'", "content": "'template' | 'url' | 'element' | 'confirm' | 'alert'", "kept": "boolean" } },
+  { "name": "ozi:modal-closed", "detail": { "component": "'ozi-modal'", "name": "string", "value": "null | boolean", "source": "'user' | 'api'", "content": "'template' | 'url' | 'element' | 'confirm' | 'alert'", "kept": "boolean" } },
   { "name": "ozi:modal-error", "cancelable": true, "detail": { "component": "'ozi-modal'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'url'", "kept": "boolean", "reason": "'http' | 'network' | 'timeout' | 'parse'", "status": "number", "url": "string" } }
  ],
  "lang": [],
@@ -48,7 +48,11 @@
   { "name": "destroy", "args": ["id: string"], "returns": "boolean",
     "desc": { "pt-BR": "Descarta um modal oculto (`-keep`)", "en": "Discards a hidden (`-keep`) modal", "es": "Descarta un modal oculto (`-keep`)" } },
   { "name": "inspect", "args": ["el?: Element"], "returns": "object | null",
-    "desc": { "pt-BR": "Gancho do `OZI.inspect`: id, keep, static, conteúdo (só leitura)", "en": "`OZI.inspect` hook: id, keep, static, content (read-only)", "es": "Gancho de `OZI.inspect`: id, keep, static, contenido (solo lectura)" } }
+    "desc": { "pt-BR": "Gancho do `OZI.inspect`: id, keep, static, conteúdo (só leitura)", "en": "`OZI.inspect` hook: id, keep, static, content (read-only)", "es": "Gancho de `OZI.inspect`: id, keep, static, contenido (solo lectura)" } },
+  { "name": "confirm", "args": ["message: string", "o?: { title?, icon?, variant?: 'primary' | 'danger' | 'success' | 'warning' | 'info', okText?, cancelText?, static?, size?, id? }"], "returns": "Promise<boolean>",
+    "desc": { "pt-BR": "Diálogo pronto de confirmação (K2): `true` no OK, `false` no Cancelar, no Esc, no X, no clique fora e no `close()`. A mensagem entra só como texto (`\\n` vira linha). Foco no OK; com `variant: 'danger'`, no Cancelar. Tamanho `sm` por padrão. Eventos do modal com `content: 'confirm'` e a escolha em `value`", "en": "Ready-made confirmation dialog (K2): `true` on OK, `false` on Cancel, Esc, the X, a click outside and `close()`. The message is text only (`\\n` becomes a line). Focus on OK; with `variant: 'danger'`, on Cancel. Size `sm` by default. The modal's events with `content: 'confirm'` and the choice in `value`", "es": "Diálogo listo de confirmación (K2): `true` en OK, `false` en Cancelar, Esc, la X, el clic fuera y `close()`. El mensaje entra solo como texto (`\\n` se vuelve línea). Foco en OK; con `variant: 'danger'`, en Cancelar. Tamaño `sm` por defecto. Eventos del modal con `content: 'confirm'` y la elección en `value`" } },
+  { "name": "alert", "args": ["message: string", "o?: { title?, icon?, variant?, okText?, static?, size?, id? }"], "returns": "Promise<void>",
+    "desc": { "pt-BR": "Diálogo pronto de aviso (K2), com um botão OK; resolve ao fechar por qualquer caminho. Não é o `ozi-alert` (o bloco de aviso na página)", "en": "Ready-made notice dialog (K2), with one OK button; resolves when closed by any path. It is not `ozi-alert` (the notice block in the page)", "es": "Diálogo listo de aviso (K2), con un botón OK; se resuelve al cerrar por cualquier camino. No es `ozi-alert` (el bloque de aviso en la página)" } }
  ],
  "parts": [
   { "name": "panel", "class": "ozi-modal-panel", "states": [], "desc": { "pt-BR": "A caixa do modal", "en": "The modal box", "es": "La caja del modal" } },
@@ -59,6 +63,8 @@
   { "name": "loading", "class": "ozi-modal-loading", "states": [], "desc": { "pt-BR": "O carregando do modal por URL (barra fina e texto; só depois de 150 ms)", "en": "The loading state of the modal by URL (thin bar and text; only after 150 ms)", "es": "El cargando del modal por URL (barra fina y texto; solo después de 150 ms)" } },
   { "name": "error", "class": "ozi-modal-error", "states": [], "desc": { "pt-BR": "O erro do conteúdo por URL (`data-ozi-alert=\"danger\"`, `role=\"alert\"`)", "en": "The content-by-URL error (`data-ozi-alert=\"danger\"`, `role=\"alert\"`)", "es": "El error del contenido por URL (`data-ozi-alert=\"danger\"`, `role=\"alert\"`)" } },
   { "name": "retry", "class": "ozi-modal-retry", "states": [], "desc": { "pt-BR": "O botão do erro (Tentar de novo / Recarregar a página)", "en": "The error button (Try again / Reload the page)", "es": "El botón del error (Intentar de nuevo / Recargar la página)" } },
+  { "name": "message", "class": "ozi-modal-message", "states": [], "desc": { "pt-BR": "A mensagem do `confirm`/`alert` (texto; `\\n` vira linha)", "en": "The `confirm`/`alert` message (text; `\\n` becomes a line)", "es": "El mensaje del `confirm`/`alert` (texto; `\\n` se vuelve línea)" } },
+  { "name": "button", "class": "ozi-modal-btn", "states": ["ozi-modal-ok", "ozi-modal-cancel"], "desc": { "pt-BR": "Os botões do `confirm`/`alert` (classes do `classMap` do tema: `buttonPrimary`, `buttonDanger`, `buttonSecondary`)", "en": "The `confirm`/`alert` buttons (classes from the theme `classMap`: `buttonPrimary`, `buttonDanger`, `buttonSecondary`)", "es": "Los botones del `confirm`/`alert` (clases del `classMap` del tema: `buttonPrimary`, `buttonDanger`, `buttonSecondary`)" } },
   { "name": "close", "class": "ozi-modal-close", "states": [], "desc": { "pt-BR": "O botão de fechar do cabeçalho", "en": "The header close button", "es": "El botón de cerrar del encabezado" } }
  ],
  "slots": [],

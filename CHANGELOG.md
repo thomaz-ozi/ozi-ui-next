@@ -60,6 +60,23 @@ listed where they changed.
     request. A layer component renders its own buttons in the body (there is no separate footer): use `autofocus` to
     pick the first focus. Livewire stays optional (`suggest`); the host is registered only when it is installed. The
     JS side (`layer-host`) is in the `livewire` group of `@oziScripts`.
+  - Ready-made dialogs: `OZI.components.modal.confirm(message, options)` returns `Promise<boolean>` and
+    `OZI.components.modal.alert(message, options)` returns `Promise<void>`. Options: `title`, `icon`, `variant`
+    (`primary` by default, `danger`, `success`, `warning`, `info`), `okText`, `cancelText`, `static`,
+    `size` (`sm` by default) and `id`; any other option is ignored with a development warning.
+    - The buttons take their classes from the theme `classMap` (`buttonPrimary`, `buttonDanger` with
+      `variant: 'danger'`, `buttonSecondary`), plus `.ozi-modal-btn`. The `default` theme no longer needs
+      `ozi-utilities` for them. Cancel sits on the left, OK on the right. Without `icon`, the header shows the
+      variant's icon in the `ozi-alert` text color.
+    - Focus goes to OK; with `variant: 'danger'`, to Cancel, so a stray Enter does not delete. Enter only presses
+      the focused button. Esc, the X, a click outside and `close()` resolve `false`. `static` holds only the click
+      outside: Esc still cancels.
+    - The Promise resolves when the user chooses, without waiting for the closing animation; the next dialog keeps
+      its focus. A canceled `ozi:modal-close` keeps the dialog open and the Promise pending.
+    - The message is text only (never HTML), and `\n` becomes a line break. `role="alertdialog"`; without a
+      title, the message names the dialog. New i18n key `common.ok`.
+    - Events are the modal's own, with `content: 'confirm' | 'alert'` and the choice in `value`. Two dialogs at
+      once stack, each with its own Promise (no queue).
 - **ozi-select** and **ozi-autocomplete**: the list is a popover (`popover="manual"`, top layer) when the browser has
   the Popover API, kept in the same place in the DOM. It is no longer cut by what scrolls around it (a modal with
   `-scroll`, a sidebar, a fixed-height card, a scrolling table): fixed position computed from the field, same left

@@ -60,6 +60,11 @@ closes it; send results with `$this->dispatch(...)`. Do not dispatch `ozi-layer-
 signed, so use the trait or `OziUI\Core\OziLayer::modal()`. The layer component renders its own buttons; mark the
 one that should get the focus with `autofocus`.
 
+For a yes/no question in JS, use the ready-made dialog instead of the browser's `confirm()`:
+`if (await OZI.components.modal.confirm('Delete this client?', { variant: 'danger', okText: 'Delete' })) { ... }`.
+It resolves `true` only on OK; Esc, the X and a click outside give `false`. `OZI.components.modal.alert(message)`
+shows a notice with one OK button. The message is plain text (HTML is not rendered; `\n` is a line break).
+
 ### Check your work
 
 - `php artisan ozi:check --lint` checks every `data-ozi-*` attribute in the Blade views against the

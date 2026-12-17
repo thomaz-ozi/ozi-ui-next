@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite confirm() / alert() (K2, camada 1)</title>
+<link rel="stylesheet" href="../plugins/ozi-ui/themes/default/tokens.css">
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    #palco { margin-top: 1.5rem; display: flex; flex-wrap: wrap; gap: .5rem; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>OZI.components.modal.confirm()</code> / <code>alert()</code> <small>(K2, camada 1: ozi-modal-dialogos.md §6)</small></h1>
+<p>Critério (os 6 pontos do autor, 17/12): a API em <code>OZI.components.modal</code> com Promise; botões pelo
+<code>classMap</code> (OK <code>buttonPrimary</code>/<code>buttonDanger</code>, Cancelar <code>buttonSecondary</code>,
+mais <code>.ozi-modal-btn</code>) e o ícone da variante no cabeçalho; Cancelar à esquerda; foco no OK e, no
+<code>danger</code>, no Cancelar; Esc, X, fundo e <code>close()</code> = <code>false</code>; <code>static</code> segura só
+o fundo; resolve na escolha, antes da animação; o foco do diálogo seguinte não é roubado; textos do idioma
+(<code>common.ok</code> novo) e <code>okText</code>/<code>cancelText</code>; título opcional; <code>role="alertdialog"</code>
+com o nome pela mensagem; mensagem só como texto, <code>\n</code> vira linha; eventos do modal com
+<code>content</code> e <code>value</code>; <code>-close</code> cancelado segura; dois diálogos empilham; id gerado ou das
+opções, sem <code>keep</code>; <code>sm</code> padrão; opção desconhecida avisa; mensagem longa rola com os botões
+visíveis.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div id="palco">
+    <button id="gatilho">gatilho</button>
+    <button id="outro">outro</button>
+</div>
+
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['modal'], lang: 'pt-BR' });
+
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).join(' ')); return _warn.apply(console, arguments); };
+
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $ = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var esc = function () { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); };
+    var fundo = function (el) { el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); el.click(); };
+    var topo = function () { var l = OZI.modules.layer.top(); return l ? l.el : null; };
+    var abertas = function () { return OZI.modules.layer.stack().map(function (l) { return l.id; }).join(','); };
+    var ativo = function () { var a = document.activeElement; return a ? (a.id || a.className || a.tagName) : '-'; };
+    var FECHA = 450;
+
+    // a Promise observada: estado sem esperar
+    function observa(p) {
+        var o = { feito: false, valor: 'pendente', ordem: null };
+        p.then(function (v) { o.feito = true; o.valor = v; o.ordem = eventos.length; });
+        return o;
+    }
+
+    var eventos = [];
+    ['ozi:modal-open', 'ozi:modal-close', 'ozi:modal-closed'].forEach(function (n) {
+        document.addEventListener(n, function (e) { eventos.push({ n: n, d: e.detail, alvo: e.target }); });
+    });
+    var ultimo = function (n) { for (var i = eventos.length - 1; i >= 0; i--) if (eventos[i].n === n) return eventos[i]; return null; };
+    var cls = function (k, fb) { return (OZI.conf && OZI.conf.classMap && OZI.conf.classMap[k]) || fb; };
+    var temClasses = function (el, s) { return String(s).split(/\s+/).filter(Boolean).every(function (c) { return el.classList.contains(c); }); };
+
+    OZI.ready(async function () {
+        var todos = true;
+        var modal = OZI.components && OZI.components.modal;
+
+        todos = check('0a confirm e alert em OZI.components.modal (sem global novo)', !!modal && typeof modal.confirm === 'function'
+            && typeof modal.alert === 'function' && !('confirm' in OZI) && !OZI.alert) && todos;
+        todos = check('0b common.ok no idioma', OZI.lang.t('common.ok') === 'OK', OZI.lang.t('common.ok')) && todos;
+
+        // 1 — confirm básico
+        $('gatilho').focus();
+        var texto = 'Excluir "<b>João</b>"?\nNão dá para desfazer.';
+        var p = modal.confirm(texto);
+        var o = observa(p);
+        var d = topo();
+        todos = check('1a confirm() devolve uma Promise e abre um <dialog> modal', p instanceof Promise && !!d && d.tagName === 'DIALOG' && d.matches(':modal')) && todos;
+        todos = check('1b role="alertdialog", tamanho sm, corpo rolável', d.getAttribute('role') === 'alertdialog' && d.classList.contains('ozi-modal--sm')
+            && d.classList.contains('ozi-modal--scroll'), d.className) && todos;
+        todos = check('1c id gerado ozi-confirm-N', /^ozi-confirm-\d+$/.test(d.id), d.id) && todos;
+        var msg = d.querySelector('.ozi-modal-message');
+        todos = check('1d a mensagem só como texto (o <b> não vira marcação)', !!msg && msg.textContent === texto && !msg.querySelector('b')) && todos;
+        todos = check('1e o \\n vira linha (white-space: pre-line, 2 linhas)', getComputedStyle(msg).whiteSpace === 'pre-line'
+            && msg.getBoundingClientRect().height > parseFloat(getComputedStyle(msg).fontSize) * 1.2 * 1.5,
+            getComputedStyle(msg).whiteSpace + ' ' + Math.round(msg.getBoundingClientRect().height)) && todos;
+        todos = check('1f sem título: aria-labelledby e aria-describedby → a mensagem; título oculto', d.getAttribute('aria-labelledby') === msg.id
+            && d.getAttribute('aria-describedby') === msg.id && d.querySelector('.ozi-modal-title').hidden) && todos;
+        var bts = d.querySelectorAll('.ozi-modal-footer button');
+        todos = check('1g rodapé: Cancelar à esquerda, OK à direita, com os textos do idioma', bts.length === 2 && bts[0].classList.contains('ozi-modal-cancel')
+            && bts[1].classList.contains('ozi-modal-ok') && bts[0].textContent === 'Cancelar' && bts[1].textContent === 'Confirmar',
+            Array.prototype.map.call(bts, function (b) { return b.textContent; }).join('|')) && todos;
+        todos = check('1h classes do classMap: OK buttonPrimary, Cancelar buttonSecondary, + .ozi-modal-btn', temClasses(bts[1], 'ozi-modal-btn ' + cls('buttonPrimary', 'ozi-btn-primary'))
+            && temClasses(bts[0], 'ozi-modal-btn ' + cls('buttonSecondary', 'ozi-btn-secondary')), bts[1].className + ' / ' + bts[0].className) && todos;
+        // a cor primária resolvida (o botão nativo já tem fundo cinza: comparar com a cor, não com "transparente")
+        var amostra = document.createElement('span');
+        amostra.style.backgroundColor = 'var(--ozi-color-primary, #3b82f6)';
+        document.body.appendChild(amostra);
+        var primaria = getComputedStyle(amostra).backgroundColor;
+        amostra.remove();
+        // o carregador JS (anel 1) traz sempre o ozi-utilities; no @oziStyles ele é opcional: mede com ele desligado
+        var utils = Array.prototype.filter.call(document.querySelectorAll('link[rel="stylesheet"]'), function (l) { return /ozi-utilities\.css/.test(l.href); });
+        utils.forEach(function (l) { l.disabled = true; });
+        var bg = getComputedStyle(bts[1]).backgroundColor;
+        utils.forEach(function (l) { l.disabled = false; });
+        todos = check('1i tema default: o modal desenha o botão sem o ozi-utilities (OK na cor primária)', utils.length > 0 && bg === primaria,
+            utils.length + ' link(s) desligado(s); ' + bg + ' / ' + primaria) && todos;
+        todos = check('1j foco no OK (variante primary)', document.activeElement === bts[1], ativo()) && todos;
+        var ic = d.querySelector('.ozi-modal-header > .ozi-modal-icon');
+        todos = check('1k ícone da variante no cabeçalho (SVG, aria-hidden, cor do token do alert)', !!ic && ic.classList.contains('ozi-modal-icon--primary')
+            && !!ic.querySelector('svg') && ic.getAttribute('aria-hidden') === 'true' && getComputedStyle(ic).color !== getComputedStyle(d.querySelector('.ozi-modal-panel')).color,
+            ic && getComputedStyle(ic).color) && todos;
+        todos = check('1l o X fica (fechar do cabeçalho)', !!d.querySelector('.ozi-modal-close[aria-label="Fechar"]')) && todos;
+        var ev = ultimo('ozi:modal-open');
+        todos = check('1m ozi:modal-open com content: confirm e value null', !!ev && ev.d.content === 'confirm' && ev.d.value === null && ev.d.name === d.id,
+            ev && JSON.stringify(ev.d)) && todos;
+        todos = check('1n inspect() diz content: confirm', modal.inspect(d).content === 'confirm') && todos;
+
+        var nEv = eventos.length;
+        bts[1].click();
+        await wait(0);
+        todos = check('1o OK resolve true na hora (antes do -closed)', o.feito && o.valor === true && !eventos.slice(nEv).some(function (e) { return e.n === 'ozi:modal-closed'; }),
+            String(o.valor)) && todos;
+        ev = ultimo('ozi:modal-close');
+        todos = check('1p ozi:modal-close com value true, source user', !!ev && ev.d.value === true && ev.d.source === 'user' && ev.d.content === 'confirm') && todos;
+        await wait(FECHA);
+        ev = ultimo('ozi:modal-closed');
+        todos = check('1q depois da animação: -closed com value true, fora do DOM, foco de volta ao gatilho', !!ev && ev.d.value === true && !d.isConnected
+            && document.activeElement === $('gatilho'), ativo()) && todos;
+
+        // 2 — Cancelar, Esc, X, fundo, close() = false
+        var caminhos = [
+            ['2a Cancelar', function (el) { el.querySelector('.ozi-modal-cancel').click(); }],
+            ['2b Esc', function () { esc(); }],
+            ['2c X do cabeçalho', function (el) { el.querySelector('.ozi-modal-close').click(); }],
+            ['2d clique no fundo', function (el) { fundo(el); }],
+            ['2e close() pela API', function () { modal.close(); }]
+        ];
+        for (var i = 0; i < caminhos.length; i++) {
+            o = observa(modal.confirm('Continuar?'));
+            d = topo();
+            caminhos[i][1](d);
+            await wait(0);
+            ev = ultimo('ozi:modal-close');
+            todos = check(caminhos[i][0] + ' resolve false (-close com value false)', o.feito && o.valor === false && ev.d.value === false
+                && ev.d.source === (i === 4 ? 'api' : 'user'), String(o.valor) + ' ' + ev.d.source) && todos;
+            await wait(FECHA);
+        }
+
+        // 3 — static: segura o fundo, não o Esc
+        o = observa(modal.confirm('Estático', { 'static': true }));
+        d = topo();
+        fundo(d); await wait(FECHA);
+        todos = check('3a static: o clique no fundo não fecha', d.isConnected && d.open && !o.feito) && todos;
+        esc(); await wait(0);
+        todos = check('3b static: o Esc continua cancelando (false)', o.feito && o.valor === false) && todos;
+        await wait(FECHA);
+
+        // 4 — danger
+        $('gatilho').focus();
+        o = observa(modal.confirm('Excluir o cliente?', { variant: 'danger', okText: 'Excluir', cancelText: 'Voltar' }));
+        d = topo();
+        bts = d.querySelectorAll('.ozi-modal-footer button');
+        todos = check('4a danger: foco no Cancelar (o 1º do rodapé)', document.activeElement === bts[0], ativo()) && todos;
+        todos = check('4b danger: OK com buttonDanger; okText/cancelText trocam os textos', temClasses(bts[1], cls('buttonDanger', 'ozi-btn-danger'))
+            && bts[1].textContent === 'Excluir' && bts[0].textContent === 'Voltar', bts[1].className) && todos;
+        todos = check('4c danger: ícone danger, OK sem autofocus', !!d.querySelector('.ozi-modal-icon--danger svg') && !bts[1].hasAttribute('autofocus')) && todos;
+        var enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+        document.activeElement.dispatchEvent(enter); await wait(0);
+        todos = check('4d sem atalho global de Enter (o keydown sozinho não escolhe)', !o.feito && d.open) && todos;
+        bts[0].click(); await wait(0);
+        todos = check('4e Cancelar no danger = false', o.feito && o.valor === false) && todos;
+        await wait(FECHA);
+
+        // 5 — alert
+        $('gatilho').focus();
+        o = observa(modal.alert('Salvo.', { variant: 'success', title: 'Pronto' }));
+        d = topo();
+        bts = d.querySelectorAll('.ozi-modal-footer button');
+        var tit = d.querySelector('.ozi-modal-title');
+        todos = check('5a alert: um botão OK (common.ok), com o foco', bts.length === 1 && bts[0].textContent === 'OK' && document.activeElement === bts[0], ativo()) && todos;
+        todos = check('5b alert com título: aria-labelledby → título, aria-describedby → mensagem', d.getAttribute('aria-labelledby') === tit.id && !tit.hidden
+            && tit.textContent === 'Pronto' && d.getAttribute('aria-describedby') === d.querySelector('.ozi-modal-message').id) && todos;
+        todos = check('5c alert: id ozi-alert-N, content alert, ícone success', /^ozi-alert-\d+$/.test(d.id) && ultimo('ozi:modal-open').d.content === 'alert'
+            && !!d.querySelector('.ozi-modal-icon--success')) && todos;
+        bts[0].click(); await wait(0);
+        ev = ultimo('ozi:modal-close');
+        todos = check('5d OK resolve undefined; -close com value undefined', o.feito && o.valor === undefined && 'value' in ev.d && ev.d.value === undefined) && todos;
+        await wait(FECHA);
+        o = observa(modal.alert('Esc também resolve'));
+        d = topo();
+        var caminho = d.querySelector('.ozi-modal-icon--primary path');
+        todos = check('5e alert primary: ícone "i" (information-outline), não a pergunta do confirm', !!caminho && /^M11,9H13V7H11/.test(caminho.getAttribute('d'))) && todos;
+        esc(); await wait(0);
+        todos = check('5f alert: o Esc resolve do mesmo jeito', o.feito && o.valor === undefined) && todos;
+        await wait(FECHA);
+
+        // 6 — -close cancelado segura e a escolha não vale
+        o = observa(modal.confirm('Segura?'));
+        d = topo();
+        var segura = function (e) { e.preventDefault(); };
+        document.addEventListener('ozi:modal-close', segura);
+        d.querySelector('.ozi-modal-ok').click(); await wait(FECHA);
+        todos = check('6a -close cancelado: o diálogo fica e a Promise espera', d.isConnected && d.open && !o.feito) && todos;
+        document.removeEventListener('ozi:modal-close', segura);
+        esc(); await wait(0);
+        todos = check('6b depois, o Esc resolve false (a escolha anterior não ficou)', o.feito && o.valor === false) && todos;
+        await wait(FECHA);
+
+        // 7 — dois ao mesmo tempo: empilham, cada um com a sua Promise
+        var o1 = observa(modal.confirm('Primeiro'));
+        var d1 = topo();
+        var o2 = observa(modal.confirm('Segundo'));
+        var d2 = topo();
+        todos = check('7a dois confirm empilham (2 camadas, ids distintos, o 2º no topo)', OZI.modules.layer.stack().length === 2 && d1 !== d2 && d1.id !== d2.id
+            && d2.matches(':modal'), abertas()) && todos;
+        d2.querySelector('.ozi-modal-ok').click(); await wait(0);
+        todos = check('7b o OK do de cima resolve só o dele', o2.feito && o2.valor === true && !o1.feito) && todos;
+        await wait(FECHA);
+        todos = check('7c o de baixo fica aberto, com o foco de volta nele', d1.isConnected && d1.open && d1.contains(document.activeElement), ativo()) && todos;
+        esc(); await wait(0);
+        todos = check('7d Esc resolve o de baixo com false', o1.feito && o1.valor === false) && todos;
+        await wait(FECHA);
+
+        // 8 — o diálogo seguinte não perde o foco (resolve na escolha)
+        $('gatilho').focus();
+        var seguinte = null;
+        modal.confirm('Encadear?').then(function (v) { if (v) { modal.alert('Feito.'); seguinte = topo(); } });
+        topo().querySelector('.ozi-modal-ok').click();
+        await wait(FECHA + 100);
+        todos = check('8 confirm → alert encadeado: o foco fica no OK do alert (o 1º fecha sem roubar)', !!seguinte && seguinte.isConnected
+            && document.activeElement === seguinte.querySelector('.ozi-modal-ok'), ativo()) && todos;
+        modal.close(); await wait(FECHA);
+
+        // 9 — id, keep, opções desconhecidas, variante e tamanho
+        avisos.length = 0;
+        o = observa(modal.confirm('Com id', { id: 'meu-confirm' }));
+        d = topo();
+        todos = check('9a id das opções', d.id === 'meu-confirm') && todos;
+        var o9 = observa(modal.confirm('Mesmo id', { id: 'meu-confirm' }));
+        var d9 = topo();
+        todos = check('9b id em uso: aviso e outro id (não reabre o primeiro)', d9 !== d && d9.id !== 'meu-confirm' && avisos.some(function (a) { return /meu-confirm/.test(a); }),
+            d9.id) && todos;
+        modal.close(); await wait(FECHA); modal.close(); await wait(FECHA);
+        avisos.length = 0;
+        o = observa(modal.confirm('Com keep', { id: 'guardar', keep: true, cor: 'azul' }));
+        d = topo();
+        todos = check('9c opção desconhecida (keep, cor): aviso de desenvolvimento', avisos.some(function (a) { return /"keep"/.test(a); })
+            && avisos.some(function (a) { return /"cor"/.test(a); }), avisos.join(' | ').slice(0, 200)) && todos;
+        esc(); await wait(FECHA);
+        todos = check('9d sem keep: fechado, sai do DOM (não fica guardado)', !d.isConnected && !OZI.modules.layer.get('guardar')) && todos;
+        avisos.length = 0;
+        o = observa(modal.confirm('Variante ruim', { variant: 'roxo', size: 'lg' }));
+        d = topo();
+        todos = check('9e variante desconhecida: aviso e primary; size lg vale', avisos.some(function (a) { return /roxo/.test(a); })
+            && d.classList.contains('ozi-modal--primary') && d.classList.contains('ozi-modal--lg') && !!d.querySelector('.ozi-modal-icon--primary')) && todos;
+        esc(); await wait(FECHA);
+        o = observa(modal.confirm('Tamanho ruim', { size: 'enorme' }));
+        d = topo();
+        todos = check('9f size inválido fica sm', d.classList.contains('ozi-modal--sm') && !d.classList.contains('ozi-modal--enorme')) && todos;
+        esc(); await wait(FECHA);
+        o = observa(modal.confirm('Com ícone', { icon: 'mdi mdi-account' }));
+        d = topo();
+        todos = check('9g icon nas opções: a classe dada, sem o SVG da variante', !!d.querySelector('i.ozi-modal-icon.mdi.mdi-account') && !d.querySelector('.ozi-modal-icon svg')) && todos;
+        esc(); await wait(FECHA);
+
+        // 10 — mensagem longa rola, botões visíveis
+        o = observa(modal.confirm(new Array(200).join('Linha longa de texto.\n')));
+        d = topo();
+        await wait(250);
+        var corpo = d.querySelector('.ozi-modal-body'), ok = d.querySelector('.ozi-modal-ok');
+        todos = check('10 mensagem longa: o corpo rola, o OK fica visível na tela', corpo.scrollHeight > corpo.clientHeight
+            && ok.getBoundingClientRect().bottom <= innerHeight && ok.getBoundingClientRect().top >= 0,
+            corpo.scrollHeight + '/' + corpo.clientHeight + ' ok.bottom ' + Math.round(ok.getBoundingClientRect().bottom)) && todos;
+        esc(); await wait(FECHA);
+
+        // 11 — mensagem vazia/nula e W001
+        o = observa(modal.alert(null));
+        d = topo();
+        todos = check('11a mensagem null vira texto vazio (sem "null")', d.querySelector('.ozi-modal-message').textContent === '') && todos;
+        avisos.length = 0;
+        OZI.attrs.scan(document);
+        todos = check('11b W001 calado com o diálogo aberto', !avisos.some(function (a) { return /OZI-W001/.test(a); }), avisos.join(' | ').slice(0, 200)) && todos;
+        esc(); await wait(FECHA);
+        todos = check('11c nada aberto no fim', abertas() === '' && !document.documentElement.classList.contains('ozi-layer-open'), abertas()) && todos;
+
+        // 12 — os botões leem o classMap do tema na hora (um app/tema com outras classes)
+        var antes = { buttonPrimary: cls('buttonPrimary', 'ozi-btn-primary'), buttonSecondary: cls('buttonSecondary', 'ozi-btn-secondary'), buttonDanger: cls('buttonDanger', 'ozi-btn-danger') };
+        oziConf({ classMap: { buttonPrimary: 'meu-primario x', buttonSecondary: 'meu-secundario', buttonDanger: 'meu-perigo' } });
+        o = observa(modal.confirm('Tema do app'));
+        d = topo();
+        var okP = temClasses(d.querySelector('.ozi-modal-ok'), 'ozi-modal-btn meu-primario x') && temClasses(d.querySelector('.ozi-modal-cancel'), 'ozi-modal-btn meu-secundario');
+        esc(); await wait(FECHA);
+        o = observa(modal.confirm('Tema do app, danger', { variant: 'danger' }));
+        d = topo();
+        var okD = temClasses(d.querySelector('.ozi-modal-ok'), 'ozi-modal-btn meu-perigo') && !d.querySelector('.ozi-modal-ok').classList.contains('meu-primario');
+        esc(); await wait(FECHA);
+        oziConf({ classMap: antes });
+        todos = check('12 os botões usam o classMap do tema (buttonPrimary, buttonSecondary, buttonDanger)', okP && okD) && todos;
+
+        vered.textContent = todos ? '✓ ACEITE ozi-modal-dialogos: PASSOU' : '✗ ACEITE ozi-modal-dialogos: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+    var vered = document.getElementById('veredito');
+</script>
+</body>
+</html>

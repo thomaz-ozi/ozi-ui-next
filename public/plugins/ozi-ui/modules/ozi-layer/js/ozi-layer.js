@@ -48,6 +48,10 @@
  *   - Esc numa camada sem fundo do topo: só fecha com o foco dentro de uma camada (fecha a que tem o foco); com o
  *     foco na página, o Esc é da página (o motor não segura a tecla). Com fundo no topo, nada muda.
  *
+ * 3.0 (2026-12-17) — K2, camada 1 (ozi-modal-dialogos.md §6): a casca aceita o que o diálogo pronto do modal precisa:
+ *   rodapé junto do `element`, `kind` (vira o `content` dos eventos), `role` e `labelledBy`/`describedBy` (aria),
+ *   `escStatic` (com `static`, o Esc ainda fecha: no diálogo pronto o static segura só o clique fora).
+ *
  * Dependências: ozi.js (OZI.helpers, OZI.hooks, OZI.lang, OZI.destroy), modules/ozi-load. Expõe: OZI.modules.layer.
  */
 
@@ -197,6 +201,10 @@
         header.appendChild(h);
         el.setAttribute('aria-labelledby', titleId);
         if (!o.title) { h.hidden = true; el.removeAttribute('aria-labelledby'); }
+        // [K2] o diálogo pronto: role="alertdialog"; sem título, o nome vem da mensagem; a descrição, também
+        if (o.role) el.setAttribute('role', o.role);
+        if (!o.title && o.labelledBy) el.setAttribute('aria-labelledby', o.labelledBy);
+        if (o.describedBy) el.setAttribute('aria-describedby', o.describedBy);
 
         var x = document.createElement('button');
         x.type = 'button';
@@ -309,7 +317,7 @@
         if (!b) return null;
         var layer = {
             id: o.id || (o.prefix + '-' + (++_seq)), prefix: o.prefix, el: b.el, panel: b.panel, body: b.body,
-            backdrop: !!o.backdrop, keep: !!o.keep, isStatic: !!o.static, source: o.source || 'element',
+            backdrop: !!o.backdrop, keep: !!o.keep, isStatic: !!o.static, escStatic: !!o.escStatic, source: o.source || 'element',
             trigger: o.trigger || document.activeElement, frames: o.frames, emit: o.emit, openSource: o.openSource,
             url: o.url || null, state: o.url ? 'loading' : 'ready', abort: null, adopted: !!o.adopt
         };
@@ -572,7 +580,7 @@
         // pedido de fechar que não passou pelo keydown (botão voltar do Android, CloseWatcher): o motor decide
         layer.el.addEventListener('cancel', function (e) {
             e.preventDefault();
-            if (top() === layer && !layer.isStatic) close(layer, 'user');
+            if (top() === layer && (!layer.isStatic || layer.escStatic)) close(layer, 'user');
         });
     }
 
@@ -587,7 +595,7 @@
             if (!layer) return;
         }
         e.preventDefault();   // sem o cancel nativo: o motor decide qual fecha
-        if (!layer.isStatic) close(layer, 'user');
+        if (!layer.isStatic || layer.escStatic) close(layer, 'user');   // [K2] o diálogo pronto: static não segura o Esc
     });
 
 
@@ -630,7 +638,8 @@
             return (a && typeof a.config === 'function' && a.config(trigger, ns)) || {};
         }
 
-        /** o = { template, element, adopt, title, icon, id, keep, static, …opções do tipo, trigger } */
+        /** o = { template, element (+ footer), adopt, title, icon, id, keep, static, …opções do tipo, trigger;
+         *       [K2] kind (o `content` dos eventos), role, labelledBy, describedBy } */
         // camada 3: o botão do tipo com toggle diz se a camada dele está aberta
         function mark(layer, trigger) {
             if (!layer || !spec.toggle || !trigger || trigger.nodeType !== 1 || !trigger.hasAttribute(ATTR)) return layer;
@@ -670,7 +679,7 @@
             }
             var c = null;
             if (o.adopt && o.adopt.nodeType === 1) c = { content: null, footer: null };   // camada 5: já desenhada
-            else if (o.element && o.element.nodeType === 1) c = { content: o.element, footer: null };
+            else if (o.element && o.element.nodeType === 1) c = { content: o.element, footer: o.footer && o.footer.nodeType ? o.footer : null };
             else if (o.template) c = fromTemplate(o.template);
             else if (o.url) c = { content: null, footer: null };   // camada 2: o conteúdo chega pelo ozi-load
             if (!c) {
@@ -682,7 +691,8 @@
                 prefix: prefix, id: o.id || null, title: o.title, icon: o.icon, keep: !!o.keep, 'static': !!o['static'],
                 backdrop: opt.backdrop, classes: opt.classes, style: opt.style, frames: opt.frames,
                 content: c.content, footer: c.footer, closeAttr: CLOSE, emit: spec.emit, adopt: o.adopt || null,
-                source: o.adopt ? 'server' : (o.element ? 'element' : (o.url && !o.template ? 'url' : 'template')),
+                role: o.role || null, labelledBy: o.labelledBy || null, describedBy: o.describedBy || null, escStatic: !!o.escStatic,
+                source: o.kind || (o.adopt ? 'server' : (o.element ? 'element' : (o.url && !o.template ? 'url' : 'template'))),
                 url: o.adopt || o.element || o.template ? null : (o.url ? String(o.url) : null),
                 trigger: o.trigger, openSource: source
             });

@@ -168,3 +168,61 @@ dialog.ozi-modal::backdrop {
 }
 .ozi-modal-retry:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
 .ozi-modal-retry:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+/* K2 (camada 1): os diálogos prontos confirm()/alert() — ozi-modal-dialogos.md §6 */
+.ozi-modal-message {
+    margin: 0;
+    white-space: pre-line;      /* o \n da mensagem vira linha (a mensagem é só texto) */
+    overflow-wrap: anywhere;
+}
+
+.ozi-modal-icon svg { display: block; }
+
+/* o ícone da variante, com a cor de texto do ozi-alert (K4): o tema que muda o alert muda o ícone */
+.ozi-modal-icon--primary { color: var(--ozi-alert-primary-color, color-mix(in srgb, var(--ozi-color-primary, #3b82f6) 40%, #000000)); }
+.ozi-modal-icon--info    { color: var(--ozi-alert-info-color,    color-mix(in srgb, var(--ozi-color-info, #06b6d4) 40%, #000000)); }
+.ozi-modal-icon--success { color: var(--ozi-alert-success-color, color-mix(in srgb, var(--ozi-color-success, #22c55e) 40%, #000000)); }
+.ozi-modal-icon--warning { color: var(--ozi-alert-warning-color, color-mix(in srgb, var(--ozi-color-warning, #f59e0b) 40%, #000000)); }
+.ozi-modal-icon--danger  { color: var(--ozi-alert-danger-color,  color-mix(in srgb, var(--ozi-color-danger, #ef4444) 40%, #000000)); }
+
+/*
+ * Botões do tema default (classMap: ozi-btn-primary / -secondary / -danger). O shared/css/ozi-utilities.css é
+ * opcional: o modal traz o que precisa, com especificidade zero (:where), e o utilities ou o app vencem.
+ * No bootstrap5 e no tailwind, as classes do classMap já desenham o botão e nada disto se aplica.
+ */
+:where(.ozi-modal-btn.ozi-btn-primary, .ozi-modal-btn.ozi-btn-secondary, .ozi-modal-btn.ozi-btn-danger) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.375rem 0.75rem;
+    font: inherit;
+    line-height: 1.5;
+    border: var(--ozi-border-width, 1px) solid transparent;
+    border-radius: var(--ozi-radius-md, 0.375rem);
+    cursor: pointer;
+}
+:where(.ozi-modal-btn.ozi-btn-primary) {
+    background: var(--ozi-color-primary, #3b82f6);
+    border-color: var(--ozi-color-primary, #3b82f6);
+    color: var(--ozi-color-white, #fff);
+}
+:where(.ozi-modal-btn.ozi-btn-primary):hover {
+    background: var(--ozi-color-primary-hover, #2563eb);
+    border-color: var(--ozi-color-primary-hover, #2563eb);
+}
+:where(.ozi-modal-btn.ozi-btn-secondary) {
+    background: var(--ozi-color-gray-200, #e5e7eb);
+    border-color: var(--ozi-color-gray-200, #e5e7eb);
+    color: var(--ozi-color-gray-700, #374151);
+}
+:where(.ozi-modal-btn.ozi-btn-secondary):hover {
+    background: var(--ozi-color-gray-300, #d1d5db);
+    border-color: var(--ozi-color-gray-300, #d1d5db);
+}
+:where(.ozi-modal-btn.ozi-btn-danger) {
+    background: var(--ozi-color-danger, #ef4444);
+    border-color: var(--ozi-color-danger, #ef4444);
+    color: var(--ozi-color-white, #fff);
+}
+:where(.ozi-modal-btn.ozi-btn-danger):hover { filter: brightness(0.92); }
+:where(.ozi-modal-btn):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
