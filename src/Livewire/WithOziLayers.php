@@ -30,6 +30,36 @@ trait WithOziLayers
         $this->dispatch(OziLayer::EVENT, ...OziLayer::sidebar($component, $params, $options));
     }
 
+    /**
+     * O diálogo pronto `OZI.components.modal.alert()` (K2 camada 3, ozi-modal-dialogos.md §8 ponto 3). Opções com os
+     * nomes da API: title, variant, icon, okText, cancelText, size. Não precisa do <livewire:ozi-layer-host />.
+     *
+     *     $this->oziAlert('Nível excluído.', variant: 'success');
+     */
+    public function oziAlert(string $message, mixed ...$options): void
+    {
+        $this->js(OziLayer::dialogJs(OziLayer::dialog('alert', $message, $options)));
+    }
+
+    /**
+     * O diálogo pronto `OZI.components.modal.confirm()`: confirmado, o navegador chama `$then(...$params)` neste mesmo
+     * componente; cancelado, `$else(...$elseParams)` (se houver). **Confirmação não é autorização:** o método do `then`
+     * confere a permissão de novo (qualquer cliente pode chamá-lo direto).
+     *
+     *     $this->oziConfirm('Excluir o nível "Gerente"?', then: 'excluir', params: [5], variant: 'danger', okText: 'Excluir');
+     */
+    public function oziConfirm(string $message, string $then, array $params = [], ?string $else = null,
+                               array $elseParams = [], mixed ...$options): void
+    {
+        foreach (array_filter([$then, $else]) as $method) {
+            $ok = method_exists($this, $method) && (new \ReflectionMethod($this, $method))->isPublic();
+            if (!$ok) {
+                throw new \InvalidArgumentException('oziConfirm: "' . $method . '" is not a public method of ' . static::class);
+            }
+        }
+        $this->js(OziLayer::dialogJs(OziLayer::dialog('confirm', $message, $options, $then, $params, $else, $elseParams)));
+    }
+
     /** Fecha pelo caminho normal do motor (o -close cancelável, a animação, e só então o hospedeiro tira a entrada). */
     public function oziClose(?string $id = null): void
     {

@@ -16,6 +16,16 @@
  *   - Reabrir uma guardada: o hospedeiro manda `ozi-layer-show` e a camada volta pelo id.
  *   - `OziLayerHost.close(el, id?)`: o `oziClose()` do trait (fecha a camada onde o componente está, ou a do id).
  *   - Avisos em desenvolvimento: pedido sem o hospedeiro na página; pedido recusado (assinatura inválida).
+ *
+ * K2 camada 3 (ozi-modal-dialogos.md §8 ponto 3, autor, 17/12): os diálogos prontos vindos do Livewire.
+ *   - `OziLayerHost.dialog($wire, pedido)`: o `oziAlert()`/`oziConfirm()` do trait. Abre o
+ *     OZI.components.modal.alert()/confirm() e, confirmado, chama o método do `then` no MESMO componente (o `else`
+ *     no cancelar). Não precisa do hospedeiro na página. Sem o modal: o nativo + aviso.
+ *   - `wire:confirm` assumido: a função interna do Livewire (`el.__livewire_confirm(acao, senao)`) passa a abrir o
+ *     diálogo do OZI. Cuidado de segurança (autor): a ação só roda com o OK escolhido (`true`) ou quando o próprio
+ *     ozi-confirm acabou de perguntar (o clique refeito, `_passing`: uma pergunta só); clique repetido com o diálogo
+ *     aberto não roda; `wire:confirm.prompt` segue nativo; sem o modal, ou se o Livewire mudar a interna, fica a
+ *     função dele (o `confirm()` nativo): nunca sem perguntar.
  */
 (function (window, document) {
     'use strict';
@@ -106,6 +116,113 @@
         });
     });
 
+    // ── diálogos prontos (K2 camada 3) ──────────────────────────────────────────
+
+    function modalApi() {
+        var m = window.OZI && window.OZI.components && window.OZI.components.modal;
+        return m && typeof m.confirm === 'function' && typeof m.alert === 'function' ? m : null;
+    }
+
+    function confirmBehavior() {
+        var c = window.OZI && window.OZI.behaviors && window.OZI.behaviors.confirm;
+        return c && typeof c._passing === 'function' ? c : null;
+    }
+
+    function t(key, fallback) {
+        var lang = window.OZI && window.OZI.lang;
+        if (lang && typeof lang.t === 'function') {
+            var v = lang.t(key);
+            if (v && v !== key) return v;
+        }
+        return fallback;
+    }
+
+    function noModal(what) {
+        devWarn('layer-host:dialog-no-modal:' + what, {
+            'pt-BR': what + ' sem o ozi-modal carregado: caiu no diálogo nativo do navegador. Adicione "modal" ao @oziScripts',
+            en: what + ' without ozi-modal loaded: fell back to the browser\'s native dialog. Add "modal" to @oziScripts',
+            es: what + ' sin ozi-modal cargado: cayó en el diálogo nativo del navegador. Agregue "modal" a @oziScripts'
+        });
+    }
+
+    /**
+     * O oziAlert()/oziConfirm() do trait. `req` = { kind: 'alert'|'confirm', message, options, then, params, else,
+     * elseParams }. Só a escolha `true` chama o `then`.
+     */
+    function dialog(wire, req) {
+        req = req || {};
+        var kind = req.kind === 'confirm' ? 'confirm' : 'alert';
+        var msg = String(req.message == null ? '' : req.message);
+        var follow = function (ok) {
+            if (kind !== 'confirm' || !wire) return;
+            var method = ok === true ? req.then : req['else'];
+            var params = ok === true ? req.params : req.elseParams;
+            if (method) call.apply(null, [wire, method].concat(Array.isArray(params) ? params : []));
+        };
+        var m = modalApi();
+        if (!m) {
+            noModal(kind === 'confirm' ? 'oziConfirm()' : 'oziAlert()');
+            if (kind === 'alert') { window.alert(msg); return Promise.resolve(); }
+            follow(window.confirm(msg) === true);
+            return Promise.resolve();
+        }
+        if (kind === 'alert') return m.alert(msg, req.options || {});
+        return m.confirm(msg, req.options || {}).then(follow);
+    }
+
+    /** O `wire:confirm…` do elemento: { message, prompt } ou null. */
+    function wireConfirmOf(el) {
+        var attrs = el.attributes;
+        for (var i = 0; i < attrs.length; i++) {
+            var n = attrs[i].name;
+            if (n !== 'wire:confirm' && n.indexOf('wire:confirm.') !== 0) continue;
+            var mods = n.split('.').slice(1);
+            return { message: String(attrs[i].value).split('\\n').join('\n'), prompt: mods.indexOf('prompt') !== -1 };
+        }
+        return null;
+    }
+
+    var _asking = typeof WeakSet === 'function' ? new WeakSet() : null;   // elemento com o diálogo do wire:confirm aberto
+
+    /** Troca a função interna do Livewire num elemento (uma vez por função: o Livewire põe outra a cada init). */
+    function adoptWireConfirm(el) {
+        var orig = el.__livewire_confirm;
+        if (typeof orig !== 'function' || orig.__oziWrapped) return;
+        var wrapped = function (action, instead) {
+            var wc = wireConfirmOf(el);
+            if (!wc || wc.prompt) return orig.call(this, action, instead);
+            var cb = confirmBehavior();
+            if (cb && cb._passing(el) === true) return action();   // o ozi-confirm acabou de perguntar
+            var m = modalApi();
+            if (!m) { noModal('wire:confirm'); return orig.call(this, action, instead); }
+            if (_asking && _asking.has(el)) { instead(); return undefined; }   // clique repetido com o diálogo aberto
+            if (_asking) _asking.add(el);
+            var msg = wc.message.trim() ? wc.message : t('confirm.default', 'Confirmar esta ação?');
+            var opts = cb && typeof cb._options === 'function' ? cb._options(el) : {};
+            m.confirm(msg, opts).then(function (ok) {
+                if (_asking) _asking['delete'](el);
+                if (ok === true) action(); else instead();
+            }, function () {
+                if (_asking) _asking['delete'](el);
+                instead();
+            });
+            return undefined;
+        };
+        wrapped.__oziWrapped = true;
+        el.__livewire_confirm = wrapped;
+    }
+
+    // Na captura do document, antes do ouvinte do Livewire no elemento: troca a função de quem está no caminho do
+    // evento. Evento fora desta lista (ou ouvinte .window/.document) fica com o confirm() nativo do Livewire.
+    var WIRE_EVENTS = ['click', 'dblclick', 'contextmenu', 'mousedown', 'mouseup', 'pointerdown', 'pointerup',
+        'submit', 'keydown', 'keyup', 'keypress', 'change', 'input', 'focusin', 'focusout', 'focus', 'blur'];
+    function onWireEvent(e) {
+        for (var n = e.target; n && n.nodeType === 1; n = n.parentElement) {
+            if (typeof n.__livewire_confirm === 'function') adoptWireConfirm(n);
+        }
+    }
+    WIRE_EVENTS.forEach(function (type) { document.addEventListener(type, onWireEvent, true); });
+
     /** O oziClose() do trait: fecha a camada onde `el` está, ou a do id (pelo caminho normal do motor). */
     function close(el, id) {
         var m = layers();
@@ -114,7 +231,7 @@
         return layer ? m.close(layer, 'api') : false;
     }
 
-    Object.defineProperty(window, 'OziLayerHost', { value: { close: close, scan: scan }, enumerable: false, configurable: true });
+    Object.defineProperty(window, 'OziLayerHost', { value: { close: close, scan: scan, dialog: dialog }, enumerable: false, configurable: true });
 
     function boot() {
         var hooks = window.OZI && window.OZI.hooks;

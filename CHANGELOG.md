@@ -91,6 +91,32 @@ listed where they changed.
   - An empty value asks "Confirm this action?" in the page language (new key `confirm.default`). Without `modal`
     loaded, the action goes on and a development warning says why. Events `ozi:confirm-confirmed` and
     `ozi:confirm-canceled` fire on the element.
+  - **`data-zld-confirm` now asks** (alias with a development warning, removed in 4.0). The attribute never existed
+    in ozi-ui, so buttons that carried it ran **without asking**. After the upgrade they show the question, which is
+    what the markup meant. The `data-ozi-confirm-*` options on the same element apply; with both attributes, the new
+    one wins. Rename it to `data-ozi-confirm`.
+- **Dialogs from the server** (3.0, new):
+  - `ozi-actions`: new action types `alert` and `confirm`, using `OZI.components.modal`:
+    `{ "type": "alert", "message": "Saved.", "variant": "success" }` and
+    `{ "type": "confirm", "message": "Overwrite?", "then": [ ...actions ], "else": [ ...actions ] }`. Fields:
+    `message` (or `msg`), `title`, `variant` (`error` becomes `danger`), `icon`, `okText`, `cancelText`, `size`;
+    unknown fields warn in development. Text only (`html: true` warns and is ignored). `then`/`else` run with the
+    same context (trigger button and form). **The actions after a dialog wait for it to close**: `alert` +
+    `redirect` redirects after OK. Without a dialog in the list everything still runs at once; `run()` now returns a
+    Promise. Without `modal` loaded, the native `alert()`/`confirm()` is used, with a development warning. A
+    `registerHandler('alert', …)` of the app still wins.
+  - Livewire, in the `WithOziLayers` trait: `$this->oziAlert('Deleted.', variant: 'success')` and
+    `$this->oziConfirm('Delete level "Manager"?', then: 'delete', params: [5], else: null, variant: 'danger',
+    okText: 'Delete')`. On confirm the browser calls `delete(5)` on the same component. Options are the API names;
+    an unknown option, or a `then`/`else` that is not a public method, throws. No `<livewire:ozi-layer-host />`
+    needed. **A confirmation is not an authorization:** the method checks permission again (any client can call a
+    public method).
+  - `wire:confirm` takes the ozi-ui dialog when `modal` is loaded (the `livewire` group brings it): same message,
+    `\n` as a line break, empty = `confirm.default`, and the `data-ozi-confirm-*` options on the element apply. The
+    action runs only when OK is chosen; a second click while the dialog is open does nothing; with
+    `data-ozi-confirm` on the element or around it, there is one question only. `wire:confirm.prompt` stays native.
+    If a Livewire version changes its internal hook, or the listener is on `.window`/`.document`, Livewire's native
+    `confirm()` stays: it never runs without asking. The `layer-host` key now brings `confirm`.
 - **ozi-select** and **ozi-autocomplete**: the list is a popover (`popover="manual"`, top layer) when the browser has
   the Popover API, kept in the same place in the DOM. It is no longer cut by what scrolls around it (a modal with
   `-scroll`, a sidebar, a fixed-height card, a scrolling table): fixed position computed from the field, same left

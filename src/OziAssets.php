@@ -131,7 +131,7 @@ class OziAssets
         'layer'               => ['load'],    // 3.x (K1 camada 2): conteúdo por URL pelo ozi-load
         'modal'               => ['layer'],   // 3.x (K1)
         'sidebar'             => ['layer'],   // 3.x (K1)
-        'layer-host'          => ['modal', 'sidebar'],   // 3.x (K1 camada 5)
+        'layer-host'          => ['modal', 'sidebar', 'confirm'],   // 3.x (K1 camada 5; K2 camada 3: o wire:confirm assumido lê as opções do ozi-confirm)
         'confirm'             => ['modal'],   // 3.x (K2 camada 2)
     ];
 

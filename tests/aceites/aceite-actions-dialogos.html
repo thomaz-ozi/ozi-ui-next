@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ações alert/confirm do ozi-actions (K2, camada 3)</title>
+<link rel="stylesheet" href="../plugins/ozi-ui/themes/default/tokens.css">
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<h1>Aceite ações <code>alert</code>/<code>confirm</code> do <code>ozi-actions</code> <small>(K2, camada 3: ozi-modal-dialogos.md §8 ponto 2)</small></h1>
+<p>Critério (autor, 17/12, "tudo como na tabela"): campos da API (<code>message</code>|<code>msg</code>, <code>title</code>,
+<code>variant</code>, <code>icon</code>, <code>okText</code>, <code>cancelText</code>, <code>size</code>; <code>error</code> →
+<code>danger</code>); só texto; <code>confirm</code> com <code>then</code>/<code>else</code> no mesmo contexto; <strong>as
+ações seguintes esperam o diálogo fechar</strong> (sem diálogo, tudo síncrono); sem o modal, o nativo + aviso; um
+<code>registerHandler</code> do app vence.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['actions', 'modal'], lang: 'pt-BR' });
+
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).join(' ')); return _warn.apply(console, arguments); };
+
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var esc = function () { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); };
+    var topo = function () { var l = OZI.modules.layer.top(); return l ? l.el : null; };
+    var nAbertas = function () { return OZI.modules.layer.stack().length; };
+    var sim = function () { topo().querySelector('.ozi-modal-ok').click(); };
+    var nao = function () { topo().querySelector('.ozi-modal-cancel').click(); };
+    var msg = function () { var t = topo(); return t ? t.querySelector('.ozi-modal-message').textContent : null; };
+    var FECHA = 450;
+
+    // uma ação do "app" que só anota: mostra a ordem e o contexto que chegou
+    var marcas = [], ctxs = [];
+    var marca = function (v) { return { type: 'marca', v: v }; };
+
+    OZI.ready(async function () {
+        var A = OZI.modules.actions, todos = true;
+        A.registerHandler('marca', function (a, ctx) { marcas.push(a.v); ctxs.push(ctx); });
+        todos = check('0 ozi-actions e ozi-modal prontos', !!A && typeof OZI.components.modal.alert === 'function') && todos;
+
+        // 1 — alert: as seguintes esperam o OK
+        marcas.length = 0;
+        var p = A.run([marca('antes'), { type: 'alert', message: 'Cliente salvo.', title: 'Pronto', variant: 'success' }, marca('depois')]);
+        var d = topo();
+        todos = check('1a alert abre o diálogo com a mensagem, o título e a variante', !!d && nAbertas() === 1 && msg() === 'Cliente salvo.'
+            && d.querySelector('.ozi-modal-title').textContent === 'Pronto' && d.classList.contains('ozi-modal--success')
+            && !d.querySelector('.ozi-modal-cancel')) && todos;
+        todos = check('1b a ação antes do alert roda na hora (síncrona)', marcas.join() === 'antes', marcas.join()) && todos;
+        await wait(30);
+        todos = check('1c a ação depois do alert ESPERA o OK', marcas.join() === 'antes', marcas.join()) && todos;
+        todos = check('1d run() devolve uma Promise', !!p && typeof p.then === 'function') && todos;
+        sim(); await p;
+        todos = check('1e depois do OK, a seguinte roda (uma vez)', marcas.join() === 'antes,depois', marcas.join()) && todos;
+        await wait(FECHA);
+
+        // 2 — confirm: then e as seguintes
+        marcas.length = 0; ctxs.length = 0;
+        var ctx = { trigger: document.body, loadData: { id: 'x' } };
+        p = A.run([{ type: 'confirm', message: 'Já existe. Sobrescrever?', variant: 'warning', okText: 'Sobrescrever', cancelText: 'Não',
+            then: [marca('sim')], 'else': [marca('nao')] }, marca('depois')], ctx);
+        d = topo();
+        todos = check('2a confirm abre com OK/Cancelar pelos textos dados', nAbertas() === 1 && msg() === 'Já existe. Sobrescrever?'
+            && d.querySelector('.ozi-modal-ok').textContent === 'Sobrescrever' && d.querySelector('.ozi-modal-cancel').textContent === 'Não'
+            && d.classList.contains('ozi-modal--warning')) && todos;
+        await wait(30);
+        todos = check('2b nada roda antes da escolha', marcas.length === 0, marcas.join()) && todos;
+        sim(); await p;
+        todos = check('2c confirmou: o then e depois a seguinte, em ordem', marcas.join() === 'sim,depois', marcas.join()) && todos;
+        todos = check('2d o then recebe o mesmo contexto (gatilho e form de origem)', ctxs[0] === ctx && ctxs[1] === ctx) && todos;
+        await wait(FECHA);
+
+        // 3 — cancelar e Esc: o else e as seguintes
+        marcas.length = 0;
+        p = A.run([{ type: 'confirm', message: 'Apagar?', then: [marca('sim')], 'else': [marca('nao')] }, marca('depois')]);
+        nao(); await p;
+        todos = check('3a cancelou: o else e a seguinte, sem o then', marcas.join() === 'nao,depois', marcas.join()) && todos;
+        await wait(FECHA);
+        marcas.length = 0;
+        p = A.run([{ type: 'confirm', message: 'Apagar?', then: [marca('sim')] }, marca('depois')]);
+        esc(); await p;
+        todos = check('3b Esc = cancelar; sem else, só a seguinte', marcas.join() === 'depois', marcas.join()) && todos;
+        await wait(FECHA);
+
+        // 4 — formatos: payload, msg, error → danger, size, icon
+        p = A.run([{ type: 'alert', payload: { msg: 'Pelo payload', variant: 'error', size: 'lg', icon: 'mdi mdi-alert' } }]);
+        d = topo();
+        todos = check('4a payload + msg + variant error → danger + size + icon', msg() === 'Pelo payload' && d.classList.contains('ozi-modal--danger')
+            && d.classList.contains('ozi-modal--lg') && !!d.querySelector('i.ozi-modal-icon.mdi.mdi-alert'), d && d.className) && todos;
+        sim(); await p; await wait(FECHA);
+
+        // 5 — só texto
+        avisos.length = 0;
+        p = A.run([{ type: 'alert', message: '<b id="xss">negrito</b>\nlinha 2', html: true }]);
+        d = topo();
+        todos = check('5a html: true não vale: a mensagem sai como texto', msg() === '<b id="xss">negrito</b>\nlinha 2' && !d.querySelector('#xss')) && todos;
+        todos = check('5b e avisa em dev', avisos.some(function (a) { return /html: true/.test(a); }), avisos.join(' | ').slice(0, 160)) && todos;
+        sim(); await p; await wait(FECHA);
+
+        // 6 — campo desconhecido e then que não é lista
+        avisos.length = 0; marcas.length = 0;
+        p = A.run([{ type: 'confirm', message: 'X?', titulo: 'errado', then: marca('nao-lista') }, marca('depois')]);
+        todos = check('6a campo desconhecido avisa (com os conhecidos)', avisos.some(function (a) { return /"titulo"/.test(a) && /okText/.test(a); }), avisos.join(' | ').slice(0, 200)) && todos;
+        todos = check('6b then que não é lista avisa', avisos.some(function (a) { return /"then"/.test(a) && /lista/.test(a); })) && todos;
+        sim(); await p;
+        todos = check('6c then inválido é ignorado; a seguinte roda', marcas.join() === 'depois', marcas.join()) && todos;
+        await wait(FECHA);
+
+        // 7 — encadeado: um alert dentro do then segura as seguintes da lista de fora
+        marcas.length = 0;
+        p = A.run([{ type: 'confirm', message: 'Salvar?', then: [{ type: 'alert', message: 'Salvo.' }, marca('then-fim')] }, marca('depois')]);
+        sim(); await wait(FECHA);
+        todos = check('7a confirmou: o alert do then abre e as seguintes esperam', msg() === 'Salvo.' && marcas.length === 0, marcas.join()) && todos;
+        sim(); await p;
+        todos = check('7b OK no alert: o resto do then e depois a de fora', marcas.join() === 'then-fim,depois', marcas.join()) && todos;
+        await wait(FECHA);
+
+        // 8 — sem diálogo na lista: tudo síncrono, como antes
+        marcas.length = 0;
+        p = A.run([marca('a'), marca('b')]);
+        todos = check('8 sem diálogo: as duas rodam na hora; run() ainda devolve Promise', marcas.join() === 'a,b' && typeof p.then === 'function') && todos;
+
+        // 9 — sem o modal: o nativo + aviso
+        var modal = OZI.components.modal, _alert = window.alert, _confirm = window.confirm, nativos = [], resposta = true;
+        window.alert = function (m) { nativos.push('alert:' + m); };
+        window.confirm = function (m) { nativos.push('confirm:' + m); return resposta; };
+        OZI.components.modal = undefined;
+        avisos.length = 0; marcas.length = 0;
+        await A.run([{ type: 'alert', message: 'Sem modal' }, marca('depois')]);
+        todos = check('9a alert sem modal: window.alert com a mensagem, a seguinte roda', nativos.join() === 'alert:Sem modal' && marcas.join() === 'depois', nativos.join()) && todos;
+        todos = check('9b e avisa em dev (adicione "modal")', avisos.some(function (a) { return /ozi-modal/.test(a) && /"modal"/.test(a); }), avisos.join(' | ').slice(0, 160)) && todos;
+        nativos.length = 0; marcas.length = 0;
+        await A.run([{ type: 'confirm', message: 'Nativo?', then: [marca('sim')], 'else': [marca('nao')] }]);
+        resposta = false;
+        await A.run([{ type: 'confirm', message: 'Nativo?', then: [marca('sim')], 'else': [marca('nao')] }]);
+        todos = check('9c confirm sem modal: window.confirm decide o then/else', nativos.join() === 'confirm:Nativo?,confirm:Nativo?' && marcas.join() === 'sim,nao', marcas.join()) && todos;
+        OZI.components.modal = modal; window.alert = _alert; window.confirm = _confirm;
+        todos = check('9d nada abriu no modal', nAbertas() === 0) && todos;
+
+        // 10 — registerHandler do app vence (por último: não dá para desregistrar)
+        marcas.length = 0;
+        A.registerHandler('alert', function (a) { marcas.push('meu:' + a.message); });
+        await A.run([{ type: 'alert', message: 'oi' }, marca('depois')]);
+        todos = check('10 registerHandler("alert") do app vence o diálogo', marcas.join() === 'meu:oi,depois' && nAbertas() === 0, marcas.join()) && todos;
+
+        vered.textContent = todos ? '✓ ACEITE ações alert/confirm: PASSOU' : '✗ ACEITE ações alert/confirm: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+    var vered = document.getElementById('veredito');
+</script>
+</body>
+</html>

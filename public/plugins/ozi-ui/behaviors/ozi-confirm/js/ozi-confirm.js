@@ -20,6 +20,12 @@
  *   4. Vazio = confirm.default do idioma; sem o modal, o clique passa com aviso de desenvolvimento; eventos
  *      ozi:confirm-confirmed / ozi:confirm-canceled no elemento.
  *
+ * 3.0 (2026-12-17) — K2, camada 3 (ozi-modal-dialogos.md §8, autor):
+ *   - ponto 4: `data-zld-confirm="msg"` é apelido que funciona, com aviso em dev, até a 4.0 (o atributo que o Central
+ *     RH escreveu esperando a pergunta). Os `data-ozi-confirm-*` do mesmo elemento valem; com os dois, vale o novo.
+ *   - ponto 3e: `_passing(el)` (o clique/envio refeito pelo ozi-confirm está passando por `el` ou um ancestral) e
+ *     `_options(el)`, para a integração Livewire assumir o `wire:confirm` sem perguntar duas vezes.
+ *
  * Dependências: ozi.js (OZI.helpers, OZI.lang, OZI.attrs), components/ozi-modal. Expõe: OZI.behaviors.confirm.
  */
 
@@ -36,6 +42,9 @@
         cancel:  'data-ozi-confirm-cancel',
         icon:    'data-ozi-confirm-icon'
     };
+    // 3.x (K2 camada 3, ponto 4): apelido que funciona, com aviso, até a 4.0
+    var ZLD = 'data-zld-confirm';
+    var ROOT_SEL = '[' + ATTRS.root + '], [' + ZLD + ']';
 
     // >>> manifest:runtime — fatia de execução de behaviors/ozi-confirm/ozi-confirm.manifest.json, gerada por tools/build-manifest.mjs; não editar à mão
     var MANIFEST = {
@@ -102,8 +111,21 @@
         return m && typeof m.confirm === 'function' ? m : null;
     }
 
+    /** Tem a pergunta: o atributo novo ou o apelido `data-zld-confirm`. */
+    function hasAsk(el) {
+        return !!el && el.nodeType === 1 && (el.hasAttribute(ATTRS.root) || el.hasAttribute(ZLD));
+    }
+
     function messageOf(el) {
         var m = el.getAttribute(ATTRS.root);
+        if (m === null && el.hasAttribute(ZLD)) {
+            m = el.getAttribute(ZLD);
+            devWarn('confirm:zld', {
+                'pt-BR': 'data-zld-confirm nunca funcionou antes da 3.0; use data-ozi-confirm (o apelido sai na 4.0)',
+                en:      'data-zld-confirm never worked before 3.0; use data-ozi-confirm (the alias goes away in 4.0)',
+                es:      'data-zld-confirm nunca funcionó antes de 3.0; use data-ozi-confirm (el alias sale en 4.0)'
+            });
+        }
         return m && String(m).trim() ? String(m) : t('confirm.default', 'Confirmar esta ação?');
     }
 
@@ -167,7 +189,7 @@
         // botão de envio de um form com a pergunta (nele ou no form): a pergunta vem no submit (ponto 3).
         // Os ouvintes de clique dele (wire:click, ozi-load) esperam a resposta; o envio padrão segue até o form.
         var sub = submitterOf(target);
-        if (sub && (sub.hasAttribute(ATTRS.root) || sub.form.hasAttribute(ATTRS.root))) {
+        if (sub && (hasAsk(sub) || hasAsk(sub.form))) {
             if (_pass && _pass.has(sub)) return;   // o clique refeito: tudo roda
             if (_pending && _pending.has(sub.form)) { hold(e); return; }
             if (!modalApi()) { noModal(sub); return; }
@@ -175,7 +197,7 @@
             return;
         }
 
-        var el = target.closest('[' + ATTRS.root + ']');
+        var el = target.closest(ROOT_SEL);
         if (!el || el.tagName === 'FORM') return;   // no form, só o envio pergunta
         if (_pass && _pass.has(el)) return;
         if (_pending && _pending.has(el)) { hold(e); return; }
@@ -197,8 +219,8 @@
     // ---------------------------------------------
 
     function sourceOf(form, sub) {
-        if (sub && sub.hasAttribute(ATTRS.root)) return sub;
-        return form.hasAttribute(ATTRS.root) ? form : null;
+        if (hasAsk(sub)) return sub;
+        return hasAsk(form) ? form : null;
     }
 
     // na captura do document: só arma o ouvinte do form (que roda depois do gate do validate)
@@ -245,10 +267,22 @@
     // [4] API — OZI.behaviors.confirm
     // ---------------------------------------------
 
+    /** O refeito pelo próprio ozi-confirm está passando por `el` (ou por um ancestral dele, ou pelo form dele). */
+    function passing(el) {
+        if (!_pass) return false;
+        for (var n = el; n && n.nodeType === 1; n = n.parentElement) {
+            if (_pass.has(n)) return true;
+        }
+        return !!(el && el.form && _pass.has(el.form));
+    }
+
     var api = {
         attrs: ATTRS,
+        // internos (integrations/): não são contrato público
+        _passing: passing,
+        _options: function (el) { return el && el.nodeType === 1 ? optionsOf(el) : {}; },
         inspect: function (el) {
-            el = el && el.closest ? el.closest('[' + ATTRS.root + ']') : null;
+            el = el && el.closest ? el.closest(ROOT_SEL) : null;
             if (!el) return null;
             var isSub = !!submitterOf(el) || el.tagName === 'FORM';
             return { message: messageOf(el), options: optionsOf(el), on: isSub ? 'submit' : 'click', modal: !!modalApi() };

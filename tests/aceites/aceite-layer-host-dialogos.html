@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite diálogos do Livewire: oziAlert/oziConfirm e wire:confirm (K2, camada 3)</title>
+<link rel="stylesheet" href="../plugins/ozi-ui/themes/default/tokens.css">
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    #palco { margin-top: 1.5rem; display: flex; flex-wrap: wrap; gap: .5rem; align-items: start; }
+</style>
+</head>
+<body>
+<h1>Aceite diálogos do Livewire <small>(K2, camada 3: ozi-modal-dialogos.md §8 ponto 3)</small></h1>
+<p>Critério (autor, 17/12): <code>OziLayerHost.dialog($wire, pedido)</code> (o <code>oziAlert()</code>/<code>oziConfirm()</code>
+do trait) abre o diálogo e só a escolha <code>true</code> chama o <code>then</code> no mesmo componente; o <code>else</code> no
+cancelar; sem o modal, o nativo. <strong><code>wire:confirm</code> assumido com o cuidado de segurança</strong>: a ação só roda
+com o OK escolhido; clique repetido com o diálogo aberto não roda; com <code>data-ozi-confirm</code> no elemento (ou em volta),
+uma pergunta só; <code>.prompt</code> segue nativo; sem o modal ou fora dos eventos conhecidos, fica o <code>confirm()</code>
+nativo do Livewire (nunca sem perguntar). O Livewire aqui é um dublê: a mesma função interna
+<code>el.__livewire_confirm(acao, senao)</code> que o <code>wire:click</code> do LW4 chama.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div id="palco">
+    <button id="w1" wire:confirm="Excluir o nível?" data-ozi-confirm-variant="danger" data-ozi-confirm-ok="Excluir" data-ozi-confirm-title="Excluir">w1</button>
+    <button id="w-vazio" wire:confirm="">vazio</button>
+    <button id="w-linhas" wire:confirm="Linha 1\nLinha 2">linhas</button>
+    <button id="w-prompt" wire:confirm.prompt="Digite APAGAR|APAGAR">prompt</button>
+    <button id="w-ambos" wire:confirm="pergunta do wire" data-ozi-confirm="pergunta do ozi">ambos</button>
+    <div id="w-volta" data-ozi-confirm="pergunta de fora"><button id="w-dentro" wire:confirm="pergunta de dentro">dentro</button></div>
+    <button id="w-outro">evento fora da lista</button>
+</div>
+
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script src="../plugins/ozi-ui/integrations/adapters/ozi-layer-host.js"></script>
+<script>
+    oziConf({ plugins: ['modal', 'confirm'], lang: 'pt-BR' });
+
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).join(' ')); return _warn.apply(console, arguments); };
+
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $ = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var esc = function () { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); };
+    var topo = function () { var l = OZI.modules.layer.top(); return l ? l.el : null; };
+    var nAbertas = function () { return OZI.modules.layer.stack().length; };
+    var sim = function () { topo().querySelector('.ozi-modal-ok').click(); };
+    var nao = function () { topo().querySelector('.ozi-modal-cancel').click(); };
+    var msg = function () { var t = topo(); return t ? t.querySelector('.ozi-modal-message').textContent : null; };
+    var FECHA = 450;
+
+    // o "navegador": confirm/prompt nativos que só anotam
+    var nativos = [], respostaNativa = false;
+    window.confirm = function (m) { nativos.push('confirm:' + m); return respostaNativa; };
+    window.prompt = function (m) { nativos.push('prompt:' + m); return respostaNativa ? 'APAGAR' : null; };
+    window.alert = function (m) { nativos.push('alert:' + m); };
+
+    // diálogos que o OZI abriu
+    var abertos = 0;
+    document.addEventListener('ozi:modal-open', function () { abertos++; });
+
+    // o dublê do Livewire: a mesma forma do LW4 (wire-confirm.js põe a função; o wire:<evento> a chama)
+    var acoes = [];
+    function livewireInit(el, evento) {
+        var attr = Array.prototype.filter.call(el.attributes, function (a) { return a.name.indexOf('wire:confirm') === 0; })[0];
+        var message = attr.value.replaceAll('\\n', '\n') || 'Are you sure?';
+        var prompt = attr.name.indexOf('.prompt') !== -1;
+        el.__livewire_confirm = function (action, instead) {
+            if (prompt) {
+                var p = message.split('|');
+                if (window.prompt(p[0]) === p[1]) action(); else instead();
+            } else if (window.confirm(message)) action(); else instead();
+        };
+        if (!el.__dubleOuvindo) {
+            el.__dubleOuvindo = true;
+            el.addEventListener(evento || 'click', function (e) {
+                el.__livewire_confirm(function () { acoes.push(el.id); }, function () { e.stopImmediatePropagation(); });
+            });
+        }
+    }
+    ['w1', 'w-vazio', 'w-linhas', 'w-prompt', 'w-ambos', 'w-dentro'].forEach(function (id) { livewireInit($(id)); });
+    livewireInit($('w-outro').setAttribute('wire:confirm', 'evento raro') || $('w-outro'), 'mouseover');
+
+    // o $wire: LW4 tem $call; LW3, call
+    function wire4() { var w = { chamadas: [] }; w.$call = function () { w.chamadas.push(Array.prototype.slice.call(arguments)); }; return w; }
+    function wire3() { var w = { chamadas: [] }; w.call = function () { w.chamadas.push(Array.prototype.slice.call(arguments)); }; return w; }
+
+    OZI.ready(async function () {
+        var H = window.OziLayerHost, todos = true;
+        todos = check('0 OziLayerHost.dialog exposto; modal e ozi-confirm carregados', !!H && typeof H.dialog === 'function'
+            && typeof OZI.components.modal.confirm === 'function' && typeof OZI.behaviors.confirm._passing === 'function') && todos;
+
+        // D — o oziAlert()/oziConfirm() do trait
+        var w = wire4();
+        var p = H.dialog(w, { kind: 'alert', message: 'Nível excluído.', options: { variant: 'success', title: 'Pronto' } });
+        todos = check('D1 alert: o diálogo com a mensagem, a variante e o título', nAbertas() === 1 && msg() === 'Nível excluído.'
+            && topo().classList.contains('ozi-modal--success') && topo().querySelector('.ozi-modal-title').textContent === 'Pronto') && todos;
+        sim(); await p; await wait(FECHA);
+        todos = check('D2 alert fechado: nenhuma chamada ao componente', w.chamadas.length === 0) && todos;
+
+        p = H.dialog(w, { kind: 'confirm', message: 'Excluir?', options: { variant: 'danger' }, then: 'excluir', params: [5, 'a'], 'else': 'desistiu', elseParams: [] });
+        await wait(20);
+        todos = check('D3 confirm: nada é chamado antes da escolha', nAbertas() === 1 && w.chamadas.length === 0) && todos;
+        sim(); await p;
+        todos = check('D4 confirmou: $wire.$call("excluir", 5, "a") no mesmo componente', JSON.stringify(w.chamadas) === '[["excluir",5,"a"]]', JSON.stringify(w.chamadas)) && todos;
+        await wait(FECHA);
+        w = wire4();
+        p = H.dialog(w, { kind: 'confirm', message: 'Excluir?', then: 'excluir', params: [5], 'else': 'desistiu', elseParams: [7] });
+        nao(); await p;
+        todos = check('D5 cancelou: só o else, com os parâmetros dele', JSON.stringify(w.chamadas) === '[["desistiu",7]]', JSON.stringify(w.chamadas)) && todos;
+        await wait(FECHA);
+        w = wire4();
+        p = H.dialog(w, { kind: 'confirm', message: 'Excluir?', then: 'excluir', params: [5] });
+        esc(); await p;
+        todos = check('D6 Esc sem else: nenhuma chamada', w.chamadas.length === 0) && todos;
+        await wait(FECHA);
+        w = wire3();
+        p = H.dialog(w, { kind: 'confirm', message: 'LW3?', then: 'excluir', params: [1] });
+        sim(); await p;
+        todos = check('D7 $wire do LW3 (call)', JSON.stringify(w.chamadas) === '[["excluir",1]]', JSON.stringify(w.chamadas)) && todos;
+        await wait(FECHA);
+
+        var modal = OZI.components.modal;
+        OZI.components.modal = undefined; avisos.length = 0; nativos.length = 0;
+        w = wire4(); respostaNativa = true;
+        await H.dialog(w, { kind: 'confirm', message: 'Nativo?', then: 'excluir', params: [2] });
+        await H.dialog(w, { kind: 'alert', message: 'Aviso nativo' });
+        respostaNativa = false;
+        await H.dialog(w, { kind: 'confirm', message: 'Nativo 2?', then: 'excluir', params: [3] });
+        OZI.components.modal = modal;
+        todos = check('D8 sem o modal: o nativo decide; avisa em dev', nativos.join('|') === 'confirm:Nativo?|alert:Aviso nativo|confirm:Nativo 2?'
+            && JSON.stringify(w.chamadas) === '[["excluir",2]]' && avisos.some(function (a) { return /ozi-modal/.test(a) && /"modal"/.test(a); }),
+            nativos.join('|') + ' ' + JSON.stringify(w.chamadas)) && todos;
+
+        // W — o wire:confirm assumido
+        nativos.length = 0; acoes.length = 0; abertos = 0;
+        $('w1').focus(); $('w1').click();
+        var d = topo();
+        todos = check('W1 wire:confirm abre o diálogo do OZI (não o nativo), com as opções do data-ozi-confirm-*', !!d && nativos.length === 0
+            && msg() === 'Excluir o nível?' && d.classList.contains('ozi-modal--danger') && d.querySelector('.ozi-modal-ok').textContent === 'Excluir'
+            && d.querySelector('.ozi-modal-title').textContent === 'Excluir', nativos.join('|')) && todos;
+        todos = check('W2 a ação ainda não rodou', acoes.length === 0) && todos;
+        todos = check('W3 danger: foco no Cancelar (Enter distraído não exclui)', document.activeElement === d.querySelector('.ozi-modal-cancel')) && todos;
+        $('w1').click(); $('w1').click();
+        todos = check('W4 cliques repetidos com o diálogo aberto: nada roda, nenhum outro diálogo', acoes.length === 0 && nAbertas() === 1 && abertos === 1) && todos;
+        sim(); await wait(0);
+        todos = check('W5 OK: a ação roda uma vez', acoes.join() === 'w1', acoes.join()) && todos;
+        await wait(FECHA);
+        $('w1').click(); nao(); await wait(0);
+        todos = check('W6 cancelar: a ação não roda', acoes.join() === 'w1') && todos;
+        await wait(FECHA);
+        $('w1').click(); esc(); await wait(FECHA);
+        todos = check('W7 Esc: a ação não roda', acoes.join() === 'w1' && nAbertas() === 0) && todos;
+
+        $('w-vazio').click();
+        todos = check('W8 wire:confirm vazio: a pergunta padrão do idioma', msg() === 'Confirmar esta ação?', msg()) && todos;
+        nao(); await wait(FECHA);
+        $('w-linhas').click();
+        todos = check('W9 \\n do wire:confirm vira linha (como no Livewire)', msg() === 'Linha 1\nLinha 2', JSON.stringify(msg())) && todos;
+        nao(); await wait(FECHA);
+
+        nativos.length = 0; respostaNativa = false; acoes.length = 0;
+        $('w-prompt').click();
+        todos = check('W10 wire:confirm.prompt segue nativo', nAbertas() === 0 && nativos.join() === 'prompt:Digite APAGAR' && acoes.length === 0, nativos.join()) && todos;
+
+        // uma pergunta só
+        abertos = 0; nativos.length = 0; acoes.length = 0;
+        $('w-ambos').click();
+        todos = check('W11 data-ozi-confirm + wire:confirm no mesmo elemento: vale a do ozi-confirm', msg() === 'pergunta do ozi') && todos;
+        sim(); await wait(0);
+        todos = check('W12 confirmado: a ação roda, sem segunda pergunta', acoes.join() === 'w-ambos' && abertos === 1 && nativos.length === 0 && nAbertas() <= 1,
+            acoes.join() + ' abertos=' + abertos) && todos;
+        await wait(FECHA);
+        abertos = 0; acoes.length = 0;
+        $('w-dentro').click();
+        todos = check('W13 data-ozi-confirm em volta: a pergunta de fora', msg() === 'pergunta de fora') && todos;
+        sim(); await wait(0);
+        todos = check('W14 confirmado: a ação de dentro roda, uma pergunta só', acoes.join() === 'w-dentro' && abertos === 1, acoes.join() + ' abertos=' + abertos) && todos;
+        await wait(FECHA);
+        acoes.length = 0;
+        $('w-ambos').click(); nao(); await wait(FECHA);
+        todos = check('W15 cancelada a do ozi-confirm, a ação não roda', acoes.length === 0) && todos;
+
+        // sem o modal: o nativo do Livewire, nunca sem perguntar
+        OZI.components.modal = undefined; avisos.length = 0; nativos.length = 0; acoes.length = 0; respostaNativa = false;
+        $('w1').click();
+        todos = check('W16 sem o modal: o confirm() nativo pergunta; recusado, não roda', nativos.join() === 'confirm:Excluir o nível?' && acoes.length === 0, nativos.join()) && todos;
+        respostaNativa = true;
+        $('w1').click();
+        OZI.components.modal = modal;
+        todos = check('W17 aceito no nativo, roda; e avisa em dev', acoes.join() === 'w1' && avisos.some(function (a) { return /wire:confirm/.test(a) && /ozi-modal/.test(a); })) && todos;
+
+        // o Livewire refaz a função (novo init depois de um morph): o OZI assume de novo
+        livewireInit($('w1'));
+        nativos.length = 0; acoes.length = 0;
+        $('w1').click();
+        todos = check('W18 função nova do Livewire (re-init): o diálogo do OZI de novo', nAbertas() === 1 && nativos.length === 0) && todos;
+        nao(); await wait(FECHA);
+
+        // evento fora da lista: o nativo do Livewire (o lado seguro)
+        nativos.length = 0; acoes.length = 0; respostaNativa = false;
+        $('w-outro').dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+        todos = check('W19 evento fora da lista: fica o confirm() nativo (pergunta; recusado, não roda)', nativos.join() === 'confirm:evento raro' && acoes.length === 0 && nAbertas() === 0) && todos;
+
+        todos = check('W20 nada aberto no fim', nAbertas() === 0) && todos;
+        vered.textContent = todos ? '✓ ACEITE diálogos do Livewire: PASSOU' : '✗ ACEITE diálogos do Livewire: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+    var vered = document.getElementById('veredito');
+</script>
+</body>
+</html>

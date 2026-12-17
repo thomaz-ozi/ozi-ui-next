@@ -67,6 +67,14 @@ shows a notice with one OK button. The message is plain text (HTML is not render
 Without JS, put `data-ozi-confirm="Delete this client?"` on the button, link or `<form>` (add the `confirm` key
 to `@oziScripts`); `data-ozi-confirm-variant="danger"` and `data-ozi-confirm-ok="Delete"` are optional. It works with
 `wire:click`, `wire:submit` and `ozi-load`, and on a form it asks only after `ozi-validate` passes.
+Livewire's own `wire:confirm="..."` also shows this dialog when the `livewire` group is loaded.
+
+From a Livewire component, with the `WithOziLayers` trait: `$this->oziAlert('Client deleted.', variant: 'success')`
+and `$this->oziConfirm('Delete this client?', then: 'delete', params: [$id], variant: 'danger', okText: 'Delete')`
+(on OK the browser calls `delete($id)` on the same component). The confirmed method must check authorization
+again: anyone can call a public Livewire method. From a JSON response handled by `ozi-load`, return the actions
+`{ "type": "alert", "message": "Saved." }` or `{ "type": "confirm", "message": "Overwrite?", "then": [...] }`;
+the actions after a dialog wait for it to close.
 
 ### Check your work
 

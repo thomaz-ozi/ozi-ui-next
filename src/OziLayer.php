@@ -25,6 +25,68 @@ final class OziLayer
         'sidebar' => ['title', 'icon', 'id', 'keep', 'static', 'position', 'width', 'height', 'noBackdrop'],
     ];
 
+    /**
+     * As opções dos diálogos prontos (K2 camada 3, ozi-modal-dialogos.md §8 ponto 3): os nomes da API
+     * OZI.components.modal.alert()/confirm().
+     */
+    public const DIALOG_OPTIONS = ['title', 'variant', 'icon', 'okText', 'cancelText', 'size'];
+
+    /**
+     * O pedido de um diálogo pronto (`oziAlert()`/`oziConfirm()` do trait), para o `OziLayerHost.dialog()` do navegador.
+     * Sem assinatura (decidido com o autor): o `then`/`else` é método público do próprio componente, que qualquer cliente
+     * já pode chamar. Confirmação não é autorização: o método confere a permissão de novo.
+     *
+     * @return array{kind:string, message:string, options:array, then:?string, params:array, else:?string, elseParams:array}
+     */
+    public static function dialog(string $kind, string $message, array $options = [], ?string $then = null,
+                                  array $params = [], ?string $else = null, array $elseParams = []): array
+    {
+        if ($kind !== 'alert' && $kind !== 'confirm') {
+            throw new InvalidArgumentException("ozi-dialog: kind \"{$kind}\" (use alert or confirm)");
+        }
+        $unknown = array_diff(array_keys($options), self::DIALOG_OPTIONS);
+        if ($unknown) {
+            throw new InvalidArgumentException('ozi-dialog: unknown ' . $kind . ' option(s): ' . implode(', ', $unknown)
+                . ' (known: ' . implode(', ', self::DIALOG_OPTIONS) . ')');
+        }
+        if ($kind === 'confirm' && ($then === null || trim($then) === '')) {
+            throw new InvalidArgumentException('ozi-dialog: confirm needs "then" (the method to call when confirmed)');
+        }
+        foreach (['then' => $then, 'else' => $else] as $key => $method) {
+            if ($method !== null && !preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $method)) {
+                throw new InvalidArgumentException("ozi-dialog: \"{$key}\" must be a method name, got \"{$method}\"");
+            }
+        }
+
+        return [
+            'kind'       => $kind,
+            'message'    => $message,
+            'options'    => (object) $options,
+            'then'       => $kind === 'confirm' ? $then : null,
+            'params'     => array_values($params),
+            'else'       => $kind === 'confirm' ? $else : null,
+            'elseParams' => array_values($elseParams),
+        ];
+    }
+
+    /**
+     * O JavaScript do `$this->js()`: o `OziLayerHost.dialog($wire, pedido)`; sem o layer-host na página, o diálogo
+     * nativo do navegador com aviso no console (a mensagem nunca se perde calada).
+     */
+    public static function dialogJs(array $request): string
+    {
+        $json = json_encode($request, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
+            | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+
+        return '(function (r, w) {'
+            . ' if (window.OziLayerHost && window.OziLayerHost.dialog) return window.OziLayerHost.dialog(w, r);'
+            . ' console.warn("[OZI] oziAlert()/oziConfirm() sem o layer-host do ozi-ui (grupo livewire no @oziScripts): diálogo nativo");'
+            . ' if (r.kind === "alert") { window.alert(r.message); return; }'
+            . ' var ok = window.confirm(r.message) === true, m = ok ? r.then : r["else"];'
+            . ' if (m) (w.$call || w.call).apply(w, [m].concat((ok ? r.params : r.elseParams) || []));'
+            . ' })(' . $json . ', $wire)';
+    }
+
     /** @return array{type:string, name:string, params:array, options:array, signature:string} */
     public static function modal(string $component, array $params = [], array $options = []): array
     {

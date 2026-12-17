@@ -21,6 +21,11 @@
  * Expoe: OZI.modules.actions, window.OziActions, window.zldActions (compat)
  *
  * Changelog:
+ *   - 3.x (2026-12-17, K2 camada 3; ozi-modal-dialogos.md §8 pontos 1 e 2, autor): ações `alert` e `confirm`, pelo
+ *     OZI.components.modal.alert()/confirm(). Campos da API (message|msg, title, variant, icon, okText, cancelText,
+ *     size; `variant: "error"` → danger); só texto (`html: true` avisa e é ignorado); `confirm` com `then: [ações]` e
+ *     `else: [ações]`, no mesmo contexto. **As ações seguintes esperam o diálogo fechar** (`run()` devolve uma Promise;
+ *     sem diálogo na lista, tudo roda síncrono como antes). Sem o modal: `window.alert`/`window.confirm` + aviso dev.
  *   - 3.x (2026-12-10, porte do ozi-select, camada 3; autor): `set-value`/`set-options` num plugin portado agem
  *     direto pelo controle de formulário do core (`el.value = valor`, `setOptions`), sem o evento ozi:set-* e sem
  *     depender do adapter Livewire (na 2.x, página sem Livewire não fazia nada). A chave é procurada primeiro no
@@ -326,7 +331,90 @@
         return null;
     }
 
+    // ── diálogos prontos (K2 camada 3, ozi-modal-dialogos.md §8 ponto 2) ──────────
+
+    var DIALOG_OPTIONS = ['title', 'variant', 'icon', 'okText', 'cancelText', 'size'];
+    var DIALOG_KNOWN   = DIALOG_OPTIONS.concat(['type', 'payload', 'message', 'msg', 'html', 'then', 'else']);
+
+    function _devWarn(key, text) {
+        var h = (window.OZI && window.OZI.helpers) || window.OziHelpers;
+        if (h && typeof h._devWarn === 'function') return h._devWarn(key, text, 'actions');
+        return false;
+    }
+
+    function _modalApi() {
+        var m = window.OZI && window.OZI.components && window.OZI.components.modal;
+        return m && typeof m.confirm === 'function' && typeof m.alert === 'function' ? m : null;
+    }
+
+    /** As ações de um ramo do confirm (`then`/`else`): lista de ações ou nada. */
+    function _branch(p, key) {
+        var list = p[key];
+        if (list == null) return null;
+        if (Array.isArray(list)) return list;
+        _devWarn('actions:dialog-branch:' + key, {
+            'pt-BR': 'ação confirm: "' + key + '" precisa ser uma lista de ações; ignorado',
+            en:      'confirm action: "' + key + '" must be a list of actions; ignored',
+            es:      'acción confirm: "' + key + '" debe ser una lista de acciones; ignorado'
+        });
+        return null;
+    }
+
+    /**
+     * `alert`/`confirm`: abre o diálogo da camada 1 e devolve a Promise que o `run()` espera antes das próximas ações.
+     * No confirm, só a escolha de verdade (`true`) roda o `then`; qualquer outra coisa roda o `else`.
+     */
+    function _dialog(kind, action, ctx) {
+        var p = (action.payload && typeof action.payload === 'object') ? action.payload : action;
+        var message = p.message != null ? p.message : (p.msg != null ? p.msg : '');
+        var opts = {};
+        DIALOG_OPTIONS.forEach(function (k) { if (p[k] != null) opts[k] = p[k]; });
+        if (opts.variant === 'error') opts.variant = 'danger';
+        Object.keys(p).forEach(function (k) {
+            if (DIALOG_KNOWN.indexOf(k) !== -1) return;
+            _devWarn('actions:dialog-field:' + k, {
+                'pt-BR': 'ação ' + kind + ': campo "' + k + '" desconhecido, ignorado (conhecidos: message, ' + DIALOG_OPTIONS.join(', ') + (kind === 'confirm' ? ', then, else' : '') + ')',
+                en:      kind + ' action: unknown field "' + k + '", ignored (known: message, ' + DIALOG_OPTIONS.join(', ') + (kind === 'confirm' ? ', then, else' : '') + ')',
+                es:      'acción ' + kind + ': campo "' + k + '" desconocido, ignorado (conocidos: message, ' + DIALOG_OPTIONS.join(', ') + (kind === 'confirm' ? ', then, else' : '') + ')'
+            });
+        });
+        if (p.html === true) {
+            _devWarn('actions:dialog-html', {
+                'pt-BR': 'ação ' + kind + ': html: true não vale no diálogo; a mensagem sai como texto',
+                en:      kind + ' action: html: true does not apply to the dialog; the message is shown as text',
+                es:      'acción ' + kind + ': html: true no vale en el diálogo; el mensaje sale como texto'
+            });
+        }
+        var then = kind === 'confirm' ? _branch(p, 'then') : null;
+        var other = kind === 'confirm' ? _branch(p, 'else') : null;
+        var follow = function (ok) {
+            var list = ok === true ? then : other;
+            return list && list.length ? _runList(list, ctx, 0) : undefined;
+        };
+
+        var m = _modalApi();
+        if (!m) {
+            _devWarn('actions:dialog-no-modal', {
+                'pt-BR': 'ação ' + kind + ' sem o ozi-modal carregado: caiu no ' + kind + '() nativo do navegador. Adicione "modal" ao @oziScripts',
+                en:      kind + ' action without ozi-modal loaded: fell back to the browser\'s native ' + kind + '(). Add "modal" to @oziScripts',
+                es:      'acción ' + kind + ' sin ozi-modal cargado: cayó en el ' + kind + '() nativo del navegador. Agregue "modal" a @oziScripts'
+            });
+            if (kind === 'alert') { window.alert(String(message)); return undefined; }
+            return follow(window.confirm(String(message)) === true);
+        }
+        if (kind === 'alert') return m.alert(String(message), opts);
+        return m.confirm(String(message), opts).then(follow);
+    }
+
     var _universalHandlers = {
+
+        'alert': function (action, ctx) {
+            return _dialog('alert', action, ctx);
+        },
+
+        'confirm': function (action, ctx) {
+            return _dialog('confirm', action, ctx);
+        },
 
         'redirect': function (action) {
             var p      = action.payload || action;
@@ -415,36 +503,54 @@
     // ---------------------------------------------
     // [6] EXECUCAO DE UMA ACAO
     // Prioridade: handler customizado -> tema -> universal -> warn
+    // Devolve o que o handler devolveu: uma Promise (o diálogo) faz o _runList esperar.
     // ---------------------------------------------
 
     function _runOne(action, ctx) {
-        if (!action || !action.type) return;
+        if (!action || !action.type) return undefined;
 
         var type = String(action.type).toLowerCase();
         _log('executando:', type, action);
 
         // 1. handler customizado (dev registrou via registerHandler)
         if (_handlers[type]) {
-            try { _handlers[type](action, ctx); } catch (e) { _log('erro em handler "' + type + '":', e); }
-            return;
+            try { return _handlers[type](action, ctx); } catch (e) { _log('erro em handler "' + type + '":', e); }
+            return undefined;
         }
 
         // 2. adapter de tema
         var theme   = _theme();
         var adapter = _themeAdapters[theme] || _themeAdapters['default'];
         if (adapter && adapter[type]) {
-            try { adapter[type](action, ctx); } catch (e) { _log('erro em adapter "' + theme + '" para "' + type + '":', e); }
-            return;
+            try { return adapter[type](action, ctx); } catch (e) { _log('erro em adapter "' + theme + '" para "' + type + '":', e); }
+            return undefined;
         }
 
         // 3. handler universal
         if (_universalHandlers[type]) {
-            try { _universalHandlers[type](action, ctx); } catch (e) { _log('erro em handler universal "' + type + '":', e); }
-            return;
+            try { return _universalHandlers[type](action, ctx); } catch (e) { _log('erro em handler universal "' + type + '":', e); }
+            return undefined;
         }
 
         _log('warn: tipo de action nao reconhecido:', type);
         console.warn('[OZI:actions] action nao mapeada:', type, action);
+        return undefined;
+    }
+
+    /**
+     * [3.x K2] Roda a lista a partir de `i`, em ordem. Até o primeiro handler que devolve uma Promise (um diálogo),
+     * tudo é síncrono, como antes; dali em diante, as próximas esperam a Promise assentar (cumprida ou não).
+     */
+    function _runList(list, ctx, i) {
+        for (; i < list.length; i++) {
+            var r = _runOne(list[i], ctx);
+            if (r && typeof r.then === 'function') {
+                var next = i + 1;
+                return Promise.resolve(r).then(null, function (e) { _log('acao com erro:', e); })
+                    .then(function () { return _runList(list, ctx, next); });
+            }
+        }
+        return Promise.resolve();
     }
 
 
@@ -454,12 +560,10 @@
 
     var actions = {
 
+        // [3.x K2] devolve uma Promise que assenta quando a lista termina (com diálogo, depois de ele fechar)
         run: function (actionsArr, ctx) {
-            if (!Array.isArray(actionsArr) || !actionsArr.length) return;
-            ctx = ctx || {};
-            actionsArr.forEach(function (action) {
-                _runOne(action, ctx);
-            });
+            if (!Array.isArray(actionsArr) || !actionsArr.length) return Promise.resolve();
+            return _runList(actionsArr, ctx || {}, 0);
         },
 
         registerHandler: function (type, fn) {

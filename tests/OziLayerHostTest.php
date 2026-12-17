@@ -42,6 +42,44 @@ class LayerOpenerStub extends Component
         $this->oziClose();
     }
 
+    public function avisar(): void
+    {
+        $this->oziAlert('Nível excluído.', variant: 'success', title: 'Pronto');
+    }
+
+    public function perguntar(): void
+    {
+        $this->oziConfirm('Excluir o nível "Gerente"?', then: 'excluir', params: [5], else: 'desistiu',
+            variant: 'danger', okText: 'Excluir');
+    }
+
+    public function perguntarSemElse(): void
+    {
+        $this->oziConfirm('Ok?', then: 'excluir');
+    }
+
+    public function perguntarRuim(string $caso): void
+    {
+        match ($caso) {
+            'opcao'    => $this->oziConfirm('X?', then: 'excluir', titulo: 'errado'),
+            'privado'  => $this->oziConfirm('X?', then: 'segredo'),
+            'inexiste' => $this->oziConfirm('X?', then: 'naoExiste'),
+            'else'     => $this->oziConfirm('X?', then: 'excluir', else: 'segredo'),
+            'alerta'   => $this->oziAlert('X', okTexto: 'errado'),
+        };
+    }
+
+    public function texto(): void
+    {
+        $this->oziAlert('</script><script>alert(1)</script> "aspas" \'simples\' & <b>');
+    }
+
+    public function excluir(int $id = 0): void {}
+
+    public function desistiu(): void {}
+
+    private function segredo(): void {}
+
     public function render(): string
     {
         return '<div>abre</div>';
@@ -241,6 +279,86 @@ class OziLayerHostTest extends TestCase
         $t = Livewire::test(LayerOpenerStub::class)->call('fechar');
         $js = implode("\n", array_column($t->effects['xjs'] ?? [], 'expression'));
         $this->assertStringContainsString('OziLayerHost.close($wire.$el, null)', $js);
+    }
+
+    // ── os diálogos prontos (K2 camada 3, ozi-modal-dialogos.md §8 ponto 3) ───────
+
+    private function dialogRequest(\Livewire\Features\SupportTesting\Testable $t): array
+    {
+        $js = implode("\n", array_column($t->effects['xjs'] ?? [], 'expression'));
+        $this->assertStringContainsString('window.OziLayerHost.dialog(w, r)', $js, 'chama o OziLayerHost.dialog');
+        $this->assertSame(1, preg_match('/\}\)\((\{.*\}), \$wire\)$/s', $js, $m), 'o pedido em JSON no fim: ' . $js);
+
+        return json_decode($m[1], true, 512, JSON_THROW_ON_ERROR);
+    }
+
+    public function test_trait_alert_sends_the_dialog_request(): void
+    {
+        $r = $this->dialogRequest(Livewire::test(LayerOpenerStub::class)->call('avisar'));
+        $this->assertSame(['kind' => 'alert', 'message' => 'Nível excluído.', 'options' => ['variant' => 'success', 'title' => 'Pronto'],
+            'then' => null, 'params' => [], 'else' => null, 'elseParams' => []], $r);
+    }
+
+    public function test_trait_confirm_carries_then_params_and_else(): void
+    {
+        $r = $this->dialogRequest(Livewire::test(LayerOpenerStub::class)->call('perguntar'));
+        $this->assertSame(['kind' => 'confirm', 'message' => 'Excluir o nível "Gerente"?',
+            'options' => ['variant' => 'danger', 'okText' => 'Excluir'], 'then' => 'excluir', 'params' => [5],
+            'else' => 'desistiu', 'elseParams' => []], $r);
+
+        $r = $this->dialogRequest(Livewire::test(LayerOpenerStub::class)->call('perguntarSemElse'));
+        $this->assertNull($r['else']);
+        $this->assertSame([], $r['options'], 'sem opções: objeto vazio');
+    }
+
+    public function test_dialog_without_host_falls_back_to_native(): void
+    {
+        $js = implode("\n", array_column(Livewire::test(LayerOpenerStub::class)->call('perguntar')->effects['xjs'] ?? [], 'expression'));
+        $this->assertStringContainsString('window.confirm(r.message) === true', $js);
+        $this->assertStringContainsString('window.alert(r.message)', $js);
+        $this->assertStringContainsString('console.warn(', $js, 'sem o layer-host avisa');
+    }
+
+    public function test_dialog_message_cannot_break_out_of_the_script(): void
+    {
+        $t = Livewire::test(LayerOpenerStub::class)->call('texto');
+        $js = implode("\n", array_column($t->effects['xjs'] ?? [], 'expression'));
+        $this->assertStringNotContainsString('</script>', $js);
+        $this->assertStringNotContainsString('<b>', $js);
+        $this->assertSame('</script><script>alert(1)</script> "aspas" \'simples\' & <b>', $this->dialogRequest($t)['message']);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function badDialogs(): array
+    {
+        return ['opção desconhecida' => ['opcao'], 'then privado' => ['privado'], 'then que não existe' => ['inexiste'],
+            'else privado' => ['else'], 'opção do alert' => ['alerta']];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('badDialogs')]
+    public function test_bad_dialog_fails_loudly(string $caso): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Livewire::test(LayerOpenerStub::class)->call('perguntarRuim', $caso);
+    }
+
+    public function test_dialog_helper_rejects_bad_kind_and_method_name(): void
+    {
+        foreach ([fn () => OziLayer::dialog('prompt', 'x'), fn () => OziLayer::dialog('confirm', 'x'),
+                  fn () => OziLayer::dialog('confirm', 'x', [], 'a.b'), fn () => OziLayer::dialog('confirm', 'x', [], 'ok', [], '$x')] as $i => $f) {
+            try {
+                $f();
+                $this->fail("caso {$i} deveria lançar");
+            } catch (InvalidArgumentException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
+
+    public function test_layer_host_brings_the_confirm_behavior(): void
+    {
+        $html = (new \OziUI\Core\OziAssets())->scripts(['livewire']);
+        $this->assertStringContainsString('behaviors/ozi-confirm/js/ozi-confirm.js', $html, 'o grupo livewire traz o ozi-confirm pelas deps do layer-host');
     }
 
     // ── a fixture do aceite JS ────────────────────────────────────────────────────

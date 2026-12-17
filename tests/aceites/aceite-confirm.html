@@ -32,6 +32,9 @@ vazio = <code>confirm.default</code>; sem o modal, passa com aviso; eventos; W00
     <div id="fora" data-ozi-confirm="fora"><button id="dentro" data-ozi-confirm="dentro">aninhado</button><button id="so-fora">só fora</button></div>
     <button id="b-off" disabled data-ozi-confirm="Desabilitado?">desabilitado</button>
     <button id="b-ruim">fora</button>
+    <button id="b-zld" data-zld-confirm="Excluir o nível &quot;Gerente&quot;?" data-ozi-confirm-variant="danger" data-ozi-confirm-ok="Excluir">zld</button>
+    <button id="b-zld-ambos" data-zld-confirm="velho" data-ozi-confirm="novo">zld + ozi</button>
+    <form id="f-zld" data-zld-confirm="Rodar o migrate?" action="#nao-navega"><button type="submit" id="f-zld-btn">migrate</button></form>
 
     <form id="f1" data-ozi-confirm="Enviar o pedido?" action="#nao-navega">
         <input id="f1nome" name="nome" data-ozi-required="true">
@@ -73,10 +76,10 @@ vazio = <code>confirm.default</code>; sem o modal, passa com aviso; eventos; W00
 
     // os "ouvintes do app": um clique comum (como o ozi-load ou o wire:click) e um envio (como o wire:submit)
     var cliques = {}, envios = [];
-    ['b1', 'b-simples', 'dentro', 'so-fora', 'b-ruim', 'f2btn'].forEach(function (id) {
+    ['b1', 'b-simples', 'dentro', 'so-fora', 'b-ruim', 'f2btn', 'b-zld', 'b-zld-ambos'].forEach(function (id) {
         $(id).addEventListener('click', function () { cliques[id] = (cliques[id] || 0) + 1; });
     });
-    ['f1', 'f2'].forEach(function (id) {
+    ['f1', 'f2', 'f-zld'].forEach(function (id) {
         $(id).addEventListener('submit', function (e) {
             e.preventDefault();
             envios.push({ form: id, sub: e.submitter ? e.submitter.id : null, acao: e.submitter ? e.submitter.value : null });
@@ -224,6 +227,28 @@ vazio = <code>confirm.default</code>; sem o modal, passa com aviso; eventos; W00
         OZI.attrs.scan(document);
         todos = check('8c W001 avisa erro de digitação (data-ozi-confirm-tittle)', avisos.some(function (a) { return /OZI-W001/.test(a) && /data-ozi-confirm-tittle/.test(a); })) && todos;
         $('b-ruim').removeAttribute('data-ozi-confirm-tittle');
+        // 10 — K2 camada 3, ponto 4: data-zld-confirm é apelido que funciona, com aviso, até a 4.0
+        avisos.length = 0; cliques['b-zld'] = 0;
+        $('b-zld').click();
+        todos = check('10a data-zld-confirm pergunta (o caso do Central RH), com os data-ozi-confirm-* do elemento', nAbertas() === 1
+            && msg() === 'Excluir o nível "Gerente"?' && topo().classList.contains('ozi-modal--danger')
+            && topo().querySelector('.ozi-modal-ok').textContent === 'Excluir' && !cliques['b-zld']) && todos;
+        todos = check('10b e avisa em dev: nunca funcionou antes da 3.0, use data-ozi-confirm', avisos.some(function (a) {
+            return /data-zld-confirm/.test(a) && /data-ozi-confirm/.test(a) && /4\.0/.test(a); }), avisos.join(' | ').slice(0, 200)) && todos;
+        nao(); await wait(FECHA);
+        todos = check('10c cancelado: o ouvinte não roda', !cliques['b-zld']) && todos;
+        $('b-zld').click(); sim(); await wait(FECHA);
+        todos = check('10d confirmado: o ouvinte roda uma vez', cliques['b-zld'] === 1) && todos;
+        $('b-zld-ambos').click();
+        todos = check('10e com os dois atributos, vale o novo', msg() === 'novo') && todos;
+        nao(); await wait(FECHA);
+        envios.length = 0;
+        $('f-zld-btn').click(); await wait(0);
+        todos = check('10f <form data-zld-confirm>: pergunta no envio', nAbertas() === 1 && msg() === 'Rodar o migrate?' && envios.length === 0) && todos;
+        sim(); await wait(FECHA);
+        todos = check('10g confirmado: envia uma vez', envios.length === 1 && envios[0].form === 'f-zld', JSON.stringify(envios)) && todos;
+        todos = check('10h inspect enxerga o apelido', OZI.behaviors.confirm.inspect($('b-zld')).message === 'Excluir o nível "Gerente"?') && todos;
+
         todos = check('9 nada aberto no fim', nAbertas() === 0) && todos;
 
         vered.textContent = todos ? '✓ ACEITE ozi-confirm: PASSOU' : '✗ ACEITE ozi-confirm: FALHOU';
