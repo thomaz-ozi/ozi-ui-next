@@ -43,6 +43,12 @@
  *   - S3/S16 (autor 11/12, igual ao select): setOptions mantém a escolha que continua na lista nova; a que saiu é
  *     limpa, com ozi:change `source: 'api'`. Esvazia o cache da busca. Antes limpava sempre, sem evento.
  *
+ * 3.x (2026-12-17) — K1 camada 4 / A7 = S8 do select (autor 16/12):
+ *   - com a Popover API, a lista (.ozi-autocomplete-dropdown) vira `popover="manual"` no mesmo lugar do DOM: sai do
+ *     corte do que rola e fica por cima de tudo, com posição fixa calculada pelo campo. Sem a API, como antes.
+ *   - a lista fecha quando o campo sai da área visível (rolagem da página ou do que o contém).
+ *   - Esc com a lista fechada não é mais segurado (preventDefault): fecha a camada em volta, como no select.
+ *
  * 3.x (2026-12-11) — porte, camada 4: interface e acessibilidade (#49 A5/A7/A9, #43 B22/B40, D13; autor):
  *   - A5: combobox no <input> (role, aria-autocomplete="list", aria-haspopup, aria-expanded, aria-controls,
  *     aria-activedescendant na opção das setas, aria-required); lista role="listbox"; opções <div role="option">
@@ -623,6 +629,7 @@
 
         this.dropdown = _make('div', { class: 'ozi-autocomplete-dropdown' });
         this.dropdown.style.display = 'none';
+        if (_POPOVER) this.dropdown.setAttribute('popover', 'manual');   // [3.x S8]
         this.list = _make('div', { class: 'ozi-autocomplete-list', id: this.uid + '-list', role: 'listbox' });
         this.dropdown.appendChild(this.list);
         this.wrap.appendChild(this.dropdown);
@@ -684,18 +691,68 @@
         this._ariaSaved = null;
     };
 
+
+    /* ─── lista como popover (3.x, K1 camada 4 / S8) ──────────────── */
+
+    /**
+     * Com a Popover API, a lista vira `popover="manual"` no mesmo lugar do DOM: vai para o top layer e não é
+     * cortada pelo que rola (modal com -scroll, sidebar, card com altura fixa, tabela com rolagem). A posição é
+     * fixa, calculada pelo campo; a regra de abrir para cima continua. Sem a API, fica como antes (absolute).
+     */
+    var _POPOVER = typeof HTMLElement !== 'undefined' && typeof HTMLElement.prototype.showPopover === 'function';
+
+    function _popShow(el) { if (el.popover && !el.matches(':popover-open')) { try { el.showPopover(); } catch (e) {} } }
+    function _popHide(el) { if (el.popover && el.matches(':popover-open')) { try { el.hidePopover(); } catch (e) {} } }
+
+    /** O campo sumiu: sem caixa (oculto) ou fora da janela ou da área visível de algum ancestral que corta. */
+    function _fieldGone(el, rect) {
+        if (!el.isConnected || (rect.width === 0 && rect.height === 0)) return true;
+        var vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+        if (rect.bottom <= 0 || rect.top >= vh || rect.right <= 0 || rect.left >= vw) return true;
+        for (var p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+            var cs = getComputedStyle(p);
+            if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
+            var r = p.getBoundingClientRect();
+            if (rect.bottom <= r.top || rect.top >= r.bottom || rect.right <= r.left || rect.left >= r.right) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Põe a lista (popover) junto do campo: mesma largura e borda esquerda de `box`, 2px abaixo, ou acima com `up`.
+     * Ancorada pela borda de baixo quando abre para cima, para a lista que encolhe ao filtrar continuar colada.
+     */
+    function _popPlace(el, box, up) {
+        var vh = document.documentElement.clientHeight;
+        el.style.left  = box.left + 'px';
+        el.style.width = box.width + 'px';
+        el.style.top    = up ? 'auto' : (box.bottom + 2) + 'px';
+        el.style.bottom = up ? (vh - box.top + 2) + 'px' : 'auto';
+    }
+
     /**
      * [3.x A7, S7 do select] Sem espaço embaixo para a lista e com mais espaço em cima: abre para cima
      * (`.is-drop-up` no dropdown). Recalculado ao abrir, quando a lista muda e em resize/rolagem.
      */
     OziAutocomplete.prototype._placeDropdown = function () {
         if (!this.isOpen || !this.dropdown) return;
+        var pop  = !!this.dropdown.popover;
+        var rect = this.input.getBoundingClientRect();
+        // [3.x S8] o campo SAIU da área visível (estava visível com a lista aberta): a lista fecha em vez de ficar
+        // boiando solta. Aberta com o campo fora da vista, ela só fecha depois que ele aparecer.
+        if (pop) {
+            if (!_fieldGone(this.input, rect)) this._fieldSeen = true;
+            else if (this._fieldSeen) { this._closeDropdown(); return; }
+        }
         this.dropdown.classList.remove('is-drop-up');
-        var rect   = this.input.getBoundingClientRect();
+        var box    = this.wrap.getBoundingClientRect();
+        if (pop) _popPlace(this.dropdown, box, false);
         var height = this.dropdown.offsetHeight;
         var vh     = window.innerHeight || document.documentElement.clientHeight;
         var below  = vh - rect.bottom, above = rect.top;
-        if (height > below && above > below) this.dropdown.classList.add('is-drop-up');
+        var up     = height > below && above > below;
+        if (up) this.dropdown.classList.add('is-drop-up');
+        if (pop && up) _popPlace(this.dropdown, box, true);
     };
 
     /* ─── EVENTOS ───────────────────────────────── */
@@ -753,6 +810,9 @@
 
         // [3.x S6] fim da lista com mais páginas no servidor: a próxima (quem rola é o dropdown)
         this._on(this.dropdown, 'scroll', function () { self._onListScroll(); });
+
+        // [3.x S8] a lista fechada de fora (a camada em volta fechou, o app chamou hidePopover): fecha junto
+        this._on(this.dropdown, 'toggle', function (e) { if (e.newState === 'closed' && self.isOpen) self._closeDropdown(); });
 
         this._onDocumentClick = function (e) {
             if (!self.wrap.contains(e.target)) {
@@ -980,7 +1040,12 @@
                     this._closeDropdown();
                 }
                 break;
-            case 'Escape': e.preventDefault(); this._abortRemote(); this._closeDropdown(); break;
+            case 'Escape':
+                this._abortRemote();
+                // [3.x K1 camada 4] só segura o Esc quando há lista para fechar: com ela fechada, o Esc é da camada
+                // em volta (modal, sidebar), como no select
+                if (!this.isOpen) break;
+                e.preventDefault(); this._closeDropdown(); break;
             case 'Tab':    this._syncInputToSelectionOrExactMatch(); this._closeDropdown(); break;
         }
     };
@@ -1059,6 +1124,8 @@
         if (this.isOpen) return;
         this.isOpen = true;
         this.dropdown.style.display = '';
+        this._fieldSeen = false;
+        _popShow(this.dropdown);         // [3.x S8] antes de medir
         this.input.setAttribute('aria-expanded', 'true');
         this._syncAriaRequired();
         this._placeDropdown();
@@ -1066,6 +1133,7 @@
     OziAutocomplete.prototype._closeDropdown = function () {
         if (!this.isOpen) return;
         this.isOpen = false;
+        _popHide(this.dropdown);         // [3.x S8]
         this.dropdown.style.display = 'none';
         this.dropdown.classList.remove('is-drop-up');
         this.input.setAttribute('aria-expanded', 'false');

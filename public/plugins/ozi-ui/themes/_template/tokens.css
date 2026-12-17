@@ -136,6 +136,28 @@
     /* --ozi-alert-dark-color:            ; */
     /* --ozi-alert-dark-border:           ; */
 
+    /* ─── MODAL E SIDEBAR (K1) ───────────────────────────── */
+    /* fundo e texto do painel vêm de --ozi-color-white / -gray-900; troque aqui só o que o tema muda */
+    /* --ozi-modal-bg:                    ; */
+    /* --ozi-modal-color:                 ; */
+    /* --ozi-modal-border-color:          ; */
+    /* --ozi-modal-border-width:          ; */
+    /* --ozi-modal-radius:                ; */
+    /* --ozi-modal-shadow:                ; */
+    /* --ozi-modal-backdrop:              ; */
+    /* --ozi-modal-padding:               ; */
+    /* --ozi-modal-header-padding:        ; */
+    /* --ozi-modal-footer-padding:        ; */
+    /* --ozi-sidebar-bg:                  ; */
+    /* --ozi-sidebar-color:               ; */
+    /* --ozi-sidebar-border-color:        ; */
+    /* --ozi-sidebar-border-width:        ; */
+    /* --ozi-sidebar-radius:              ;   (só os cantos voltados para a página) */
+    /* --ozi-sidebar-shadow:              ; */
+    /* --ozi-sidebar-backdrop:            ; */
+    /* --ozi-sidebar-padding:             ; */
+    /* --ozi-sidebar-header-padding:      ; */
+
     /* ─── PROGRESS BAR (loaddata) ────────────────────────── */
     /* --ozi-progress-height:      ; */
     /* --ozi-progress-color:       ; */

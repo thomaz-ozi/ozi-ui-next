@@ -4,6 +4,12 @@
  * ------------------------------------------
  * Pacote ozi-ui/core 3.x — sem número próprio: a versão é a do pacote (tag, #56/#57).
  *
+ * 3.x (2026-12-17) — K1 camada 4 / S8 (autor 16/12):
+ *   - com a Popover API, a lista (.ozi-select-dropdown) vira `popover="manual"` no mesmo lugar do DOM: sai do corte
+ *     do que rola (modal, sidebar, card, tabela) e fica por cima de tudo, com posição fixa calculada pelo campo.
+ *     Vale em qualquer lugar da página; sem a API fica como antes. O S7 (abrir para cima) continua.
+ *   - a lista fecha quando o campo sai da área visível (rolagem da página ou do que o contém), como o <select>.
+ *
  * 3.x (2026-12-11) — rodada transversal da B9: instância por elemento (decidido 01/12; autor 11/12):
  *   - o mapa por chave saiu: a instância fica no registro do core (`OZI.helpers.registry`, WeakMap por elemento).
  *     A chave pode repetir na página: todos montam (antes o 2º não montava e só avisava).
@@ -850,6 +856,12 @@
         this.control.appendChild(actions);
 
         this.dropdown = _make('div', { class: 'ozi-select-dropdown' });
+        if (_POPOVER) {   // [3.x S8]
+            this.dropdown.setAttribute('popover', 'manual');
+            // fechada de fora (a camada em volta fechou, o app chamou hidePopover): o select fecha junto
+            var me = this;
+            this.dropdown.addEventListener('toggle', function (e) { if (e.newState === 'closed' && me.isOpen) me.close(false); });
+        }
         var searchWrap = _make('div', { class: 'ozi-select-search-wrap' });
         // [3.x S1] sem `name`: o texto da busca não vai no envio do formulário (na 2.x ia como <chave>_select_search)
         this.search = _make('input', {
@@ -916,17 +928,74 @@
         this.search.setAttribute('aria-label', name || this.searchPlaceholder);
     };
 
+
+    /* ─── lista como popover (3.x, K1 camada 4 / S8) ──────────────── */
+
+    /**
+     * Com a Popover API, a lista vira `popover="manual"` no mesmo lugar do DOM: vai para o top layer e não é
+     * cortada pelo que rola (modal com -scroll, sidebar, card com altura fixa, tabela com rolagem). A posição é
+     * fixa, calculada pelo campo; a regra de abrir para cima continua. Sem a API, fica como antes (absolute).
+     */
+    var _POPOVER = typeof HTMLElement !== 'undefined' && typeof HTMLElement.prototype.showPopover === 'function';
+
+    function _popShow(el) { if (el.popover && !el.matches(':popover-open')) { try { el.showPopover(); } catch (e) {} } }
+    function _popHide(el) { if (el.popover && el.matches(':popover-open')) { try { el.hidePopover(); } catch (e) {} } }
+
+    /** O campo sumiu: sem caixa (oculto) ou fora da janela ou da área visível de algum ancestral que corta. */
+    function _fieldGone(el, rect) {
+        if (!el.isConnected || (rect.width === 0 && rect.height === 0)) return true;
+        var vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+        if (rect.bottom <= 0 || rect.top >= vh || rect.right <= 0 || rect.left >= vw) return true;
+        for (var p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+            var cs = getComputedStyle(p);
+            if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
+            var r = p.getBoundingClientRect();
+            if (rect.bottom <= r.top || rect.top >= r.bottom || rect.right <= r.left || rect.left >= r.right) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Põe a lista (popover) junto do campo: mesma largura e borda esquerda de `box`, 2px abaixo, ou acima com `up`.
+     * Ancorada pela borda de baixo quando abre para cima, para a lista que encolhe ao filtrar continuar colada.
+     */
+    function _popPlace(el, box, up) {
+        var vh = document.documentElement.clientHeight;
+        el.style.left  = box.left + 'px';
+        el.style.width = box.width + 'px';
+        el.style.top    = up ? 'auto' : (box.bottom + 2) + 'px';
+        el.style.bottom = up ? (vh - box.top + 2) + 'px' : 'auto';
+    }
+
     /* ─── abrir para cima (3.x, S7) ────────────────────────────────── */
 
     /** Sem espaço embaixo para a lista e com mais espaço em cima: abre para cima (.is-drop-up). */
     OziSelect.prototype.placeDropdown = function () {
         if (!this.isOpen || !this.ui) return;
+        var pop  = !!this.dropdown.popover;
+        var rect = this.control.getBoundingClientRect();
+        // [3.x S8] o campo SAIU da área visível (estava visível com a lista aberta): a lista fecha em vez de ficar
+        // boiando solta. Aberta com o campo fora da vista (API, página de teste), ela só fecha depois que ele aparecer.
+        if (pop) {
+            if (!_fieldGone(this.control, rect)) this._fieldSeen = true;
+            else if (this._fieldSeen) { this.closeLost(); return; }
+        }
         this.ui.classList.remove('is-drop-up');
-        var rect   = this.control.getBoundingClientRect();
+        var box    = this.ui.getBoundingClientRect();
+        if (pop) _popPlace(this.dropdown, box, false);
         var height = this.dropdown.offsetHeight;
         var vh     = window.innerHeight || document.documentElement.clientHeight;
         var below  = vh - rect.bottom, above = rect.top;
-        if (height > below && above > below) this.ui.classList.add('is-drop-up');
+        var up     = height > below && above > below;
+        if (up) this.ui.classList.add('is-drop-up');
+        if (pop && up) _popPlace(this.dropdown, box, true);
+    };
+
+    /** [3.x S8] Fecha porque o campo sumiu; o foco que estava na lista volta ao controle sem rolar a página. */
+    OziSelect.prototype.closeLost = function () {
+        var had = this.ui.contains(document.activeElement);
+        this.close(false);
+        if (had && !this.isDisabled()) { try { this.control.focus({ preventScroll: true }); } catch (e) { this.control.focus(); } }
     };
 
     OziSelect.prototype.watchPlacement = function (on) {
@@ -1226,12 +1295,17 @@
         if (this.isDisabled() || this.isOpen) return;
         this.isOpen = true;
         this.ui.classList.add('is-open');
+        this._fieldSeen = false;
+        _popShow(this.dropdown);         // [3.x S8] antes de medir
         this.control.setAttribute('aria-expanded', 'true');
         this.renderOptions(this.search.value || '');
         this.syncHighlightAfterRender(!!preferLast);
         this.placeDropdown();          // [3.x S7]
         this.watchPlacement(true);
-        this.search.focus();
+        // [3.x S8] a busca está no top layer, mas no DOM fica dentro do que rola: o foco não deve rolar o corpo da
+        // camada para "mostrá-la" (o Chrome já não rola; preventScroll é a garantia nos outros navegadores)
+        if (this.dropdown.popover) { try { this.search.focus({ preventScroll: true }); } catch (e) { this.search.focus(); } }
+        else this.search.focus();
         this.emit('ozi:open');
     };
 
@@ -1240,6 +1314,7 @@
         this.isOpen = false;
         this.ui.classList.remove('is-open');
         this.ui.classList.remove('is-drop-up');
+        _popHide(this.dropdown);         // [3.x S8]
         this.watchPlacement(false);
         this.control.setAttribute('aria-expanded', 'false');
         this.search.value = '';

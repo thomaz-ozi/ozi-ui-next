@@ -126,6 +126,17 @@
     --ozi-alert-dark-color:           var(--color-gray-800, #1f2937);
     --ozi-alert-dark-border:          var(--color-gray-400, #9ca3af);
 
+    /* [3.x K1 camada 4] modal e sidebar. Forma e sombra pelas variáveis do @theme do app (B46: mudou --radius-lg ou
+       --shadow-xl, o modal acompanha); sem a variável, o padrão do Tailwind 4. Fundo e texto do painel ficam nos
+       tokens comuns (--ozi-color-white / -gray-900), que o dark.css já troca. Fundo da camada: gray-950 a 50%. */
+    --ozi-modal-radius:               var(--radius-lg, 0.5rem);
+    --ozi-modal-shadow:               var(--shadow-xl, 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1));
+    --ozi-modal-border-color:         var(--color-gray-200, #e5e7eb);
+    --ozi-modal-backdrop:             color-mix(in srgb, var(--color-gray-950, #030712) 50%, transparent);
+    --ozi-sidebar-shadow:             var(--shadow-xl, 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1));
+    --ozi-sidebar-border-color:       var(--color-gray-200, #e5e7eb);
+    --ozi-sidebar-backdrop:           color-mix(in srgb, var(--color-gray-950, #030712) 50%, transparent);
+
     --ozi-progress-height:      3px;
     --ozi-progress-color:       var(--ozi-color-primary);
     --ozi-progress-success-color:#22c55e;

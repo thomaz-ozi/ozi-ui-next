@@ -201,6 +201,17 @@
     bottom: var(--ozi-autocomplete-dropdown-top);
 }
 
+/* ─── LISTA COMO POPOVER (3.x, K1 camada 4 / A7 = S8) ─ */
+/* Com a Popover API a lista é popover="manual": top layer, posição fixa que o JS calcula pelo campo
+   (top/bottom/left/width inline). Aqui só sai o estilo do navegador para popover; padding, borda e fundo
+   continuam os do dropdown. */
+.ozi-autocomplete-dropdown[popover] {
+    position: fixed;
+    inset:    auto;
+    margin:   0;
+    color:    inherit;
+}
+
 
 /* ─── MOVIMENTO REDUZIDO ────────────────────────────── */
 

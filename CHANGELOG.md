@@ -7,7 +7,7 @@ listed where they changed.
 ## [Unreleased]
 
 ### Added
-- **`ozi-modal`** and **`ozi-sidebar`** (3.0, new, layers 1 to 3): a modal and an offcanvas panel, built on click.
+- **`ozi-modal`** and **`ozi-sidebar`** (3.0, new, layers 1 to 4): a modal and an offcanvas panel, built on click.
   Keys `modal` and `sidebar` in `@oziScripts` / `@oziStyles` (they bring the internal `ozi-layer` engine).
   - The button carries the attributes: `data-ozi-modal="#template"` (or `data-ozi-sidebar`), `-title`, `-icon`,
     `-id`, `-static`, `-keep`; the modal adds `-size` (`sm`, `md`, `lg`, `xl`, `fullscreen`) and `-scroll`; the
@@ -41,7 +41,20 @@ listed where they changed.
     with `-keep` only content that arrived is kept. The same button does not open a second layer while its own is
     open. `<script>` tags in the response do not run (a development warning says so once).
   - The `modal` and `sidebar` keys now also bring `ozi-load` and the `ozi-layer` dictionary.
+  - A layer that starts to close also closes the popovers open inside it (the select and autocomplete lists, and the
+    app's own): in the top layer they would not disappear with the panel, and with `-keep` the layer only hides.
+  - Themes: `bootstrap5` links the modal and the sidebar to the `:root` variables Bootstrap 5.3's `.modal` and
+    `.offcanvas` rely on (`--bs-body-bg`, `--bs-body-color`, `--bs-border-color-translucent`, `--bs-border-width`,
+    `--bs-border-radius-lg` on the modal, `--bs-box-shadow-sm`), so `data-bs-theme` applies; `tailwind` reads the
+    app's `@theme` (`--radius-lg`, `--shadow-xl`, `--color-gray-200`, `--color-gray-950` for the backdrop at 50%),
+    with a gray-700 border in dark mode. Both fall back to the framework defaults.
   - The Livewire host comes in a later layer.
+- **ozi-select** and **ozi-autocomplete**: the list is a popover (`popover="manual"`, top layer) when the browser has
+  the Popover API, kept in the same place in the DOM. It is no longer cut by what scrolls around it (a modal with
+  `-scroll`, a sidebar, a fixed-height card, a scrolling table): fixed position computed from the field, same left
+  edge and width, opening upward as before when there is no room below. It follows scrolling and **closes when the
+  field leaves the visible area**. Without the API nothing changes. The autocomplete no longer holds Esc when its
+  list is closed, so Esc closes the modal or sidebar around it.
 - **`OZI.destroy(root)`** (core): unmounts every plugin mounted inside an element (the instances in the core
   registry, and the APIs that destroy by scope).
 - **`ozi-alert`** (3.0, new): the Bootstrap 5.3 alert, step by step, without depending on Bootstrap. Key `alert` in

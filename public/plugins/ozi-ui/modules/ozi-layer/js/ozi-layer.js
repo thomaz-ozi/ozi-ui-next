@@ -30,6 +30,11 @@
  *     o conteúdo que chegou; sem id, o mesmo botão não abre uma 2ª camada enquanto a dele está aberta.
  *   - <script> da resposta não roda; em desenvolvimento, um aviso (uma vez) aponta o afterRender e o ozi:load-done.
  *
+ * 3.0 (2026-12-17) — K1, camada 4 (ozi-modal.md §10):
+ *   - a camada que começa a fechar fecha os popovers abertos dentro dela (a lista do select e do autocomplete, os do
+ *     app): no top layer eles não somem com o painel, e com -keep a camada só se oculta. O dono acompanha pelo
+ *     evento nativo `toggle`.
+ *
  * 3.0 (2026-12-16) — K1, camada 3: o sidebar completo (os 5 pontos decididos com o autor, ozi-modal.md §9).
  *   - Tipo com `toggle` (o sidebar): o mesmo botão abre e fecha a camada dele (o fechar passa pelo -close
  *     cancelável, source 'user'); o 2º clique de um clique duplo e o clique durante a animação de abrir não fecham.
@@ -292,6 +297,7 @@
         if (!layer || layer.closing || _stack.indexOf(layer) === -1) return false;
         if (!layer.emit('close', layer.el, detailOf(layer, source))) return false;
         layer.closing = true;
+        hideInner(layer);
         // fechar no meio do carregamento cancela o pedido (o ozi-load emite ozi:load-cancel, reason 'abort')
         if (layer.abort) { var ctrl = layer.abort; layer.abort = null; ctrl.abort(); }
         animate(layer, false, function () {
@@ -313,6 +319,18 @@
             }
         });
         return true;
+    }
+
+    /**
+     * [K1 camada 4] Popovers abertos dentro da camada (a lista do select e do autocomplete, os do app) fecham quando
+     * ela começa a fechar: no top layer eles não somem com o painel (com -keep a camada só se oculta). Quem é dono
+     * do popover acompanha pelo evento nativo `toggle`. (Uma camada nunca fica dentro de outra: todas vão no <body>.)
+     */
+    function hideInner(layer) {
+        Array.prototype.forEach.call(layer.el.querySelectorAll('[popover]'), function (p) {
+            if (!p.matches(':popover-open')) return;
+            try { p.hidePopover(); } catch (e) { /* já saiu */ }
+        });
     }
 
     function discard(layer) {

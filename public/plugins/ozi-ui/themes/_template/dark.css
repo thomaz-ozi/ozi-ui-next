@@ -25,6 +25,7 @@
     /* --ozi-auth-dropdown-bg: ; */
     /* --ozi-color-primary-light: rgba(.., .15); (fundos suaves ficam translúcidos) */
     /* --ozi-alert-{cor}-bg / -color / -border: as 8 cores do alert (K4) no escuro */
+    /* --ozi-modal-border-color / --ozi-sidebar-border-color: se o tema deu cor fixa à borda (K1) */
 }
 
 /* 2) Dark automático pelo sistema (mesmos tokens do bloco acima) */

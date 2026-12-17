@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite lista como popover (K1 camada 4, S8 e A7)</title>
+<link rel="stylesheet" href="../plugins/ozi-ui/themes/default/tokens.css">
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    /* o corpo das camadas fica baixo: a lista de 8 opções passa da borda dele de qualquer jeito */
+    .ozi-modal--scroll .ozi-modal-body { max-height: 140px; }
+    .ozi-sidebar-body { max-height: 160px; flex: 0 0 auto; }
+    /* o caso original do S8: card de altura fixa que corta */
+    #card { height: 60px; overflow: hidden; border: 1px solid #ccc; padding: .5rem; }
+    #rodape { position: fixed; left: 1rem; right: 1rem; bottom: 8px; }
+</style>
+</head>
+<body>
+<h1>Aceite lista como popover <small>(K1 camada 4: S8 do select, A7 do autocomplete)</small></h1>
+<p>Critério: com a Popover API, a lista é <code>popover="manual"</code> no mesmo lugar do DOM e não é cortada pelo
+que rola (corpo do modal com <code>-scroll</code>, corpo do sidebar, card de altura fixa); fica colada no campo (mesma
+borda esquerda e largura, 2px abaixo, ou acima quando falta espaço); acompanha a rolagem; fecha quando o campo
+<em>sai</em> da área visível (o foco volta ao controle, a camada fica aberta); aberta com o campo fora da vista, não
+fecha sozinha; Esc fecha só a lista; fechar a camada não deixa lista boiando.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div id="palco">
+    <button id="b-mod" data-ozi-modal="#t-mod" data-ozi-modal-scroll data-ozi-modal-id="mpop" data-ozi-modal-title="Com lista">modal</button>
+    <button id="b-side" data-ozi-sidebar="#t-side" data-ozi-sidebar-id="spop" data-ozi-sidebar-title="Com lista">sidebar</button>
+    <button id="b-keep" data-ozi-sidebar="#t-keep" data-ozi-sidebar-id="skeep" data-ozi-sidebar-keep data-ozi-sidebar-no-backdrop data-ozi-sidebar-title="Guardado">sidebar keep</button>
+    <button id="b-mkeep" data-ozi-modal="#t-mkeep" data-ozi-modal-id="mkeep" data-ozi-modal-keep data-ozi-modal-title="Guardado">modal keep</button>
+</div>
+<div id="card"><div id="sCard" data-ozi-select="card"></div><p>embaixo do campo, cortado</p></div>
+<div style="height: 40px"></div>
+<div id="rodape"><div id="sRod" data-ozi-select="rod"></div></div>
+
+<template id="t-mod">
+    <div class="topo" style="height: 400px">topo do corpo</div>
+    <div id="sMod" data-ozi-select="msel"></div>
+    <div style="height: 20px"></div>
+</template>
+<template id="t-keep"><div id="sKeep" data-ozi-select="ksel"></div><input id="acKeep" data-ozi-autocomplete="akeep"></template>
+<template id="t-mkeep"><div id="sMKeep" data-ozi-select="mksel"></div></template>
+<template id="t-side">
+    <div class="topo" style="height: 400px">topo do corpo</div>
+    <input id="acSide" data-ozi-autocomplete="aside">
+    <div style="height: 20px"></div>
+</template>
+
+<script type="application/json" data-ozi-select-options="msel">[{"value":"1","label":"Um"},{"value":"2","label":"Dois"},{"value":"3","label":"Três"},{"value":"4","label":"Quatro"},{"value":"5","label":"Cinco"},{"value":"6","label":"Seis"},{"value":"7","label":"Sete"},{"value":"8","label":"Oito"}]</script>
+<script type="application/json" data-ozi-select-options="ksel">[{"value":"1","label":"Um"},{"value":"2","label":"Dois"}]</script>
+<script type="application/json" data-ozi-select-options="mksel">[{"value":"1","label":"Um"},{"value":"2","label":"Dois"}]</script>
+<script type="application/json" data-ozi-select-options="card">[{"value":"1","label":"Um"},{"value":"2","label":"Dois"},{"value":"3","label":"Três"},{"value":"4","label":"Quatro"}]</script>
+<script type="application/json" data-ozi-select-options="rod">[{"value":"1","label":"Um"},{"value":"2","label":"Dois"},{"value":"3","label":"Três"}]</script>
+<script type="application/json" data-ozi-autocomplete-options="akeep">[{"value":"1","label":"Um"},{"value":"2","label":"Dois"}]</script>
+<script type="application/json" data-ozi-autocomplete-options="aside">[{"value":"1","label":"Um"},{"value":"2","label":"Dois"},{"value":"3","label":"Três"},{"value":"4","label":"Quatro"},{"value":"5","label":"Cinco"},{"value":"6","label":"Seis"}]</script>
+
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['modal', 'sidebar', 'select', 'autocomplete'], lang: 'pt-BR', theme: 'default' });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $ = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var quadro = function () { return new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(r); }); }); };
+    var js = function (o) { return JSON.stringify(o); };
+    var aberto = function (el) { return !!el && el.matches(':popover-open'); };
+    var r = function (n) { return Math.round(n * 10) / 10; };
+    function tecla(el, key) { return el.dispatchEvent(new KeyboardEvent('keydown', { key: key, bubbles: true, cancelable: true })); }
+    function rolou(el) { el.dispatchEvent(new Event('scroll')); }
+    var abertas = function () { return OZI.modules.layer.stack().map(function (l) { return l.id; }).join(','); };
+    var FECHA = 450;
+
+    /** Quantas opções (com o centro dentro da própria lista) o clique acerta, e quantas delas ficam fora de `clip`. */
+    function acerto(dd, sel, clip) {
+        var lr = dd.getBoundingClientRect(), hit = 0, fora = 0, tot = 0;
+        Array.prototype.forEach.call(dd.querySelectorAll(sel), function (o) {
+            var b = o.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+            if (y < lr.top || y > lr.bottom || b.height === 0) return;
+            tot++;
+            var e = document.elementFromPoint(x, y);
+            if (e && (e === o || o.contains(e))) { hit++; if (clip && (y > clip.bottom || y < clip.top)) fora++; }
+        });
+        return { tot: tot, hit: hit, fora: fora };
+    }
+    /** A lista colada no campo: mesma esquerda e largura; 2px abaixo ou (para cima) 2px acima. */
+    function colada(dd, box) {
+        var d = dd.getBoundingClientRect(), b = box.getBoundingClientRect();
+        var baixo = Math.abs(d.top - (b.bottom + 2)) < 1.5, cima = Math.abs(d.bottom - (b.top - 2)) < 1.5;
+        return { ok: Math.abs(d.left - b.left) < 1.5 && Math.abs(d.width - b.width) < 1.5 && (baixo || cima),
+                 lado: baixo ? 'baixo' : cima ? 'cima' : '?', d: [r(d.left), r(d.top), r(d.width), r(d.bottom)], b: [r(b.left), r(b.top), r(b.width), r(b.bottom)] };
+    }
+
+    var vered = $('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 20s'; vered.className = 'fail'; }, 20000);
+
+    OZI.ready(async function () {
+        var todos = true;
+        try {
+            var S = OZI.components.select, modal = OZI.components.modal, side = OZI.components.sidebar;
+            await wait(150);
+            todos = check('0 o navegador do teste tem a Popover API', typeof HTMLElement.prototype.showPopover === 'function') && todos;
+
+            // 1. página: card que corta (o caso original do S8)
+            var ddCard = $('sCard').querySelector('.ozi-select-dropdown');
+            todos = check('1a a lista é popover="manual" no mesmo lugar do DOM (dentro da .ozi-select-ui)',
+                ddCard.getAttribute('popover') === 'manual' && ddCard.parentElement === $('sCard').querySelector('.ozi-select-ui') && !aberto(ddCard)) && todos;
+            S.open('card');
+            await quadro();
+            var aCard = acerto(ddCard, '.ozi-select-option', $('card').getBoundingClientRect());
+            var cCard = colada(ddCard, $('sCard').querySelector('.ozi-select-ui'));   // antes de escrever: a lista de resultados empurra a página
+            todos = check('1b aberta: :popover-open, e as opções abaixo do card que corta recebem o clique',
+                aberto(ddCard) && aCard.tot >= 3 && aCard.hit === aCard.tot && aCard.fora >= 2, js(aCard)) && todos;
+            todos = check('1c colada no campo: mesma esquerda e largura, 2px abaixo (ou acima, pelo S7)', cCard.ok, js(cCard)) && todos;
+            S.close('card');
+            todos = check('1d fechar tira do top layer', !aberto(ddCard)) && todos;
+
+            // 2. página: campo no rodapé fixo → abre para cima, colada pela borda de baixo
+            var ddRod = $('sRod').querySelector('.ozi-select-dropdown');
+            S.open('rod');
+            await quadro();
+            var cRod = colada(ddRod, $('sRod').querySelector('.ozi-select-ui'));
+            todos = check('2a sem espaço embaixo: abre para cima (.is-drop-up), 2px acima do campo',
+                $('sRod').querySelector('.ozi-select-ui').classList.contains('is-drop-up') && cRod.ok && cRod.lado === 'cima', js(cRod)) && todos;
+            S.get('rod').search.value = 'Tr'; S.get('rod').renderOptions('Tr');
+            await quadro();
+            var cRod2 = colada(ddRod, $('sRod').querySelector('.ozi-select-ui'));
+            todos = check('2b filtrou (a lista encolheu): continua colada em cima do campo', cRod2.ok && cRod2.lado === 'cima', js(cRod2)) && todos;
+            S.close('rod');
+
+            // 3. modal com -scroll: select no fim do corpo
+            $('b-mod').click();
+            await wait(300);
+            var corpo = document.querySelector('#mpop .ozi-modal-body');
+            var sMod = $('sMod'), uiMod = sMod.querySelector('.ozi-select-ui'), ddMod = sMod.querySelector('.ozi-select-dropdown');
+            corpo.scrollTop = corpo.scrollHeight;
+            await quadro();
+            uiMod.querySelector('.ozi-select-control').click();
+            await quadro();
+            var aMod = acerto(ddMod, '.ozi-select-option', corpo.getBoundingClientRect());
+            todos = check('3a modal: a lista abre por cima de tudo e as opções fora do corpo que rola recebem o clique',
+                aberto(ddMod) && aMod.tot >= 4 && aMod.hit === aMod.tot && aMod.fora >= 1, js(aMod)) && todos;
+            var cMod = colada(ddMod, uiMod);
+            todos = check('3b colada no campo (dentro do modal)', cMod.ok, js(cMod)) && todos;
+
+            corpo.scrollTop -= 20; rolou(corpo);
+            await quadro();
+            var cMod2 = colada(ddMod, uiMod);
+            todos = check('3c o corpo rolou 20px (campo ainda visível): a lista acompanha', aberto(ddMod) && cMod2.ok, js(cMod2)) && todos;
+
+            // 3f o campo encostado na borda de baixo do corpo (a busca, logo abaixo, fica fora do corte): abrir põe o
+            // foco na busca (no top layer) sem rolar o corpo
+            S.close('msel');
+            corpo.scrollTop = 0;
+            corpo.scrollTop = sMod.getBoundingClientRect().bottom - corpo.getBoundingClientRect().bottom + 2;
+            await quadro();
+            var topoAntes = corpo.scrollTop;
+            uiMod.querySelector('.ozi-select-control').click();
+            await quadro(); await quadro();
+            todos = check('3f abrir com o campo na borda de baixo do corpo: o foco vai à busca sem rolar o corpo, e a lista fica aberta',
+                corpo.scrollTop === topoAntes && aberto(ddMod) && document.activeElement === sMod.querySelector('.ozi-select-search'),
+                js({ antes: topoAntes, depois: corpo.scrollTop, aberta: aberto(ddMod) })) && todos;
+
+            var busca = sMod.querySelector('.ozi-select-search');
+            var passou = tecla(document.activeElement, 'Escape');
+            await quadro();
+            todos = check('3d Esc fecha só a lista; o modal fica', !aberto(ddMod) && !S.get('msel').isOpen && abertas() === 'mpop' && !passou,
+                js({ pilha: abertas(), passou: passou })) && todos;
+
+            uiMod.querySelector('.ozi-select-control').click();
+            await quadro();
+            var ops = ddMod.querySelectorAll('.ozi-select-option');
+            ops[ops.length - 1].click();
+            await quadro();
+            todos = check('3e escolher a opção (a última): vale, a lista fecha e o modal fica',
+                S.value('msel') === '8' && !aberto(ddMod) && abertas() === 'mpop', js({ v: S.value('msel'), pilha: abertas() })) && todos;
+
+            // 4. o campo sai da área visível → a lista fecha, o foco volta ao controle, o modal fica
+            uiMod.querySelector('.ozi-select-control').click();
+            await quadro();
+            var antes = aberto(ddMod);
+            corpo.scrollTop = 0; rolou(corpo);
+            await quadro(); await quadro();
+            todos = check('4a o corpo rolou e o campo sumiu: a lista fecha', antes && !aberto(ddMod) && !S.get('msel').isOpen,
+                js({ antes: antes, agora: aberto(ddMod) })) && todos;
+            todos = check('4b o foco volta ao controle (dentro do modal), sem rolar o corpo; o modal fica',
+                document.activeElement === uiMod.querySelector('.ozi-select-control') && corpo.scrollTop === 0 && abertas() === 'mpop',
+                js({ foco: document.activeElement && document.activeElement.className, top: corpo.scrollTop, pilha: abertas() })) && todos;
+
+            // 4c o campo some só pelo corte do corpo (continua dentro da janela): a lista fecha também
+            corpo.scrollTop = corpo.scrollHeight; rolou(corpo);
+            await quadro();
+            uiMod.querySelector('.ozi-select-control').click();
+            await quadro();
+            var antes4c = aberto(ddMod);
+            var cr = corpo.getBoundingClientRect(), fr = sMod.getBoundingClientRect();
+            corpo.scrollTop -= (cr.bottom + 5) - fr.top; rolou(corpo);
+            await quadro(); await quadro();
+            var fr2 = sMod.getBoundingClientRect(), vh = document.documentElement.clientHeight;
+            todos = check('4c o campo passou da borda de baixo do corpo, ainda dentro da janela: a lista fecha',
+                antes4c && fr2.top > corpo.getBoundingClientRect().bottom && fr2.bottom < vh && !aberto(ddMod),
+                js({ antes: antes4c, campo: [r(fr2.top), r(fr2.bottom)], corpo: r(corpo.getBoundingClientRect().bottom), janela: vh, agora: aberto(ddMod) })) && todos;
+
+            // 5. aberta pela API com o campo fora da vista: não fecha sozinha
+            S.open('msel');
+            corpo.scrollTop = 1; rolou(corpo);
+            await quadro(); await quadro();
+            todos = check('5 aberta com o campo fora da vista (API): continua aberta depois de uma rolagem', aberto(ddMod) && S.get('msel').isOpen) && todos;
+
+            // 6. fechar a camada com a lista aberta: nada boiando
+            corpo.scrollTop = corpo.scrollHeight; rolou(corpo);
+            await quadro();
+            modal.close();
+            await wait(FECHA);
+            todos = check('6 fechar o modal com a lista aberta: nenhuma lista fica no top layer',
+                abertas() === '' && !document.querySelector('.ozi-select-dropdown:popover-open'),
+                js({ pilha: abertas(), boiando: document.querySelectorAll(':popover-open').length })) && todos;
+
+            // 7. sidebar: autocomplete no fim do corpo
+            $('b-side').click();
+            await wait(350);
+            var corpoS = document.querySelector('#spop .ozi-sidebar-body');
+            var ac = $('acSide'), wrap = ac.parentElement, ddAc = wrap.querySelector('.ozi-autocomplete-dropdown');
+            todos = check('7a autocomplete: a lista é popover="manual" dentro do wrap', ddAc.getAttribute('popover') === 'manual' && ddAc.parentElement === wrap,
+                ddAc.outerHTML.slice(0, 120)) && todos;
+            corpoS.scrollTop = corpoS.scrollHeight;
+            await quadro();
+            ac.focus();
+            await quadro();
+            var aAc = acerto(ddAc, '.ozi-autocomplete-option', corpoS.getBoundingClientRect());
+            var cAc = colada(ddAc, wrap);
+            todos = check('7b sidebar: a lista abre por cima, colada no campo, e as opções fora do corpo recebem o clique',
+                aberto(ddAc) && cAc.ok && aAc.tot >= 3 && aAc.hit === aAc.tot && aAc.fora >= 1, js({ a: aAc, c: cAc })) && todos;
+            var passouA = tecla(ac, 'Escape');
+            await quadro();
+            todos = check('7c Esc fecha só a lista; o sidebar fica', !aberto(ddAc) && abertas() === 'spop' && !passouA, js({ pilha: abertas() })) && todos;
+            ac.focus(); OZI.components.autocomplete.get(ac)._openDropdown();
+            await quadro();
+            var antesA = aberto(ddAc);
+            corpoS.scrollTop = 0; rolou(corpoS);
+            await quadro(); await quadro();
+            todos = check('7d o corpo do sidebar rolou e o campo sumiu: a lista fecha, o sidebar fica',
+                antesA && !aberto(ddAc) && ac.getAttribute('aria-expanded') === 'false' && abertas() === 'spop', js({ antes: antesA, pilha: abertas() })) && todos;
+            var listaA = aberto(ddAc);
+            tecla(ac, 'Escape');   // quem fecha a camada também chama preventDefault: o que conta é a pilha
+            await wait(FECHA);
+            todos = check('7e Esc no autocomplete com a lista fechada não é segurado: fecha o sidebar',
+                !listaA && abertas() === '', js({ lista: listaA, pilha: abertas() })) && todos;
+            if (abertas()) { side.close(); await wait(FECHA); }
+
+            // 9. camada com -keep (oculta, não destrói) fechada pela API com a lista aberta: a lista não fica boiando
+            var casos = [['b-keep', 'sKeep', 'ksel', side, 350], ['b-mkeep', 'sMKeep', 'mksel', modal, 300]];
+            for (var k = 0; k < casos.length; k++) {
+                var c = casos[k];
+                $(c[0]).click();
+                await wait(c[4]);
+                var ddK = $(c[1]).querySelector('.ozi-select-dropdown');
+                $(c[1]).querySelector('.ozi-select-control').click();
+                await quadro();
+                var abriu = aberto(ddK);
+                c[3].close();
+                await wait(FECHA);
+                todos = check('9' + 'ab'[k] + ' ' + (k ? 'modal' : 'sidebar') + ' -keep fechado pela API com a lista aberta: a lista fecha junto (não fica no top layer)',
+                    abriu && !aberto(ddK) && !S.get(c[2]).isOpen && abertas() === '',
+                    js({ abriu: abriu, agora: aberto(ddK), isOpen: S.get(c[2]).isOpen, pilha: abertas() })) && todos;
+            }
+
+            // 9c o autocomplete na camada -keep: idem (o sidebar guardado reabre com o mesmo campo)
+            $('b-keep').click();
+            await wait(350);
+            var acK = $('acKeep'), ddK2 = acK.parentElement.querySelector('.ozi-autocomplete-dropdown');
+            acK.focus(); OZI.components.autocomplete.get(acK)._openDropdown();
+            await quadro();
+            var abriuA = aberto(ddK2);
+            side.close();
+            await wait(FECHA);
+            todos = check('9c sidebar -keep com a lista do autocomplete aberta: a lista fecha junto (aria-expanded="false")',
+                abriuA && !aberto(ddK2) && acK.getAttribute('aria-expanded') === 'false' && abertas() === '',
+                js({ abriu: abriuA, agora: aberto(ddK2), exp: acK.getAttribute('aria-expanded'), pilha: abertas() })) && todos;
+
+            // 9d o app fecha a lista do autocomplete por hidePopover (o foco fica no campo): o autocomplete acompanha
+            $('b-keep').click();
+            await wait(350);
+            acK.focus(); OZI.components.autocomplete.get(acK)._openDropdown();
+            await quadro();
+            var abriu9d = aberto(ddK2);
+            ddK2.hidePopover();
+            await quadro();
+            todos = check('9d hidePopover() de fora na lista do autocomplete: ele fecha junto (isOpen, aria-expanded="false")',
+                abriu9d && document.activeElement === acK && !OZI.components.autocomplete.get(acK).isOpen && acK.getAttribute('aria-expanded') === 'false',
+                js({ abriu: abriu9d, isOpen: OZI.components.autocomplete.get(acK).isOpen, exp: acK.getAttribute('aria-expanded') })) && todos;
+            side.close();
+            await wait(FECHA);
+
+            todos = check('8 sem erro de script', erros.length === 0, erros.join(' | ')) && todos;
+        } catch (e) {
+            todos = check('exceção', false, e && e.stack || String(e)) && false;
+        }
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE lista como popover: PASSOU' : '✗ ACEITE lista como popover: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

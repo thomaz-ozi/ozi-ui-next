@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite lista sem a Popover API (K1 camada 4, S8 e A7)</title>
+<link rel="stylesheet" href="../plugins/ozi-ui/themes/default/tokens.css">
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    #rodape { position: fixed; left: 1rem; right: 1rem; bottom: 8px; }
+</style>
+<script>
+    // navegador sem a Popover API: some antes do ozi.js
+    delete HTMLElement.prototype.showPopover;
+    delete HTMLElement.prototype.hidePopover;
+    delete HTMLElement.prototype.togglePopover;
+</script>
+</head>
+<body>
+<h1>Aceite lista sem a Popover API <small>(K1 camada 4: o select e o autocomplete ficam como antes)</small></h1>
+<p>Critério: sem <code>showPopover</code>, a lista não ganha <code>popover</code>, abre com <code>position: absolute</code>
+dentro do componente, sem posição inline, e o S7/A7 (abrir para cima) continua valendo; nada quebra.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div id="sCima" data-ozi-select="cima"></div>
+<input id="acCima" data-ozi-autocomplete="accima">
+<div id="rodape"><div id="sRod" data-ozi-select="rod"></div><input id="acRod" data-ozi-autocomplete="acrod"></div>
+
+<script type="application/json" data-ozi-select-options="cima">[{"value":"1","label":"Um"},{"value":"2","label":"Dois"}]</script>
+<script type="application/json" data-ozi-select-options="rod">[{"value":"1","label":"Um"},{"value":"2","label":"Dois"},{"value":"3","label":"Três"}]</script>
+<script type="application/json" data-ozi-autocomplete-options="accima">[{"value":"1","label":"Um"},{"value":"2","label":"Dois"}]</script>
+<script type="application/json" data-ozi-autocomplete-options="acrod">[{"value":"1","label":"Um"},{"value":"2","label":"Dois"},{"value":"3","label":"Três"}]</script>
+
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['select', 'autocomplete'], lang: 'pt-BR', theme: 'default' });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $ = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var js = function (o) { return JSON.stringify(o); };
+    var cs = function (el) { return getComputedStyle(el); };
+    var vered = $('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 10s'; vered.className = 'fail'; }, 10000);
+
+    OZI.ready(async function () {
+        var todos = true;
+        try {
+            var S = OZI.components.select;
+            await wait(150);
+            todos = check('0 o teste tirou a Popover API', typeof HTMLElement.prototype.showPopover !== 'function') && todos;
+
+            var dC = $('sCima').querySelector('.ozi-select-dropdown');
+            S.open('cima');
+            var dCr = dC.getBoundingClientRect(), uC = $('sCima').querySelector('.ozi-select-ui').getBoundingClientRect();
+            todos = check('1a select: sem atributo popover; aberta com position absolute, sem posição inline, logo abaixo do campo',
+                !dC.hasAttribute('popover') && cs(dC).position === 'absolute' && cs(dC).display === 'block' && !dC.style.top && !dC.style.left &&
+                Math.abs(dCr.top - (uC.bottom + 2)) < 1.5, js({ pos: cs(dC).position, top: dCr.top, campo: uC.bottom, inline: dC.getAttribute('style') })) && todos;
+            S.close('cima');
+            todos = check('1b fechada: some', cs(dC).display === 'none') && todos;
+
+            S.open('rod');
+            var uR = $('sRod').querySelector('.ozi-select-ui');
+            todos = check('1c no fim da tela: abre para cima (S7)', uR.classList.contains('is-drop-up') &&
+                $('sRod').querySelector('.ozi-select-dropdown').getBoundingClientRect().bottom <= uR.getBoundingClientRect().top + 1) && todos;
+            S.close('rod');
+
+            var ac = $('acCima'), dA = ac.parentElement.querySelector('.ozi-autocomplete-dropdown');
+            ac.focus();
+            await wait(30);
+            var dAr = dA.getBoundingClientRect(), wA = ac.parentElement.getBoundingClientRect();
+            todos = check('2a autocomplete: sem atributo popover; aberta com position absolute, logo abaixo do campo',
+                !dA.hasAttribute('popover') && cs(dA).position === 'absolute' && cs(dA).display !== 'none' && !dA.style.top &&
+                Math.abs(dAr.top - (wA.bottom + 2)) < 1.5, js({ pos: cs(dA).position, top: dAr.top, campo: wA.bottom })) && todos;
+            ac.blur();
+            await wait(200);
+            todos = check('2b fechada: some', cs(dA).display === 'none') && todos;
+
+            var acR = $('acRod'), dAR = acR.parentElement.querySelector('.ozi-autocomplete-dropdown');
+            acR.focus();
+            await wait(30);
+            todos = check('2c no fim da tela: abre para cima (A7)', dAR.classList.contains('is-drop-up') &&
+                dAR.getBoundingClientRect().bottom <= acR.getBoundingClientRect().top + 1) && todos;
+            acR.blur();
+            await wait(200);
+
+            todos = check('3 sem erro de script', erros.length === 0, erros.join(' | ')) && todos;
+        } catch (e) {
+            todos = check('exceção', false, e && e.stack || String(e)) && false;
+        }
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE lista sem a Popover API: PASSOU' : '✗ ACEITE lista sem a Popover API: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

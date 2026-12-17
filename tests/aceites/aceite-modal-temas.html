@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite modal e sidebar nos temas (K1 camada 4)</title>
+<link id="tok" rel="stylesheet" href="../plugins/ozi-ui/themes/default/tokens.css">
+<link id="drk" rel="stylesheet" href="../plugins/ozi-ui/themes/default/dark.css">
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    /* o Bootstrap 5.3 no escuro (só as variáveis do :root que o tema lê) */
+    html.bs[data-bs-theme="dark"] { --bs-body-bg: #212529; --bs-body-color: #dee2e6; --bs-border-color-translucent: rgba(255, 255, 255, 0.15); }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-modal</code> e <code>ozi-sidebar</code> nos temas <small>(K1 camada 4: bootstrap5 pelo :root, tailwind pelo @theme)</small></h1>
+<p>Critério: nos temas default, tailwind e bootstrap5, o título tem contraste ≥ 4,5:1 com o painel, no claro e no
+escuro (fundo escuro de verdade). O bootstrap5 lê as variáveis do <code>:root</code> do BS 5.3 (fundo e texto do corpo,
+borda translúcida, raio lg, sombra sm), com os valores do 5.3 de reserva, e o escuro vem do próprio BS. O tailwind lê o
+<code>@theme</code> do app (<code>--radius-lg</code>, <code>--shadow-xl</code>, <code>--color-gray-200</code>,
+<code>--color-gray-950</code>); no escuro a borda é a gray-700.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div id="palco">
+    <button id="b-mod" data-ozi-modal="#t-txt" data-ozi-modal-id="tm" data-ozi-modal-title="Título do modal">modal</button>
+    <button id="b-side" data-ozi-sidebar="#t-txt" data-ozi-sidebar-id="ts" data-ozi-sidebar-no-backdrop data-ozi-sidebar-title="Título do sidebar">sidebar</button>
+</div>
+<template id="t-txt"><p>Texto do corpo.</p></template>
+
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['modal', 'sidebar'], lang: 'pt-BR' });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $ = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var js = function (o) { return JSON.stringify(o); };
+    var cs = function (el, p) { return getComputedStyle(el, p); };
+    var html = document.documentElement;
+    var BASE = '../plugins/ozi-ui/themes/';
+    var FECHA = 450;
+
+    var _cv = document.createElement('canvas'); _cv.width = _cv.height = 1;
+    var _cx = _cv.getContext('2d', { willReadFrequently: true });
+    // color-mix devolve color(srgb r g b / a), que o canvas não lê: converte aqui
+    function px(cor) {
+        var m = /^color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)(?: \/ ([\d.]+))?\)$/.exec(cor);
+        if (m) return [Math.round(m[1] * 255), Math.round(m[2] * 255), Math.round(m[3] * 255), m[4] === undefined ? 1 : +m[4]];
+        return pxCanvas(cor);
+    }
+    function pxCanvas(cor) { _cx.clearRect(0, 0, 1, 1); _cx.fillStyle = 'rgba(0,0,0,0)'; _cx.fillStyle = cor; _cx.fillRect(0, 0, 1, 1); var d = _cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; }
+    function sobre(c, b) { var a = c[3]; return [c[0] * a + b[0] * (1 - a), c[1] * a + b[1] * (1 - a), c[2] * a + b[2] * (1 - a), 1]; }
+    function lum(c) {
+        var v = c.slice(0, 3).map(function (x) { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); });
+        return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+    }
+    function razao(a, b) { var l1 = lum(a), l2 = lum(b); return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05); }
+    var rgb = function (c) { return px(c).slice(0, 3).join(','); };
+    function trocar(link, href) {
+        return new Promise(function (ok) {
+            var l = $(link);
+            if (l.getAttribute('href') === href) return ok();
+            l.onload = function () { ok(); };
+            l.setAttribute('href', href);
+        }).then(function () { return wait(30); });
+    }
+    function painel(ns) { return document.querySelector('.ozi-' + ns + '-panel'); }
+    function titulo(ns) { return document.querySelector('.ozi-' + ns + '-title'); }
+    /** contraste do título com o painel (painel translúcido sobre o branco) e a luminância do painel */
+    function leitura(ns) {
+        var bg = sobre(px(cs(painel(ns)).backgroundColor), [255, 255, 255, 1]);
+        return { r: razao(sobre(px(cs(titulo(ns)).color), bg), bg), fundo: lum(bg) };
+    }
+    async function abrir() { $('b-mod').click(); await wait(300); }
+    async function abrirSide() { $('b-side').click(); await wait(350); }
+    async function fechar(api) { api.close(); await wait(FECHA); }
+
+    OZI.ready(async function () {
+        var todos = true;
+        try {
+            var modal = OZI.components.modal, side = OZI.components.sidebar;
+            var TEMAS = [
+                ['default', function () { html.setAttribute('data-ozi-theme', 'dark'); }],
+                ['tailwind', function () { html.setAttribute('data-ozi-theme', 'dark'); }],
+                ['bootstrap5', function () { html.setAttribute('data-ozi-theme', 'dark'); html.setAttribute('data-bs-theme', 'dark'); }]
+            ];
+            for (var i = 0; i < TEMAS.length; i++) {
+                var t = TEMAS[i][0];
+                html.removeAttribute('data-ozi-theme'); html.removeAttribute('data-bs-theme');
+                html.classList.toggle('bs', t === 'bootstrap5');
+                await trocar('tok', BASE + t + '/tokens.css');
+                await trocar('drk', BASE + t + '/dark.css');
+
+                await abrir(); await abrirSide();
+                var claroM = leitura('modal'), claroS = leitura('sidebar');
+                TEMAS[i][1]();
+                await wait(30);
+                var escM = leitura('modal'), escS = leitura('sidebar');
+                var bordaEsc = cs(painel('modal')).borderTopColor;
+                html.removeAttribute('data-ozi-theme'); html.removeAttribute('data-bs-theme');
+                todos = check(t + ': título ≥ 4,5:1 no claro (modal e sidebar)', claroM.r >= 4.5 && claroS.r >= 4.5,
+                    claroM.r.toFixed(2) + ' / ' + claroS.r.toFixed(2)) && todos;
+                todos = check(t + ': título ≥ 4,5:1 no escuro e painel escuro de verdade (luminância < 0,2)',
+                    escM.r >= 4.5 && escS.r >= 4.5 && escM.fundo < 0.2 && escS.fundo < 0.2,
+                    js([escM.r.toFixed(2), escS.r.toFixed(2), escM.fundo.toFixed(3), escS.fundo.toFixed(3)])) && todos;
+
+                var pm = painel('modal'), ps = painel('sidebar'), dlg = pm.closest('dialog');
+                if (t === 'default') {
+                    todos = check('default: forma padrão da biblioteca (raio 8px, sombra, fundo preto a 50%)',
+                        cs(pm).borderTopLeftRadius === '8px' && cs(pm).boxShadow !== 'none' && rgb(cs(dlg, '::backdrop').backgroundColor) === '0,0,0',
+                        js([cs(pm).borderTopLeftRadius, cs(dlg, '::backdrop').backgroundColor])) && todos;
+                }
+                if (t === 'tailwind') {
+                    var r0 = cs(pm).borderTopLeftRadius, b0 = rgb(cs(pm).borderTopColor);
+                    todos = check('tailwind: sem o @theme, o padrão do Tailwind 4 (raio lg 8px, borda gray-200, sombra xl)',
+                        r0 === '8px' && b0 === '229,231,235' && /25px -5px/.test(cs(pm).boxShadow) && /25px -5px/.test(cs(ps).boxShadow),
+                        js([r0, b0, cs(pm).boxShadow])) && todos;
+                    html.style.setProperty('--radius-lg', '13px');
+                    html.style.setProperty('--shadow-xl', '0 0 0 3px rgb(1, 2, 3)');
+                    html.style.setProperty('--color-gray-200', 'rgb(4, 5, 6)');
+                    html.style.setProperty('--color-gray-950', 'rgb(200, 100, 0)');
+                    await wait(30);
+                    var fundoCamada = cs(dlg, '::backdrop').backgroundColor;
+                    todos = check('tailwind: lê o @theme do app (--radius-lg, --shadow-xl, --color-gray-200 no modal; --shadow-xl no sidebar sem fundo)',
+                        cs(pm).borderTopLeftRadius === '13px' && /rgb\(1, 2, 3\)/.test(cs(pm).boxShadow) && rgb(cs(pm).borderTopColor) === '4,5,6' &&
+                        /rgb\(1, 2, 3\)/.test(cs(ps).boxShadow) && rgb(cs(ps).borderLeftColor || cs(ps).borderTopColor) === '4,5,6',
+                        js([cs(pm).borderTopLeftRadius, cs(pm).boxShadow, cs(pm).borderTopColor, cs(ps).boxShadow])) && todos;
+                    var fc = px(fundoCamada);
+                    todos = check('tailwind: fundo da camada = --color-gray-950 a 50%',
+                        fc.slice(0, 3).join(',') === '200,100,0' && Math.abs(fc[3] - 0.5) < 0.02, fundoCamada) && todos;
+                    ['--radius-lg', '--shadow-xl', '--color-gray-200', '--color-gray-950'].forEach(function (v) { html.style.removeProperty(v); });
+                    todos = check('tailwind: no escuro a borda do painel é a gray-700', rgb(bordaEsc) === '55,65,81', bordaEsc) && todos;
+                }
+                if (t === 'bootstrap5') {
+                    todos = check('bootstrap5: sem o CSS do BS, os valores do 5.3 (fundo branco, raio lg 8px, borda preta a 17,5%, sombra sm)',
+                        rgb(cs(pm).backgroundColor) === '255,255,255' && cs(pm).borderTopLeftRadius === '8px' &&
+                        Math.abs(px(cs(pm).borderTopColor)[3] - 0.175) < 0.01 && /0px 2px 4px/.test(cs(pm).boxShadow) &&
+                        cs(ps).borderTopLeftRadius === '0px',
+                        js([cs(pm).backgroundColor, cs(pm).borderTopLeftRadius, cs(pm).borderTopColor, cs(pm).boxShadow, cs(ps).borderTopLeftRadius])) && todos;
+                    html.style.setProperty('--bs-body-bg', 'rgb(9, 8, 7)');
+                    html.style.setProperty('--bs-border-radius-lg', '11px');
+                    html.style.setProperty('--bs-box-shadow-sm', '0 0 0 2px rgb(7, 8, 9)');
+                    await wait(30);
+                    todos = check('bootstrap5: segue as variáveis do :root (--bs-body-bg, --bs-border-radius-lg, --bs-box-shadow-sm)',
+                        rgb(cs(pm).backgroundColor) === '9,8,7' && rgb(cs(ps).backgroundColor) === '9,8,7' && cs(pm).borderTopLeftRadius === '11px' &&
+                        /rgb\(7, 8, 9\)/.test(cs(pm).boxShadow) && /rgb\(7, 8, 9\)/.test(cs(ps).boxShadow),
+                        js([cs(pm).backgroundColor, cs(pm).borderTopLeftRadius, cs(pm).boxShadow])) && todos;
+                    ['--bs-body-bg', '--bs-border-radius-lg', '--bs-box-shadow-sm'].forEach(function (v) { html.style.removeProperty(v); });
+                }
+                await fechar(side); await fechar(modal);
+            }
+            html.classList.remove('bs');
+            todos = check('sem erro de script', erros.length === 0, erros.join(' | ')) && todos;
+        } catch (e) {
+            todos = check('exceção', false, e && e.stack || String(e)) && false;
+        }
+        var v = $('veredito');
+        v.textContent = todos ? '✓ ACEITE modal e sidebar temas: PASSOU' : '✗ ACEITE modal e sidebar temas: FALHOU';
+        v.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

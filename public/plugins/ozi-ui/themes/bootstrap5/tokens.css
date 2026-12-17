@@ -142,3 +142,30 @@
     --ozi-alert-dark-color:           var(--bs-dark-text-emphasis, #495057);
     --ozi-alert-dark-border:          var(--bs-dark-border-subtle, #adb5bd);
 }
+
+/* ─── MODAL E SIDEBAR (K1 camada 4, 3.0) ──────────────
+   O BS declara --bs-modal-* e --bs-offcanvas-* na classe (.modal, .offcanvas), não no :root: aqui ficam as
+   variáveis do :root em que elas se apoiam (fundo e texto do corpo, borda translúcida, raio lg, sombra sm),
+   com os valores do BS 5.3 de reserva. O fundo da camada é o do BS (preto a 50%); o sidebar não tem raio, como o
+   offcanvas. Mesmo seletor do alert: o escuro vem do próprio BS por [data-bs-theme]. */
+:root,
+[data-bs-theme] {
+    --ozi-modal-bg:                   var(--bs-body-bg, #fff);
+    --ozi-modal-color:                var(--bs-body-color, #212529);
+    --ozi-modal-border-color:         var(--bs-border-color-translucent, rgba(0, 0, 0, 0.175));
+    --ozi-modal-border-width:         var(--bs-border-width, 1px);
+    --ozi-modal-radius:               var(--bs-border-radius-lg, 0.5rem);
+    --ozi-modal-shadow:               var(--bs-box-shadow-sm, 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075));
+    --ozi-modal-backdrop:             rgb(0 0 0 / 0.5);
+    --ozi-modal-padding:              1rem;
+    --ozi-modal-header-padding:       1rem;
+    --ozi-modal-footer-padding:       0.75rem;
+    --ozi-sidebar-bg:                 var(--bs-body-bg, #fff);
+    --ozi-sidebar-color:              var(--bs-body-color, #212529);
+    --ozi-sidebar-border-color:       var(--bs-border-color-translucent, rgba(0, 0, 0, 0.175));
+    --ozi-sidebar-border-width:       var(--bs-border-width, 1px);
+    --ozi-sidebar-shadow:             var(--bs-box-shadow-sm, 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075));
+    --ozi-sidebar-backdrop:           rgb(0 0 0 / 0.5);
+    --ozi-sidebar-padding:            1rem;
+    --ozi-sidebar-header-padding:     1rem;
+}

@@ -67,6 +67,10 @@
     --ozi-alert-dark-bg:              var(--color-gray-700, #374151);
     --ozi-alert-dark-color:           var(--color-gray-100, #f3f4f6);
     --ozi-alert-dark-border:          var(--color-gray-600, #4b5563);
+
+    /* [3.x K1 camada 4] modal e sidebar: borda 700 (o fundo e o texto já vêm dos tokens comuns) */
+    --ozi-modal-border-color:         var(--color-gray-700, #374151);
+    --ozi-sidebar-border-color:       var(--color-gray-700, #374151);
 }
 
 /* auto — respeita preferência do sistema (paridade com o bloco .dark acima) */
@@ -121,5 +125,8 @@
         --ozi-alert-dark-bg:              var(--color-gray-700, #374151);
         --ozi-alert-dark-color:           var(--color-gray-100, #f3f4f6);
         --ozi-alert-dark-border:          var(--color-gray-600, #4b5563);
+
+        --ozi-modal-border-color:         var(--color-gray-700, #374151);
+        --ozi-sidebar-border-color:       var(--color-gray-700, #374151);
     }
 }
