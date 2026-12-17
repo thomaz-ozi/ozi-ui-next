@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite do hospedeiro Livewire das camadas (K1 camada 5)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<h1>Aceite do hospedeiro <code>&lt;livewire:ozi-layer-host /&gt;</code> <small>(K1 camada 5: o servidor desenha, o motor assume)</small></h1>
+<p>Critério: a camada que o hospedeiro desenhou no servidor (<code>_fixture-ozi-layer-host.html</code>, gerada pelo
+PHPUnit a partir da view do hospedeiro) tem a mesma estrutura da casca que o motor monta (<code>build()</code>) com as
+mesmas opções; o motor a assume sem mover nem criar nó; fechar não a tira do DOM e avisa o hospedeiro
+(<code>closed(id)</code>); com keep fica guardada e o evento <code>ozi-layer-show</code> a reabre;
+<code>OziLayerHost.close()</code> fecha a camada onde o elemento está ou a do id; uma casca incompleta é recusada sem
+erro; e um <code>ozi-layer-open</code> numa página sem o hospedeiro gera o aviso de desenvolvimento.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div id="palco"></div>
+<template id="t-cmp"><p>corpo</p></template>
+
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script src="../plugins/ozi-ui/integrations/adapters/ozi-layer-host.js"></script>
+<script>
+    oziConf({ plugins: ['modal', 'sidebar'], lang: 'en' });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).join(' ')); return _warn.apply(console, arguments); };
+
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $ = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var js = function (o) { return JSON.stringify(o); };
+    var FECHA = 450;
+
+    // o $wire do hospedeiro (o dublê do Livewire): registra as chamadas de closed(id)
+    var chamadas = [];
+    window.Livewire = { find: function (id) { return id === 'host-1' ? { $call: function (m, a) { chamadas.push(m + ':' + a); } } : null; } };
+
+    // os eventos do motor
+    var eventos = [];
+    ['modal', 'sidebar'].forEach(function (t) {
+        ['open', 'closed'].forEach(function (k) {
+            document.addEventListener('ozi:' + t + '-' + k, function (e) {
+                eventos.push({ k: t + '-' + k, id: e.target.id, content: e.detail && e.detail.content, kept: e.detail && e.detail.kept });
+            });
+        });
+    });
+
+    /**
+     * A forma de uma casca, para comparar a do servidor com a do motor: tag, classes, atributos (sem os do
+     * Livewire e do hospedeiro; ids e aria-labelledby só como "presente") e os filhos até o corpo (o conteúdo não
+     * conta). O svg do X vai inteiro.
+     */
+    var SEM = /^(id|wire:.*|data-ozi-layer.*|style|open)$/;
+    function forma(el) {
+        if (el.tagName.toLowerCase() === 'svg') return { svg: el.outerHTML };
+        var attrs = {};
+        Array.prototype.forEach.call(el.attributes, function (a) {
+            if (SEM.test(a.name) || a.name === 'class') return;
+            attrs[a.name] = a.name === 'aria-labelledby' ? '(presente)' : a.value;
+        });
+        var f = { tag: el.tagName.toLowerCase(), cls: el.className && typeof el.className === 'string' ? el.className.split(/\s+/).filter(Boolean).sort().join(' ') : '', attrs: attrs };
+        if (/-body$/.test(f.cls)) return f;
+        f.kids = Array.prototype.map.call(el.children, forma);
+        return f;
+    }
+    function difere(a, b, caminho) {
+        caminho = caminho || 'raiz';
+        if (js(a) === js(b)) return null;
+        if (a.kids && b.kids && a.tag === b.tag && a.cls === b.cls && js(a.attrs) === js(b.attrs)) {
+            if (a.kids.length !== b.kids.length) return caminho + ': ' + a.kids.length + ' filhos × ' + b.kids.length;
+            for (var i = 0; i < a.kids.length; i++) { var d = difere(a.kids[i], b.kids[i], caminho + ' > ' + (a.kids[i].cls || a.kids[i].tag)); if (d) return d; }
+        }
+        var x = Object.assign({}, a, { kids: undefined }), y = Object.assign({}, b, { kids: undefined });
+        return caminho + ': servidor ' + js(x) + ' × motor ' + js(y);
+    }
+
+    OZI.ready(async function () {
+        var todos = true, M = OZI.modules.layer, C = OZI.components;
+        try {
+            var r = await fetch('_fixture-ozi-layer-host.html');
+            var fixture = await r.text();
+            todos = check('a fixture do hospedeiro carregou (gerada pelo PHPUnit: OziLayerHostTest)', r.ok && /data-ozi-layer-host/.test(fixture)) && todos;
+
+            $('palco').innerHTML = fixture;
+            var host = $('palco').querySelector('[data-ozi-layer-host]');
+            host.setAttribute('wire:id', 'host-1');
+            var side = $('fx-side'), modal = $('fx-modal');
+            // o corpo do modal com um campo (o foco vai nele, como num formulário Livewire)
+            modal.querySelector('.ozi-modal-body').innerHTML = '<label>Nome <input id="nome"></label>';
+            var noSide = side.parentNode, noModal = modal.parentNode, painelModal = modal.querySelector('.ozi-modal-panel');
+
+            // [1] o hospedeiro renderizou: o afterRender chama o scan
+            var falhaScan = ''; try { OziLayerHost.scan(); } catch (e) { falhaScan = e.message; }
+            await wait(FECHA);
+            todos = check('1a o motor assume as duas: o sidebar sem fundo (popover) e o modal (showModal), na ordem do servidor',
+                side.matches(':popover-open') && modal.open && js(M.stack().map(function (l) { return l.el.id; })) === js(['fx-side', 'fx-modal']) && !falhaScan,
+                js(M.stack().map(function (l) { return l.el.id; }))) && todos;
+            todos = check('1b nada saiu do lugar: o mesmo nó, o mesmo pai, o mesmo painel, sem casca nova',
+                $('fx-side') === side && side.parentNode === noSide && $('fx-modal') === modal && modal.parentNode === noModal
+                && modal.querySelector('.ozi-modal-panel') === painelModal && document.querySelectorAll('.ozi-modal').length === 1
+                && document.querySelectorAll('.ozi-sidebar').length === 1) && todos;
+            todos = check('1c a camada assumida é marcada (adopted) e o evento de abrir diz content "server"',
+                M.get('fx-modal').adopted === true && M.get('fx-side').adopted === true
+                && eventos.filter(function (e) { return e.k.slice(-4) === 'open' && e.content === 'server'; }).length === 2, js(eventos)) && todos;
+            todos = check('1d o estado no elemento: data-ozi-layer-state="open"; o foco no campo do modal; aria-labelledby no título do servidor',
+                side.getAttribute('data-ozi-layer-state') === 'open' && modal.getAttribute('data-ozi-layer-state') === 'open'
+                && document.activeElement === $('nome') && modal.getAttribute('aria-labelledby') === 'fx-modal-title') && todos;
+            todos = check('1e as opções do data-ozi-layer-item valem: o tamanho lg no modal, o keep no sidebar',
+                modal.classList.contains('ozi-modal--lg') && M.get('fx-side').keep === true, modal.className) && todos;
+
+            // [2] a mesma casca do motor, com as mesmas opções
+            var mm = C.modal.open({ template: '#t-cmp', id: 'cmp-m', title: 'Do servidor', icon: 'mdi mdi-account', size: 'lg' });
+            var ss = C.sidebar.open({ template: '#t-cmp', id: 'cmp-s', title: 'Filtros', 'no-backdrop': true, keep: true });
+            await wait(FECHA);
+            var dm = difere(forma(modal), forma($('cmp-m'))), ds = difere(forma(side), forma($('cmp-s')));
+            todos = check('2a modal: a casca do servidor tem a estrutura da do motor (tag, classes, atributos, cabeçalho, ícone, título, X, corpo)', !dm, dm) && todos;
+            todos = check('2b sidebar sem fundo: idem (div popover role=dialog)', !ds, ds) && todos;
+            C.modal.close('cmp-m'); C.sidebar.close('cmp-s');
+            await wait(FECHA);
+            M.destroy && M.get('cmp-s') && M.destroy(M.get('cmp-s'));
+
+            // [3] fechar o modal pelo X: fica no DOM, avisa o hospedeiro
+            chamadas = [];
+            modal.querySelector('[data-ozi-modal-close]').click();
+            await wait(FECHA);
+            todos = check('3a fechar pelo X: o modal fecha e continua no DOM (quem o tira é o servidor, ao redesenhar)',
+                !modal.open && modal.isConnected && modal.parentNode === noModal && !M.get('fx-modal')) && todos;
+            todos = check('3b o hospedeiro ouve closed("fx-modal") e o estado vira "closed"',
+                js(chamadas) === js(['closed:fx-modal']) && modal.getAttribute('data-ozi-layer-state') === 'closed', js(chamadas)) && todos;
+            OziLayerHost.scan();
+            await wait(50);
+            todos = check('3c um novo scan não reabre a camada fechada (o estado a marca)', !modal.open) && todos;
+
+            // [4] keep: OziLayerHost.close pelo id guarda o sidebar; ozi-layer-show reabre o mesmo nó
+            chamadas = [];
+            todos = check('4a OziLayerHost.close(null, "fx-side") fecha pelo caminho do motor', OziLayerHost.close(null, 'fx-side') !== false) && todos;
+            await wait(FECHA);
+            var fechou = eventos.filter(function (e) { return e.k === 'sidebar-closed' && e.id === 'fx-side'; }).pop();
+            todos = check('4b com keep: fica guardado (kept no evento, estado "kept") e o hospedeiro ouve closed("fx-side")',
+                !side.matches(':popover-open') && side.isConnected && fechou && fechou.kept === true
+                && side.getAttribute('data-ozi-layer-state') === 'kept' && js(chamadas) === js(['closed:fx-side']), js(fechou)) && todos;
+            window.dispatchEvent(new CustomEvent('ozi-layer-show', { detail: { type: 'sidebar', id: 'fx-side' } }));
+            await wait(FECHA);
+            todos = check('4c ozi-layer-show reabre o guardado: o mesmo nó, estado "open"',
+                side.matches(':popover-open') && $('fx-side') === side && side.getAttribute('data-ozi-layer-state') === 'open') && todos;
+
+            // [5] OziLayerHost.close(el) — o oziClose() do componente dentro da camada
+            var dentro = side.querySelector('.ozi-sidebar-body');
+            dentro.innerHTML = '<button id="salvar">salvar</button>';
+            chamadas = [];
+            OziLayerHost.close($('salvar'));
+            await wait(FECHA);
+            todos = check('5a OziLayerHost.close(el) fecha a camada onde o elemento está',
+                !side.matches(':popover-open') && js(chamadas) === js(['closed:fx-side'])) && todos;
+            todos = check('5b fora de uma camada não fecha nada nem dá erro', OziLayerHost.close($('veredito')) === false) && todos;
+
+            // [6] o servidor redesenha sem a guardada e depois com outra de mesmo id: o motor esquece a antiga
+            side.remove();
+            var nova = side.cloneNode(true);
+            nova.removeAttribute('data-ozi-layer-state');
+            host.appendChild(nova);
+            var falha6 = ''; try { OziLayerHost.scan(); } catch (e) { falha6 = e.message; }
+            await wait(FECHA);
+            todos = check('6 a guardada que o servidor tirou do DOM é esquecida: a de mesmo id que voltou é assumida',
+                !falha6 && nova.matches(':popover-open') && M.get('fx-side') && M.get('fx-side').el === nova, falha6) && todos;
+            OziLayerHost.close(null, 'fx-side');
+            await wait(FECHA);
+
+            // [7] casca incompleta: recusada sem erro
+            var torta = document.createElement('div');
+            torta.id = 'torta';
+            torta.innerHTML = '<p>sem painel</p>';
+            document.body.appendChild(torta);
+            var n = erros.length, res;
+            try { res = C.modal.open({ adopt: torta, id: 'torta' }); } catch (e) { res = 'erro: ' + e.message; }
+            todos = check('7 uma casca sem painel/corpo não é assumida (nada abre, sem erro)',
+                !res && !M.get('torta') && erros.length === n, String(res)) && todos;
+
+            // [8] pedido de abrir sem o hospedeiro na página
+            host.remove();
+            avisos = [];
+            window.dispatchEvent(new CustomEvent('ozi-layer-open', { detail: { type: 'modal', name: 'x' } }));
+            todos = check('8 ozi-layer-open sem o hospedeiro: aviso de desenvolvimento que diz o que pôr no layout',
+                avisos.some(function (a) { return /layer-host/.test(a) && /<livewire:ozi-layer-host \/>/.test(a); }), js(avisos)) && todos;
+            window.dispatchEvent(new CustomEvent('ozi-layer-refused', { detail: { name: 'admin-panel' } }));
+            todos = check('8b pedido recusado (assinatura inválida, só com APP_DEBUG): aviso com o nome do componente',
+                avisos.some(function (a) { return /admin-panel/.test(a) && /signature/.test(a); }), js(avisos)) && todos;
+
+            todos = check('sem erros de JS na página', erros.length === 0, erros.join(' | ')) && todos;
+        } catch (e) {
+            todos = check('exceção no aceite', false, e && (e.stack || e.message)) && false;
+        }
+        var v = $('veredito');
+        v.textContent = todos ? '✓ ACEITE hospedeiro Livewire das camadas: PASSOU' : '✗ ACEITE hospedeiro Livewire das camadas: FALHOU';
+        v.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

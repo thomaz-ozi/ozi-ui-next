@@ -7,7 +7,7 @@ listed where they changed.
 ## [Unreleased]
 
 ### Added
-- **`ozi-modal`** and **`ozi-sidebar`** (3.0, new, layers 1 to 4): a modal and an offcanvas panel, built on click.
+- **`ozi-modal`** and **`ozi-sidebar`** (3.0, new, layers 1 to 5): a modal and an offcanvas panel, built on click.
   Keys `modal` and `sidebar` in `@oziScripts` / `@oziStyles` (they bring the internal `ozi-layer` engine).
   - The button carries the attributes: `data-ozi-modal="#template"` (or `data-ozi-sidebar`), `-title`, `-icon`,
     `-id`, `-static`, `-keep`; the modal adds `-size` (`sm`, `md`, `lg`, `xl`, `fullscreen`) and `-scroll`; the
@@ -48,7 +48,18 @@ listed where they changed.
     `--bs-border-radius-lg` on the modal, `--bs-box-shadow-sm`), so `data-bs-theme` applies; `tailwind` reads the
     app's `@theme` (`--radius-lg`, `--shadow-xl`, `--color-gray-200`, `--color-gray-950` for the backdrop at 50%),
     with a gray-700 border in dark mode. Both fall back to the framework defaults.
-  - The Livewire host comes in a later layer.
+  - Livewire components inside a layer: put `<livewire:ozi-layer-host />` once in the layout and `use WithOziLayers`
+    in the component: `$this->oziModal('clients.form', ['id' => $id], title: 'Edit', size: 'lg')`,
+    `$this->oziSidebar(..., noBackdrop: true, keep: true)` and `$this->oziClose()` (closes the layer the component
+    is in). The options are the attribute names without the prefix. The host renders the whole layer on the server,
+    with the component in the body, and the engine adopts it in place (`open({ adopt: el })`): validation errors and
+    re-renders stay inside, and stacked layers work (a confirmation over a form). Results go back through Livewire's
+    own events. The request (`ozi-layer-open`) is signed with an HMAC of the `APP_KEY`: the host opens only valid
+    signatures, so the browser cannot mount an arbitrary component; a forged one is logged and, with `APP_DEBUG`,
+    reported in the console. To dispatch one by hand, `OziUI\Core\OziLayer::modal()` / `::sidebar()` return the signed
+    request. A layer component renders its own buttons in the body (there is no separate footer): use `autofocus` to
+    pick the first focus. Livewire stays optional (`suggest`); the host is registered only when it is installed. The
+    JS side (`layer-host`) is in the `livewire` group of `@oziScripts`.
 - **ozi-select** and **ozi-autocomplete**: the list is a popover (`popover="manual"`, top layer) when the browser has
   the Popover API, kept in the same place in the DOM. It is no longer cut by what scrolls around it (a modal with
   `-scroll`, a sidebar, a fixed-height card, a scrolling table): fixed position computed from the field, same left

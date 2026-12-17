@@ -8,7 +8,7 @@
  "groups": [],
  "attributes": [],
  "shared": [],
- "internal": [],
+ "internal": ["data-ozi-layer-host", "data-ozi-layer-item", "data-ozi-layer-state"],
  "events": [],
  "lang": ["layer.reloadPage", "layer.retry", "layer.sessionExpired"],
  "api": [

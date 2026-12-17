@@ -52,6 +52,13 @@ class OziCoreServiceProvider extends ServiceProvider
             $this->commands([OziCheckCommand::class, OziUpgradeCommand::class]);
         }
 
+        // 3.x (K1 camada 5): o hospedeiro das camadas Livewire, só com o Livewire instalado (ele é opcional)
+        $this->loadViewsFrom(__DIR__ . '/../resources/views', 'ozi');
+        // (o provider do Livewire registrou os bindings no register(), que roda antes de todo boot())
+        if (class_exists(\Livewire\Livewire::class) && $this->app->bound(\Livewire\LivewireManager::class)) {
+            \Livewire\Livewire::component('ozi-layer-host', \OziUI\Core\Livewire\OziLayerHost::class);
+        }
+
         Blade::directive('oziStyles', function (string $expression) {
             $expr = empty(trim($expression)) ? '[]' : $expression;
             return "<?php echo app(\OziUI\Core\OziAssets::class)->styles({$expr}); ?>";

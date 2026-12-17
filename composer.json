@@ -22,10 +22,12 @@
     "illuminate/support": "^10.0|^11.0|^12.0|^13.0"
   },
   "require-dev": {
-    "orchestra/testbench": "^8.0|^9.0|^10.0|^11.0"
+    "orchestra/testbench": "^8.0|^9.0|^10.0|^11.0",
+    "livewire/livewire": "^3.0|^4.0"
   },
   "suggest": {
-    "ozi-ui/audio": "The ozi-audio player and recorder (left the core in 3.0)."
+    "ozi-ui/audio": "The ozi-audio player and recorder (left the core in 3.0).",
+    "livewire/livewire": "Livewire components inside ozi-modal and ozi-sidebar (<livewire:ozi-layer-host />, ^3.0|^4.0)."
   },
   "autoload": {
     "psr-4": {

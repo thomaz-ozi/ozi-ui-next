@@ -30,6 +30,12 @@
  *     o conteúdo que chegou; sem id, o mesmo botão não abre uma 2ª camada enquanto a dele está aberta.
  *   - <script> da resposta não roda; em desenvolvimento, um aviso (uma vez) aponta o afterRender e o ozi:load-done.
  *
+ * 3.0 (2026-12-17) — K1, camada 5 (ozi-modal.md §11): assumir uma camada desenhada pelo servidor.
+ *   - `open({ adopt: el })`: o elemento já está no DOM com a casca inteira (painel, cabeçalho, título, X, corpo), quem
+ *     o serviu é o dono (o hospedeiro Livewire); o motor não move nem cria nó: põe as classes e o estilo do tipo, liga o
+ *     fundo, o Esc, o foco, a animação e os eventos, e abre. Fechar não tira do DOM (o dono tira); -keep guarda como
+ *     sempre. Uma camada guardada cujo elemento saiu do DOM é esquecida.
+ *
  * 3.0 (2026-12-17) — K1, camada 4 (ozi-modal.md §10):
  *   - a camada que começa a fechar fecha os popovers abertos dentro dela (a lista do select e do autocomplete, os do
  *     app): no top layer eles não somem com o painel, e com -keep a camada só se oculta. O dono acompanha pelo
@@ -59,7 +65,8 @@
         "events": [],
         "api": ["open", "close", "destroy", "get", "top", "of", "stack", "shell"],
         "slots": [],
-        "value": null
+        "value": null,
+        "internal": ["data-ozi-layer-host", "data-ozi-layer-item", "data-ozi-layer-state"]
     };
     // <<< manifest:runtime
 
@@ -216,6 +223,30 @@
     }
 
 
+    /**
+     * [K1 camada 5] adoptShell(o): a camada que o servidor desenhou (o.adopt), assumida sem mover nem criar nó.
+     * A casca tem de estar lá: .<prefix>-panel e .<prefix>-body (o cabeçalho, o título e o X como no build).
+     * O motor só mexe no próprio elemento (classes, estilo, popover, aria): quem o serve protege esses atributos
+     * (no Livewire, wire:ignore.self). null se a casca não está completa.
+     */
+    function adoptShell(o) {
+        var p = o.prefix, el = o.adopt;
+        var panel = el.querySelector('.' + p + '-panel'), body = el.querySelector('.' + p + '-body');
+        if (!panel || !body) return null;
+        el.classList.add(p);
+        (o.classes || []).forEach(function (c) { el.classList.add(c); });
+        if (!o.backdrop) {
+            if (!el.hasAttribute('popover')) el.setAttribute('popover', 'manual');
+            el.setAttribute('role', 'dialog');
+        }
+        if (o.style) Object.keys(o.style).forEach(function (k) { el.style.setProperty(k, o.style[k]); });
+        var h = el.querySelector('.' + p + '-title');
+        if (h && h.id && !h.hidden) el.setAttribute('aria-labelledby', h.id);
+        else el.removeAttribute('aria-labelledby');
+        return { el: el, panel: panel, body: body };
+    }
+
+
     // ---------------------------------------------
     // [3] ABRIR / FECHAR
     // ---------------------------------------------
@@ -263,8 +294,8 @@
      * o = build(o) + { source: 'template'|'url'|'element', keep, static, trigger, frames, emit(kind, el, detail) }
      */
     function open(o) {
-        if (o.id && _kept[o.id]) {
-            var k = _kept[o.id];
+        var k = keptOf(o.id);
+        if (k) {
             delete _kept[o.id];
             k.trigger = o.trigger || document.activeElement;
             k.openSource = o.openSource;
@@ -274,19 +305,22 @@
         if (o.id) {
             for (var i = 0; i < _stack.length; i++) if (_stack[i].id === o.id) return _stack[i];   // já aberta
         }
-        var b = build(o);
+        var b = o.adopt ? adoptShell(o) : build(o);
+        if (!b) return null;
         var layer = {
             id: o.id || (o.prefix + '-' + (++_seq)), prefix: o.prefix, el: b.el, panel: b.panel, body: b.body,
             backdrop: !!o.backdrop, keep: !!o.keep, isStatic: !!o.static, source: o.source || 'element',
             trigger: o.trigger || document.activeElement, frames: o.frames, emit: o.emit, openSource: o.openSource,
-            url: o.url || null, state: o.url ? 'loading' : 'ready', abort: null
+            url: o.url || null, state: o.url ? 'loading' : 'ready', abort: null, adopted: !!o.adopt
         };
         b.el.setAttribute('id', layer.id);
         bindLayer(layer);
-        document.body.appendChild(b.el);
-        // os plugins de dentro (select, editor…) montam como em qualquer conteúdo novo
-        var hooks = window.OZI && window.OZI.hooks;
-        if (hooks && hooks.afterRender && typeof hooks.afterRender.run === 'function') hooks.afterRender.run(b.el, { source: 'layer' });
+        if (!layer.adopted) {   // a assumida já está no lugar e os plugins dela já montaram com quem a serviu
+            document.body.appendChild(b.el);
+            // os plugins de dentro (select, editor…) montam como em qualquer conteúdo novo
+            var hooks = window.OZI && window.OZI.hooks;
+            if (hooks && hooks.afterRender && typeof hooks.afterRender.run === 'function') hooks.afterRender.run(b.el, { source: 'layer' });
+        }
         show(layer);
         if (layer.url) fetchInto(layer);   // camada 2: abre na hora, o conteúdo chega depois
         return layer;
@@ -337,12 +371,23 @@
         var at = layer.ariaTrigger;
         if (at && at.getAttribute('aria-controls') === layer.id) at.removeAttribute('aria-controls');
         if (window.OZI && typeof window.OZI.destroy === 'function') window.OZI.destroy(layer.el);
-        if (layer.el.parentNode) layer.el.parentNode.removeChild(layer.el);
+        // [camada 5] a assumida fica: quem a serviu tira do DOM (o hospedeiro Livewire redesenha sem ela)
+        if (!layer.adopted && layer.el.parentNode) layer.el.parentNode.removeChild(layer.el);
+    }
+
+    /**
+     * A guardada (keep) deste id. [camada 5] A que o dono tirou do DOM (o servidor redesenhou sem ela) é
+     * esquecida aqui: a de mesmo id que voltar é outra camada.
+     */
+    function keptOf(id) {
+        var k = id ? _kept[id] : null;
+        if (k && !k.el.isConnected) { delete _kept[id]; discard(k); k = null; }
+        return k || null;
     }
 
     /** Descarta uma camada oculta (keep): desmonta o que há dentro e tira do DOM. */
     function destroy(id) {
-        var k = _kept[id];
+        var k = keptOf(id);
         if (!k) return false;
         delete _kept[id];
         discard(k);
@@ -351,7 +396,7 @@
 
     function get(id) {
         for (var i = _stack.length - 1; i >= 0; i--) if (_stack[i].id === id) return _stack[i];
-        return _kept[id] || null;
+        return keptOf(id);
     }
 
 
@@ -585,7 +630,7 @@
             return (a && typeof a.config === 'function' && a.config(trigger, ns)) || {};
         }
 
-        /** o = { template, element, title, icon, id, keep, static, …opções do tipo, trigger } */
+        /** o = { template, element, adopt, title, icon, id, keep, static, …opções do tipo, trigger } */
         // camada 3: o botão do tipo com toggle diz se a camada dele está aberta
         function mark(layer, trigger) {
             if (!layer || !spec.toggle || !trigger || trigger.nodeType !== 1 || !trigger.hasAttribute(ATTR)) return layer;
@@ -618,13 +663,14 @@
 
         function openRaw(o, source) {
             o = o || {};
-            if (o.id && _kept[o.id]) return open({ id: o.id, trigger: o.trigger, openSource: source });
+            if (keptOf(o.id)) return open({ id: o.id, trigger: o.trigger, openSource: source });
             // sem -id, o mesmo botão não abre uma 2ª camada enquanto a dele está aberta (clique duplo = um pedido)
             if (!o.id && o.trigger) {
                 for (var i = 0; i < _stack.length; i++) if (_stack[i].prefix === prefix && _stack[i].trigger === o.trigger) return _stack[i];
             }
             var c = null;
-            if (o.element && o.element.nodeType === 1) c = { content: o.element, footer: null };
+            if (o.adopt && o.adopt.nodeType === 1) c = { content: null, footer: null };   // camada 5: já desenhada
+            else if (o.element && o.element.nodeType === 1) c = { content: o.element, footer: null };
             else if (o.template) c = fromTemplate(o.template);
             else if (o.url) c = { content: null, footer: null };   // camada 2: o conteúdo chega pelo ozi-load
             if (!c) {
@@ -635,9 +681,9 @@
             return open({
                 prefix: prefix, id: o.id || null, title: o.title, icon: o.icon, keep: !!o.keep, 'static': !!o['static'],
                 backdrop: opt.backdrop, classes: opt.classes, style: opt.style, frames: opt.frames,
-                content: c.content, footer: c.footer, closeAttr: CLOSE, emit: spec.emit,
-                source: o.element ? 'element' : (o.url && !o.template ? 'url' : 'template'),
-                url: o.element || o.template ? null : (o.url ? String(o.url) : null),
+                content: c.content, footer: c.footer, closeAttr: CLOSE, emit: spec.emit, adopt: o.adopt || null,
+                source: o.adopt ? 'server' : (o.element ? 'element' : (o.url && !o.template ? 'url' : 'template')),
+                url: o.adopt || o.element || o.template ? null : (o.url ? String(o.url) : null),
                 trigger: o.trigger, openSource: source
             });
         }
@@ -700,7 +746,7 @@
                 return l && l.prefix === prefix ? close(l, 'api') : false;
             },
             // destroy(id) descarta a oculta (keep); com elemento (OZI.destroy(root)) não faz nada: a camada se cuida
-            destroy: function (id) { return typeof id === 'string' && _kept[id] && _kept[id].prefix === prefix ? destroy(id) : false; },
+            destroy: function (id) { var k = typeof id === 'string' ? keptOf(id) : null; return k && k.prefix === prefix ? destroy(id) : false; },
             inspect: inspect
         };
     }

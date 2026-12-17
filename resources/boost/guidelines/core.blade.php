@@ -52,6 +52,14 @@ child's `wire:ignore` inside a `wire:key` that includes the parent value and cle
 </div>
 </code-snippet>
 
+A Livewire component inside a modal or sidebar: put `<livewire:ozi-layer-host />` once in the layout,
+`use OziUI\Core\Livewire\WithOziLayers;` in the component and call
+`$this->oziModal('clients.form', ['clientId' => $id], title: 'Edit client')` (or `oziSidebar(...)`, options
+named like the attributes without the prefix: `noBackdrop`, `keep`, `size`). Inside the layer, `$this->oziClose()`
+closes it; send results with `$this->dispatch(...)`. Do not dispatch `ozi-layer-open` by hand: the request is
+signed, so use the trait or `OziUI\Core\OziLayer::modal()`. The layer component renders its own buttons; mark the
+one that should get the focus with `autofocus`.
+
 ### Check your work
 
 - `php artisan ozi:check --lint` checks every `data-ozi-*` attribute in the Blade views against the

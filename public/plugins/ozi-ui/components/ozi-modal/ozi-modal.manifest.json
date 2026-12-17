@@ -41,8 +41,8 @@
  ],
  "lang": [],
  "api": [
-  { "name": "open", "args": ["o: { template?, url?, element?, title?, icon?, size?, scroll?, static?, keep?, id? }"], "returns": "Element | null",
-    "desc": { "pt-BR": "Abre um modal (`source: 'api'`) e devolve o elemento. `element` recebe um elemento pronto (a integração Livewire usa)", "en": "Opens a modal (`source: 'api'`) and returns the element. `element` takes a ready element (the Livewire integration uses it)", "es": "Abre un modal (`source: 'api'`) y devuelve el elemento. `element` recibe un elemento listo (la integración Livewire lo usa)" } },
+  { "name": "open", "args": ["o: { template?, url?, element?, adopt?, title?, icon?, size?, scroll?, static?, keep?, id? }"], "returns": "Element | null",
+    "desc": { "pt-BR": "Abre um modal (`source: 'api'`) e devolve o elemento. `element` recebe um elemento pronto (vai para o corpo); `adopt` assume um modal já desenhado no DOM, com a casca inteira, sem mover nada (o hospedeiro Livewire usa)", "en": "Opens a modal (`source: 'api'`) and returns the element. `element` takes a ready element (it goes into the body); `adopt` takes over a modal already drawn in the DOM, with the whole shell, moving nothing (the Livewire host uses it)", "es": "Abre un modal (`source: 'api'`) y devuelve el elemento. `element` recibe un elemento listo (va al cuerpo); `adopt` asume un modal ya dibujado en el DOM, con la estructura entera, sin mover nada (el anfitrión Livewire lo usa)" } },
   { "name": "close", "args": ["id?: string"], "returns": "boolean",
     "desc": { "pt-BR": "Fecha o modal do topo (ou o do id). `false` se o `ozi:modal-close` foi cancelado", "en": "Closes the top modal (or the one with the id). `false` if `ozi:modal-close` was canceled", "es": "Cierra el modal de arriba (o el del id). `false` si `ozi:modal-close` fue cancelado" } },
   { "name": "destroy", "args": ["id: string"], "returns": "boolean",

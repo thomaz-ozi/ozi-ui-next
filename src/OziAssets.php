@@ -67,6 +67,7 @@ class OziAssets
         // 'editor-plugin' saiu na 3.x (#52 E1, camada 1 do porte): o controle de formulário genérico do core
         'search-plugin'       => 'integrations/plugins/ozi-search.plugin.js',
         'livewire-adapter'    => 'integrations/adapters/ozi-livewire.adapter.js',
+        'layer-host'          => 'integrations/adapters/ozi-layer-host.js',   // 3.x (K1 camada 5): o lado JS do <livewire:ozi-layer-host />
         // Shims de transição v1→v2 (opt-in; REMOVER NO CORTE — contrato v2 §emit)
         'change-v1-shim'      => 'integrations/adapters/ozi-change-v1-compat.shim.js',
         'check-v1-shim'       => 'integrations/adapters/ozi-check-v1-events.shim.js',
@@ -128,13 +129,14 @@ class OziAssets
         'layer'               => ['load'],    // 3.x (K1 camada 2): conteúdo por URL pelo ozi-load
         'modal'               => ['layer'],   // 3.x (K1)
         'sidebar'             => ['layer'],   // 3.x (K1)
+        'layer-host'          => ['modal', 'sidebar'],   // 3.x (K1 camada 5)
     ];
 
     protected array $groups = [
         'auth'     => ['validate', 'password', 'auth', 'check', 'toggle'],
         'forms'    => ['validate', 'actions', 'load', 'select', 'autocomplete'],
         // 3.x (#63): o 'audio' entra aqui pelo descritor do satélite ozi-ui/audio ("groups": { "livewire": [...] })
-        'livewire' => ['select', 'autocomplete', 'auth', 'editor', 'search-plugin', 'livewire-adapter'],
+        'livewire' => ['select', 'autocomplete', 'auth', 'editor', 'search-plugin', 'livewire-adapter', 'layer-host'],
         'shims-v1' => ['change-v1-shim', 'check-v1-shim'], // transição v1→v2; removível no corte
         'full'     => [], // array vazio = todos
     ];

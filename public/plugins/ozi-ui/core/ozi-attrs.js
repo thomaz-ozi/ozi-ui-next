@@ -215,7 +215,7 @@
         // >>> manifest:layer — gerado de modules/ozi-layer/ozi-layer.manifest.json por tools/build-manifest.mjs; não editar à mão
         layer: {
             author: [],
-            internal: []
+            internal: ['host', 'item', 'state']
         },
         // <<< manifest:layer
         // >>> manifest:modal — gerado de components/ozi-modal/ozi-modal.manifest.json por tools/build-manifest.mjs; não editar à mão
