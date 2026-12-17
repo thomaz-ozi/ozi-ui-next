@@ -8,6 +8,10 @@
  * padrão (<dialog>.showModal()); `-no-backdrop` usa a Popover API (top layer, página usável) — K1-k. Conteúdo por
  * `#template` ou URL (camada 2: o motor busca pelo ozi-load). Eventos (K1-d) no padrão do ozi-alert: -open, -close
  * (cancelável), -closed; camada 2: -error (cancelável) no conteúdo por URL que falhou.
+ * Camada 3 (o sidebar completo, autor 16/12): o mesmo botão abre e fecha (aria-expanded/aria-controls, pelo motor);
+ * sem fundo, o Esc só fecha com o foco dentro do painel (motor); `-width` nas laterais e `-height` (novo) no topo e na
+ * base (o que não serve para a posição é ignorado, com aviso em desenvolvimento; número sem unidade vira px); tokens
+ * --ozi-sidebar-radius e --ozi-sidebar-shadow (CSS).
  *
  * Dependências: ozi.js, modules/ozi-layer. Expõe: OZI.components.sidebar (open, close, destroy, inspect).
  */
@@ -26,6 +30,7 @@
             {"name": "data-ozi-sidebar", "type": "string"},
             {"name": "data-ozi-sidebar-position", "type": "enum", "default": "end", "values": ["start", "end", "top", "bottom"]},
             {"name": "data-ozi-sidebar-width", "type": "string"},
+            {"name": "data-ozi-sidebar-height", "type": "string"},
             {"name": "data-ozi-sidebar-title", "type": "string"},
             {"name": "data-ozi-sidebar-icon", "type": "string"},
             {"name": "data-ozi-sidebar-no-backdrop", "type": "flag"},
@@ -55,6 +60,7 @@
         root:       'data-ozi-sidebar',
         position:   'data-ozi-sidebar-position',
         width:      'data-ozi-sidebar-width',
+        height:     'data-ozi-sidebar-height',
         title:      'data-ozi-sidebar-title',
         icon:       'data-ozi-sidebar-icon',
         noBackdrop: 'data-ozi-sidebar-no-backdrop',
@@ -78,6 +84,19 @@
         return [{ transform: from }, { transform: 'none' }];
     }
 
+    // número sem unidade vira px (o Central RH escrevia 680px; quem escreve 680 não fica sem nada)
+    function sizeOf(v) {
+        var s = String(v).trim();
+        return /^\d+(\.\d+)?$/.test(s) ? s + 'px' : s;
+    }
+
+    function devWarn(key, text) {
+        var h = window.OZI && window.OZI.helpers;
+        if (h && typeof h._devWarn === 'function') h._devWarn(key, text, 'sidebar');
+    }
+
+    function filled(v) { return v !== undefined && v !== null && String(v).trim() !== ''; }
+
     function _emit(el, name, detail, cancelable) {
         var h = window.OZI && window.OZI.helpers;
         if (h && typeof h.emit === 'function') return h.emit(el, name, detail, { cancelable: !!cancelable });
@@ -86,13 +105,24 @@
 
     var spec = {
         ns: 'sidebar',
+        toggle: true,   // camada 3: o mesmo botão abre e fecha, com aria-expanded
         options: function (o) {
             var pos = POSITIONS[o.position] ? o.position : 'end';
             var noBackdrop = !!(o['no-backdrop'] || o.noBackdrop);
             var classes = ['ozi-sidebar--' + pos];
             if (noBackdrop) classes.push('ozi-sidebar--no-backdrop');
             var style = {};
-            if (o.width) style['--ozi-sidebar-size'] = String(o.width);
+            // -width nas laterais, -height no topo e na base (autor, 16/12); o outro é ignorado, com aviso
+            var lateral = pos === 'start' || pos === 'end';
+            var size = lateral ? o.width : o.height, outro = lateral ? 'height' : 'width', usa = lateral ? 'width' : 'height';
+            if (filled(o[outro])) {
+                devWarn('sidebar:' + outro + ':' + pos, {
+                    'pt-BR': 'ozi-sidebar: -' + outro + ' não vale em position="' + pos + '" (ignorado); use -' + usa,
+                    en: 'ozi-sidebar: -' + outro + ' does not apply to position="' + pos + '" (ignored); use -' + usa,
+                    es: 'ozi-sidebar: -' + outro + ' no vale en position="' + pos + '" (ignorado); use -' + usa
+                });
+            }
+            if (filled(size)) style['--ozi-sidebar-size'] = sizeOf(size);
             return { backdrop: !noBackdrop, classes: classes, style: style, frames: framesOf(pos) };
         },
         emit: function (kind, el, detail) {

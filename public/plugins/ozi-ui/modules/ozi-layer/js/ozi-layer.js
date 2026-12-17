@@ -30,6 +30,13 @@
  *     o conteúdo que chegou; sem id, o mesmo botão não abre uma 2ª camada enquanto a dele está aberta.
  *   - <script> da resposta não roda; em desenvolvimento, um aviso (uma vez) aponta o afterRender e o ozi:load-done.
  *
+ * 3.0 (2026-12-16) — K1, camada 3: o sidebar completo (os 5 pontos decididos com o autor, ozi-modal.md §9).
+ *   - Tipo com `toggle` (o sidebar): o mesmo botão abre e fecha a camada dele (o fechar passa pelo -close
+ *     cancelável, source 'user'); o 2º clique de um clique duplo e o clique durante a animação de abrir não fecham.
+ *     O botão leva aria-expanded (false desde que aparece na página) e aria-controls com o id da camada.
+ *   - Esc numa camada sem fundo do topo: só fecha com o foco dentro de uma camada (fecha a que tem o foco); com o
+ *     foco na página, o Esc é da página (o motor não segura a tecla). Com fundo no topo, nada muda.
+ *
  * Dependências: ozi.js (OZI.helpers, OZI.hooks, OZI.lang, OZI.destroy), modules/ozi-load. Expõe: OZI.modules.layer.
  */
 
@@ -241,7 +248,8 @@
         _stack.push(layer);
         syncScrollLock();
         focusTarget(layer).focus({ preventScroll: true });
-        animate(layer, true, function () {});
+        layer.opening = true;
+        animate(layer, true, function () { layer.opening = false; });
         layer.emit('open', layer.el, detailOf(layer, layer.openSource));
     }
 
@@ -293,6 +301,7 @@
             else if (layer.el.matches(':popover-open')) layer.el.hidePopover();
             _stack.splice(_stack.indexOf(layer), 1);
             syncScrollLock();
+            if (layer.ariaTrigger) layer.ariaTrigger.setAttribute('aria-expanded', 'false');
             // antes de sair do DOM, para chegar ao document
             layer.emit('closed', layer.el, detailOf(layer, source));
             // keep só guarda conteúdo que chegou: erro ou carregamento no meio não ficam (a próxima abertura busca)
@@ -307,6 +316,8 @@
     }
 
     function discard(layer) {
+        var at = layer.ariaTrigger;
+        if (at && at.getAttribute('aria-controls') === layer.id) at.removeAttribute('aria-controls');
         if (window.OZI && typeof window.OZI.destroy === 'function') window.OZI.destroy(layer.el);
         if (layer.el.parentNode) layer.el.parentNode.removeChild(layer.el);
     }
@@ -506,7 +517,13 @@
         if (e.key !== 'Escape' || e.defaultPrevented) return;   // quem está dentro (lista do select) fecha antes
         var layer = top();
         if (!layer) return;
-        e.preventDefault();   // sem o cancel nativo: a do topo, e só ela, decide
+        // sem fundo no topo (camada 3, autor): só com o foco dentro de uma camada, e fecha a que tem o foco;
+        // com o foco na página, o Esc é da página
+        if (!layer.backdrop) {
+            layer = document.activeElement ? layerOf(document.activeElement) : null;
+            if (!layer) return;
+        }
+        e.preventDefault();   // sem o cancel nativo: o motor decide qual fecha
         if (!layer.isStatic) close(layer, 'user');
     });
 
@@ -538,7 +555,8 @@
      * shell(spec) → a API pública de um tipo de camada.
      * spec = { ns: 'modal', options(conf) → { backdrop, classes[], style{}, frames },
      *         emit(kind: 'open'|'close'|'closed'|'error', el, detail) → boolean } — o componente emite os próprios eventos
-     *         ('close' e 'error' são canceláveis)
+     *         ('close' e 'error' são canceláveis),
+     *         toggle: true → o mesmo botão abre e fecha, com aria-expanded/aria-controls (camada 3: o sidebar) }
      */
     function shell(spec) {
         var ns = spec.ns, prefix = 'ozi-' + ns;
@@ -550,7 +568,37 @@
         }
 
         /** o = { template, element, title, icon, id, keep, static, …opções do tipo, trigger } */
+        // camada 3: o botão do tipo com toggle diz se a camada dele está aberta
+        function mark(layer, trigger) {
+            if (!layer || !spec.toggle || !trigger || trigger.nodeType !== 1 || !trigger.hasAttribute(ATTR)) return layer;
+            if (layer.ariaTrigger && layer.ariaTrigger !== trigger) layer.ariaTrigger.setAttribute('aria-expanded', 'false');
+            layer.ariaTrigger = trigger;
+            trigger.setAttribute('aria-expanded', 'true');
+            trigger.setAttribute('aria-controls', layer.id);
+            return layer;
+        }
+
+        function markAll(root) {
+            if (!spec.toggle || !root || !root.querySelectorAll) return;
+            var list = Array.prototype.slice.call(root.querySelectorAll('[' + ATTR + ']'));
+            if (root.nodeType === 1 && root.hasAttribute(ATTR)) list.push(root);
+            list.forEach(function (b) { if (!b.hasAttribute('aria-expanded')) b.setAttribute('aria-expanded', 'false'); });
+        }
+
+        /** A camada aberta deste botão: a de mesmo -id, ou a que ele abriu. */
+        function openOf(o) {
+            for (var i = 0; i < _stack.length; i++) {
+                var l = _stack[i];
+                if (l.prefix === prefix && (o.id ? l.id === o.id : l.trigger === o.trigger)) return l;
+            }
+            return null;
+        }
+
         function openWith(o, source) {
+            return mark(openRaw(o, source), o && o.trigger);
+        }
+
+        function openRaw(o, source) {
             o = o || {};
             if (o.id && _kept[o.id]) return open({ id: o.id, trigger: o.trigger, openSource: source });
             // sem -id, o mesmo botão não abre uma 2ª camada enquanto a dele está aberta (clique duplo = um pedido)
@@ -599,8 +647,27 @@
             var trig = t.closest('[' + ATTR + ']');
             if (!trig || trig.disabled || trig.getAttribute('aria-disabled') === 'true') return;
             e.preventDefault();
-            openWith(fromTrigger(trig), 'user');
+            var o = fromTrigger(trig);
+            // camada 3: o mesmo botão fecha a camada dele (não no 2º clique de um clique duplo nem durante a abertura)
+            var aberta = spec.toggle ? openOf(o) : null;
+            if (aberta) {
+                if (!aberta.opening && !aberta.closing && !(e.detail > 1)) close(aberta, 'user');
+                return;
+            }
+            openWith(o, 'user');
         });
+
+        if (spec.toggle) {
+            var boot = function () {
+                markAll(document);
+                var hooks = window.OZI && window.OZI.hooks;
+                if (hooks && hooks.afterRender && typeof hooks.afterRender.register === 'function') {
+                    hooks.afterRender.register('layer:' + ns + ':expanded', markAll);
+                }
+            };
+            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+            else boot();
+        }
 
         function inspect(el) {
             var layer = el ? layerOf(el) : top();

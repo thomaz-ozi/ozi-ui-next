@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-sidebar (K1, camada 3)</title>
+<link rel="stylesheet" href="../plugins/ozi-ui/themes/default/tokens.css">
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    #palco { margin-top: 1.5rem; display: flex; flex-wrap: wrap; gap: .5rem; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-sidebar</code> <small>(K1, camada 3: o sidebar completo)</small></h1>
+<p>Critério (os 5 pontos do autor, 16/12): o mesmo botão abre e fecha, com <code>aria-expanded</code> e
+<code>aria-controls</code> (o 2º clique de um clique duplo e o clique durante a abertura não fecham; o fechar passa pelo
+<code>ozi:sidebar-close</code> cancelável); sem fundo, o Esc só fecha com o foco dentro do painel (e fecha o que tem o
+foco); <code>-width</code> nas laterais, <code>-height</code> no topo e na base (o outro é ignorado, com aviso; número
+vira px); tokens <code>--ozi-sidebar-radius</code> (cantos do lado de dentro) e <code>--ozi-sidebar-shadow</code> (com e
+sem fundo). O modal não ganha nada disso.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div id="palco">
+    <button id="b-livre" data-ozi-sidebar="#t-campos" data-ozi-sidebar-no-backdrop data-ozi-sidebar-title="Livre">livre</button>
+    <button id="b-keep" data-ozi-sidebar="#t-campos" data-ozi-sidebar-no-backdrop data-ozi-sidebar-keep data-ozi-sidebar-id="filtros" data-ozi-sidebar-title="Filtros">keep</button>
+    <button id="b-esq" data-ozi-sidebar="#t-campos" data-ozi-sidebar-no-backdrop data-ozi-sidebar-position="start" data-ozi-sidebar-title="Esquerda">esquerda</button>
+    <button id="b-estatico" data-ozi-sidebar="#t-campos" data-ozi-sidebar-no-backdrop data-ozi-sidebar-static data-ozi-sidebar-title="Estático">estático</button>
+    <button id="b-fundo" data-ozi-sidebar="#t-campos" data-ozi-sidebar-title="Com fundo">com fundo</button>
+    <button id="b-680" data-ozi-sidebar="#t-campos" data-ozi-sidebar-width="680" data-ozi-sidebar-title="680">680</button>
+    <button id="b-topo" data-ozi-sidebar="#t-campos" data-ozi-sidebar-position="top" data-ozi-sidebar-height="200" data-ozi-sidebar-title="Topo">topo 200</button>
+    <button id="b-topo-w" data-ozi-sidebar="#t-campos" data-ozi-sidebar-position="top" data-ozi-sidebar-width="500px" data-ozi-sidebar-title="Topo com width">topo com width</button>
+    <button id="b-lado-h" data-ozi-sidebar="#t-campos" data-ozi-sidebar-height="300px" data-ozi-sidebar-title="Lado com height">lado com height</button>
+    <button id="b-modal" data-ozi-modal="#t-campos" data-ozi-modal-title="Modal">modal</button>
+    <button id="b-fora">fora</button>
+</div>
+<div id="depois"></div>
+
+<template id="t-campos">
+    <input id="campo" name="campo">
+    <footer><button data-ozi-sidebar-close>Fechar</button></footer>
+</template>
+
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['modal', 'sidebar'], lang: 'pt-BR' });
+
+    var avisos = [], desdeOBoot = [];   // o W001 avisa uma vez por atributo (no boot): o 8 olha todos
+    var _warn = console.warn;
+    console.warn = function () { var t = Array.prototype.slice.call(arguments).join(' '); avisos.push(t); desdeOBoot.push(t); return _warn.apply(console, arguments); };
+
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $ = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    // o clique de gente: detail 1 (o 2º clique de um clique duplo chega com detail 2)
+    var clica = function (el, n) { el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: n || 1 })); };
+    // devolve true se o motor NÃO segurou a tecla (o Esc ficou com a página)
+    var esc = function () { return document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); };
+    var abertas = function () { return OZI.modules.layer.stack().map(function (l) { return l.id; }).join(','); };
+    var topo = function () { var t = OZI.modules.layer.top(); return t ? t.el : null; };
+    var painel = function (el) { return el.querySelector('.ozi-sidebar-panel'); };
+    var ABRE = 400, FECHA = 450;   // animação do sidebar (300 ms) + folga
+
+    var eventos = [];
+    ['ozi:sidebar-open', 'ozi:sidebar-close', 'ozi:sidebar-closed'].forEach(function (n) {
+        document.addEventListener(n, function (e) { eventos.push({ n: n, d: e.detail }); });
+    });
+    var ultimo = function (n) { for (var i = eventos.length - 1; i >= 0; i--) if (eventos[i].n === n) return eventos[i]; return null; };
+
+    OZI.ready(async function () {
+        var todos = true;
+        var side = OZI.components.sidebar, modal = OZI.components.modal;
+
+        // 0 — aria-expanded="false" desde que o botão aparece (também no que chega depois, pelo afterRender)
+        todos = check('0a os botões do sidebar nascem com aria-expanded="false"', $('b-livre').getAttribute('aria-expanded') === 'false'
+            && $('b-keep').getAttribute('aria-expanded') === 'false' && !$('b-livre').hasAttribute('aria-controls')) && todos;
+        todos = check('0b o botão do modal não ganha aria-expanded', !$('b-modal').hasAttribute('aria-expanded')) && todos;
+        $('depois').innerHTML = '<button id="b-novo" data-ozi-sidebar="#t-campos">novo</button>';
+        OZI.hooks.afterRender.run($('depois'));
+        todos = check('0c o botão que chega depois (afterRender) também', $('b-novo').getAttribute('aria-expanded') === 'false') && todos;
+
+        // 1 — o mesmo botão abre e fecha
+        $('b-livre').focus();
+        clica($('b-livre'));
+        var sd = topo();
+        todos = check('1a o clique abre; aria-expanded="true" e aria-controls = id do painel', !!sd && sd.matches(':popover-open')
+            && $('b-livre').getAttribute('aria-expanded') === 'true' && $('b-livre').getAttribute('aria-controls') === sd.id && $(sd.id) === sd,
+            $('b-livre').getAttribute('aria-controls')) && todos;
+        clica($('b-livre'));
+        await wait(FECHA);   // se tivesse fechado, já teria saído do DOM
+        todos = check('1b o clique durante a animação de abrir não fecha', sd.isConnected && sd.matches(':popover-open') && OZI.modules.layer.stack().length === 1, abertas()) && todos;
+        clica($('b-livre'), 2);
+        await wait(FECHA);
+        todos = check('1c o 2º clique de um clique duplo não fecha', sd.isConnected && sd.matches(':popover-open')) && todos;
+        eventos.length = 0;
+        clica($('b-livre'));
+        var ev = ultimo('ozi:sidebar-close');
+        todos = check('1d o clique depois de aberto fecha, pelo ozi:sidebar-close com source user', !!ev && ev.d.source === 'user' && ev.d.name === sd.id,
+            ev && JSON.stringify(ev.d)) && todos;
+        await wait(FECHA);
+        todos = check('1e fechado: sai do DOM, aria-expanded="false" e o aria-controls sai (o painel não existe mais)', !sd.isConnected
+            && $('b-livre').getAttribute('aria-expanded') === 'false' && !$('b-livre').hasAttribute('aria-controls')) && todos;
+        clica($('b-livre')); await wait(ABRE);
+        todos = check('1f abre de novo pelo mesmo botão', OZI.modules.layer.stack().length === 1 && $('b-livre').getAttribute('aria-expanded') === 'true') && todos;
+
+        // 2 — o fechar pelo botão pode ser cancelado
+        var segura = function (e) { e.preventDefault(); };
+        document.addEventListener('ozi:sidebar-close', segura);
+        sd = topo();
+        clica($('b-livre')); await wait(FECHA);
+        todos = check('2a ozi:sidebar-close cancelado: o painel fica, aria-expanded segue "true"', sd.isConnected && sd.matches(':popover-open')
+            && $('b-livre').getAttribute('aria-expanded') === 'true') && todos;
+        document.removeEventListener('ozi:sidebar-close', segura);
+        clica($('b-livre')); await wait(FECHA);
+        todos = check('2b sem o cancelamento, fecha', !sd.isConnected && abertas() === '') && todos;
+
+        // 3 — keep: o painel oculto continua sendo o controlado
+        clica($('b-keep')); await wait(ABRE);
+        $('campo').value = 'Rio';
+        clica($('b-keep')); await wait(FECHA);
+        var g = $('filtros');
+        todos = check('3a keep: o botão fecha e oculta; aria-expanded="false", aria-controls fica (o painel existe)', !!g && !g.matches(':popover-open')
+            && $('b-keep').getAttribute('aria-expanded') === 'false' && $('b-keep').getAttribute('aria-controls') === 'filtros') && todos;
+        clica($('b-keep')); await wait(ABRE);
+        todos = check('3b reabre o mesmo painel, com o digitado', $('filtros') === g && g.matches(':popover-open') && g.querySelector('#campo').value === 'Rio'
+            && $('b-keep').getAttribute('aria-expanded') === 'true') && todos;
+        clica($('b-keep')); await wait(FECHA);
+        side.destroy('filtros');
+        todos = check('3c destroy(id) descarta e tira o aria-controls', !$('filtros') && !$('b-keep').hasAttribute('aria-controls')
+            && $('b-keep').getAttribute('aria-expanded') === 'false') && todos;
+
+        // 4 — o modal não alterna: o 2º clique não fecha nem abre outro
+        clica($('b-modal')); await wait(ABRE);
+        var md = topo();
+        clica($('b-modal')); await wait(FECHA);
+        todos = check('4 o botão do modal não fecha o modal (nem abre um 2º)', md.isConnected && md.open && OZI.modules.layer.stack().length === 1
+            && !$('b-modal').hasAttribute('aria-expanded'), abertas()) && todos;
+        modal.close(); await wait(FECHA);
+
+        // 5 — Esc sem fundo: só com o foco dentro
+        clica($('b-livre')); await wait(ABRE);
+        sd = topo();
+        $('b-fora').focus();
+        var livre = esc(); await wait(FECHA);
+        todos = check('5a foco na página: o Esc não fecha e fica com a página (sem preventDefault)', sd.isConnected && sd.matches(':popover-open') && livre === true) && todos;
+        sd.querySelector('#campo').focus();
+        livre = esc(); await wait(FECHA);
+        todos = check('5b foco dentro: o Esc fecha (e o motor segura a tecla)', !sd.isConnected && livre === false) && todos;
+        todos = check('5c o foco volta ao botão, aria-expanded="false"', document.activeElement === $('b-livre') && $('b-livre').getAttribute('aria-expanded') === 'false',
+            document.activeElement && document.activeElement.id) && todos;
+
+        // 5d — dois sem fundo: fecha o que tem o foco, não o do topo
+        clica($('b-esq')); await wait(ABRE);
+        var esq = topo();
+        clica($('b-livre')); await wait(ABRE);
+        var dir = topo();
+        esq.querySelector('#campo').focus();
+        esc(); await wait(FECHA);
+        todos = check('5d dois painéis sem fundo: o Esc fecha o que tem o foco (o de baixo), o do topo fica', !esq.isConnected && dir.isConnected
+            && dir.matches(':popover-open'), abertas()) && todos;
+        dir.querySelector('#campo').focus();
+        esc(); await wait(FECHA);
+        todos = check('5e e depois o outro', abertas() === '') && todos;
+
+        // 5f — static sem fundo: segura o Esc com o foco dentro
+        clica($('b-estatico')); await wait(ABRE);
+        var st = topo();
+        st.querySelector('#campo').focus();
+        livre = esc(); await wait(FECHA);
+        todos = check('5f static: o Esc com o foco dentro não fecha (a tecla é do painel)', st.isConnected && livre === false) && todos;
+        st.querySelector('[data-ozi-sidebar-close]').click(); await wait(FECHA);
+
+        // 5g — com fundo no topo, nada muda: o Esc fecha a do topo
+        clica($('b-fundo')); await wait(ABRE);
+        var cf = topo();
+        livre = esc(); await wait(FECHA);
+        todos = check('5g com fundo: o Esc fecha como antes', !cf.isConnected && livre === false) && todos;
+
+        // 6 — -width nas laterais, -height no topo e na base
+        clica($('b-680')); await wait(ABRE);
+        todos = check('6a -width="680" (sem unidade) = 680px', Math.round(topo().getBoundingClientRect().width) === 680,
+            Math.round(topo().getBoundingClientRect().width)) && todos;
+        side.close(); await wait(FECHA);
+        clica($('b-topo')); await wait(ABRE);
+        var r = topo().getBoundingClientRect();
+        todos = check('6b top com -height="200" = 200px de altura, largura toda', Math.round(r.height) === 200 && Math.round(r.width) === document.documentElement.clientWidth,
+            [r.width, r.height].map(Math.round).join('x')) && todos;
+        side.close(); await wait(FECHA);
+        avisos.length = 0;
+        clica($('b-topo-w')); await wait(ABRE);
+        r = topo().getBoundingClientRect();
+        todos = check('6c top com -width: ignorado (altura padrão 30vh) e aviso "use -height"', Math.round(r.height) === Math.round(innerHeight * 0.3)
+            && avisos.some(function (a) { return /-width/.test(a) && /position="top"/.test(a) && /-height/.test(a); }),
+            Math.round(r.height) + ' | ' + avisos.join(' | ').slice(0, 160)) && todos;
+        side.close(); await wait(FECHA);
+        avisos.length = 0;
+        clica($('b-lado-h')); await wait(ABRE);
+        r = topo().getBoundingClientRect();
+        todos = check('6d lateral com -height: ignorado (largura padrão 400px, altura toda) e aviso "use -width"', Math.round(r.width) === 400 && Math.round(r.height) === innerHeight
+            && avisos.some(function (a) { return /-height/.test(a) && /position="end"/.test(a) && /-width/.test(a); }),
+            [r.width, r.height].map(Math.round).join('x') + ' | ' + avisos.join(' | ').slice(0, 160)) && todos;
+        side.close(); await wait(FECHA);
+        var api = side.open({ template: '#t-campos', position: 'bottom', height: 150 });
+        await wait(ABRE);
+        todos = check('6e API: position bottom, height 150 (número) = 150px', !!api && Math.round(api.getBoundingClientRect().height) === 150) && todos;
+        side.close(); await wait(FECHA);
+
+        // 7 — tokens: sombra com e sem fundo, raio nos cantos de dentro
+        clica($('b-fundo')); await wait(ABRE);
+        todos = check('7a com fundo, o padrão é sem sombra', getComputedStyle(painel(topo())).boxShadow === 'none', getComputedStyle(painel(topo())).boxShadow) && todos;
+        document.documentElement.style.setProperty('--ozi-sidebar-shadow', '0 0 10px rgb(255, 0, 0)');
+        todos = check('7b --ozi-sidebar-shadow vale também com fundo', /255, 0, 0/.test(getComputedStyle(painel(topo())).boxShadow), getComputedStyle(painel(topo())).boxShadow) && todos;
+        document.documentElement.style.removeProperty('--ozi-sidebar-shadow');
+        todos = check('7c sem raio por padrão', getComputedStyle(painel(topo())).borderTopLeftRadius === '0px') && todos;
+        side.close(); await wait(FECHA);
+        clica($('b-livre')); await wait(ABRE);
+        todos = check('7d sem fundo, o padrão é a sombra que separa', getComputedStyle(painel(topo())).boxShadow !== 'none') && todos;
+        side.close(); await wait(FECHA);
+
+        document.documentElement.style.setProperty('--ozi-sidebar-radius', '12px');
+        var raios = function (el) { var c = getComputedStyle(painel(el)); return [c.borderTopLeftRadius, c.borderTopRightRadius, c.borderBottomRightRadius, c.borderBottomLeftRadius].join(' '); };
+        var casos = { end: '12px 0px 0px 12px', start: '0px 12px 12px 0px', top: '0px 0px 12px 12px', bottom: '12px 12px 0px 0px' };
+        var errados = [];
+        for (var pos in casos) {
+            var el = side.open({ template: '#t-campos', position: pos });
+            if (raios(el) !== casos[pos]) errados.push(pos + ': ' + raios(el));
+            side.close(); await wait(FECHA);
+        }
+        todos = check('7e --ozi-sidebar-radius arredonda só os cantos do lado que encosta na página (nas 4 bordas)', errados.length === 0, errados.join(' | ')) && todos;
+        document.documentElement.dir = 'rtl';
+        el = side.open({ template: '#t-campos', position: 'end' });
+        var rtl = raios(el);
+        side.close(); await wait(FECHA);
+        document.documentElement.dir = '';
+        todos = check('7f em rtl, o end fica à esquerda e o raio vai para os cantos da direita', rtl === '0px 12px 12px 0px', rtl) && todos;
+        document.documentElement.style.removeProperty('--ozi-sidebar-radius');
+
+        // 8 — W001 calado para o -height (desde o boot: o aviso sai uma vez só)
+        OZI.attrs.scan(document);
+        var w001 = desdeOBoot.filter(function (a) { return /OZI-W001/.test(a); });
+        todos = check('8 W001 calado no -height', w001.length === 0, w001.join(' | ').slice(0, 200)) && todos;
+
+        vered.textContent = todos ? '✓ ACEITE ozi-sidebar: PASSOU' : '✗ ACEITE ozi-sidebar: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+    var vered = document.getElementById('veredito');
+</script>
+</body>
+</html>

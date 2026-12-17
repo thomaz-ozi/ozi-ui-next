@@ -39,10 +39,6 @@ dialog.ozi-sidebar::backdrop {
     background: var(--ozi-sidebar-backdrop, rgb(0 0 0 / 0.5));
 }
 
-/* sem fundo (Popover API): o UA põe moldura e centraliza o [popover]; aqui ele é o painel na borda */
-.ozi-sidebar--no-backdrop:popover-open {
-    box-shadow: var(--ozi-sidebar-shadow, 0 0.5rem 1rem rgb(0 0 0 / 0.15));
-}
 
 .ozi-sidebar-panel {
     box-sizing: border-box;
@@ -53,7 +49,19 @@ dialog.ozi-sidebar::backdrop {
     background: var(--ozi-sidebar-bg, var(--ozi-color-white, #fff));
     color: var(--ozi-sidebar-color, var(--ozi-color-gray-900, #212529));
     outline: 0;
+    overflow: hidden;   /* o cabeçalho colorido respeita o raio */
+    /* camada 3 (autor, 16/12): a sombra vale com e sem fundo; com fundo, o padrão é nenhuma (o fundo já separa) */
+    box-shadow: var(--ozi-sidebar-shadow, none);
 }
+/* sem fundo (Popover API): a página fica visível e usável ao lado; o padrão é a sombra que separa o painel */
+.ozi-sidebar--no-backdrop .ozi-sidebar-panel {
+    box-shadow: var(--ozi-sidebar-shadow, 0 0.5rem 1rem rgb(0 0 0 / 0.15));
+}
+/* camada 3: --ozi-sidebar-radius arredonda só os cantos do lado que encosta na página (padrão 0, como no Bootstrap) */
+.ozi-sidebar--end .ozi-sidebar-panel    { border-start-start-radius: var(--ozi-sidebar-radius, 0); border-end-start-radius: var(--ozi-sidebar-radius, 0); }
+.ozi-sidebar--start .ozi-sidebar-panel  { border-start-end-radius: var(--ozi-sidebar-radius, 0);   border-end-end-radius: var(--ozi-sidebar-radius, 0); }
+.ozi-sidebar--top .ozi-sidebar-panel    { border-end-start-radius: var(--ozi-sidebar-radius, 0);   border-end-end-radius: var(--ozi-sidebar-radius, 0); }
+.ozi-sidebar--bottom .ozi-sidebar-panel { border-start-start-radius: var(--ozi-sidebar-radius, 0); border-start-end-radius: var(--ozi-sidebar-radius, 0); }
 .ozi-sidebar--start  .ozi-sidebar-panel { border-inline-end: var(--ozi-sidebar-border-width, 1px) solid var(--ozi-sidebar-border-color, var(--ozi-border-color, rgb(0 0 0 / 0.175))); }
 .ozi-sidebar--end    .ozi-sidebar-panel { border-inline-start: var(--ozi-sidebar-border-width, 1px) solid var(--ozi-sidebar-border-color, var(--ozi-border-color, rgb(0 0 0 / 0.175))); }
 .ozi-sidebar--top    .ozi-sidebar-panel { border-bottom: var(--ozi-sidebar-border-width, 1px) solid var(--ozi-sidebar-border-color, var(--ozi-border-color, rgb(0 0 0 / 0.175))); }

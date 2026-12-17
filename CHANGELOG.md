@@ -7,16 +7,23 @@ listed where they changed.
 ## [Unreleased]
 
 ### Added
-- **`ozi-modal`** and **`ozi-sidebar`** (3.0, new, layers 1 and 2): a modal and an offcanvas panel, built on click.
+- **`ozi-modal`** and **`ozi-sidebar`** (3.0, new, layers 1 to 3): a modal and an offcanvas panel, built on click.
   Keys `modal` and `sidebar` in `@oziScripts` / `@oziStyles` (they bring the internal `ozi-layer` engine).
   - The button carries the attributes: `data-ozi-modal="#template"` (or `data-ozi-sidebar`), `-title`, `-icon`,
     `-id`, `-static`, `-keep`; the modal adds `-size` (`sm`, `md`, `lg`, `xl`, `fullscreen`) and `-scroll`; the
-    sidebar adds `-position` (`start`, `end`, `top`, `bottom`), `-width` and `-no-backdrop`. A top-level `<footer>`
+    sidebar adds `-position` (`start`, `end`, `top`, `bottom`), `-width` (sides), `-height` (top and bottom) and
+    `-no-backdrop`. A top-level `<footer>`
     in the template becomes the footer; `data-ozi-modal-close` / `data-ozi-sidebar-close` close from inside.
   - Over `<dialog>.showModal()`: top layer, no z-index, the page is inert. Layers stack without limit; Esc and the
     backdrop close only the top one. Focus goes to the element with `autofocus`, else the first form field, else
     the first footer button, else the dialog itself (never the close X); on close, back to the button.
-  - `-no-backdrop` uses the Popover API: the page stays usable and scrolling with the panel open.
+  - `-no-backdrop` uses the Popover API: the page stays usable and scrolling with the panel open. There, Esc closes
+    the panel only while the focus is inside it; with the focus on the page, Esc belongs to the page.
+  - The sidebar button opens and closes its panel (closing goes through the cancelable `ozi:sidebar-close`) and
+    carries `aria-expanded` and `aria-controls`. A double click opens once.
+  - Sidebar sizes: `-width` on `start`/`end`, `-height` on `top`/`bottom`; the one that does not fit the
+    position is ignored with a development warning; a number without a unit becomes px. Tokens
+    `--ozi-sidebar-radius` (only the corners facing the page) and `--ozi-sidebar-shadow` (with and without backdrop).
   - Closing destroys by default: the plugins inside are unmounted and the layer leaves the DOM. `-keep` only hides,
     and reopening by the same `-id` shows it again with what was typed.
   - Events as in `ozi-alert`: `ozi:modal-open` (after opening), `ozi:modal-close` (cancelable, before closing) and

@@ -239,7 +239,11 @@ usável, modal por cima); API e W001.</p>
         esc(); await wait(FECHA);
         todos = check('12e Esc fecha o modal, o sidebar fica', !porCima.isConnected && sd.isConnected && sd.matches(':popover-open')) && todos;
         esc(); await wait(FECHA);
-        todos = check('12f o 2º Esc fecha o sidebar', !sd.isConnected && abertas() === '') && todos;
+        todos = check('12f com o foco na página (o botão do modal), o Esc não fecha o painel sem fundo (camada 3)', sd.isConnected && sd.matches(':popover-open'),
+            document.activeElement && document.activeElement.id) && todos;
+        sd.querySelector('#lnk').focus();
+        esc(); await wait(FECHA);
+        todos = check('12g com o foco dentro, o Esc fecha o painel', !sd.isConnected && abertas() === '') && todos;
 
         // 13 — API
         var el = modal.open({ template: '#t-texto', title: 'Pela API', id: 'api' });

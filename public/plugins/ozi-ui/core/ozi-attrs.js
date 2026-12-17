@@ -226,8 +226,8 @@
         // <<< manifest:modal
         // >>> manifest:sidebar — gerado de components/ozi-sidebar/ozi-sidebar.manifest.json por tools/build-manifest.mjs; não editar à mão
         sidebar: {
-            author: ['', 'close', 'icon', 'id', 'keep', 'no-backdrop', 'position', 'static',
-                'title', 'width'],
+            author: ['', 'close', 'height', 'icon', 'id', 'keep', 'no-backdrop', 'position',
+                'static', 'title', 'width'],
             internal: []
         },
         // <<< manifest:sidebar
