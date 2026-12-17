@@ -33,6 +33,8 @@
  *      (OziAttrs.moved) diz no aviso o que instalar; o aviso sai uma vez por nome. O ?v= do CSS por tema é o
  *      `cache` do data-ozi-satellites (o mesmo dos outros arquivos do satélite) ou a versão da URL no CDN.
  *    - (2026-12-16, K4) entrada 'alert' (behaviors/ozi-alert), no 'all' antes do toggle.
+ *    - (2026-12-17, K2 camada 2) entrada 'confirm' (behaviors/ozi-confirm; deps: modal; lang próprio), no 'all'
+ *      depois do sidebar.
  *    - (2026-12-16, K1) entradas 'layer' (modules/ozi-layer, o motor), 'modal' e 'sidebar' (deps: layer), no 'all'
  *    - (2026-12-16, K1 camada 2) 'layer' depende do 'load' (conteúdo por URL) e tem lang/{lang}.js
  *      antes do alert.
@@ -331,6 +333,14 @@
             lang: null
         },
 
+        // 3.x (K2 camada 2, 17/12): novo. Sem CSS (o diálogo é o do modal); lang próprio (confirm.default)
+        'confirm': {
+            deps: ['modal'],
+            js:   'behaviors/ozi-confirm/js/ozi-confirm.js',
+            css:  null,
+            lang: 'behaviors/ozi-confirm/lang/{lang}.js'
+        },
+
         'toggle': {
             deps: [],
             js:   'behaviors/ozi-toggle/js/ozi-toggle.js',
@@ -392,6 +402,7 @@
         'layer',     // 3.x (K1): antes do modal e do sidebar (deps)
         'modal',
         'sidebar',
+        'confirm',   // 3.x (K2): depois do modal (deps)
         'alert',
         'toggle',
         'search-plugin',

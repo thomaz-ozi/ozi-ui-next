@@ -179,6 +179,12 @@
             internal: []
         },
         // <<< manifest:alert
+        // >>> manifest:confirm — gerado de behaviors/ozi-confirm/ozi-confirm.manifest.json por tools/build-manifest.mjs; não editar à mão
+        confirm: {
+            author: ['', 'cancel', 'icon', 'ok', 'title', 'variant'],
+            internal: []
+        },
+        // <<< manifest:confirm
         // >>> manifest:toggle — gerado de behaviors/ozi-toggle/ozi-toggle.manifest.json por tools/build-manifest.mjs; não editar à mão
         toggle: {
             author: ['content', 'hide', 'icon', 'options', 'show', 'slide', 'trigger'],

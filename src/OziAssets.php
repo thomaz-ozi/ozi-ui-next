@@ -63,6 +63,7 @@ class OziAssets
         'modal'               => 'components/ozi-modal/js/ozi-modal.js',   // 3.x (K1); rótulo do fechar = common.close do core
         'sidebar'             => 'components/ozi-sidebar/js/ozi-sidebar.js',   // 3.x (K1)
         'alert'               => 'behaviors/ozi-alert/js/ozi-alert.js',   // 3.x (K4); rótulo do fechar = common.close do core
+        'confirm'             => 'behaviors/ozi-confirm/js/ozi-confirm.js',   // 3.x (K2 camada 2); deps: modal
         'toggle'              => 'behaviors/ozi-toggle/js/ozi-toggle.js',
         // 'editor-plugin' saiu na 3.x (#52 E1, camada 1 do porte): o controle de formulário genérico do core
         'search-plugin'       => 'integrations/plugins/ozi-search.plugin.js',
@@ -96,6 +97,7 @@ class OziAssets
         'auth'         => 'components/ozi-auth/lang/{lang}.js',
         'search'       => 'components/ozi-search/lang/{lang}.js',
         'layer'        => 'modules/ozi-layer/lang/{lang}.js',   // 3.x (K1 camada 2): erro do conteúdo por URL
+        'confirm'      => 'behaviors/ozi-confirm/lang/{lang}.js',   // 3.x (K2 camada 2): confirm.default
     ];
 
 
@@ -130,6 +132,7 @@ class OziAssets
         'modal'               => ['layer'],   // 3.x (K1)
         'sidebar'             => ['layer'],   // 3.x (K1)
         'layer-host'          => ['modal', 'sidebar'],   // 3.x (K1 camada 5)
+        'confirm'             => ['modal'],   // 3.x (K2 camada 2)
     ];
 
     protected array $groups = [

@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-confirm (K2, camada 2)</title>
+<link rel="stylesheet" href="../plugins/ozi-ui/themes/default/tokens.css">
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    #palco { margin-top: 1.5rem; display: flex; flex-wrap: wrap; gap: .5rem; align-items: start; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>data-ozi-confirm</code> <small>(K2, camada 2: ozi-modal-dialogos.md §7)</small></h1>
+<p>Critério (os 4 pontos do autor, 17/12): plugin <code>ozi-confirm</code> com 6 atributos lidos na hora; o clique é
+segurado na captura, antes de qualquer ouvinte, e refeito se confirmar (link navega, ouvinte roda uma vez); cancelar não
+faz nada e o foco volta; clique duplo e envio duplo não abrem dois; Ctrl+clique também pergunta; o mais próximo vale; no
+formulário a pergunta vem no envio e <strong>depois do <code>ozi-validate</code></strong> (inválido nem pergunta);
+confirmado, o botão é refeito (ouvintes de clique + envio com o nome e o valor dele) ou <code>requestSubmit()</code>;
+vazio = <code>confirm.default</code>; sem o modal, passa com aviso; eventos; W001.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div id="palco">
+    <button id="b1" data-ozi-confirm="Excluir o cliente 1042?" data-ozi-confirm-title="Excluir cliente" data-ozi-confirm-variant="danger"
+            data-ozi-confirm-ok="Excluir" data-ozi-confirm-cancel="Voltar" data-ozi-confirm-icon="mdi mdi-delete">excluir</button>
+    <button id="b-simples" data-ozi-confirm="">vazio</button>
+    <a id="lnk" href="#destino" data-ozi-confirm="Ir para o destino?">link</a>
+    <div id="fora" data-ozi-confirm="fora"><button id="dentro" data-ozi-confirm="dentro">aninhado</button><button id="so-fora">só fora</button></div>
+    <button id="b-off" disabled data-ozi-confirm="Desabilitado?">desabilitado</button>
+    <button id="b-ruim">fora</button>
+
+    <form id="f1" data-ozi-confirm="Enviar o pedido?" action="#nao-navega">
+        <input id="f1nome" name="nome" data-ozi-required="true">
+        <button type="submit" id="f1btn" name="acao" value="salvar" data-ozi-validate>Enviar</button>
+    </form>
+
+    <form id="f2" action="#nao-navega">
+        <input name="x" value="1">
+        <button type="submit" id="f2btn" name="acao" value="apagar" data-ozi-confirm="Apagar?">Apagar (submit)</button>
+        <button type="submit" id="f2outro" name="acao" value="salvar">Salvar (sem pergunta)</button>
+    </form>
+</div>
+
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['confirm', 'validate'], lang: 'pt-BR' });
+
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).join(' ')); return _warn.apply(console, arguments); };
+
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $ = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var esc = function () { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); };
+    var topo = function () { var l = OZI.modules.layer.top(); return l ? l.el : null; };
+    var nAbertas = function () { return OZI.modules.layer.stack().length; };
+    var ativo = function () { var a = document.activeElement; return a ? (a.id || a.className || a.tagName) : '-'; };
+    var sim = function () { topo().querySelector('.ozi-modal-ok').click(); };
+    var nao = function () { topo().querySelector('.ozi-modal-cancel').click(); };
+    var msg = function () { var t = topo(); return t ? t.querySelector('.ozi-modal-message').textContent : null; };
+    var FECHA = 450;
+
+    // os "ouvintes do app": um clique comum (como o ozi-load ou o wire:click) e um envio (como o wire:submit)
+    var cliques = {}, envios = [];
+    ['b1', 'b-simples', 'dentro', 'so-fora', 'b-ruim', 'f2btn'].forEach(function (id) {
+        $(id).addEventListener('click', function () { cliques[id] = (cliques[id] || 0) + 1; });
+    });
+    ['f1', 'f2'].forEach(function (id) {
+        $(id).addEventListener('submit', function (e) {
+            e.preventDefault();
+            envios.push({ form: id, sub: e.submitter ? e.submitter.id : null, acao: e.submitter ? e.submitter.value : null });
+        });
+    });
+    var eventos = [];
+    ['ozi:confirm-confirmed', 'ozi:confirm-canceled'].forEach(function (n) {
+        document.addEventListener(n, function (e) { eventos.push({ n: n, d: e.detail, alvo: e.target }); });
+    });
+    var ultimo = function () { return eventos[eventos.length - 1] || null; };
+
+    OZI.ready(async function () {
+        var todos = true;
+        todos = check('0 OZI.behaviors.confirm exposto; o modal veio pelas deps', !!OZI.behaviors.confirm && typeof OZI.components.modal.confirm === 'function') && todos;
+
+        // 1 — botão com ouvinte: segura, pergunta, refaz
+        $('b1').focus();
+        $('b1').click();
+        var d = topo();
+        todos = check('1a o clique abre o confirm e o ouvinte do app NÃO roda', !!d && nAbertas() === 1 && !cliques.b1, String(cliques.b1)) && todos;
+        todos = check('1b mensagem e os 5 atributos de opção (title, variant, ok, cancel, icon)', msg() === 'Excluir o cliente 1042?'
+            && d.querySelector('.ozi-modal-title').textContent === 'Excluir cliente' && d.classList.contains('ozi-modal--danger')
+            && d.querySelector('.ozi-modal-ok').textContent === 'Excluir' && d.querySelector('.ozi-modal-cancel').textContent === 'Voltar'
+            && !!d.querySelector('i.ozi-modal-icon.mdi.mdi-delete')) && todos;
+        todos = check('1c danger: foco no Voltar (Cancelar)', document.activeElement === d.querySelector('.ozi-modal-cancel'), ativo()) && todos;
+        $('b1').click();
+        todos = check('1d clique duplo: o 2º clique não abre outro nem roda o ouvinte', nAbertas() === 1 && !cliques.b1) && todos;
+        sim(); await wait(0);
+        todos = check('1e confirmou: o ouvinte do app roda uma vez', cliques.b1 === 1, String(cliques.b1)) && todos;
+        var ev = ultimo();
+        todos = check('1f ozi:confirm-confirmed no botão, com a mensagem', !!ev && ev.n === 'ozi:confirm-confirmed' && ev.alvo === $('b1')
+            && ev.d.value === true && ev.d.message === 'Excluir o cliente 1042?' && ev.d.component === 'ozi-confirm' && ev.d.name === 'b1', ev && JSON.stringify(ev.d)) && todos;
+        await wait(FECHA);
+        todos = check('1g depois: nada aberto, foco de volta no botão', nAbertas() === 0 && document.activeElement === $('b1'), ativo()) && todos;
+
+        // 2 — cancelar
+        $('b1').click(); nao(); await wait(0);
+        todos = check('2a cancelou: o ouvinte não roda; ozi:confirm-canceled', cliques.b1 === 1 && ultimo().n === 'ozi:confirm-canceled' && ultimo().d.value === false) && todos;
+        await wait(FECHA);
+        todos = check('2b o foco volta ao botão', document.activeElement === $('b1'), ativo()) && todos;
+        $('b1').click(); esc(); await wait(FECHA);
+        todos = check('2c Esc também cancela', cliques.b1 === 1 && nAbertas() === 0) && todos;
+
+        // 3 — link
+        location.hash = '';
+        $('lnk').click();
+        todos = check('3a link: o clique pergunta e não navega', nAbertas() === 1 && location.hash === '') && todos;
+        sim(); await wait(0);
+        todos = check('3b confirmou: o link navega', location.hash === '#destino', location.hash) && todos;
+        await wait(FECHA);
+        location.hash = '';
+        $('lnk').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }));
+        todos = check('3c Ctrl+clique também pergunta', nAbertas() === 1 && location.hash === '') && todos;
+        nao(); await wait(FECHA);
+        todos = check('3d cancelado, não navega', location.hash === '') && todos;
+
+        // 4 — aninhado, vazio, mudado depois, pelo código, desabilitado
+        $('dentro').click();
+        todos = check('4a aninhado: vale o mais próximo (um só diálogo)', nAbertas() === 1 && msg() === 'dentro') && todos;
+        nao(); await wait(FECHA);
+        $('so-fora').click();
+        todos = check('4b o de fora vale para o que está dentro dele', nAbertas() === 1 && msg() === 'fora' && !cliques['so-fora']) && todos;
+        sim(); await wait(FECHA);
+        todos = check('4c confirmado, o botão de dentro roda', cliques['so-fora'] === 1) && todos;
+        $('b-simples').click();
+        todos = check('4d vazio: a pergunta padrão do idioma (confirm.default)', msg() === 'Confirmar esta ação?', msg()) && todos;
+        nao(); await wait(FECHA);
+        $('b-simples').setAttribute('data-ozi-confirm', 'Mudou?');
+        $('b-simples').click();
+        todos = check('4e atributo mudado: vale no próximo clique', msg() === 'Mudou?') && todos;
+        nao(); await wait(FECHA);
+        $('b-simples').removeAttribute('data-ozi-confirm');
+        $('b-simples').click();
+        todos = check('4f atributo tirado: o clique passa direto', nAbertas() === 0 && cliques['b-simples'] === 1) && todos;
+        $('b-simples').setAttribute('data-ozi-confirm', '');
+        $('b-off').click();
+        todos = check('4g botão desabilitado: nem pergunta', nAbertas() === 0) && todos;
+
+        // 5 — formulário: o validate antes
+        envios.length = 0; avisos.length = 0;
+        $('f1btn').click(); await wait(50);
+        todos = check('5a form inválido: o validate barra e o diálogo nem abre', nAbertas() === 0 && envios.length === 0) && todos;
+        todos = check('5b o foco vai ao campo inválido (o validate)', document.activeElement === $('f1nome'), ativo()) && todos;
+        $('f1nome').click(); await wait(0);
+        todos = check('5a2 clique num campo do form com a pergunta: não pergunta (no form, só o envio)', nAbertas() === 0) && todos;
+        $('f1nome').value = 'Ana';
+        $('f1btn').click(); await wait(0);
+        todos = check('5c form válido: pergunta no envio, e o envio do app espera', nAbertas() === 1 && msg() === 'Enviar o pedido?' && envios.length === 0) && todos;
+        $('f1btn').click();
+        $('f1').requestSubmit();
+        todos = check('5d envio duplo: segurado (um só diálogo, nada enviado)', nAbertas() === 1 && envios.length === 0) && todos;
+        sim(); await wait(0);
+        todos = check('5e confirmou: um envio, com o botão (nome e valor)', envios.length === 1 && envios[0].form === 'f1' && envios[0].sub === 'f1btn'
+            && envios[0].acao === 'salvar', JSON.stringify(envios)) && todos;
+        await wait(FECHA);
+        $('f1btn').focus();   // o clique de mouse foca o botão; o .click() do código não
+        $('f1btn').click(); nao(); await wait(FECHA);
+        todos = check('5f cancelou: nada enviado; foco de volta ao botão', envios.length === 1 && document.activeElement === $('f1btn'), ativo()) && todos;
+        envios.length = 0;
+        $('f1').requestSubmit();
+        todos = check('5g envio sem botão (Enter num campo, requestSubmit): pergunta', nAbertas() === 1) && todos;
+        sim(); await wait(FECHA);
+        todos = check('5h confirmado: envia, sem botão', envios.length === 1 && envios[0].sub === null, JSON.stringify(envios)) && todos;
+
+        // 5i — a ordem não depende de quem registrou primeiro: um gate registrado DEPOIS do ozi-confirm (na captura do
+        // document, como o do validate) ainda barra antes da pergunta, porque a pergunta é decidida no próprio form
+        var barra = true;
+        var gateTardio = function (e) { if (barra && e.target === $('f1')) { e.preventDefault(); e.stopImmediatePropagation(); } };
+        document.addEventListener('submit', gateTardio, true);
+        envios.length = 0;
+        $('f1').requestSubmit(); await wait(0);
+        todos = check('5i gate registrado depois do ozi-confirm: barra e o diálogo nem abre', nAbertas() === 0 && envios.length === 0) && todos;
+        document.removeEventListener('submit', gateTardio, true);
+
+        // 6 — botão de envio com o atributo, num form sem ele: o clique do botão (wire:click) espera também
+        envios.length = 0; cliques.f2btn = 0;
+        $('f2btn').click(); await wait(0);
+        todos = check('6a botão de envio com a pergunta: o ouvinte de clique dele e o envio esperam', nAbertas() === 1 && msg() === 'Apagar?'
+            && cliques.f2btn === 0 && envios.length === 0) && todos;
+        sim(); await wait(0);
+        todos = check('6b confirmou: o clique roda uma vez e o form envia com o botão', cliques.f2btn === 1 && envios.length === 1 && envios[0].acao === 'apagar',
+            cliques.f2btn + ' ' + JSON.stringify(envios)) && todos;
+        await wait(FECHA);
+        envios.length = 0;
+        $('f2outro').click(); await wait(0);
+        todos = check('6c outro botão do mesmo form, sem o atributo: envia sem perguntar', nAbertas() === 0 && envios.length === 1 && envios[0].acao === 'salvar') && todos;
+
+        // 7 — sem o modal: passa com aviso
+        var modal = OZI.components.modal;
+        OZI.components.modal = undefined;
+        avisos.length = 0; cliques.b1 = 0;
+        $('b1').click();
+        OZI.components.modal = modal;
+        todos = check('7 sem o modal: o clique passa e um aviso diz por quê', cliques.b1 === 1 && nAbertas() === 0
+            && avisos.some(function (a) { return /ozi-modal/.test(a) && /SEM perguntar/.test(a); }), avisos.join(' | ').slice(0, 200)) && todos;
+
+        // 8 — inspect e W001
+        var ins = OZI.behaviors.confirm.inspect($('b1'));
+        todos = check('8a inspect: pergunta, opções e quando pergunta', !!ins && ins.message === 'Excluir o cliente 1042?' && ins.options.okText === 'Excluir'
+            && ins.on === 'click' && OZI.behaviors.confirm.inspect($('f1btn')).on === 'submit', JSON.stringify(ins)) && todos;
+        avisos.length = 0;
+        OZI.attrs.scan(document);
+        todos = check('8b W001 calado nos 6 atributos', !avisos.some(function (a) { return /OZI-W001/.test(a); }), avisos.join(' | ').slice(0, 200)) && todos;
+        $('b-ruim').setAttribute('data-ozi-confirm-tittle', 'x');
+        OZI.attrs.scan(document);
+        todos = check('8c W001 avisa erro de digitação (data-ozi-confirm-tittle)', avisos.some(function (a) { return /OZI-W001/.test(a) && /data-ozi-confirm-tittle/.test(a); })) && todos;
+        $('b-ruim').removeAttribute('data-ozi-confirm-tittle');
+        todos = check('9 nada aberto no fim', nAbertas() === 0) && todos;
+
+        vered.textContent = todos ? '✓ ACEITE ozi-confirm: PASSOU' : '✗ ACEITE ozi-confirm: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+    var vered = document.getElementById('veredito');
+</script>
+</body>
+</html>

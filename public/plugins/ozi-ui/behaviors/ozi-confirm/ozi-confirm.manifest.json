@@ -1,0 +1,40 @@
+{
+ "_": "Fonte única dos atributos do ozi-confirm (K2 camada 2, 3.0). Lido por tools/build-manifest.mjs (confere a deriva com o código e gera o registro do OZI-W001 em core/ozi-attrs.js) e pelo site. Formato 2: a fatia de execução é embutida no js/ozi-confirm.js pelo build.",
+ "format": 2,
+ "plugin": "ozi-confirm",
+ "namespace": "confirm",
+ "type": "behavior",
+ "deps": ["modal"],
+ "groups": [
+  { "id": "confirm", "title": { "pt-BR": "Confirmar antes", "en": "Confirm first", "es": "Confirmar antes" },
+    "note": { "pt-BR": "Pede confirmação antes da ação do elemento, sem JS: num botão ou link (com `ozi-load`, `wire:click`, `href` ou um ouvinte seu), o clique é segurado antes de qualquer outro ouvinte e refeito se a pessoa confirmar; num `<form>` ou num botão de envio, a pergunta vem no envio, **depois do `ozi-validate`** (form inválido nem pergunta). O diálogo é o `OZI.components.modal.confirm()`: foco no OK, no Cancelar com `-variant=\"danger\"`; Esc, X e clique fora cancelam. Os atributos são lidos na hora do clique. Sem o `modal` carregado, o clique passa e um aviso de desenvolvimento diz por quê.", "en": "Asks for confirmation before the element's action, without JS: on a button or link (with `ozi-load`, `wire:click`, `href` or your own listener), the click is held before any other listener and redone if the person confirms; on a `<form>` or a submit button, the question comes on submit, **after `ozi-validate`** (an invalid form does not ask). The dialog is `OZI.components.modal.confirm()`: focus on OK, on Cancel with `-variant=\"danger\"`; Esc, the X and a click outside cancel. The attributes are read at click time. Without `modal` loaded, the click goes through and a development warning says why.", "es": "Pide confirmación antes de la acción del elemento, sin JS: en un botón o enlace (con `ozi-load`, `wire:click`, `href` o un oyente suyo), el clic se retiene antes de cualquier otro oyente y se rehace si la persona confirma; en un `<form>` o un botón de envío, la pregunta llega en el envío, **después de `ozi-validate`** (un form inválido no pregunta). El diálogo es `OZI.components.modal.confirm()`: foco en OK, en Cancelar con `-variant=\"danger\"`; Esc, la X y el clic fuera cancelan. Los atributos se leen en el momento del clic. Sin `modal` cargado, el clic pasa y un aviso de desarrollo dice por qué." } }
+ ],
+ "attributes": [
+  { "name": "data-ozi-confirm", "group": "confirm", "type": "string", "required": true, "example": "Excluir o cliente?",
+    "desc": { "pt-BR": "A pergunta (só texto). Vazio: \"Confirmar esta ação?\" no idioma da página", "en": "The question (text only). Empty: \"Confirm this action?\" in the page language", "es": "La pregunta (solo texto). Vacío: \"¿Confirmar esta acción?\" en el idioma de la página" } },
+  { "name": "data-ozi-confirm-title", "group": "confirm", "type": "string", "example": "Excluir cliente",
+    "desc": { "pt-BR": "O título do diálogo", "en": "The dialog title", "es": "El título del diálogo" } },
+  { "name": "data-ozi-confirm-variant", "group": "confirm", "type": "enum", "values": ["primary", "danger", "success", "warning", "info"], "default": "primary", "example": "danger",
+    "desc": { "pt-BR": "A cor do botão OK e do ícone; `danger` põe o foco no Cancelar", "en": "The color of the OK button and the icon; `danger` puts the focus on Cancel", "es": "El color del botón OK y del ícono; `danger` pone el foco en Cancelar" } },
+  { "name": "data-ozi-confirm-ok", "group": "confirm", "type": "string", "example": "Excluir",
+    "desc": { "pt-BR": "O texto do botão OK (padrão: \"Confirmar\")", "en": "The OK button text (default: \"Confirm\")", "es": "El texto del botón OK (por defecto: \"Confirmar\")" } },
+  { "name": "data-ozi-confirm-cancel", "group": "confirm", "type": "string", "example": "Voltar",
+    "desc": { "pt-BR": "O texto do botão Cancelar (padrão: \"Cancelar\")", "en": "The Cancel button text (default: \"Cancel\")", "es": "El texto del botón Cancelar (por defecto: \"Cancelar\")" } },
+  { "name": "data-ozi-confirm-icon", "group": "confirm", "type": "string", "example": "mdi mdi-delete",
+    "desc": { "pt-BR": "Classes de um ícone no lugar do ícone da variante", "en": "Classes of an icon instead of the variant icon", "es": "Clases de un ícono en lugar del ícono de la variante" } }
+ ],
+ "shared": [],
+ "internal": [],
+ "events": [
+  { "name": "ozi:confirm-confirmed", "detail": { "component": "'ozi-confirm'", "name": "string | null", "value": "true", "source": "'user'", "message": "string" } },
+  { "name": "ozi:confirm-canceled", "detail": { "component": "'ozi-confirm'", "name": "string | null", "value": "false", "source": "'user'", "message": "string" } }
+ ],
+ "lang": ["confirm.default"],
+ "api": [
+  { "name": "inspect", "args": ["el: Element"], "returns": "object | null",
+    "desc": { "pt-BR": "Gancho do `OZI.inspect`: a pergunta, as opções lidas e se a pergunta vem no clique ou no envio (só leitura)", "en": "`OZI.inspect` hook: the question, the options read and whether it asks on click or on submit (read-only)", "es": "Gancho de `OZI.inspect`: la pregunta, las opciones leídas y si pregunta en el clic o en el envío (solo lectura)" } }
+ ],
+ "parts": [],
+ "slots": [],
+ "value": null
+}

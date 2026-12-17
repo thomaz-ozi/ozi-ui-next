@@ -77,6 +77,20 @@ listed where they changed.
       title, the message names the dialog. New i18n key `common.ok`.
     - Events are the modal's own, with `content: 'confirm' | 'alert'` and the choice in `value`. Two dialogs at
       once stack, each with its own Promise (no queue).
+- **`ozi-confirm`** (3.0, new): `data-ozi-confirm="Delete this client?"` asks before the element's action, without
+  JS. Key `confirm` in `@oziScripts` (it brings `modal`). Options: `-title`, `-variant`, `-ok`, `-cancel`,
+  `-icon`. The attributes are read at click time. The dialog is `OZI.components.modal.confirm()`.
+  - On a button or link, the click is held in the capture phase on `document`, before `ozi-load`, `wire:click`,
+    `href` or your own listeners. If the person confirms, the click is redone where it happened and runs once.
+    Cancel does nothing and the focus goes back. A second click while the dialog is open is held. Ctrl/Shift + click
+    on a link asks too.
+  - On a `<form>` or a submit button, the question comes on submit, **after `ozi-validate`**: an invalid form does
+    not ask. The order does not depend on which script loaded first, because the question is decided on the form
+    itself. On confirm, the submit button is clicked again: its click listeners run, and the form sends the
+    button's name and value. A second submit while the dialog is open is held.
+  - An empty value asks "Confirm this action?" in the page language (new key `confirm.default`). Without `modal`
+    loaded, the action goes on and a development warning says why. Events `ozi:confirm-confirmed` and
+    `ozi:confirm-canceled` fire on the element.
 - **ozi-select** and **ozi-autocomplete**: the list is a popover (`popover="manual"`, top layer) when the browser has
   the Popover API, kept in the same place in the DOM. It is no longer cut by what scrolls around it (a modal with
   `-scroll`, a sidebar, a fixed-height card, a scrolling table): fixed position computed from the field, same left

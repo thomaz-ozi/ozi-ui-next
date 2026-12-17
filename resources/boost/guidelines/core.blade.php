@@ -64,6 +64,9 @@ For a yes/no question in JS, use the ready-made dialog instead of the browser's 
 `if (await OZI.components.modal.confirm('Delete this client?', { variant: 'danger', okText: 'Delete' })) { ... }`.
 It resolves `true` only on OK; Esc, the X and a click outside give `false`. `OZI.components.modal.alert(message)`
 shows a notice with one OK button. The message is plain text (HTML is not rendered; `\n` is a line break).
+Without JS, put `data-ozi-confirm="Delete this client?"` on the button, link or `<form>` (add the `confirm` key
+to `@oziScripts`); `data-ozi-confirm-variant="danger"` and `data-ozi-confirm-ok="Delete"` are optional. It works with
+`wire:click`, `wire:submit` and `ozi-load`, and on a form it asks only after `ozi-validate` passes.
 
 ### Check your work
 

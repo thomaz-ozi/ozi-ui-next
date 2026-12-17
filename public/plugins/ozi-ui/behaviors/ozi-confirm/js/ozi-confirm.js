@@ -1,0 +1,266 @@
+/**
+ * ------------------------------------------
+ * ozi-confirm
+ * ------------------------------------------
+ * Pacote ozi-ui/core 3.x — sem número próprio: a versão é a do pacote (tag, #56/#57).
+ *
+ * 3.0 (2026-12-17) — K2, camada 2: novo (ozi-modal-dialogos.md §7, os 4 pontos decididos com o autor em 17/12).
+ * O caso real: o `data-zld-confirm` do Central RH nunca existiu e os botões excluíam sem perguntar.
+ *   1. data-ozi-confirm="pergunta" + -title, -variant, -ok, -cancel, -icon; o diálogo é o
+ *      OZI.components.modal.confirm() da camada 1 (deps: modal). Atributos lidos na hora do clique.
+ *   2. Fora de formulário: ouvinte de click na CAPTURA do document (antes do ozi-load, do wire:click e dos ouvintes
+ *      do app); segura, pergunta e, se confirmar, refaz o clique no mesmo elemento, marcado para passar direto.
+ *      Com o diálogo daquele elemento aberto, os cliques nele são segurados. Ctrl/Shift + clique também pergunta.
+ *   3. Formulário (<form data-ozi-confirm> ou um botão de envio com o atributo): a pergunta vem no SUBMIT, depois do
+ *      gate do ozi-validate. A ordem sai sem um plugin chamar o outro: o ouvinte do document só ARMA um ouvinte de
+ *      captura no próprio <form>; o gate do validate (captura do document) roda antes de o evento chegar ao form e,
+ *      se barrar (stopImmediatePropagation), o ozi-confirm nem é chamado. O clique no botão de envio também é
+ *      segurado para os ouvintes de clique dele (wire:click, ozi-load), mas a ação padrão (o envio) segue; se
+ *      confirmar, o clique é refeito (ouvintes + envio, com o nome e o valor do botão), senão requestSubmit().
+ *   4. Vazio = confirm.default do idioma; sem o modal, o clique passa com aviso de desenvolvimento; eventos
+ *      ozi:confirm-confirmed / ozi:confirm-canceled no elemento.
+ *
+ * Dependências: ozi.js (OZI.helpers, OZI.lang, OZI.attrs), components/ozi-modal. Expõe: OZI.behaviors.confirm.
+ */
+
+(function (window, document) {
+    'use strict';
+
+    if (Object.prototype.hasOwnProperty.call(window, 'OziConfirm')) return;
+
+    var ATTRS = {
+        root:    'data-ozi-confirm',
+        title:   'data-ozi-confirm-title',
+        variant: 'data-ozi-confirm-variant',
+        ok:      'data-ozi-confirm-ok',
+        cancel:  'data-ozi-confirm-cancel',
+        icon:    'data-ozi-confirm-icon'
+    };
+
+    // >>> manifest:runtime — fatia de execução de behaviors/ozi-confirm/ozi-confirm.manifest.json, gerada por tools/build-manifest.mjs; não editar à mão
+    var MANIFEST = {
+        "format": 2,
+        "plugin": "ozi-confirm",
+        "namespace": "confirm",
+        "attributes": [
+            {"name": "data-ozi-confirm", "type": "string"},
+            {"name": "data-ozi-confirm-title", "type": "string"},
+            {"name": "data-ozi-confirm-variant", "type": "enum", "default": "primary", "values": ["primary", "danger", "success", "warning", "info"]},
+            {"name": "data-ozi-confirm-ok", "type": "string"},
+            {"name": "data-ozi-confirm-cancel", "type": "string"},
+            {"name": "data-ozi-confirm-icon", "type": "string"}
+        ],
+        "events": [
+            {"name": "ozi:confirm-confirmed", "detail": {"component": "'ozi-confirm'", "name": "string | null", "value": "true", "source": "'user'", "message": "string"}},
+            {"name": "ozi:confirm-canceled", "detail": {"component": "'ozi-confirm'", "name": "string | null", "value": "false", "source": "'user'", "message": "string"}}
+        ],
+        "api": ["inspect"],
+        "slots": [],
+        "value": null
+    };
+    // <<< manifest:runtime
+
+    (function () {
+        var a = window.OziAttrs || (window.OZI && window.OZI.attrs);
+        if (a && typeof a._registerManifest === 'function') a._registerManifest(MANIFEST);
+    })();
+
+    var SET = typeof WeakSet === 'function';
+    var _pass    = SET ? new WeakSet() : null;   // o clique/envio refeito pelo próprio ozi-confirm: passa direto
+    var _pending = SET ? new WeakSet() : null;   // elemento (ou form) com o diálogo aberto
+    var _armed   = SET ? new WeakSet() : null;   // forms com o ouvinte de captura já posto
+
+
+    // ---------------------------------------------
+    // [1] UTILITÁRIOS
+    // ---------------------------------------------
+
+    function t(key, fallback) {
+        var lang = window.OZI && window.OZI.lang;
+        if (lang && typeof lang.t === 'function') {
+            var v = lang.t(key);
+            if (v && v !== key) return v;
+        }
+        return fallback;
+    }
+
+    function devWarn(key, text) {
+        var h = window.OZI && window.OZI.helpers;
+        if (h && typeof h._devWarn === 'function') return h._devWarn(key, text, 'confirm');
+        if (window.console) console.warn('[OZI:confirm] ' + text['pt-BR']);
+        return true;
+    }
+
+    function emit(el, name, detail) {
+        var h = window.OZI && window.OZI.helpers;
+        if (h && typeof h.emit === 'function') return h.emit(el, name, detail, { cancelable: false });
+        return el.dispatchEvent(new CustomEvent(name, { bubbles: true, detail: detail }));
+    }
+
+    function modalApi() {
+        var m = window.OZI && window.OZI.components && window.OZI.components.modal;
+        return m && typeof m.confirm === 'function' ? m : null;
+    }
+
+    function messageOf(el) {
+        var m = el.getAttribute(ATTRS.root);
+        return m && String(m).trim() ? String(m) : t('confirm.default', 'Confirmar esta ação?');
+    }
+
+    // as opções do confirm() da camada 1, pelos atributos (lidos na hora)
+    function optionsOf(el) {
+        var o = {}, v;
+        if ((v = el.getAttribute(ATTRS.title)))   o.title = v;
+        if ((v = el.getAttribute(ATTRS.variant))) o.variant = v;
+        if ((v = el.getAttribute(ATTRS.ok)))      o.okText = v;
+        if ((v = el.getAttribute(ATTRS.cancel)))  o.cancelText = v;
+        if ((v = el.getAttribute(ATTRS.icon)))    o.icon = v;
+        return o;
+    }
+
+    // o botão que envia um form (o mesmo que o navegador usa como `submitter`)
+    function submitterOf(target) {
+        var b = target.closest ? target.closest('button, input[type="submit"], input[type="image"]') : null;
+        if (!b || !b.form || b.disabled) return null;
+        if (b.tagName === 'BUTTON') return (b.getAttribute('type') || 'submit').toLowerCase() === 'submit' ? b : null;
+        return b;
+    }
+
+    function noModal(el) {
+        devWarn('confirm:no-modal', {
+            'pt-BR': 'data-ozi-confirm sem o ozi-modal carregado: a ação seguiu SEM perguntar. Carregue o modal (chave "modal" no @oziScripts; o "confirm" já o traz pelas deps).',
+            en:      'data-ozi-confirm without ozi-modal loaded: the action went on WITHOUT asking. Load the modal ("modal" key in @oziScripts; "confirm" already brings it through deps).',
+            es:      'data-ozi-confirm sin ozi-modal cargado: la acción siguió SIN preguntar. Cargue el modal (clave "modal" en @oziScripts; "confirm" ya lo trae por las deps).'
+        });
+    }
+
+    /** Abre o diálogo para `src` (quem tem o atributo); `lock` fica segurado enquanto ele está aberto. */
+    function ask(src, lock, then) {
+        var msg = messageOf(src);
+        if (_pending) _pending.add(lock);
+        modalApi().confirm(msg, optionsOf(src)).then(function (ok) {
+            if (_pending) _pending['delete'](lock);
+            var detail = { component: 'ozi-confirm', name: src.id || null, value: !!ok, source: 'user', message: msg };
+            if (ok) {
+                emit(src, 'ozi:confirm-confirmed', detail);
+                then();
+            } else {
+                emit(src, 'ozi:confirm-canceled', detail);
+            }
+        });
+    }
+
+    function hold(e) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+    }
+
+
+    // ---------------------------------------------
+    // [2] CLIQUE (fora de formulário) — ponto 2
+    // ---------------------------------------------
+
+    function onClick(e) {
+        var target = e.target;
+        if (!target || !target.closest) return;
+
+        // botão de envio de um form com a pergunta (nele ou no form): a pergunta vem no submit (ponto 3).
+        // Os ouvintes de clique dele (wire:click, ozi-load) esperam a resposta; o envio padrão segue até o form.
+        var sub = submitterOf(target);
+        if (sub && (sub.hasAttribute(ATTRS.root) || sub.form.hasAttribute(ATTRS.root))) {
+            if (_pass && _pass.has(sub)) return;   // o clique refeito: tudo roda
+            if (_pending && _pending.has(sub.form)) { hold(e); return; }
+            if (!modalApi()) { noModal(sub); return; }
+            e.stopImmediatePropagation();          // sem preventDefault: o envio segue para o validate e o form
+            return;
+        }
+
+        var el = target.closest('[' + ATTRS.root + ']');
+        if (!el || el.tagName === 'FORM') return;   // no form, só o envio pergunta
+        if (_pass && _pass.has(el)) return;
+        if (_pending && _pending.has(el)) { hold(e); return; }
+        if (!modalApi()) { noModal(el); return; }
+        hold(e);
+        // refaz onde a pessoa clicou (o botão dentro de um <div data-ozi-confirm> é quem tem o ouvinte)
+        var again = target.nodeType === 1 && el.contains(target) ? target : el;
+        ask(el, el, function () {
+            if (!el.isConnected) return;
+            if (!again.isConnected) again = el;
+            if (_pass) _pass.add(el);
+            try { again.click(); } finally { if (_pass) _pass['delete'](el); }
+        });
+    }
+
+
+    // ---------------------------------------------
+    // [3] ENVIO DE FORMULÁRIO — ponto 3 (o validate antes, decidido no próprio form)
+    // ---------------------------------------------
+
+    function sourceOf(form, sub) {
+        if (sub && sub.hasAttribute(ATTRS.root)) return sub;
+        return form.hasAttribute(ATTRS.root) ? form : null;
+    }
+
+    // na captura do document: só arma o ouvinte do form (que roda depois do gate do validate)
+    function onSubmitArm(e) {
+        var form = e.target;
+        if (!form || form.tagName !== 'FORM' || !sourceOf(form, e.submitter)) return;
+        if (_armed && _armed.has(form)) return;
+        if (_armed) _armed.add(form);
+        form.addEventListener('submit', onFormSubmit, true);
+    }
+
+    function onFormSubmit(e) {
+        var form = e.currentTarget, sub = e.submitter || null;
+        var src = sourceOf(form, sub);
+        if (!src) return;
+        if (_pass && _pass.has(form)) return;
+        if (_pending && _pending.has(form)) { hold(e); return; }
+        if (!modalApi()) { noModal(src); return; }
+        hold(e);
+        ask(src, form, function () {
+            if (!form.isConnected) return;
+            if (_pass) _pass.add(form);
+            try {
+                // o botão de novo: os ouvintes de clique dele rodam e o envio leva o nome e o valor dele
+                if (sub && sub.isConnected && sub.form === form && !sub.disabled) {
+                    if (_pass) _pass.add(sub);
+                    try { sub.click(); } finally { if (_pass) _pass['delete'](sub); }
+                } else if (typeof form.requestSubmit === 'function') {
+                    form.requestSubmit();
+                } else {
+                    form.submit();
+                }
+            } finally {
+                if (_pass) _pass['delete'](form);
+            }
+        });
+    }
+
+    document.addEventListener('click', onClick, true);
+    document.addEventListener('submit', onSubmitArm, true);
+
+
+    // ---------------------------------------------
+    // [4] API — OZI.behaviors.confirm
+    // ---------------------------------------------
+
+    var api = {
+        attrs: ATTRS,
+        inspect: function (el) {
+            el = el && el.closest ? el.closest('[' + ATTRS.root + ']') : null;
+            if (!el) return null;
+            var isSub = !!submitterOf(el) || el.tagName === 'FORM';
+            return { message: messageOf(el), options: optionsOf(el), on: isSub ? 'submit' : 'click', modal: !!modalApi() };
+        }
+    };
+
+    Object.defineProperty(window, 'OziConfirm', { value: api, enumerable: false, configurable: true });
+
+    function _expose() {
+        if (window.OZI && window.OZI.behaviors) window.OZI.behaviors.confirm = api;
+    }
+    if (window.OZI && window.OZI.behaviors) _expose();
+    else document.addEventListener('DOMContentLoaded', _expose);
+
+})(window, document);
