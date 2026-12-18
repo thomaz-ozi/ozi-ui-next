@@ -65,7 +65,10 @@ listed where they changed.
     (`primary` by default, `danger`, `success`, `warning`, `info`), `okText`, `cancelText`, `static`,
     `size` (`sm` by default) and `id`; any other option is ignored with a development warning.
     - The buttons take their classes from the theme `classMap` (`buttonPrimary`, `buttonDanger` with
-      `variant: 'danger'`, `buttonSecondary`), plus `.ozi-modal-btn`. The `default` theme no longer needs
+      `variant: 'danger'`, `buttonSecondary`), plus `.ozi-modal-btn`. These three keys are now in the core theme
+      presets too, with the same classes as `themes/<theme>/classmap.js`: `oziConf({ theme: 'bootstrap5' })` alone
+      gives the app's `.btn btn-primary` / `btn-secondary` / `btn-danger`, and `tailwind` its utilities (the
+      `@source` of the theme `classmap.js` still covers them). The `default` theme no longer needs
       `ozi-utilities` for them. Cancel sits on the left, OK on the right. Without `icon`, the header shows the
       variant's icon in the `ozi-alert` text color.
     - Focus goes to OK; with `variant: 'danger'`, to Cancel, so a stray Enter does not delete. Enter only presses
@@ -77,6 +80,11 @@ listed where they changed.
       title, the message names the dialog. New i18n key `common.ok`.
     - Events are the modal's own, with `content: 'confirm' | 'alert'` and the choice in `value`. Two dialogs at
       once stack, each with its own Promise (no queue).
+  - **Double-click guard (500 ms):** for the first 500 ms after a layer opens, a mouse click (`detail > 0`) on its
+    backdrop, on a close control (the X, `data-ozi-modal-close` / `data-ozi-sidebar-close`) or on a button of a
+    ready-made dialog is ignored. It is the second click of a double-click on the trigger: before, it closed the layer
+    at once or, worse, hit the OK of a dialog that opened under the cursor and confirmed without the person reading
+    it. The keyboard and `el.click()` work from the start, and the content of the layer is not affected.
 - **`ozi-confirm`** (3.0, new): `data-ozi-confirm="Delete this client?"` asks before the element's action, without
   JS. Key `confirm` in `@oziScripts` (it brings `modal`). Options: `-title`, `-variant`, `-ok`, `-cancel`,
   `-icon`. The attributes are read at click time. The dialog is `OZI.components.modal.confirm()`.

@@ -309,6 +309,80 @@ visíveis.</p>
         oziConf({ classMap: antes });
         todos = check('12 os botões usam o classMap do tema (buttonPrimary, buttonSecondary, buttonDanger)', okP && okD) && todos;
 
+        // 12b — (camada 4, autor) com só oziConf({ theme }), sem o themes/<tema>/classmap.js, o preset do core já traz
+        //       as chaves dos botões: no bootstrap5 o diálogo usa o .btn do app; no tailwind, os utilitários
+        var temaAntes = OZI.conf.theme, porTema = {};
+        var esperado = { bootstrap5: ['btn btn-primary', 'btn btn-secondary', 'btn btn-danger'],
+                         tailwind: ['bg-blue-600 text-white', 'bg-gray-200 text-gray-800', 'bg-red-600 text-white'],
+                         'default': ['ozi-btn-primary', 'ozi-btn-secondary', 'ozi-btn-danger'] };
+        for (var tema in esperado) {
+            oziConf({ theme: tema });
+            o = observa(modal.confirm('Tema ' + tema));
+            d = topo();
+            var p1 = temClasses(d.querySelector('.ozi-modal-ok'), esperado[tema][0]) && temClasses(d.querySelector('.ozi-modal-cancel'), esperado[tema][1]);
+            esc(); await wait(FECHA);
+            o = observa(modal.confirm('Tema ' + tema + ', danger', { variant: 'danger' }));
+            d = topo();
+            porTema[tema] = p1 && temClasses(d.querySelector('.ozi-modal-ok'), esperado[tema][2]) ? 'ok' : d.querySelector('.ozi-modal-ok').className;
+            esc(); await wait(FECHA);
+        }
+        oziConf({ theme: temaAntes === 'default' ? 'tailwind' : 'default' }); oziConf({ theme: temaAntes });
+        todos = check('12b só oziConf({ theme }) já põe os botões do tema (bootstrap5, tailwind, default)', porTema.bootstrap5 === 'ok' && porTema.tailwind === 'ok' && porTema['default'] === 'ok',
+            JSON.stringify(porTema)) && todos;
+
+        // 13 — a janela de 500 ms (camada 4, autor): o 2º clique de um clique duplo no gatilho cai na camada que acabou
+        //      de abrir. Clique de ponteiro (detail > 0) no OK, no X, no Cancelar ou no fundo, antes de 500 ms: ignorado.
+        // fechar começa no ozi:modal-close (a camada fica na pilha até o fim da animação): conta os pedidos de fechar
+        var fechou = function (nome) { return eventos.filter(function (e) { return e.n === 'ozi:modal-close' && e.d.name === nome; }).length; };
+        var ptr = function (el, n) { el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, detail: n || 2 }));
+            el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: n || 2 })); };
+        o = observa(modal.confirm('Excluir o cliente?', { variant: 'danger', okText: 'Excluir' }));
+        d = topo();
+        ptr(d.querySelector('.ozi-modal-ok')); await wait(0);
+        todos = check('13a OK com o mouse logo ao abrir: ignorado (o diálogo espera)', !o.feito && d.open && d.isConnected) && todos;
+        ptr(d.querySelector('.ozi-modal-close')); ptr(d.querySelector('.ozi-modal-cancel')); ptr(d); await wait(0);
+        todos = check('13b X, Cancelar e fundo com o mouse logo ao abrir: ignorados', !o.feito && d.open && abertas() === d.id, abertas()) && todos;
+        await wait(300);
+        ptr(d.querySelector('.ozi-modal-ok'), 1); await wait(0);
+        todos = check('13c aos 300 ms, também o clique simples (detail 1) é ignorado', !o.feito && d.open) && todos;
+        await wait(250);
+        ptr(d.querySelector('.ozi-modal-ok'), 1); await wait(0);
+        todos = check('13d depois de 500 ms, o OK com o mouse vale (true)', o.feito && o.valor === true, String(o.valor)) && todos;
+        await wait(FECHA);
+        o = observa(modal.confirm('Pelo teclado?'));
+        d = topo();
+        d.querySelector('.ozi-modal-ok').click(); await wait(0);
+        todos = check('13e teclado e el.click() (detail 0) valem na hora', o.feito && o.valor === true, String(o.valor)) && todos;
+        await wait(FECHA);
+        o = observa(modal.alert('Aviso'));
+        d = topo();
+        ptr(d.querySelector('.ozi-modal-ok')); await wait(0);
+        todos = check('13f alert: o OK com o mouse logo ao abrir também espera', !o.feito && d.open) && todos;
+        esc(); await wait(FECHA);
+        // modal comum: o fundo e o X têm a janela; o conteúdo, não
+        var conteudo = document.createElement('div'), cliques = 0;
+        conteudo.innerHTML = '<button type="button" id="m13dentro">dentro</button>';
+        conteudo.firstChild.addEventListener('click', function () { cliques++; });
+        modal.open({ element: conteudo, id: 'm13' });
+        d = topo();
+        ptr(d); ptr(d.querySelector('.ozi-modal-close')); await wait(0);
+        todos = check('13g modal comum: fundo e X com o mouse logo ao abrir não fecham', d.open && abertas() === 'm13' && fechou('m13') === 0, abertas()) && todos;
+        ptr($('m13dentro')); await wait(0);
+        todos = check('13h o conteúdo da camada não tem janela (o botão de dentro recebe o clique)', cliques === 1) && todos;
+        await wait(520);
+        ptr(d, 1); await wait(FECHA);
+        todos = check('13i depois de 500 ms, o fundo fecha', abertas() === '', abertas()) && todos;
+        // keep: reabrir a camada guardada começa a janela de novo
+        modal.open({ element: document.createElement('div'), id: 'm13k', keep: true });
+        await wait(520); esc(); await wait(FECHA);
+        modal.open({ id: 'm13k' });
+        d = topo();
+        var k0 = fechou('m13k');
+        ptr(d); await wait(0);
+        todos = check('13j reabrir com keep começa a janela de novo', !!d && d.open && fechou('m13k') === k0, abertas()) && todos;
+        esc(); await wait(FECHA);
+        modal.destroy('m13k');
+
         vered.textContent = todos ? '✓ ACEITE ozi-modal-dialogos: PASSOU' : '✗ ACEITE ozi-modal-dialogos: FALHOU';
         vered.className = todos ? 'pass' : 'fail';
     });

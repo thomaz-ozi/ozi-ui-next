@@ -35,6 +35,10 @@
  *    - (2026-12-16, K4) entrada 'alert' (behaviors/ozi-alert), no 'all' antes do toggle.
  *    - (2026-12-17, K2 camada 2) entrada 'confirm' (behaviors/ozi-confirm; deps: modal; lang próprio), no 'all'
  *      depois do sidebar.
+ *    - (2026-12-18, K2 camada 4, autor) os presets dos 3 temas ganham buttonPrimary, buttonSecondary e buttonDanger,
+ *      com os valores de themes/<tema>/classmap.js: com só oziConf({ theme: 'bootstrap5' }) os botões do diálogo
+ *      pronto já são o .btn do app (antes, sem o classmap.js na página, saíam ozi-btn-*). No tailwind, as mesmas
+ *      classes do classmap.js (o @source dele, B38, continua cobrindo). O classmap.js do tema segue para personalizar.
  *    - (2026-12-16, K1) entradas 'layer' (modules/ozi-layer, o motor), 'modal' e 'sidebar' (deps: layer), no 'all'
  *    - (2026-12-16, K1 camada 2) 'layer' depende do 'load' (conteúdo por URL) e tem lang/{lang}.js
  *      antes do alert.
@@ -136,7 +140,10 @@
             valid:         'ozi-valid',
             formValidated: 'ozi-validated',
             feedback:      'ozi-feedback',
-            button:        'ozi-btn',
+            button:          'ozi-btn',
+            buttonPrimary:   'ozi-btn-primary',
+            buttonSecondary: 'ozi-btn-secondary',
+            buttonDanger:    'ozi-btn-danger',
             disabled:      'ozi-disabled'
         },
 
@@ -145,7 +152,10 @@
             valid:         'is-valid',
             formValidated: 'was-validated',
             feedback:      'invalid-feedback',
-            button:        'btn btn-primary',
+            button:          'btn btn-primary',
+            buttonPrimary:   'btn btn-primary',
+            buttonSecondary: 'btn btn-secondary',
+            buttonDanger:    'btn btn-danger',
             disabled:      'disabled'
         },
 
@@ -155,6 +165,10 @@
             formValidated: 'ozi-validated',
             feedback:      'text-red-500 text-sm mt-1',
             button:        'px-4 py-2 bg-blue-600 text-white rounded',
+            // [K2 camada 4] os mesmos textos de themes/tailwind/classmap.js (o @source dele cobre o build)
+            buttonPrimary:   'px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors',
+            buttonSecondary: 'px-4 py-2 bg-gray-200 text-gray-800 rounded hover:bg-gray-300 transition-colors',
+            buttonDanger:    'px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700 transition-colors',
             disabled:      'opacity-50 cursor-not-allowed'
         }
     };

@@ -52,6 +52,13 @@
  *   rodapé junto do `element`, `kind` (vira o `content` dos eventos), `role` e `labelledBy`/`describedBy` (aria),
  *   `escStatic` (com `static`, o Esc ainda fecha: no diálogo pronto o static segura só o clique fora).
  *
+ * 3.0 (2026-12-17) — K2, camada 4 (ozi-modal-dialogos.md §9, autor): a janela de 500 ms. Com o mouse de verdade, o 2º
+ *   clique de um clique duplo no gatilho cai na camada que acabou de abrir: no fundo (fechava na hora: a camada
+ *   piscava) ou, pior, no OK do diálogo pronto que abriu debaixo do cursor (confirmava sem a pessoa ler). Nos primeiros
+ *   500 ms depois de abrir, o clique de ponteiro (`detail > 0`) no fundo, num botão de fechar (o X, `-close`) ou num
+ *   botão do diálogo pronto (`confirm`/`alert`) é ignorado. O teclado (clique com `detail` 0) e o `el.click()` valem
+ *   desde o início; o conteúdo da camada (campos, links) não muda.
+ *
  * Dependências: ozi.js (OZI.helpers, OZI.hooks, OZI.lang, OZI.destroy), modules/ozi-load. Expõe: OZI.modules.layer.
  */
 
@@ -89,6 +96,7 @@
     var FIELDS = 'input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), ' +
         '[contenteditable=""], [contenteditable="true"]';
 
+    var GUARD_MS = 500;   // [K2 camada 4] a janela depois de abrir em que o clique de ponteiro nos controles é ignorado
     var _stack = [];      // camadas abertas, da de baixo para a do topo
     var _kept  = {};      // id → camada oculta (keep)
     var _seq   = 0;
@@ -290,6 +298,7 @@
         if (layer.backdrop) layer.el.showModal();
         else layer.el.showPopover();
         _stack.push(layer);
+        layer.shownAt = Date.now();
         syncScrollLock();
         focusTarget(layer).focus({ preventScroll: true });
         layer.opening = true;
@@ -318,6 +327,7 @@
         var layer = {
             id: o.id || (o.prefix + '-' + (++_seq)), prefix: o.prefix, el: b.el, panel: b.panel, body: b.body,
             backdrop: !!o.backdrop, keep: !!o.keep, isStatic: !!o.static, escStatic: !!o.escStatic, source: o.source || 'element',
+            closeAttr: o.closeAttr || null,
             trigger: o.trigger || document.activeElement, frames: o.frames, emit: o.emit, openSource: o.openSource,
             url: o.url || null, state: o.url ? 'loading' : 'ready', abort: null, adopted: !!o.adopt
         };
@@ -569,7 +579,27 @@
     // [4] ESC, FUNDO E O cancel DO <dialog>
     // ---------------------------------------------
 
+    /**
+     * [K2 camada 4] A janela de 500 ms: o clique de ponteiro que chega logo depois de abrir num controle (o fundo, o X
+     * ou outro botão de fechar, os botões do diálogo pronto) é o 2º clique de um clique duplo no gatilho, não uma
+     * decisão. Teclado e el.click() têm detail 0 e passam.
+     */
+    function tooSoon(layer, e) {
+        if (!(e.detail > 0) || Date.now() - (layer.shownAt || 0) >= GUARD_MS) return false;
+        var t = e.target;
+        if (t === layer.el) return true;   // o fundo
+        if (!t || !t.closest) return false;
+        if (layer.closeAttr && t.closest('[' + layer.closeAttr + ']')) return true;
+        return (layer.source === 'confirm' || layer.source === 'alert') && !!t.closest('button');
+    }
+
     function bindLayer(layer) {
+        // [K2 camada 4] na captura da própria camada: nem o ouvinte do botão nem o do document recebem o clique
+        layer.el.addEventListener('click', function (e) {
+            if (!tooSoon(layer, e)) return;
+            e.preventDefault();
+            e.stopImmediatePropagation();
+        }, true);
         // o clique no fundo é o clique no próprio <dialog> (o painel cobre o conteúdo); só se começou fora também
         var downOutside = false;
         layer.el.addEventListener('pointerdown', function (e) { downOutside = e.target === layer.el; });
