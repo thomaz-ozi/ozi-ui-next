@@ -85,6 +85,30 @@ listed where they changed.
     ready-made dialog is ignored. It is the second click of a double-click on the trigger: before, it closed the layer
     at once or, worse, hit the OK of a dialog that opened under the cursor and confirmed without the person reading
     it. The keyboard and `el.click()` work from the start, and the content of the layer is not affected.
+- **`ozi-notify`** (3.0, new): notices that appear and go away. `OZI.modules.notify('Client saved.')` and the
+  shortcuts `.success()`, `.error()`, `.warning()`, `.info()`; `.clear()` closes them all. Key `notify` in
+  `@oziScripts`/`@oziStyles` (no dependencies, no language file: the X uses `common.close`).
+  - Options: `type` (`info`, `success`, `warning`, `error`; `danger` is a synonym of `error`), `title`, `duration`
+    (5000 ms; `0` stays until closed), `closable`, `icon` (your icon class; `false` removes it), `position`
+    (`top-start`, `top-center`, `top-end` by default, `bottom-start`, `bottom-center`, `bottom-end`). The message
+    goes in as text (`\n` becomes a line break). Unknown options warn in development. App defaults:
+    `oziConf({ modules: { notify: { duration, position, max, duplicates } } })`.
+  - Returns the notice: `{ id, el, close(), closed }`, where `closed` is a Promise of when it leaves the screen.
+  - **Above everything, including a modal:** each position is a `popover` in the top layer, with no z-index. While a
+    modal (or a sidebar with backdrop) is open, the container moves inside it: outside a `showModal()` dialog the page
+    is inert, and the notice would show without taking clicks or reaching screen readers. It moves back when the
+    modal starts to close.
+  - Stack: the newest next to the edge, up to 5 visible per position (`max`), the rest queued; a queued notice's time
+    starts when it shows. An `error` does not wait: the oldest notice with a running time leaves to make room.
+  - Accessible: `role="status"` (`role="alert"` for `error`), `aria-atomic`; the text is set one frame after the
+    notice is in the page, so screen readers announce it. It never takes the focus. Mouse or focus over the stack
+    pauses its notices, a hidden tab pauses all, and the time resumes where it stopped. Esc closes a notice only
+    with the focus on it.
+  - The same notice (type, title, text and position) does not repeat: the one on screen restarts its time
+    (`duplicates: true` turns this off).
+  - Look: the `ozi-alert` colors (`--ozi-alert-{color}-*`, `error` → `danger`) painted over a solid surface, with a
+    shadow and a time bar, in the three themes, light and dark. Tokens `--ozi-notify-*`. The 2.x toast (white text on
+    the full color) failed contrast on every type.
 - **`ozi-confirm`** (3.0, new): `data-ozi-confirm="Delete this client?"` asks before the element's action, without
   JS. Key `confirm` in `@oziScripts` (it brings `modal`). Options: `-title`, `-variant`, `-ok`, `-cancel`,
   `-icon`. The attributes are read at click time. The dialog is `OZI.components.modal.confirm()`.

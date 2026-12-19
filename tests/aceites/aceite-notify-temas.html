@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-notify nos temas (K3, camada 1)</title>
+<link id="tok" rel="stylesheet" href="../plugins/ozi-ui/themes/default/tokens.css">
+<link id="drk" rel="stylesheet" href="../plugins/ozi-ui/themes/default/dark.css">
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    /* o Bootstrap 5.3 no escuro (só as variáveis do :root que o tema lê) */
+    html.bs[data-bs-theme="dark"] { --bs-body-bg: #212529; --bs-body-color: #dee2e6; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-notify</code> nos temas <small>(K3, camada 1, ponto 8: as cores do ozi-alert)</small></h1>
+<p>Critério: nos temas default, tailwind e bootstrap5, no claro e no escuro, os 4 tipos têm texto com contraste ≥ 4,5:1
+sobre o fundo de verdade (a cor do alert pintada sobre a superfície sólida); no escuro o fundo é escuro (luminância
+&lt; 0,2); a superfície é opaca (no tailwind escuro o fundo do alert é 50% transparente: o aviso não deixa o conteúdo de
+trás aparecer); o ícone tem a cor do texto; o contraste do 2.x (branco na cor cheia) não volta.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['notify'], lang: 'pt-BR' });
+    var erros = [];
+    window.addEventListener('error', function (ev) { erros.push(ev.message); });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $ = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var html = document.documentElement;
+    var BASE = '../plugins/ozi-ui/themes/';
+
+    var _cv = document.createElement('canvas'); _cv.width = _cv.height = 1;
+    var _cx = _cv.getContext('2d', { willReadFrequently: true });
+    // qualquer cor do CSS (rgb, color(srgb), oklch do Tailwind 4) pelo canvas; color(srgb) direto
+    function px(cor) {
+        var m = /^color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.]+))?\)$/.exec(cor);
+        if (m) return [Math.round(m[1] * 255), Math.round(m[2] * 255), Math.round(m[3] * 255), m[4] === undefined ? 1 : +m[4]];
+        _cx.clearRect(0, 0, 1, 1); _cx.fillStyle = 'rgba(0,0,0,0)'; _cx.fillStyle = cor; _cx.fillRect(0, 0, 1, 1);
+        var d = _cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255];
+    }
+    function sobre(c, b) { var a = c[3]; return [c[0] * a + b[0] * (1 - a), c[1] * a + b[1] * (1 - a), c[2] * a + b[2] * (1 - a), 1]; }
+    function lum(c) {
+        var v = c.slice(0, 3).map(function (x) { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); });
+        return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+    }
+    function razao(a, b) { var l1 = lum(a), l2 = lum(b); return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05); }
+    // a 1ª cor de "linear-gradient(COR, COR)" (respeita os parênteses de rgb()/oklch()/color())
+    function corDoGradiente(img) {
+        var i = img.indexOf('(') + 1, prof = 0, j = i;
+        for (; j < img.length; j++) { var ch = img[j]; if (ch === '(') prof++; else if (ch === ')') { if (prof === 0) break; prof--; } else if (ch === ',' && prof === 0) break; }
+        return img.slice(i, j).trim();
+    }
+    function trocar(link, href) {
+        return new Promise(function (ok) {
+            var l = $(link);
+            if (l.getAttribute('href') === href) return ok();
+            l.onload = function () { ok(); };
+            l.setAttribute('href', href);
+        }).then(function () { return wait(30); });
+    }
+    function leitura(el) {
+        var cs = getComputedStyle(el);
+        var sup = px(cs.backgroundColor);
+        var fundo = sobre(px(corDoGradiente(cs.backgroundImage)), sobre(sup, [255, 255, 255, 1]));
+        var txt = sobre(px(cs.color), fundo);
+        var ic = el.querySelector('.ozi-notify-icon');
+        return { r: razao(txt, fundo), l: lum(fundo), opaca: sup[3] === 1, icone: !!ic && getComputedStyle(ic).color === cs.color };
+    }
+
+    OZI.ready(async function () {
+        var todos = true;
+        var notify = OZI.modules.notify;
+        var TIPOS = ['info', 'success', 'warning', 'error'];
+        var TEMAS = [
+            ['default', function () { html.setAttribute('data-ozi-theme', 'dark'); }],
+            ['tailwind', function () { html.setAttribute('data-ozi-theme', 'dark'); }],
+            ['bootstrap5', function () { html.setAttribute('data-ozi-theme', 'dark'); html.setAttribute('data-bs-theme', 'dark'); }]
+        ];
+        var avisos = TIPOS.map(function (t) { return notify(t + ': mensagem de teste', { type: t, title: 'Título', duration: 0 }); });
+        await wait(50);
+        for (var i = 0; i < TEMAS.length; i++) {
+            var t = TEMAS[i][0];
+            html.removeAttribute('data-ozi-theme'); html.removeAttribute('data-bs-theme');
+            html.classList.toggle('bs', t === 'bootstrap5');
+            await trocar('tok', BASE + t + '/tokens.css');
+            await trocar('drk', BASE + t + '/dark.css');
+            var claro = avisos.map(function (a) { return leitura(a.el); });
+            TEMAS[i][1]();
+            await wait(30);
+            var escuro = avisos.map(function (a) { return leitura(a.el); });
+            html.removeAttribute('data-ozi-theme'); html.removeAttribute('data-bs-theme');
+            var fmt = function (l) { return l.map(function (x) { return x.r.toFixed(2); }).join('/'); };
+            todos = check(t + ': claro, texto ≥ 4,5:1 nos 4 tipos (' + TIPOS.join('/') + ')', claro.every(function (x) { return x.r >= 4.5; }), fmt(claro)) && todos;
+            todos = check(t + ': escuro, texto ≥ 4,5:1 e fundo escuro de verdade (luminância < 0,2)', escuro.every(function (x) { return x.r >= 4.5 && x.l < 0.2; }),
+                fmt(escuro) + ' · lum ' + escuro.map(function (x) { return x.l.toFixed(3); }).join('/')) && todos;
+            todos = check(t + ': superfície opaca e ícone na cor do texto, no claro e no escuro', claro.concat(escuro).every(function (x) { return x.opaca && x.icone; })) && todos;
+        }
+        // o 2.x: texto branco na cor cheia (o que o ponto 8 trocou) reprova; a régua acima mede de verdade
+        var velho = razao([255, 255, 255, 1], px('#f59e0b'));
+        todos = check('controle: a régua reprova o toast 2.x (branco no âmbar)', velho < 4.5, velho.toFixed(2)) && todos;
+        notify.clear();
+        todos = check('sem erro de JS', erros.length === 0, erros.join(' | ')) && todos;
+        vered.textContent = todos ? '✓ ACEITE ozi-notify-temas: PASSOU' : '✗ ACEITE ozi-notify-temas: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+    var vered = document.getElementById('veredito');
+</script>
+</body>
+</html>

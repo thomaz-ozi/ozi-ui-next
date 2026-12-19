@@ -224,6 +224,12 @@
             internal: ['host', 'item', 'state']
         },
         // <<< manifest:layer
+        // >>> manifest:notify — gerado de modules/ozi-notify/ozi-notify.manifest.json por tools/build-manifest.mjs; não editar à mão
+        notify: {
+            author: [],
+            internal: ['position']
+        },
+        // <<< manifest:notify
         // >>> manifest:modal — gerado de components/ozi-modal/ozi-modal.manifest.json por tools/build-manifest.mjs; não editar à mão
         modal: {
             author: ['', 'close', 'icon', 'id', 'keep', 'scroll', 'size', 'static', 'title'],

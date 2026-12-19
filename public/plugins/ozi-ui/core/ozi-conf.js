@@ -39,6 +39,8 @@
  *      com os valores de themes/<tema>/classmap.js: com só oziConf({ theme: 'bootstrap5' }) os botões do diálogo
  *      pronto já são o .btn do app (antes, sem o classmap.js na página, saíam ozi-btn-*). No tailwind, as mesmas
  *      classes do classmap.js (o @source dele, B38, continua cobrindo). O classmap.js do tema segue para personalizar.
+ *    - (2026-12-19, K3 camada 1) entrada 'notify' (modules/ozi-notify, sem deps nem lang próprio), no 'all' antes do
+ *      actions (a ação `toast` passa a usá-lo na camada 2).
  *    - (2026-12-16, K1) entradas 'layer' (modules/ozi-layer, o motor), 'modal' e 'sidebar' (deps: layer), no 'all'
  *    - (2026-12-16, K1 camada 2) 'layer' depende do 'load' (conteúdo por URL) e tem lang/{lang}.js
  *      antes do alert.
@@ -193,6 +195,14 @@
             deps: [],
             js:   'modules/ozi-validate/js/ozi-validate.js',
             css:  'modules/ozi-validate/css/ozi-validate.css',   // 3.x (#42 B18): classes de validação moram aqui; carrega sempre
+            lang: null
+        },
+
+        // 3.x (K3, 19/12): os avisos que aparecem e somem (OZI.modules.notify). Sem lang próprio (o X usa o common.close)
+        'notify': {
+            deps: [],
+            js:   'modules/ozi-notify/js/ozi-notify.js',
+            css:  'modules/ozi-notify/css/ozi-notify.css',
             lang: null
         },
 
@@ -398,6 +408,7 @@
     // Ordem de carregamento quando plugins: 'all'
     var _allPlugins = [
         'validate',
+        'notify',    // 3.x (K3): antes do actions (a ação toast o usa, camada 2)
         'actions',
         'password-rules',
         'editor-sanitize',

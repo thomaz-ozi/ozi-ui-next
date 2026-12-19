@@ -158,6 +158,19 @@
     /* --ozi-sidebar-padding:             ; */
     /* --ozi-sidebar-header-padding:      ; */
 
+    /* ─── AVISOS (K3, ozi-notify) ────────────────────────── */
+    /* as cores caem nas do alert acima (error → danger); troque aqui só o que o aviso tem de diferente */
+    /* --ozi-notify-info-bg:              ;   (também -info-color, -info-border; idem success, warning, error) */
+    /* --ozi-notify-width:                ; */
+    /* --ozi-notify-radius:               ; */
+    /* --ozi-notify-shadow:               ; */
+    /* --ozi-notify-gap:                  ; */
+    /* --ozi-notify-padding-x:            ; */
+    /* --ozi-notify-padding-y:            ; */
+    /* --ozi-notify-offset-x:             ;   (distância da borda: afastar de um cabeçalho fixo com -offset-y) */
+    /* --ozi-notify-offset-y:             ; */
+    /* --ozi-notify-transition-duration:  ; */
+
     /* ─── PROGRESS BAR (loaddata) ────────────────────────── */
     /* --ozi-progress-height:      ; */
     /* --ozi-progress-color:       ; */

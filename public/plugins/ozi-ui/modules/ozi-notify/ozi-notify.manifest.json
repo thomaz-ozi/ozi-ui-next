@@ -1,0 +1,30 @@
+{
+ "_": "Manifesto do ozi-notify (formato 2, 3.x, K3). Módulo: avisos que aparecem e somem, chamados pela API (o app não escreve marcação). Não tem atributo público: o contêiner leva data-ozi-notify-position (interno). Sem lang próprio (o X usa o common.close do core). Usa o ozi-layer se estiver carregado, sem depender dele. A fatia de execução é embutida no js/ozi-notify.js pelo tools/build-manifest.mjs.",
+ "format": 2,
+ "plugin": "ozi-notify",
+ "namespace": "notify",
+ "type": "module",
+ "deps": [],
+ "groups": [],
+ "attributes": [],
+ "shared": [],
+ "internal": ["data-ozi-notify-position"],
+ "events": [],
+ "lang": [],
+ "api": [
+  { "name": "notify", "args": ["message: string", "options?: { type?, title?, duration?, closable?, icon?, position?, html? }"], "returns": "{ id, el, close, closed }",
+    "desc": { "pt-BR": "Mostra um aviso (tipo `info`). `type`: `info`, `success`, `warning`, `error` (`danger` é sinônimo de `error`). `title` opcional. `duration` em ms (padrão 5000; `0` = fica até fechar). `closable` (padrão `true`) mostra o X. `icon`: classe de um ícone seu; `false` tira o ícone do tipo. `position`: `top-start`, `top-center`, `top-end` (padrão), `bottom-start`, `bottom-center`, `bottom-end`. A mensagem entra como texto (`\\n` vira linha); `html: true` é só para a ação `toast` do servidor. Até 5 visíveis por posição, o resto na fila; um `error` não espera. O mesmo aviso (tipo, título, texto e posição) não se repete: o da tela recomeça o tempo. Mouse ou foco em cima pausam o tempo. Devolve o aviso: `close()` fecha; `closed` é uma Promise de quando ele sai da tela. Padrões do app: `oziConf({ modules: { notify: { duration, position, max, duplicates } } })`", "en": "Shows a notice (type `info`). `type`: `info`, `success`, `warning`, `error` (`danger` is a synonym of `error`). Optional `title`. `duration` in ms (default 5000; `0` = stays until closed). `closable` (default `true`) shows the X. `icon`: the class of your own icon; `false` removes the type icon. `position`: `top-start`, `top-center`, `top-end` (default), `bottom-start`, `bottom-center`, `bottom-end`. The message goes in as text (`\\n` becomes a line break); `html: true` is only for the server `toast` action. Up to 5 visible per position, the rest queued; an `error` does not wait. The same notice (type, title, text and position) does not repeat: the one on screen restarts its time. Mouse or focus over it pauses the time. Returns the notice: `close()` closes it; `closed` is a Promise of when it leaves the screen. App defaults: `oziConf({ modules: { notify: { duration, position, max, duplicates } } })`", "es": "Muestra un aviso (tipo `info`). `type`: `info`, `success`, `warning`, `error` (`danger` es sinónimo de `error`). `title` opcional. `duration` en ms (por defecto 5000; `0` = queda hasta cerrar). `closable` (por defecto `true`) muestra la X. `icon`: la clase de un icono suyo; `false` quita el icono del tipo. `position`: `top-start`, `top-center`, `top-end` (por defecto), `bottom-start`, `bottom-center`, `bottom-end`. El mensaje entra como texto (`\\n` se vuelve línea); `html: true` es solo para la acción `toast` del servidor. Hasta 5 visibles por posición, el resto en cola; un `error` no espera. El mismo aviso (tipo, título, texto y posición) no se repite: el que está en pantalla reinicia su tiempo. Ratón o foco encima pausan el tiempo. Devuelve el aviso: `close()` lo cierra; `closed` es una Promise de cuando sale de la pantalla. Valores por defecto de la app: `oziConf({ modules: { notify: { duration, position, max, duplicates } } })`" } },
+  { "name": "success", "args": ["message: string", "options?: object"], "returns": "{ id, el, close, closed }",
+    "desc": { "pt-BR": "O mesmo, com `type: 'success'`", "en": "The same, with `type: 'success'`", "es": "Lo mismo, con `type: 'success'`" } },
+  { "name": "error", "args": ["message: string", "options?: object"], "returns": "{ id, el, close, closed }",
+    "desc": { "pt-BR": "O mesmo, com `type: 'error'`", "en": "The same, with `type: 'error'`", "es": "Lo mismo, con `type: 'error'`" } },
+  { "name": "warning", "args": ["message: string", "options?: object"], "returns": "{ id, el, close, closed }",
+    "desc": { "pt-BR": "O mesmo, com `type: 'warning'`", "en": "The same, with `type: 'warning'`", "es": "Lo mismo, con `type: 'warning'`" } },
+  { "name": "info", "args": ["message: string", "options?: object"], "returns": "{ id, el, close, closed }",
+    "desc": { "pt-BR": "O mesmo, com `type: 'info'`", "en": "The same, with `type: 'info'`", "es": "Lo mismo, con `type: 'info'`" } },
+  { "name": "clear", "args": [], "returns": "void",
+    "desc": { "pt-BR": "Fecha os avisos da tela e esvazia a fila", "en": "Closes the notices on screen and empties the queue", "es": "Cierra los avisos en pantalla y vacía la cola" } }
+ ],
+ "slots": [],
+ "value": null
+}

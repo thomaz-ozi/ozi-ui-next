@@ -1,0 +1,149 @@
+/*
+ * ozi-notify (K3, 3.0) — avisos que aparecem e somem. Visual só por tokens --ozi-notify-* (ozi-notify.md §7, ponto 8).
+ *   - Cor: as do ozi-alert (K4). --ozi-notify-{tipo}-bg/-color/-border caem nos --ozi-alert-{cor}-* (error → danger):
+ *     os três temas e o escuro saem de graça (no bootstrap5, pelo --bs-*-bg-subtle e o data-bs-theme). O toast 2.x
+ *     (texto branco na cor cheia) reprovava no contraste nos 4 tipos.
+ *   - Forma: --ozi-notify-width, -radius, -shadow, -gap, -padding-x/-y, -offset-x/-y, -transition-duration.
+ *   - Por aviso: --ozi-notify-bg, --ozi-notify-color, --ozi-notify-border-color (style="--ozi-notify-bg: …").
+ *   - Partes públicas: .ozi-notify, .ozi-notify-icon, .ozi-notify-title, .ozi-notify-message, .ozi-notify-close,
+ *     .ozi-notify-progress; o contêiner .ozi-notify-stack (um por posição). Sem z-index: o contêiner é popover (top
+ *     layer) e, com modal aberto, mora dentro dele.
+ */
+
+/* o contêiner: popover="manual" sem a cara de popover (o UA põe borda, fundo, inset 0 e margin auto) */
+.ozi-notify-stack {
+    position: fixed;
+    inset: auto;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: var(--ozi-notify-gap, 0.5rem);
+    width: var(--ozi-notify-width, 22rem);
+    max-width: calc(100vw - 2 * var(--ozi-notify-offset-x, 1rem));
+    max-height: calc(100vh - 2 * var(--ozi-notify-offset-y, 1rem));
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    overflow: visible;
+    text-align: start;
+    font: inherit;
+    pointer-events: none;   /* o vão entre os avisos não segura o clique da página */
+}
+
+/* o display: flex acima venceria o display: none que o navegador dá ao popover fechado */
+@supports selector(:popover-open) {
+    .ozi-notify-stack:not(:popover-open) { display: none; }
+}
+
+.ozi-notify-stack--top-start,
+.ozi-notify-stack--top-center,
+.ozi-notify-stack--top-end       { top: var(--ozi-notify-offset-y, 1rem); }
+.ozi-notify-stack--bottom-start,
+.ozi-notify-stack--bottom-center,
+.ozi-notify-stack--bottom-end    { bottom: var(--ozi-notify-offset-y, 1rem); }
+.ozi-notify-stack--top-start,
+.ozi-notify-stack--bottom-start  { inset-inline-start: var(--ozi-notify-offset-x, 1rem); }
+.ozi-notify-stack--top-end,
+.ozi-notify-stack--bottom-end    { inset-inline-end: var(--ozi-notify-offset-x, 1rem); }
+.ozi-notify-stack--top-center,
+.ozi-notify-stack--bottom-center { left: 0; right: 0; margin-inline: auto; }
+
+/* telas estreitas: largura toda na borda escolhida (start/center/end se igualam) */
+@media (max-width: 575.98px) {
+    .ozi-notify-stack {
+        left: var(--ozi-notify-offset-x-sm, 0.5rem);
+        right: var(--ozi-notify-offset-x-sm, 0.5rem);
+        width: auto;
+        max-width: none;
+        margin-inline: 0;
+    }
+}
+
+/* o aviso */
+.ozi-notify {
+    --ozi-notify-bg:           var(--ozi-notify-info-bg,     var(--ozi-alert-info-bg,     color-mix(in srgb, var(--ozi-color-info, #06b6d4) 10%, #ffffff)));
+    --ozi-notify-color:        var(--ozi-notify-info-color,  var(--ozi-alert-info-color,  color-mix(in srgb, var(--ozi-color-info, #06b6d4) 40%, #000000)));
+    --ozi-notify-border-color: var(--ozi-notify-info-border, var(--ozi-alert-info-border, color-mix(in srgb, var(--ozi-color-info, #06b6d4) 30%, #ffffff)));
+    --ozi-notify-transition:   var(--ozi-notify-transition-duration, 200ms);
+
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: var(--ozi-notify-padding-y, 0.75rem) var(--ozi-notify-padding-x, 1rem);
+    overflow: hidden;   /* a barra de tempo acompanha o raio */
+    color: var(--ozi-notify-color);
+    /* a cor do alert pintada sobre uma superfície sólida: no tailwind escuro o fundo do alert é 50% transparente
+       (bom no alert parado na página; num aviso que flutua, o conteúdo de trás apareceria através dele) */
+    background-color: var(--ozi-notify-surface, var(--ozi-modal-bg, var(--ozi-color-white, #ffffff)));
+    background-image: linear-gradient(var(--ozi-notify-bg), var(--ozi-notify-bg));
+    border: var(--ozi-notify-border-width, 1px) solid var(--ozi-notify-border-color);
+    border-radius: var(--ozi-notify-radius, 0.375rem);
+    box-shadow: var(--ozi-notify-shadow, 0 0.5rem 1rem rgb(0 0 0 / 0.15));
+    font-size: var(--ozi-notify-font-size, 0.9375rem);
+    line-height: 1.4;
+    pointer-events: auto;
+}
+
+.ozi-notify--success {
+    --ozi-notify-bg:           var(--ozi-notify-success-bg,     var(--ozi-alert-success-bg,     color-mix(in srgb, var(--ozi-color-success, #22c55e) 10%, #ffffff)));
+    --ozi-notify-color:        var(--ozi-notify-success-color,  var(--ozi-alert-success-color,  color-mix(in srgb, var(--ozi-color-success, #22c55e) 40%, #000000)));
+    --ozi-notify-border-color: var(--ozi-notify-success-border, var(--ozi-alert-success-border, color-mix(in srgb, var(--ozi-color-success, #22c55e) 30%, #ffffff)));
+}
+.ozi-notify--warning {
+    --ozi-notify-bg:           var(--ozi-notify-warning-bg,     var(--ozi-alert-warning-bg,     color-mix(in srgb, var(--ozi-color-warning, #f59e0b) 10%, #ffffff)));
+    --ozi-notify-color:        var(--ozi-notify-warning-color,  var(--ozi-alert-warning-color,  color-mix(in srgb, var(--ozi-color-warning, #f59e0b) 40%, #000000)));
+    --ozi-notify-border-color: var(--ozi-notify-warning-border, var(--ozi-alert-warning-border, color-mix(in srgb, var(--ozi-color-warning, #f59e0b) 30%, #ffffff)));
+}
+.ozi-notify--error {
+    --ozi-notify-bg:           var(--ozi-notify-error-bg,     var(--ozi-alert-danger-bg,     color-mix(in srgb, var(--ozi-color-danger, #ef4444) 10%, #ffffff)));
+    --ozi-notify-color:        var(--ozi-notify-error-color,  var(--ozi-alert-danger-color,  color-mix(in srgb, var(--ozi-color-danger, #ef4444) 40%, #000000)));
+    --ozi-notify-border-color: var(--ozi-notify-error-border, var(--ozi-alert-danger-border, color-mix(in srgb, var(--ozi-color-danger, #ef4444) 30%, #ffffff)));
+}
+
+.ozi-notify-icon { flex: none; font-size: 1.25em; line-height: 1; margin-top: 0.05em; }
+.ozi-notify-icon svg { display: block; }
+
+.ozi-notify-body { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.ozi-notify-title { font-weight: 600; margin-bottom: 0.125rem; }
+.ozi-notify-message { white-space: pre-line; }   /* \n vira linha (o texto entra por textContent) */
+
+.ozi-notify-close {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    margin: -0.25rem -0.5rem -0.25rem 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0.25rem;
+    background: transparent;
+    color: inherit;
+    font-size: 1.125rem;
+    opacity: 0.6;
+    cursor: pointer;
+}
+.ozi-notify-close:hover { opacity: 1; }
+.ozi-notify-close:focus-visible { opacity: 1; outline: 2px solid currentColor; outline-offset: 1px; }
+
+/* a barra de tempo: o JS anima o scaleX e a pausa a para (mouse, foco, aba escondida) */
+.ozi-notify-progress {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: var(--ozi-notify-progress-height, 3px);
+    background: currentColor;
+    opacity: 0.35;
+    transform-origin: left center;
+}
+[dir="rtl"] .ozi-notify-progress { transform-origin: right center; }
+
+@media (prefers-reduced-motion: reduce) {
+    .ozi-notify-progress { display: none; }
+}

@@ -178,6 +178,20 @@ class OziAssetsTest extends TestCase
         );
     }
 
+    public function test_notify_key_brings_the_module_alone(): void
+    {
+        // K3 camada 1: sem deps e sem lang próprio (o X usa o common.close do core)
+        $scripts = $this->assets()->scripts(['notify']);
+
+        $this->assertSame(['modules/ozi-notify/js/ozi-notify.js'], $this->pluginPaths($scripts));
+        $this->assertStringNotContainsString('ozi-notify/lang', $scripts);
+        $this->assertStringNotContainsString('OZI-W002', $scripts);
+        $this->assertSame(
+            ['shared/css/ozi-reset.css', 'modules/ozi-notify/css/ozi-notify.css'],
+            $this->pluginPaths($this->assets()->styles(['notify']))
+        );
+    }
+
     public function test_modal_and_sidebar_keys_bring_the_layer_engine(): void
     {
         $paths = $this->pluginPaths($this->assets()->scripts(['modal', 'sidebar']));

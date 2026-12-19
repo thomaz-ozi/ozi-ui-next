@@ -23,6 +23,7 @@ class OziAssets
         'reset'        => 'shared/css/ozi-reset.css',
         'utilities'    => 'shared/css/ozi-utilities.css',
         'validate'     => 'modules/ozi-validate/css/ozi-validate.css',
+        'notify'       => 'modules/ozi-notify/css/ozi-notify.css',   // 3.x (K3): os avisos que aparecem e somem
         'load'         => 'modules/ozi-load/css/ozi-load.css',
         'select'       => 'components/ozi-select/css/ozi-select.css',
         'autocomplete' => 'components/ozi-autocomplete/css/ozi-autocomplete.css',
@@ -39,6 +40,7 @@ class OziAssets
 
     protected array $availableScripts = [
         'validate'            => 'modules/ozi-validate/js/ozi-validate.js',
+        'notify'              => 'modules/ozi-notify/js/ozi-notify.js',   // 3.x (K3); antes do actions (a ação toast o usa, camada 2); X = common.close do core
         'actions'             => 'modules/ozi-actions/js/ozi-actions.js',
         'password'            => 'modules/ozi-password-rules/js/ozi-password-rules.js',
         // motor puro de sanitização do ozi-editor (extraído em 2026-08-28);

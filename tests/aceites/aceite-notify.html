@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-notify (K3, camada 1)</title>
+<link rel="stylesheet" href="../plugins/ozi-ui/themes/default/tokens.css">
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    #palco { margin-top: 1.5rem; display: flex; flex-wrap: wrap; gap: .5rem; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>OZI.modules.notify</code> <small>(K3, camada 1: ozi-notify.md §7)</small></h1>
+<p>Critério (os 8 pontos do autor, 18–19/12): a API em <code>OZI.modules.notify</code> (sem global novo), atalhos e
+<code>clear()</code>; tipo <code>error</code> com <code>danger</code> sinônimo; opções e retorno <code>{ id, el, close,
+closed }</code>; 5000 ms padrão, <code>0</code> fica; o contêiner (<code>popover</code>) vai para dentro do modal aberto
+pelo motor e volta quando ele fecha (clicável com o modal aberto), e sobe acima de um sidebar sem fundo; pilha com o
+mais novo junto da borda, 5 visíveis, fila com o tempo só a partir de quando aparece, o <code>error</code> não espera;
+6 posições, padrão <code>top-end</code>; <code>role</code> status/alert, <code>aria-atomic</code>, o texto no quadro
+seguinte, sem roubar o foco, pausa com mouse, foco e aba escondida (o tempo continua de onde parou), X com
+<code>common.close</code>, Esc só com o foco no aviso; sem repetir; cores do <code>ozi-alert</code> e barra de tempo.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div id="palco">
+    <button id="gatilho">gatilho</button>
+    <input id="campo" placeholder="campo">
+    <button id="b-livre" data-ozi-sidebar="#t-campos" data-ozi-sidebar-no-backdrop data-ozi-sidebar-title="Livre">sidebar livre</button>
+</div>
+<template id="t-campos"><p>conteúdo</p><input id="sb-campo"></template>
+
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['notify', 'modal', 'sidebar'], lang: 'pt-BR' });
+
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).join(' ')); return _warn.apply(console, arguments); };
+
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $ = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var quadro = function () { return new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(r); }); }); };
+    var SAI = 320;   // transição de saída (200 ms) + folga
+    var caixa = function (pos) { return document.querySelector('.ozi-notify-stack--' + (pos || 'top-end')); };
+    var naTela = function (pos) { var c = caixa(pos); return c ? Array.prototype.slice.call(c.querySelectorAll('.ozi-notify:not(.ozi-notify--leaving)')) : []; };
+    var textos = function (pos) { return naTela(pos).map(function (e) { return e.querySelector('.ozi-notify-message').textContent; }).join('|'); };
+    var avisou = function (re) { return avisos.some(function (a) { return re.test(a); }); };
+    var resolvido = function (p) { var o = { feito: false }; p.then(function () { o.feito = true; }); return o; };
+    var limpa = async function () { OZI.modules.notify.clear(); await wait(SAI); };
+    var cor = function (v) { var s = document.createElement('span'); s.style.backgroundColor = v; document.body.appendChild(s); var c = getComputedStyle(s).backgroundColor; s.remove(); return c; };
+    var oculta = false;
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: function () { return oculta ? 'hidden' : 'visible'; } });
+    var aba = function (h) { oculta = h; document.dispatchEvent(new Event('visibilitychange')); };
+
+    OZI.ready(async function () {
+        var todos = true;
+        var notify = OZI.modules && OZI.modules.notify;
+        var modal = OZI.components && OZI.components.modal;
+
+        // ── ponto 1: onde a API fica
+        todos = check('1a OZI.modules.notify é função, com success/error/warning/info e clear; sem OZI.notify', typeof notify === 'function'
+            && ['success', 'error', 'warning', 'info', 'clear'].every(function (k) { return typeof notify[k] === 'function'; }) && !('notify' in OZI)) && todos;
+
+        // ── ponto 2: a chamada
+        $('campo').focus();
+        var a = notify('Cliente <b>salvo</b>.\nSegunda linha.');
+        todos = check('2a devolve { id, el, close, closed } (closed é Promise)', !!a && /^ozi-notify-\d+$/.test(a.id) && a.el instanceof HTMLElement
+            && typeof a.close === 'function' && a.closed instanceof Promise, a && a.id) && todos;
+        todos = check('2b tipo padrão info: role status, aria-live polite, aria-atomic', a.el.classList.contains('ozi-notify--info')
+            && a.el.getAttribute('role') === 'status' && a.el.getAttribute('aria-live') === 'polite' && a.el.getAttribute('aria-atomic') === 'true') && todos;
+        var msg = a.el.querySelector('.ozi-notify-message');
+        todos = check('6a o texto entra no quadro seguinte (o aviso chega vazio na região viva)', msg.textContent === '', JSON.stringify(msg.textContent)) && todos;
+        await quadro();
+        todos = check('2c a mensagem só como texto (o <b> não vira marcação), \\n vira linha', msg.textContent === 'Cliente <b>salvo</b>.\nSegunda linha.'
+            && !msg.querySelector('b') && getComputedStyle(msg).whiteSpace === 'pre-line') && todos;
+        todos = check('6b não rouba o foco', document.activeElement === $('campo'), document.activeElement && document.activeElement.id) && todos;
+        var bar = a.el.querySelector('.ozi-notify-progress');
+        var anim = bar && bar.getAnimations()[0];
+        todos = check('2d padrão 5000 ms (a barra de tempo dura 5000 e corre)', !!anim && anim.effect.getTiming().duration === 5000 && anim.playState === 'running',
+            anim && anim.effect.getTiming().duration + ' ' + anim.playState) && todos;
+        var x = a.el.querySelector('.ozi-notify-close');
+        todos = check('6c X é <button> com aria-label do common.close (pt-BR "Fechar"); ícone aria-hidden', !!x && x.tagName === 'BUTTON'
+            && x.getAttribute('aria-label') === 'Fechar' && a.el.querySelector('.ozi-notify-icon').getAttribute('aria-hidden') === 'true') && todos;
+        var ra = resolvido(a.closed);
+        x.click();
+        await wait(SAI);
+        todos = check('2e o X fecha, o aviso sai do DOM e closed resolve', ra.feito && !a.el.isConnected) && todos;
+
+        var e1 = notify.error('Falha ao salvar.', { title: 'Erro', duration: 0 });
+        var e2 = notify('Outra falha.', { type: 'danger' });
+        await quadro();
+        todos = check('2f error: role alert, aria-live assertive, título em negrito', e1.el.classList.contains('ozi-notify--error') && e1.el.getAttribute('role') === 'alert'
+            && e1.el.getAttribute('aria-live') === 'assertive' && e1.el.querySelector('.ozi-notify-title').textContent === 'Erro'
+            && parseInt(getComputedStyle(e1.el.querySelector('.ozi-notify-title')).fontWeight, 10) >= 600) && todos;
+        todos = check('2g danger é sinônimo de error', e2.el.classList.contains('ozi-notify--error') && e2.el.getAttribute('role') === 'alert') && todos;
+        todos = check('2h duration 0 = sem barra de tempo (fica até fechar)', !e1.el.querySelector('.ozi-notify-progress')) && todos;
+        var n0 = avisos.length;
+        var w = notify('Com opção estranha.', { tipo: 'x', type: 'roxo', position: 'meio' });
+        todos = check('2i opção, tipo e posição desconhecidos: devWarn e o padrão (info, top-end)', avisou(/"tipo" não existe/) && avisou(/tipo "roxo" não existe/)
+            && avisou(/posição "meio" não existe/) && w.el.classList.contains('ozi-notify--info') && w.el.parentNode === caixa('top-end'), avisos.slice(n0).length + ' aviso(s)') && todos;
+        await limpa();   // 5 na tela: o próximo iria para a fila
+        var semx = notify.success('Sem X nem ícone.', { closable: false, icon: false });
+        var meu = notify.warning('Ícone meu.', { icon: 'mdi mdi-alert' });
+        todos = check('2j closable: false tira o X; icon: false tira o ícone; icon string = <i> com a classe', !semx.el.querySelector('.ozi-notify-close')
+            && !semx.el.querySelector('.ozi-notify-icon') && !!meu.el.querySelector('i.ozi-notify-icon.mdi.mdi-alert')) && todos;
+        var h = notify('<em>servidor</em>', { html: true });
+        await quadro();
+        todos = check('2k html: true (a ação do servidor) põe marcação', !!h.el.querySelector('.ozi-notify-message em')) && todos;
+        await limpa();
+        todos = check('2l clear() fecha todos', naTela().length === 0 && !caixa().querySelector('.ozi-notify'), naTela().length) && todos;
+
+        // ── ponto 4: pilha, limite e fila
+        var lista = [];
+        for (var i = 1; i <= 7; i++) lista.push(notify('n' + i, { duration: i <= 5 ? 0 : 400 }));
+        await quadro();
+        todos = check('4a top-end: o mais novo em cima (junto da borda); 5 visíveis', textos() === 'n5|n4|n3|n2|n1', textos()) && todos;
+        todos = check('4b o 6º e o 7º esperam na fila (fora do DOM)', !lista[5].el && !lista[6].el) && todos;
+        lista[0].close();
+        await wait(SAI);
+        await quadro();
+        todos = check('4c um sai, o primeiro da fila entra', textos() === 'n6|n5|n4|n3|n2' && !!lista[5].el && !lista[6].el, textos()) && todos;
+        var b6 = lista[5].el.querySelector('.ozi-notify-progress').getAnimations()[0];
+        todos = check('4d o tempo de quem esperou só começa ao aparecer (barra quase cheia)', !!b6 && b6.currentTime < 200, b6 && Math.round(b6.currentTime)) && todos;
+        // todos com duração 0 menos o n6 (400 ms): um erro tira o n6 na hora
+        var er = notify.error('erro urgente', { duration: 0 });
+        await quadro();
+        todos = check('4e o error não espera: sai o mais antigo com tempo correndo (n6)', textos().indexOf('erro urgente') === 0
+            && textos().indexOf('n6') === -1 && naTela().length === 5, textos()) && todos;
+        // agora os 5 da tela são duration 0: o próximo erro vai para a frente da fila
+        var er2 = notify.error('erro 2', { duration: 0 });
+        todos = check('4f com os 5 em duration 0, o error vai para a frente da fila', !er2.el && !!lista[6] && !lista[6].el) && todos;
+        er.close();
+        await wait(SAI);
+        await quadro();
+        todos = check('4g e entra antes de quem já esperava', !!er2.el && er2.el.isConnected && !lista[6].el, textos()) && todos;
+        await limpa();
+        var ql = resolvido(lista[6].closed);
+        await wait(0);
+        todos = check('4h clear() esvazia a fila (o que esperava resolve closed sem aparecer)', ql.feito && !lista[6].el) && todos;
+        OZI.conf.pluginConf.notify = { max: 2 };
+        notify('m1', { duration: 0 }); notify('m2', { duration: 0 }); var m3 = notify('m3', { duration: 0 });
+        todos = check('4i max pelo oziConf (modules.notify.max = 2)', naTela().length === 2 && !m3.el, naTela().length) && todos;
+        delete OZI.conf.pluginConf.notify;
+        await limpa();
+
+        // ── ponto 5: posição
+        var pos = ['top-start', 'top-center', 'top-end', 'bottom-start', 'bottom-center', 'bottom-end'];
+        pos.forEach(function (p) { notify('em ' + p, { position: p, duration: 0 }); });
+        await quadro();
+        var cantos = pos.map(function (p) { var r = caixa(p).getBoundingClientRect(); return [p, Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)]; });
+        var W = document.documentElement.clientWidth, H = document.documentElement.clientHeight, okPos = cantos.every(function (c) {
+            var p = c[0], cx = (c[1] + c[3]) / 2;
+            var v = p.indexOf('top') === 0 ? c[2] <= 40 : c[4] >= H - 40;
+            var hz = /start$/.test(p) ? c[1] <= 40 : /end$/.test(p) ? c[3] >= W - 40 : Math.abs(cx - W / 2) < 4;
+            return v && hz;
+        });
+        todos = check('5a as 6 posições, um contêiner cada, no canto certo', okPos && pos.every(function (p) { return caixa(p) && caixa(p).matches(':popover-open'); }),
+            JSON.stringify(cantos)) && todos;
+        var bn1 = notify('b1', { position: 'bottom-end', duration: 0 }), bn2 = notify('b2', { position: 'bottom-end', duration: 0 });
+        todos = check('5b bottom-*: o mais novo embaixo (junto da borda)', caixa('bottom-end').lastElementChild === bn2.el) && todos;
+        OZI.conf.pluginConf.notify = { position: 'bottom-start' };
+        var bp = notify('padrão do app', { duration: 0 });
+        todos = check('5c padrão top-end; o do app pelo oziConf (modules.notify.position)', bp.el.parentNode === caixa('bottom-start')) && todos;
+        delete OZI.conf.pluginConf.notify;
+        await limpa();
+        todos = check('5d contêiner vazio sai do top layer', pos.every(function (p) { return !caixa(p).matches(':popover-open'); })) && todos;
+
+        // ── ponto 6: pausa e Esc
+        var p1 = notify('pausa', { duration: 300 });
+        await wait(200);
+        caixa().dispatchEvent(new PointerEvent('pointerenter'));
+        await wait(400);
+        todos = check('6d mouse sobre o contêiner pausa (passou do tempo e ficou; barra parada)', p1.el.isConnected
+            && !p1.el.classList.contains('ozi-notify--leaving') && p1.el.querySelector('.ozi-notify-progress').getAnimations()[0].playState === 'paused') && todos;
+        caixa().dispatchEvent(new PointerEvent('pointerleave'));
+        await wait(160);
+        todos = check('6e ao sair, o tempo continua de onde parou (sobravam ~100 ms: aos 160 já está saindo)', !p1.el.isConnected
+            || p1.el.classList.contains('ozi-notify--leaving')) && todos;
+        await wait(SAI);
+        todos = check('6f e termina', !p1.el.isConnected) && todos;
+        var p2 = notify('aba', { duration: 300 });
+        aba(true);
+        await wait(450);
+        todos = check('6g aba escondida pausa', p2.el.isConnected) && todos;
+        aba(false);
+        await wait(400 + SAI);
+        todos = check('6h aba de volta: o tempo corre e termina', !p2.el.isConnected) && todos;
+        var f1 = notify('foco', { duration: 300 }), f2 = notify('outro', { duration: 0 });
+        $('campo').focus();
+        f1.el.querySelector('.ozi-notify-close').focus();
+        await wait(450);
+        todos = check('6i foco dentro pausa', f1.el.isConnected) && todos;
+        var fe = f1.el.querySelector('.ozi-notify-close');
+        fe.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        await wait(SAI);
+        todos = check('6j Esc com o foco no aviso fecha só ele; o foco vai para o X do outro', !f1.el.isConnected && f2.el.isConnected
+            && document.activeElement === f2.el.querySelector('.ozi-notify-close'), document.activeElement && document.activeElement.className) && todos;
+        f2.el.querySelector('.ozi-notify-close').click();
+        await wait(SAI);
+        todos = check('6k o último fechado devolve o foco a quem estava antes (o campo)', document.activeElement === $('campo'),
+            document.activeElement && (document.activeElement.id || document.activeElement.className)) && todos;
+        var f3 = notify('fica', { duration: 0 });
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        await wait(SAI);
+        todos = check('6l Esc com o foco fora não fecha o aviso', f3.el.isConnected) && todos;
+        await limpa();
+
+        // ── ponto 7: sem repetir
+        var d1 = notify.success('Salvo.', { duration: 400 });
+        await wait(250);
+        var d2 = notify.success('Salvo.', { duration: 400 });
+        todos = check('7a o mesmo aviso não abre outro (devolve o da tela)', d1 === d2 && naTela().length === 1) && todos;
+        await wait(250);
+        todos = check('7b o da tela recomeçou o tempo (aos 500 ms de 400 ainda não está saindo)', d1.el.isConnected
+            && !d1.el.classList.contains('ozi-notify--leaving')) && todos;
+        var d3 = notify.success('Salvo.', { title: 'Outro título', duration: 0 });
+        var d4 = notify.error('Salvo.', { duration: 0 });
+        todos = check('7c título ou tipo diferente é outro aviso', d3 !== d1 && d4 !== d1 && naTela().length === 3) && todos;
+        OZI.conf.pluginConf.notify = { duplicates: true };
+        var d5 = notify.error('Salvo.', { duration: 0 });
+        todos = check('7d modules.notify.duplicates: true libera os repetidos', d5 !== d4 && naTela().length === 4) && todos;
+        delete OZI.conf.pluginConf.notify;
+        await limpa();
+
+        // ── ponto 8: visual
+        var vs = notify.success('verde', { duration: 0 }), ve = notify.error('vermelho', { duration: 0 }), vi = notify('azul', { duration: 0 });
+        var csS = getComputedStyle(vs.el), csE = getComputedStyle(ve.el);
+        // a cor do alert vai no background-image (sobre a superfície sólida do background-color)
+        var tinta = function (cs) { return cs.backgroundImage; };
+        todos = check('8a cores do ozi-alert: success = --ozi-alert-success-*, error = --ozi-alert-danger-*', tinta(csS).indexOf(cor('var(--ozi-alert-success-bg)')) > -1
+            && csS.color === cor('var(--ozi-alert-success-color)') && tinta(csE).indexOf(cor('var(--ozi-alert-danger-bg)')) > -1
+            && csE.borderTopColor === cor('var(--ozi-alert-danger-border)'), tinta(csS) + ' / ' + tinta(csE)) && todos;
+        todos = check('8a1 por baixo, a superfície sólida (o fundo do conteúdo de trás não aparece)', csS.backgroundColor === cor('var(--ozi-color-white)')
+            && !/rgba\(.*, 0(\.\d+)?\)$/.test(csS.backgroundColor), csS.backgroundColor) && todos;
+        // no default a reserva do CSS é a mesma fórmula do token: um valor próprio prova que a cor vem do token do alert
+        var raiz = document.documentElement.style;
+        raiz.setProperty('--ozi-alert-success-bg', 'rgb(10, 20, 30)');
+        raiz.setProperty('--ozi-alert-danger-bg', 'rgb(40, 50, 60)');
+        todos = check('8a2 um tema que troca --ozi-alert-success-bg / -danger-bg troca o aviso junto', tinta(getComputedStyle(vs.el)).indexOf('rgb(10, 20, 30)') > -1
+            && tinta(getComputedStyle(ve.el)).indexOf('rgb(40, 50, 60)') > -1, tinta(getComputedStyle(vs.el))) && todos;
+        raiz.removeProperty('--ozi-alert-success-bg');
+        raiz.removeProperty('--ozi-alert-danger-bg');
+        todos = check('8b sombra e raio; ícone na cor do tipo', csS.boxShadow !== 'none' && parseFloat(csS.borderTopLeftRadius) > 0
+            && getComputedStyle(vs.el.querySelector('.ozi-notify-icon')).color === csS.color) && todos;
+        vs.el.style.setProperty('--ozi-notify-bg', 'rgb(1, 2, 3)');
+        todos = check('8c por aviso: style="--ozi-notify-bg" troca só ele', tinta(getComputedStyle(vs.el)).indexOf('rgb(1, 2, 3)') > -1
+            && tinta(getComputedStyle(vi.el)).indexOf('rgb(1, 2, 3)') === -1) && todos;
+        var cx = getComputedStyle(caixa());
+        todos = check('8d contêiner sem cara de popover (sem borda nem fundo, sem z-index) e largura 22rem', cx.borderTopWidth === '0px'
+            && cx.backgroundColor === 'rgba(0, 0, 0, 0)' && cx.zIndex === 'auto' && Math.round(parseFloat(cx.width)) === 352, cx.width) && todos;
+        await limpa();
+
+        // ── ponto 3: top layer e o modal
+        notify('antes do modal', { duration: 0 });
+        modal.open({ element: document.createElement('div'), id: 'mm1', title: 'Modal' });
+        var dlg = document.getElementById('mm1');
+        await wait(50);
+        todos = check('3a com modal aberto, o contêiner mora dentro do <dialog> e segue aberto', caixa().parentNode === dlg && caixa().matches(':popover-open')) && todos;
+        var t1 = notify('dentro do modal', { duration: 0 });
+        await quadro();
+        var r = t1.el.querySelector('.ozi-notify-close').getBoundingClientRect();
+        var alvo = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        todos = check('3b o X do aviso recebe o clique com o modal aberto (não está inerte)', !!alvo && alvo.closest('.ozi-notify-close') === t1.el.querySelector('.ozi-notify-close'),
+            alvo && (alvo.className || alvo.tagName)) && todos;
+        var fe2 = t1.el.querySelector('.ozi-notify-close');
+        fe2.focus();
+        fe2.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        await wait(SAI);
+        todos = check('3c Esc no aviso fecha o aviso, não o modal', !t1.el.isConnected && dlg.open) && todos;
+        modal.close('mm1');
+        await wait(10);
+        todos = check('3d o modal começa a fechar: o contêiner volta para o <body> e segue aberto', caixa().parentNode === document.body && caixa().matches(':popover-open')) && todos;
+        await wait(400);
+        todos = check('3e o modal descartado não leva o aviso junto', !dlg.isConnected && naTela().length === 1) && todos;
+        // dois modais: vai para o do topo e desce para o de baixo
+        modal.open({ element: document.createElement('div'), id: 'mmA' });
+        modal.open({ element: document.createElement('div'), id: 'mmB' });
+        await wait(50);
+        todos = check('3f modal sobre modal: o contêiner vai para o do topo', caixa().parentNode === document.getElementById('mmB')) && todos;
+        modal.close('mmB');
+        await wait(10);
+        todos = check('3g o do topo fecha: desce para o de baixo', caixa().parentNode === document.getElementById('mmA')) && todos;
+        modal.close('mmA');
+        await wait(400);
+        // o confirm do K2 (descartado ao fechar)
+        var pc = modal.confirm('Confirma?');
+        await wait(50);
+        var cd = OZI.modules.layer.top().el;
+        notify.error('erro no meio do confirm', { duration: 0 });
+        todos = check('3h com o confirm (K2) aberto, o aviso mora nele', caixa().parentNode === cd) && todos;
+        modal.close(cd.id);
+        await pc;
+        await wait(400);
+        todos = check('3i o confirm descartado: os avisos voltam ao <body>, inteiros', !cd.isConnected && caixa().parentNode === document.body && naTela().length === 2) && todos;
+        // sidebar sem fundo (popover): não fica inerte; o contêiner sobe acima dele
+        $('b-livre').click();
+        await wait(50);
+        var sb = OZI.modules.layer.top().el;
+        var tops = notify('acima do sidebar', { duration: 0 });
+        await quadro();
+        var rs = tops.el.getBoundingClientRect();
+        var alvo2 = document.elementFromPoint(rs.left + 10, rs.top + rs.height / 2);
+        todos = check('3j sidebar sem fundo: o contêiner fica no <body> e acima dele', caixa().parentNode === document.body && !!alvo2 && !!alvo2.closest('.ozi-notify'),
+            alvo2 && (alvo2.className || alvo2.tagName)) && todos;
+        OZI.components.sidebar.close(sb.id);
+        await wait(400);
+        await limpa();
+
+        todos = check('9a sem erro de JS e sem aviso inesperado', !avisos.some(function (a) { return /error|erro/i.test(a) && !/não existe/.test(a); }), avisos.join(' || ')) && todos;
+
+        vered.textContent = todos ? '✓ ACEITE ozi-notify: PASSOU' : '✗ ACEITE ozi-notify: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+    var vered = document.getElementById('veredito');
+    window.addEventListener('error', function (e) { check('erro de JS', false, e.message); });
+</script>
+</body>
+</html>
