@@ -7,8 +7,8 @@
 // `await wait(300)` terminava antes da operação e o teste ficava instável conforme a máquina.
 //
 // Sem dependência npm: Node 22+ (WebSocket e fetch nativos) + Chrome/Chromium/Edge.
-// Layout do site temporário = o do ozi-ui-dev-hard (plugins/ozi-ui + teste-v2/), então as páginas
-// são cópia fiel das do dev-hard, sem edição.
+// Layout do site temporário = o do ozi-ui-dev-vanilla (ex dev-hard; plugins/ozi-ui + teste-v2/), então as páginas
+// são cópia fiel das do dev-vanilla, sem edição.
 //
 // Uso:  node tests/aceites/run.mjs [pagina.html ...]
 //       node tests/aceites/run.mjs --satellite <raiz do satélite> [pagina.html ...]
