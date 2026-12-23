@@ -60,8 +60,11 @@ listed where they changed.
     request. A layer component renders its own buttons in the body (there is no separate footer): use `autofocus` to
     pick the first focus. Livewire stays optional (`suggest`); the host is registered only when it is installed. The
     JS side (`layer-host`) is in the `livewire` group of `@oziScripts`.
-  - Ready-made dialogs: `OZI.components.modal.confirm(message, options)` returns `Promise<boolean>` and
-    `OZI.components.modal.alert(message, options)` returns `Promise<void>`. Options: `title`, `icon`, `variant`
+  - Ready-made dialogs, built by the modal engine and owned by the plugin of each name:
+    `OZI.behaviors.confirm.ask(message, options)` (key `confirm`, which brings `modal`) returns `Promise<boolean>` and
+    `OZI.behaviors.alert.open(message, options)` (key `alert`; it needs the `modal` key too, and without it the
+    Promise is rejected with a development warning) returns `Promise<void>`. The modal itself has no
+    `confirm`/`alert`. Options: `title`, `icon`, `variant`
     (`primary` by default, `danger`, `success`, `warning`, `info`), `okText`, `cancelText`, `static`,
     `size` (`sm` by default) and `id`; any other option is ignored with a development warning.
     - The buttons take their classes from the theme `classMap` (`buttonPrimary`, `buttonDanger` with
@@ -109,9 +112,18 @@ listed where they changed.
   - Look: the `ozi-alert` colors (`--ozi-alert-{color}-*`, `error` → `danger`) painted over a solid surface, with a
     shadow and a time bar, in the three themes, light and dark. Tokens `--ozi-notify-*`. The 2.x toast (white text on
     the full color) failed contrast on every type.
+  - **From the server:** the `ozi-actions` action `{ "type": "notify", "message": "Saved.", "variant": "success" }`.
+    Fields: `message` (or `msg`); the type in `level` or `variant` (in a `payload`, also `type`); `duration` (or
+    `delay`, without them the app default); `title`, `closable`, `icon`, `position`; `html: true` renders HTML (only
+    HTML your server built). Unknown fields warn in development. It does not wait: the next action runs at once (with
+    a `redirect` after it the notice goes away with the page; to tell before leaving, use the `alert` action). The
+    `actions` key now brings `notify` (and so does `load`, through `actions`).
+  - **From Livewire:** `$this->oziNotify('Client saved.', type: 'success')` in the `WithOziLayers` trait (no host
+    needed). Unknown options, types or positions throw `InvalidArgumentException`. The `layer-host` key now brings
+    `alert` and `notify`.
 - **`ozi-confirm`** (3.0, new): `data-ozi-confirm="Delete this client?"` asks before the element's action, without
   JS. Key `confirm` in `@oziScripts` (it brings `modal`). Options: `-title`, `-variant`, `-ok`, `-cancel`,
-  `-icon`. The attributes are read at click time. The dialog is `OZI.components.modal.confirm()`.
+  `-icon`. The attributes are read at click time. The dialog is the one of `OZI.behaviors.confirm.ask()`.
   - On a button or link, the click is held in the capture phase on `document`, before `ozi-load`, `wire:click`,
     `href` or your own listeners. If the person confirms, the click is redone where it happened and runs once.
     Cancel does nothing and the focus goes back. A second click while the dialog is open is held. Ctrl/Shift + click
@@ -174,6 +186,12 @@ listed where they changed.
 - Manifest format 2: `"empty"` (the value of a bare attribute) also works on `enum` attributes.
 
 ### Changed
+- **The `toast` action is now `notify`** (3.x, rule "the name follows its owner"): `{ "type": "notify" }` draws an
+  `ozi-notify` notice. `toast` still works as an alias with a development warning, and so do
+  `registerHandler('toast', fn)` and a `toast` in `registerThemeAdapter()` (they serve both names); removed in 4.0.
+  **The per-theme toasts are gone:** `ozi-actions` no longer looks for `UIToast`, `toastr` or `bootstrap.Toast`, and
+  the `default`/`tailwind` `div.ozi-toast` (and its CSS in the `default` theme) is removed. If your app had `toastr`
+  on the page and wants it back, one line: `OZI.modules.actions.registerHandler('notify', a => toastr[a.level || 'info'](a.message))`.
 - **The package version comes from the git tag only** (3.x). `composer.json` no longer has a `"version"`
   field. Asset URLs (`?v=`) and `php artisan ozi:upgrade` read the installed version from Composer
   (`InstalledVersions`). Pre-releases (`3.0.0-alpha.1`, `-beta.N`, `-rc.N`) are understood, and a

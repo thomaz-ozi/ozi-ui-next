@@ -74,6 +74,30 @@ class LayerOpenerStub extends Component
         $this->oziAlert('</script><script>alert(1)</script> "aspas" \'simples\' & <b>');
     }
 
+    // K3 camada 2: o aviso no canto
+    public function salvou(): void
+    {
+        $this->oziNotify('Cliente salvo.', type: 'success', title: 'Pronto', duration: 0, position: 'bottom-start');
+    }
+
+    public function avisoTexto(): void
+    {
+        $this->oziNotify('</script><script>alert(1)</script> <b>');
+    }
+
+    public function avisoRuim(string $caso): void
+    {
+        match ($caso) {
+            'opcao'    => $this->oziNotify('X', variant: 'success'),
+            'tipo'     => $this->oziNotify('X', type: 'roxo'),
+            'posicao'  => $this->oziNotify('X', position: 'meio'),
+            'duracao'  => $this->oziNotify('X', duration: -1),
+            'texto'    => $this->oziNotify('X', duration: '5000'),
+            'flag'     => $this->oziNotify('X', html: 'sim'),
+            'icone'    => $this->oziNotify('X', icon: 3),
+        };
+    }
+
     public function excluir(int $id = 0): void {}
 
     public function desistiu(): void {}
@@ -359,6 +383,73 @@ class OziLayerHostTest extends TestCase
     {
         $html = (new \OziUI\Core\OziAssets())->scripts(['livewire']);
         $this->assertStringContainsString('behaviors/ozi-confirm/js/ozi-confirm.js', $html, 'o grupo livewire traz o ozi-confirm pelas deps do layer-host');
+    }
+
+    public function test_layer_host_brings_alert_and_notify(): void
+    {
+        // K3 camada 2: o oziAlert() vai pelo ozi-alert (dono do alert, #68) e o oziNotify() pelo ozi-notify
+        $html = (new \OziUI\Core\OziAssets())->scripts(['layer-host']);
+        foreach (['behaviors/ozi-alert/js/ozi-alert.js', 'modules/ozi-notify/js/ozi-notify.js', 'components/ozi-modal/js/ozi-modal.js',
+                  'behaviors/ozi-confirm/js/ozi-confirm.js'] as $path) {
+            $this->assertStringContainsString($path, $html, "o layer-host traz {$path} pelas deps");
+        }
+    }
+
+    // ── o aviso no canto (K3 camada 2, ozi-notify.md §8 ponto 4) ──────────────────
+
+    private function notifyRequest(\Livewire\Features\SupportTesting\Testable $t): array
+    {
+        $js = implode("\n", array_column($t->effects['xjs'] ?? [], 'expression'));
+        $this->assertStringContainsString('window.OziLayerHost.notify(r)', $js, 'chama o OziLayerHost.notify');
+        $this->assertSame(1, preg_match('/\}\)\((\{.*\})\)$/s', $js, $m), 'o pedido em JSON no fim: ' . $js);
+
+        return json_decode($m[1], true, 512, JSON_THROW_ON_ERROR);
+    }
+
+    public function test_trait_notify_sends_the_request(): void
+    {
+        $r = $this->notifyRequest(Livewire::test(LayerOpenerStub::class)->call('salvou'));
+        $this->assertSame(['message' => 'Cliente salvo.',
+            'options' => ['type' => 'success', 'title' => 'Pronto', 'duration' => 0, 'position' => 'bottom-start']], $r);
+    }
+
+    public function test_notify_without_host_uses_the_module_then_the_console(): void
+    {
+        $js = implode("\n", array_column(Livewire::test(LayerOpenerStub::class)->call('salvou')->effects['xjs'] ?? [], 'expression'));
+        $this->assertStringContainsString('n(r.message, r.options)', $js, 'sem o layer-host, o OZI.modules.notify direto');
+        $this->assertStringContainsString('console.warn(', $js, 'sem o notify, avisa');
+        $this->assertStringNotContainsString('$wire', $js, 'nada volta ao componente');
+    }
+
+    public function test_notify_message_cannot_break_out_of_the_script(): void
+    {
+        $t = Livewire::test(LayerOpenerStub::class)->call('avisoTexto');
+        $js = implode("\n", array_column($t->effects['xjs'] ?? [], 'expression'));
+        $this->assertStringNotContainsString('</script>', $js);
+        $this->assertStringNotContainsString('<b>', $js);
+        $r = $this->notifyRequest($t);
+        $this->assertSame('</script><script>alert(1)</script> <b>', $r['message']);
+        $this->assertSame([], $r['options'], 'sem opções: objeto vazio (e sem html)');
+    }
+
+    /** @return array<string, array{string}> */
+    public static function badNotifies(): array
+    {
+        return ['opção desconhecida' => ['opcao'], 'tipo' => ['tipo'], 'posição' => ['posicao'], 'duração negativa' => ['duracao'],
+            'duração em texto' => ['texto'], 'html não booleano' => ['flag'], 'ícone número' => ['icone']];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('badNotifies')]
+    public function test_bad_notify_fails_loudly(string $caso): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Livewire::test(LayerOpenerStub::class)->call('avisoRuim', $caso);
+    }
+
+    public function test_notify_helper_accepts_danger_and_icon_false(): void
+    {
+        $r = OziLayer::notify('x', ['type' => 'danger', 'icon' => false, 'closable' => false, 'html' => true]);
+        $this->assertSame(['type' => 'danger', 'icon' => false, 'closable' => false, 'html' => true], (array) $r['options']);
     }
 
     // ── a fixture do aceite JS ────────────────────────────────────────────────────

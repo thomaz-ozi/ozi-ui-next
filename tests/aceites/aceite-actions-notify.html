@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ação notify do ozi-actions (K3, camada 2)</title>
+<link rel="stylesheet" href="../plugins/ozi-ui/themes/default/tokens.css">
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<h1>Aceite ação <code>notify</code> do <code>ozi-actions</code> <small>(K3, camada 2: ozi-notify.md §8 pontos 2 e 3; #68)</small></h1>
+<p>Critério (autor, 19/12 e 22/12): a ação do servidor <code>notify</code> é handler universal sobre o
+<code>OZI.modules.notify</code> (o <code>actions</code> traz o <code>notify</code> pelas deps); campos <code>message</code>|<code>msg</code>,
+tipo em <code>level</code>|<code>variant</code> (no payload, também <code>type</code>), <code>duration</code>|<code>delay</code>,
+<code>title</code>, <code>closable</code>, <code>icon</code>, <code>position</code>, <code>html: true</code>; desconhecido avisa; não
+espera; <strong><code>toast</code> é apelido com aviso até a 4.0</strong>, e o <code>registerHandler('toast')</code> segue
+servindo; saíram os toasts por tema (UIToast, toastr, <code>bootstrap.Toast</code>, <code>div.ozi-toast</code>). Substitui o
+<code>aceite-actions-toast-bs5</code> da 2.x.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<script>
+    // as bibliotecas que o toast 2.x procurava: com o notify, nenhuma pode ser chamada
+    var chamadas = [];
+    window.UIToast = function () { chamadas.push('UIToast'); };
+    window.toastr = { error: function () { chamadas.push('toastr.error'); }, info: function () { chamadas.push('toastr.info'); } };
+    window.bootstrap = { Toast: function () { chamadas.push('bootstrap.Toast'); this.show = function () {}; } };
+</script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    // só a chave actions: o notify tem que vir pelas deps
+    oziConf({ plugins: ['actions'], lang: 'pt-BR' });
+
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).join(' ')); return _warn.apply(console, arguments); };
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var quadro = function () { return new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(r); }); }); };
+    var avisou = function (re) { return avisos.some(function (a) { return re.test(a); }); };
+    var ultimo = function (pos) {
+        var c = document.querySelector('.ozi-notify-stack--' + (pos || 'top-end'));
+        var all = c ? c.querySelectorAll('.ozi-notify:not(.ozi-notify--leaving)') : [];
+        // o mais novo fica junto da borda: no topo, o primeiro; embaixo, o último
+        return all.length ? ((pos || 'top-end').indexOf('top') === 0 ? all[0] : all[all.length - 1]) : null;
+    };
+    var texto = function (el) { return el ? el.querySelector('.ozi-notify-message').textContent : null; };
+    var limpa = async function () { OZI.modules.notify.clear(); await wait(350); };
+    var marcas = [];
+
+    OZI.ready(async function () {
+        var A = OZI.modules.actions, todos = true;
+        try {
+        A.registerHandler('marca', function (a) { marcas.push(a.v); });
+
+        todos = check('0 só a chave actions: o OZI.modules.notify veio pelas deps', !!A && typeof OZI.modules.notify === 'function') && todos;
+        todos = check('0b notify é handler universal', A.getHandlers().universal.indexOf('notify') > -1, A.getHandlers().universal.join(',')) && todos;
+
+        // 1 — a forma oficial, plana
+        avisos.length = 0;
+        A.run([{ type: 'notify', message: 'Cliente salvo.', variant: 'success', title: 'Pronto', duration: 0, closable: false, position: 'bottom-start' }]);
+        await quadro(); var n = ultimo('bottom-start');
+        todos = check('1a notify plano: o aviso do notify, na posição pedida, com tipo e título', !!n && n.classList.contains('ozi-notify--success')
+            && texto(n) === 'Cliente salvo.' && n.querySelector('.ozi-notify-title').textContent === 'Pronto') && todos;
+        todos = check('1b duration: 0 fica (sem tempo) e closable: false tira o X', !!n && !n.classList.contains('ozi-notify--timed') && !n.querySelector('.ozi-notify-close')) && todos;
+        todos = check('1c a forma oficial não avisa', !avisou(/notify|toast/), avisos.join(' | ').slice(0, 200)) && todos;
+        await limpa();
+
+        // 2 — os campos do 2.x: payload, type no payload como o tipo, msg, delay
+        A.run([{ type: 'notify', payload: { msg: 'Atenção', type: 'warning', delay: 0 } }]);
+        await quadro(); n = ultimo();
+        todos = check('2a payload com msg e type (o tipo, como o 2.x lia): warning', !!n && n.classList.contains('ozi-notify--warning') && texto(n) === 'Atenção') && todos;
+        todos = check('2b delay vira duration (0 fica)', !!n && !n.classList.contains('ozi-notify--timed')) && todos;
+        A.run([{ type: 'notify', payload: { message: 'Falhou', level: 'danger' } }]);
+        await quadro(); n = ultimo();
+        todos = check('2c level danger → error (role alert)', !!n && n.classList.contains('ozi-notify--error') && n.getAttribute('role') === 'alert') && todos;
+        todos = check('2d sem duration: os 5 s do app (com tempo)', !!n && n.classList.contains('ozi-notify--timed')) && todos;
+        await limpa();
+
+        // 3 — só texto; html: true é o opt-in do servidor
+        A.run([{ type: 'notify', message: 'Cliente <img src=x onerror="window.__xss=1"> salvo', duration: 0 }]);
+        await quadro(); n = ultimo();
+        await wait(30);
+        todos = check('3a dado do servidor vira texto (sem img, sem XSS)', !!n && !n.querySelector('img') && texto(n).indexOf('<img') > -1 && !window.__xss) && todos;
+        A.run([{ type: 'notify', message: '<b>negrito</b>', html: true, duration: 0 }]);
+        await quadro(); n = ultimo();
+        todos = check('3b html: true renderiza o HTML', !!n && !!n.querySelector('.ozi-notify-message b')) && todos;
+        await limpa();
+
+        // 4 — campo desconhecido avisa
+        avisos.length = 0;
+        A.run([{ type: 'notify', message: 'campo extra', cor: 'azul', duration: 0 }]);
+        todos = check('4 campo desconhecido: aviso de desenvolvimento com os conhecidos', avisou(/"cor"/) && avisou(/duration/), avisos.join(' | ').slice(0, 200)) && todos;
+        await limpa();
+
+        // 5 — não espera
+        marcas.length = 0;
+        var p = A.run([marca('antes'), { type: 'notify', message: 'não espera', duration: 0 }, marca('depois')]);
+        todos = check('5 não espera: a ação seguinte roda na hora', marcas.join() === 'antes,depois' && typeof p.then === 'function', marcas.join()) && todos;
+        await limpa();
+
+        // 6 — toast é apelido com aviso (#68)
+        avisos.length = 0;
+        A.run([{ type: 'toast', payload: { message: 'pelo apelido', level: 'error' } }]);
+        await quadro(); n = ultimo();
+        todos = check('6a toast funciona: vira o aviso do notify', !!n && n.classList.contains('ozi-notify--error') && texto(n) === 'pelo apelido') && todos;
+        todos = check('6b e avisa o nome novo em dev ({ type: \'notify\' }, sai na 4.0)', avisou(/toast/) && avisou(/notify/) && avisou(/4\.0/), avisos.join(' | ').slice(0, 200)) && todos;
+        A.run([{ type: 'TOAST', message: 'maiúsculo', duration: 0 }]);
+        await quadro();
+        todos = check('6c o tipo ignora caixa, como antes', texto(ultimo()) === 'maiúsculo') && todos;
+        await limpa();
+
+        // 7 — saíram os toasts por tema: nem no bootstrap5 as bibliotecas da página são chamadas
+        var temaAntes = OZI.conf.theme;
+        oziConf({ theme: 'bootstrap5' });
+        A.run([{ type: 'toast', payload: { message: 'no bootstrap5', level: 'error' } }]);
+        A.run([{ type: 'notify', message: 'no bootstrap5 2', duration: 0 }]);
+        await quadro();
+        todos = check('7a bootstrap5 com UIToast, toastr e bootstrap.Toast na página: nenhum é chamado, o aviso é do notify', chamadas.length === 0
+            && texto(ultimo()) === 'no bootstrap5 2', chamadas.join(',')) && todos;
+        oziConf({ theme: 'default' });
+        A.run([{ type: 'toast', payload: { message: 'no default' } }]);
+        todos = check('7b nenhum .toast nem .ozi-toast (o div do 2.x saiu)', !document.querySelector('.toast, .ozi-toast')) && todos;
+        oziConf({ theme: temaAntes });
+        await limpa();
+
+        // 8 — registerHandler('toast') do app segue servindo, nas duas formas (por último: não dá para desregistrar)
+        avisos.length = 0;
+        var meus = [];
+        A.registerHandler('toast', function (a) { meus.push((a.message || (a.payload && a.payload.message)) + ':' + a.type); });
+        todos = check('8a registerHandler(\'toast\') avisa o nome novo', avisou(/registerHandler\('toast'/) && avisou(/registerHandler\('notify'/), avisos.join(' | ').slice(0, 200)) && todos;
+        A.run([{ type: 'notify', message: 'a' }, { type: 'toast', payload: { message: 'b' } }]);
+        todos = check('8b o handler \'toast\' recebe o notify e o toast; o notify não desenha', meus.join() === 'a:notify,b:toast' && !ultimo(), meus.join()) && todos;
+        A.registerHandler('notify', function (a) { meus.push('novo:' + a.message); });
+        meus.length = 0;
+        A.run([{ type: 'notify', message: 'c' }]);
+        todos = check('8c com os dois registrados, o \'notify\' vence', meus.join() === 'novo:c', meus.join()) && todos;
+
+        todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
+        vered.textContent = todos ? '✓ ACEITE ação notify: PASSOU' : '✗ ACEITE ação notify: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+        } catch (err) {
+            check('exceção não tratada', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            vered.textContent = '✗ ACEITE ação notify: FALHOU (exceção)';
+            vered.className = 'fail';
+        }
+    });
+    function marca(v) { return { type: 'marca', v: v }; }
+    var vered = document.getElementById('veredito');
+</script>
+</body>
+</html>

@@ -16,7 +16,8 @@
 <h1>Aceite ações <code>alert</code>/<code>confirm</code> do <code>ozi-actions</code> <small>(K2, camada 3: ozi-modal-dialogos.md §8 ponto 2)</small></h1>
 <p>Critério (autor, 17/12, "tudo como na tabela"): campos da API (<code>message</code>|<code>msg</code>, <code>title</code>,
 <code>variant</code>, <code>icon</code>, <code>okText</code>, <code>cancelText</code>, <code>size</code>; <code>error</code> →
-<code>danger</code>); só texto; <code>confirm</code> com <code>then</code>/<code>else</code> no mesmo contexto; <strong>as
+<code>danger</code>); desde 22/12 (K3 camada 2, #68), pelos donos <code>OZI.behaviors.alert.open()</code> e
+<code>OZI.behaviors.confirm.ask()</code>; só texto; <code>confirm</code> com <code>then</code>/<code>else</code> no mesmo contexto; <strong>as
 ações seguintes esperam o diálogo fechar</strong> (sem diálogo, tudo síncrono); sem o modal, o nativo + aviso; um
 <code>registerHandler</code> do app vence.</p>
 <ul id="resultados"></ul>
@@ -24,7 +25,7 @@ ações seguintes esperam o diálogo fechar</strong> (sem diálogo, tudo síncro
 
 <script src="../plugins/ozi-ui/ozi.js"></script>
 <script>
-    oziConf({ plugins: ['actions', 'modal'], lang: 'pt-BR' });
+    oziConf({ plugins: ['actions', 'modal', 'alert', 'confirm'], lang: 'pt-BR' });
 
     var avisos = [];
     var _warn = console.warn;
@@ -53,7 +54,8 @@ ações seguintes esperam o diálogo fechar</strong> (sem diálogo, tudo síncro
     OZI.ready(async function () {
         var A = OZI.modules.actions, todos = true;
         A.registerHandler('marca', function (a, ctx) { marcas.push(a.v); ctxs.push(ctx); });
-        todos = check('0 ozi-actions e ozi-modal prontos', !!A && typeof OZI.components.modal.alert === 'function') && todos;
+        todos = check('0 ozi-actions, ozi-modal e os donos dos diálogos prontos (K3 camada 2, #68)', !!A && typeof OZI.components.modal._dialog === 'function'
+            && typeof OZI.behaviors.alert.open === 'function' && typeof OZI.behaviors.confirm.ask === 'function') && todos;
 
         // 1 — alert: as seguintes esperam o OK
         marcas.length = 0;
@@ -152,6 +154,19 @@ ações seguintes esperam o diálogo fechar</strong> (sem diálogo, tudo síncro
         todos = check('9c confirm sem modal: window.confirm decide o then/else', nativos.join() === 'confirm:Nativo?,confirm:Nativo?' && marcas.join() === 'sim,nao', marcas.join()) && todos;
         OZI.components.modal = modal; window.alert = _alert; window.confirm = _confirm;
         todos = check('9d nada abriu no modal', nAbertas() === 0) && todos;
+
+        // 9e — (K3 camada 2) o modal está, mas falta o dono do diálogo: o nativo + aviso que nomeia a chave que falta
+        var behAlert = OZI.behaviors.alert, behConfirm = OZI.behaviors.confirm;
+        window.alert = function (m) { nativos.push('alert:' + m); };
+        window.confirm = function (m) { nativos.push('confirm:' + m); return true; };
+        OZI.behaviors.alert = undefined; OZI.behaviors.confirm = undefined;
+        avisos.length = 0; nativos.length = 0; marcas.length = 0;
+        await A.run([{ type: 'alert', message: 'Sem dono' }, { type: 'confirm', message: 'Sem dono?', then: [marca('sim')] }]);
+        todos = check('9e sem o ozi-alert/ozi-confirm: nativo, nada no modal, e o aviso pede "alert"/"confirm"',
+            nativos.join() === 'alert:Sem dono,confirm:Sem dono?' && marcas.join() === 'sim' && nAbertas() === 0
+            && avisos.some(function (a) { return /ozi-alert/.test(a) && /"alert"/.test(a); })
+            && avisos.some(function (a) { return /ozi-confirm/.test(a) && /"confirm"/.test(a); }), avisos.join(' | ').slice(0, 200)) && todos;
+        OZI.behaviors.alert = behAlert; OZI.behaviors.confirm = behConfirm; window.alert = _alert; window.confirm = _confirm;
 
         // 10 — registerHandler do app vence (por último: não dá para desregistrar)
         marcas.length = 0;

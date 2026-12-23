@@ -14,8 +14,10 @@
 </style>
 </head>
 <body>
-<h1>Aceite <code>OZI.components.modal.confirm()</code> / <code>alert()</code> <small>(K2, camada 1: ozi-modal-dialogos.md §6)</small></h1>
-<p>Critério (os 6 pontos do autor, 17/12): a API em <code>OZI.components.modal</code> com Promise; botões pelo
+<h1>Aceite <code>OZI.behaviors.confirm.ask()</code> / <code>OZI.behaviors.alert.open()</code> <small>(K2, camada 1: ozi-modal-dialogos.md §6; donos novos no K3, camada 2: #68)</small></h1>
+<p>Critério (os 6 pontos do autor, 17/12; o lugar da API mudou em 22/12): <code>ask()</code> no <code>ozi-confirm</code> e
+<code>open()</code> no <code>ozi-alert</code>, com Promise, sobre o motor do <code>ozi-modal</code>; o
+<code>OZI.components.modal.confirm</code>/<code>.alert</code> não existe mais (sem apelido); botões pelo
 <code>classMap</code> (OK <code>buttonPrimary</code>/<code>buttonDanger</code>, Cancelar <code>buttonSecondary</code>,
 mais <code>.ozi-modal-btn</code>) e o ícone da variante no cabeçalho; Cancelar à esquerda; foco no OK e, no
 <code>danger</code>, no Cancelar; Esc, X, fundo e <code>close()</code> = <code>false</code>; <code>static</code> segura só
@@ -35,7 +37,7 @@ visíveis.</p>
 
 <script src="../plugins/ozi-ui/ozi.js"></script>
 <script>
-    oziConf({ plugins: ['modal'], lang: 'pt-BR' });
+    oziConf({ plugins: ['modal', 'alert', 'confirm'], lang: 'pt-BR' });
 
     var avisos = [];
     var _warn = console.warn;
@@ -75,15 +77,21 @@ visíveis.</p>
     OZI.ready(async function () {
         var todos = true;
         var modal = OZI.components && OZI.components.modal;
+        // K3 camada 2 (#68): o confirm é do ozi-confirm e o alert do ozi-alert; o modal é só a janela e o motor
+        var C = OZI.behaviors && OZI.behaviors.confirm, A = OZI.behaviors && OZI.behaviors.alert;
 
-        todos = check('0a confirm e alert em OZI.components.modal (sem global novo)', !!modal && typeof modal.confirm === 'function'
-            && typeof modal.alert === 'function' && !('confirm' in OZI) && !OZI.alert) && todos;
+        todos = check('0a ask() em OZI.behaviors.confirm e open() em OZI.behaviors.alert (sem global novo)', !!C && typeof C.ask === 'function'
+            && !!A && typeof A.open === 'function' && !('confirm' in OZI) && !OZI.alert) && todos;
+        // negativo (autor, 22/12: "somem, sem apelido"): o modal não tem mais confirm/alert, nem enumerável o construtor
+        todos = check('0c OZI.components.modal.confirm e .alert não existem (sem apelido); _dialog é interno',
+            !!modal && modal.confirm === undefined && modal.alert === undefined && !('confirm' in modal) && !('alert' in modal)
+            && typeof modal._dialog === 'function' && Object.keys(modal).indexOf('_dialog') === -1, Object.keys(modal).join(',')) && todos;
         todos = check('0b common.ok no idioma', OZI.lang.t('common.ok') === 'OK', OZI.lang.t('common.ok')) && todos;
 
         // 1 — confirm básico
         $('gatilho').focus();
         var texto = 'Excluir "<b>João</b>"?\nNão dá para desfazer.';
-        var p = modal.confirm(texto);
+        var p = C.ask(texto);
         var o = observa(p);
         var d = topo();
         todos = check('1a confirm() devolve uma Promise e abre um <dialog> modal', p instanceof Promise && !!d && d.tagName === 'DIALOG' && d.matches(':modal')) && todos;
@@ -148,7 +156,7 @@ visíveis.</p>
             ['2e close() pela API', function () { modal.close(); }]
         ];
         for (var i = 0; i < caminhos.length; i++) {
-            o = observa(modal.confirm('Continuar?'));
+            o = observa(C.ask('Continuar?'));
             d = topo();
             caminhos[i][1](d);
             await wait(0);
@@ -159,7 +167,7 @@ visíveis.</p>
         }
 
         // 3 — static: segura o fundo, não o Esc
-        o = observa(modal.confirm('Estático', { 'static': true }));
+        o = observa(C.ask('Estático', { 'static': true }));
         d = topo();
         fundo(d); await wait(FECHA);
         todos = check('3a static: o clique no fundo não fecha', d.isConnected && d.open && !o.feito) && todos;
@@ -169,7 +177,7 @@ visíveis.</p>
 
         // 4 — danger
         $('gatilho').focus();
-        o = observa(modal.confirm('Excluir o cliente?', { variant: 'danger', okText: 'Excluir', cancelText: 'Voltar' }));
+        o = observa(C.ask('Excluir o cliente?', { variant: 'danger', okText: 'Excluir', cancelText: 'Voltar' }));
         d = topo();
         bts = d.querySelectorAll('.ozi-modal-footer button');
         todos = check('4a danger: foco no Cancelar (o 1º do rodapé)', document.activeElement === bts[0], ativo()) && todos;
@@ -185,7 +193,7 @@ visíveis.</p>
 
         // 5 — alert
         $('gatilho').focus();
-        o = observa(modal.alert('Salvo.', { variant: 'success', title: 'Pronto' }));
+        o = observa(A.open('Salvo.', { variant: 'success', title: 'Pronto' }));
         d = topo();
         bts = d.querySelectorAll('.ozi-modal-footer button');
         var tit = d.querySelector('.ozi-modal-title');
@@ -198,7 +206,7 @@ visíveis.</p>
         ev = ultimo('ozi:modal-close');
         todos = check('5d OK resolve undefined; -close com value undefined', o.feito && o.valor === undefined && 'value' in ev.d && ev.d.value === undefined) && todos;
         await wait(FECHA);
-        o = observa(modal.alert('Esc também resolve'));
+        o = observa(A.open('Esc também resolve'));
         d = topo();
         var caminho = d.querySelector('.ozi-modal-icon--primary path');
         todos = check('5e alert primary: ícone "i" (information-outline), não a pergunta do confirm', !!caminho && /^M11,9H13V7H11/.test(caminho.getAttribute('d'))) && todos;
@@ -207,7 +215,7 @@ visíveis.</p>
         await wait(FECHA);
 
         // 6 — -close cancelado segura e a escolha não vale
-        o = observa(modal.confirm('Segura?'));
+        o = observa(C.ask('Segura?'));
         d = topo();
         var segura = function (e) { e.preventDefault(); };
         document.addEventListener('ozi:modal-close', segura);
@@ -219,9 +227,9 @@ visíveis.</p>
         await wait(FECHA);
 
         // 7 — dois ao mesmo tempo: empilham, cada um com a sua Promise
-        var o1 = observa(modal.confirm('Primeiro'));
+        var o1 = observa(C.ask('Primeiro'));
         var d1 = topo();
-        var o2 = observa(modal.confirm('Segundo'));
+        var o2 = observa(C.ask('Segundo'));
         var d2 = topo();
         todos = check('7a dois confirm empilham (2 camadas, ids distintos, o 2º no topo)', OZI.modules.layer.stack().length === 2 && d1 !== d2 && d1.id !== d2.id
             && d2.matches(':modal'), abertas()) && todos;
@@ -236,7 +244,7 @@ visíveis.</p>
         // 8 — o diálogo seguinte não perde o foco (resolve na escolha)
         $('gatilho').focus();
         var seguinte = null;
-        modal.confirm('Encadear?').then(function (v) { if (v) { modal.alert('Feito.'); seguinte = topo(); } });
+        C.ask('Encadear?').then(function (v) { if (v) { A.open('Feito.'); seguinte = topo(); } });
         topo().querySelector('.ozi-modal-ok').click();
         await wait(FECHA + 100);
         todos = check('8 confirm → alert encadeado: o foco fica no OK do alert (o 1º fecha sem roubar)', !!seguinte && seguinte.isConnected
@@ -245,38 +253,38 @@ visíveis.</p>
 
         // 9 — id, keep, opções desconhecidas, variante e tamanho
         avisos.length = 0;
-        o = observa(modal.confirm('Com id', { id: 'meu-confirm' }));
+        o = observa(C.ask('Com id', { id: 'meu-confirm' }));
         d = topo();
         todos = check('9a id das opções', d.id === 'meu-confirm') && todos;
-        var o9 = observa(modal.confirm('Mesmo id', { id: 'meu-confirm' }));
+        var o9 = observa(C.ask('Mesmo id', { id: 'meu-confirm' }));
         var d9 = topo();
         todos = check('9b id em uso: aviso e outro id (não reabre o primeiro)', d9 !== d && d9.id !== 'meu-confirm' && avisos.some(function (a) { return /meu-confirm/.test(a); }),
             d9.id) && todos;
         modal.close(); await wait(FECHA); modal.close(); await wait(FECHA);
         avisos.length = 0;
-        o = observa(modal.confirm('Com keep', { id: 'guardar', keep: true, cor: 'azul' }));
+        o = observa(C.ask('Com keep', { id: 'guardar', keep: true, cor: 'azul' }));
         d = topo();
         todos = check('9c opção desconhecida (keep, cor): aviso de desenvolvimento', avisos.some(function (a) { return /"keep"/.test(a); })
             && avisos.some(function (a) { return /"cor"/.test(a); }), avisos.join(' | ').slice(0, 200)) && todos;
         esc(); await wait(FECHA);
         todos = check('9d sem keep: fechado, sai do DOM (não fica guardado)', !d.isConnected && !OZI.modules.layer.get('guardar')) && todos;
         avisos.length = 0;
-        o = observa(modal.confirm('Variante ruim', { variant: 'roxo', size: 'lg' }));
+        o = observa(C.ask('Variante ruim', { variant: 'roxo', size: 'lg' }));
         d = topo();
         todos = check('9e variante desconhecida: aviso e primary; size lg vale', avisos.some(function (a) { return /roxo/.test(a); })
             && d.classList.contains('ozi-modal--primary') && d.classList.contains('ozi-modal--lg') && !!d.querySelector('.ozi-modal-icon--primary')) && todos;
         esc(); await wait(FECHA);
-        o = observa(modal.confirm('Tamanho ruim', { size: 'enorme' }));
+        o = observa(C.ask('Tamanho ruim', { size: 'enorme' }));
         d = topo();
         todos = check('9f size inválido fica sm', d.classList.contains('ozi-modal--sm') && !d.classList.contains('ozi-modal--enorme')) && todos;
         esc(); await wait(FECHA);
-        o = observa(modal.confirm('Com ícone', { icon: 'mdi mdi-account' }));
+        o = observa(C.ask('Com ícone', { icon: 'mdi mdi-account' }));
         d = topo();
         todos = check('9g icon nas opções: a classe dada, sem o SVG da variante', !!d.querySelector('i.ozi-modal-icon.mdi.mdi-account') && !d.querySelector('.ozi-modal-icon svg')) && todos;
         esc(); await wait(FECHA);
 
         // 10 — mensagem longa rola, botões visíveis
-        o = observa(modal.confirm(new Array(200).join('Linha longa de texto.\n')));
+        o = observa(C.ask(new Array(200).join('Linha longa de texto.\n')));
         d = topo();
         await wait(250);
         var corpo = d.querySelector('.ozi-modal-body'), ok = d.querySelector('.ozi-modal-ok');
@@ -286,7 +294,7 @@ visíveis.</p>
         esc(); await wait(FECHA);
 
         // 11 — mensagem vazia/nula e W001
-        o = observa(modal.alert(null));
+        o = observa(A.open(null));
         d = topo();
         todos = check('11a mensagem null vira texto vazio (sem "null")', d.querySelector('.ozi-modal-message').textContent === '') && todos;
         avisos.length = 0;
@@ -298,11 +306,11 @@ visíveis.</p>
         // 12 — os botões leem o classMap do tema na hora (um app/tema com outras classes)
         var antes = { buttonPrimary: cls('buttonPrimary', 'ozi-btn-primary'), buttonSecondary: cls('buttonSecondary', 'ozi-btn-secondary'), buttonDanger: cls('buttonDanger', 'ozi-btn-danger') };
         oziConf({ classMap: { buttonPrimary: 'meu-primario x', buttonSecondary: 'meu-secundario', buttonDanger: 'meu-perigo' } });
-        o = observa(modal.confirm('Tema do app'));
+        o = observa(C.ask('Tema do app'));
         d = topo();
         var okP = temClasses(d.querySelector('.ozi-modal-ok'), 'ozi-modal-btn meu-primario x') && temClasses(d.querySelector('.ozi-modal-cancel'), 'ozi-modal-btn meu-secundario');
         esc(); await wait(FECHA);
-        o = observa(modal.confirm('Tema do app, danger', { variant: 'danger' }));
+        o = observa(C.ask('Tema do app, danger', { variant: 'danger' }));
         d = topo();
         var okD = temClasses(d.querySelector('.ozi-modal-ok'), 'ozi-modal-btn meu-perigo') && !d.querySelector('.ozi-modal-ok').classList.contains('meu-primario');
         esc(); await wait(FECHA);
@@ -317,11 +325,11 @@ visíveis.</p>
                          'default': ['ozi-btn-primary', 'ozi-btn-secondary', 'ozi-btn-danger'] };
         for (var tema in esperado) {
             oziConf({ theme: tema });
-            o = observa(modal.confirm('Tema ' + tema));
+            o = observa(C.ask('Tema ' + tema));
             d = topo();
             var p1 = temClasses(d.querySelector('.ozi-modal-ok'), esperado[tema][0]) && temClasses(d.querySelector('.ozi-modal-cancel'), esperado[tema][1]);
             esc(); await wait(FECHA);
-            o = observa(modal.confirm('Tema ' + tema + ', danger', { variant: 'danger' }));
+            o = observa(C.ask('Tema ' + tema + ', danger', { variant: 'danger' }));
             d = topo();
             porTema[tema] = p1 && temClasses(d.querySelector('.ozi-modal-ok'), esperado[tema][2]) ? 'ok' : d.querySelector('.ozi-modal-ok').className;
             esc(); await wait(FECHA);
@@ -336,7 +344,7 @@ visíveis.</p>
         var fechou = function (nome) { return eventos.filter(function (e) { return e.n === 'ozi:modal-close' && e.d.name === nome; }).length; };
         var ptr = function (el, n) { el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, detail: n || 2 }));
             el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: n || 2 })); };
-        o = observa(modal.confirm('Excluir o cliente?', { variant: 'danger', okText: 'Excluir' }));
+        o = observa(C.ask('Excluir o cliente?', { variant: 'danger', okText: 'Excluir' }));
         d = topo();
         ptr(d.querySelector('.ozi-modal-ok')); await wait(0);
         todos = check('13a OK com o mouse logo ao abrir: ignorado (o diálogo espera)', !o.feito && d.open && d.isConnected) && todos;
@@ -349,12 +357,12 @@ visíveis.</p>
         ptr(d.querySelector('.ozi-modal-ok'), 1); await wait(0);
         todos = check('13d depois de 500 ms, o OK com o mouse vale (true)', o.feito && o.valor === true, String(o.valor)) && todos;
         await wait(FECHA);
-        o = observa(modal.confirm('Pelo teclado?'));
+        o = observa(C.ask('Pelo teclado?'));
         d = topo();
         d.querySelector('.ozi-modal-ok').click(); await wait(0);
         todos = check('13e teclado e el.click() (detail 0) valem na hora', o.feito && o.valor === true, String(o.valor)) && todos;
         await wait(FECHA);
-        o = observa(modal.alert('Aviso'));
+        o = observa(A.open('Aviso'));
         d = topo();
         ptr(d.querySelector('.ozi-modal-ok')); await wait(0);
         todos = check('13f alert: o OK com o mouse logo ao abrir também espera', !o.feito && d.open) && todos;

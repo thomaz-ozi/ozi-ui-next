@@ -93,7 +93,8 @@ vazio = <code>confirm.default</code>; sem o modal, passa com aviso; eventos; W00
 
     OZI.ready(async function () {
         var todos = true;
-        todos = check('0 OZI.behaviors.confirm exposto; o modal veio pelas deps', !!OZI.behaviors.confirm && typeof OZI.components.modal.confirm === 'function') && todos;
+        todos = check('0 OZI.behaviors.confirm exposto, com ask(); o modal veio pelas deps', !!OZI.behaviors.confirm && typeof OZI.behaviors.confirm.ask === 'function'
+            && typeof OZI.components.modal._dialog === 'function') && todos;
 
         // 1 — botão com ouvinte: segura, pergunta, refaz
         $('b1').focus();
@@ -212,9 +213,15 @@ vazio = <code>confirm.default</code>; sem o modal, passa com aviso; eventos; W00
         OZI.components.modal = undefined;
         avisos.length = 0; cliques.b1 = 0;
         $('b1').click();
-        OZI.components.modal = modal;
         todos = check('7 sem o modal: o clique passa e um aviso diz por quê', cliques.b1 === 1 && nAbertas() === 0
             && avisos.some(function (a) { return /ozi-modal/.test(a) && /SEM perguntar/.test(a); }), avisos.join(' | ').slice(0, 200)) && todos;
+        // 7b — (K3 camada 2) o ask() sem o modal: rejeita e avisa; nunca resolve sozinho (nem true, nem false)
+        avisos.length = 0;
+        var askRes = 'pendente';
+        await OZI.behaviors.confirm.ask('Sem modal?').then(function (v) { askRes = 'resolveu:' + v; }, function (e) { askRes = 'rejeitou:' + (e && e.code); });
+        OZI.components.modal = modal;
+        todos = check('7b ask() sem o modal: Promise rejeitada (no-modal) + aviso', askRes === 'rejeitou:no-modal'
+            && avisos.some(function (a) { return /confirm\.ask\(\)/.test(a) && /ozi-modal/.test(a); }), askRes) && todos;
 
         // 8 — inspect e W001
         var ins = OZI.behaviors.confirm.inspect($('b1'));

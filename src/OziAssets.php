@@ -133,7 +133,8 @@ class OziAssets
         'layer'               => ['load'],    // 3.x (K1 camada 2): conteúdo por URL pelo ozi-load
         'modal'               => ['layer'],   // 3.x (K1)
         'sidebar'             => ['layer'],   // 3.x (K1)
-        'layer-host'          => ['modal', 'sidebar', 'confirm'],   // 3.x (K1 camada 5; K2 camada 3: o wire:confirm assumido lê as opções do ozi-confirm)
+        'layer-host'          => ['modal', 'sidebar', 'confirm', 'alert', 'notify'],   // 3.x (K1 camada 5; K2 camada 3: o wire:confirm assumido lê as opções do ozi-confirm; K3 camada 2: oziAlert() pelo ozi-alert, oziNotify() pelo ozi-notify)
+        'actions'             => ['notify'],  // 3.x (K3 camada 2): a ação notify (toast = apelido) usa o OZI.modules.notify
         'confirm'             => ['modal'],   // 3.x (K2 camada 2)
     ];
 

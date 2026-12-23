@@ -61,9 +61,11 @@ signed, so use the trait or `OziUI\Core\OziLayer::modal()`. The layer component 
 one that should get the focus with `autofocus`.
 
 For a yes/no question in JS, use the ready-made dialog instead of the browser's `confirm()`:
-`if (await OZI.components.modal.confirm('Delete this client?', { variant: 'danger', okText: 'Delete' })) { ... }`.
-It resolves `true` only on OK; Esc, the X and a click outside give `false`. `OZI.components.modal.alert(message)`
-shows a notice with one OK button. The message is plain text (HTML is not rendered; `\n` is a line break).
+`if (await OZI.behaviors.confirm.ask('Delete this client?', { variant: 'danger', okText: 'Delete' })) { ... }`
+(keys `confirm`, which brings `modal`). It resolves `true` only on OK; Esc, the X and a click outside give `false`.
+`await OZI.behaviors.alert.open(message)` (keys `alert` and `modal`) shows a dialog with one OK button; without the
+`modal` key it rejects. The message is plain text (HTML is not rendered; `\n` is a line break). There is no
+`OZI.components.modal.confirm()`/`.alert()`: each name belongs to the plugin that owns it.
 Without JS, put `data-ozi-confirm="Delete this client?"` on the button, link or `<form>` (add the `confirm` key
 to `@oziScripts`); `data-ozi-confirm-variant="danger"` and `data-ozi-confirm-ok="Delete"` are optional. It works with
 `wire:click`, `wire:submit` and `ozi-load`, and on a form it asks only after `ozi-validate` passes.
@@ -75,6 +77,12 @@ and `$this->oziConfirm('Delete this client?', then: 'delete', params: [$id], var
 again: anyone can call a public Livewire method. From a JSON response handled by `ozi-load`, return the actions
 `{ "type": "alert", "message": "Saved." }` or `{ "type": "confirm", "message": "Overwrite?", "then": [...] }`;
 the actions after a dialog wait for it to close.
+
+For a notice that appears and goes away by itself (never `alert()` for "saved"), use `OZI.modules.notify`:
+`OZI.modules.notify.success('Client saved.')` (also `.error`, `.warning`, `.info`; options `title`, `duration` in ms
+with `0` to stay, `position`, `closable`). From Livewire: `$this->oziNotify('Client saved.', type: 'success')`. From a
+JSON response: `{ "type": "notify", "message": "Saved.", "variant": "success" }` (it does not wait). The old action
+name `toast` still works with a warning until 4.0: write `notify`.
 
 ### Check your work
 

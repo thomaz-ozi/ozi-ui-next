@@ -26,6 +26,11 @@
  *     ozi-confirm acabou de perguntar (o clique refeito, `_passing`: uma pergunta só); clique repetido com o diálogo
  *     aberto não roda; `wire:confirm.prompt` segue nativo; sem o modal, ou se o Livewire mudar a interna, fica a
  *     função dele (o `confirm()` nativo): nunca sem perguntar.
+ *
+ * K3 camada 2 (ozi-notify.md §8, #68, autor, 22/12): os diálogos pelos donos — OZI.behaviors.alert.open() e
+ *   OZI.behaviors.confirm.ask() (o modal.alert()/confirm() saiu); faltando o dono ou o modal, o nativo + aviso, como
+ *   antes. `OziLayerHost.notify(pedido)`: o `oziNotify()` do trait, para o OZI.modules.notify (sem o hospedeiro).
+ *   Deps do `layer-host` no @oziScripts: modal, sidebar, confirm, alert e notify.
  */
 (function (window, document) {
     'use strict';
@@ -118,9 +123,17 @@
 
     // ── diálogos prontos (K2 camada 3) ──────────────────────────────────────────
 
-    function modalApi() {
-        var m = window.OZI && window.OZI.components && window.OZI.components.modal;
-        return m && typeof m.confirm === 'function' && typeof m.alert === 'function' ? m : null;
+    /**
+     * [K3 camada 2, #68] o diálogo pelo dono: `alert` → OZI.behaviors.alert.open, `confirm` →
+     * OZI.behaviors.confirm.ask, com o motor do modal na página. Falta algum: null (o nativo + aviso).
+     */
+    function dialogApi(kind) {
+        var O = window.OZI || {};
+        var m = O.components && O.components.modal;
+        if (!m || typeof m._dialog !== 'function') return null;
+        var b = O.behaviors && O.behaviors[kind];
+        var fn = b && (kind === 'confirm' ? b.ask : b.open);
+        return typeof fn === 'function' ? fn : null;
     }
 
     function confirmBehavior() {
@@ -137,11 +150,15 @@
         return fallback;
     }
 
-    function noModal(what) {
-        devWarn('layer-host:dialog-no-modal:' + what, {
-            'pt-BR': what + ' sem o ozi-modal carregado: caiu no diálogo nativo do navegador. Adicione "modal" ao @oziScripts',
-            en: what + ' without ozi-modal loaded: fell back to the browser\'s native dialog. Add "modal" to @oziScripts',
-            es: what + ' sin ozi-modal cargado: cayó en el diálogo nativo del navegador. Agregue "modal" a @oziScripts'
+    // o que falta: o motor (modal) ou o dono do diálogo (ozi-alert/ozi-confirm); um aviso por caso
+    function noModal(what, kind) {
+        var M = window.OZI && window.OZI.components && window.OZI.components.modal;
+        var miss = M && typeof M._dialog === 'function' ? 'ozi-' + kind : 'ozi-modal';
+        var key  = miss === 'ozi-modal' ? 'modal' : kind;
+        devWarn('layer-host:dialog-missing:' + what + ':' + key, {
+            'pt-BR': what + ' sem o ' + miss + ' carregado: caiu no diálogo nativo do navegador. Adicione "' + key + '" ao @oziScripts (o "layer-host" já o traz pelas deps)',
+            en: what + ' without ' + miss + ' loaded: fell back to the browser\'s native dialog. Add "' + key + '" to @oziScripts ("layer-host" already brings it through deps)',
+            es: what + ' sin ' + miss + ' cargado: cayó en el diálogo nativo del navegador. Agregue "' + key + '" a @oziScripts ("layer-host" ya lo trae por las deps)'
         });
     }
 
@@ -159,15 +176,35 @@
             var params = ok === true ? req.params : req.elseParams;
             if (method) call.apply(null, [wire, method].concat(Array.isArray(params) ? params : []));
         };
-        var m = modalApi();
-        if (!m) {
-            noModal(kind === 'confirm' ? 'oziConfirm()' : 'oziAlert()');
+        var fn = dialogApi(kind);
+        if (!fn) {
+            noModal(kind === 'confirm' ? 'oziConfirm()' : 'oziAlert()', kind);
             if (kind === 'alert') { window.alert(msg); return Promise.resolve(); }
             follow(window.confirm(msg) === true);
             return Promise.resolve();
         }
-        if (kind === 'alert') return m.alert(msg, req.options || {});
-        return m.confirm(msg, req.options || {}).then(follow);
+        if (kind === 'alert') return fn(msg, req.options || {});
+        return fn(msg, req.options || {}).then(follow);
+    }
+
+    /**
+     * [K3 camada 2] o oziNotify() do trait: `req` = { message, options } → OZI.modules.notify. Nada volta ao componente
+     * (não precisa do hospedeiro). Sem o notify: o console, com aviso.
+     */
+    function notify(req) {
+        req = req || {};
+        var msg = String(req.message == null ? '' : req.message);
+        var n = window.OZI && window.OZI.modules && window.OZI.modules.notify;
+        if (typeof n !== 'function') {
+            devWarn('layer-host:notify-missing', {
+                'pt-BR': 'oziNotify() sem o ozi-notify carregado: o aviso foi só para o console. Adicione "notify" ao @oziScripts (o "layer-host" já o traz pelas deps)',
+                en: 'oziNotify() without ozi-notify loaded: the notice only went to the console. Add "notify" to @oziScripts ("layer-host" already brings it through deps)',
+                es: 'oziNotify() sin ozi-notify cargado: el aviso solo fue a la consola. Agregue "notify" a @oziScripts ("layer-host" ya lo trae por las deps)'
+            });
+            if (window.console) console.info('[OZI] oziNotify:', msg);
+            return null;
+        }
+        return n(msg, req.options || {});
     }
 
     /** O `wire:confirm…` do elemento: { message, prompt } ou null. */
@@ -193,13 +230,13 @@
             if (!wc || wc.prompt) return orig.call(this, action, instead);
             var cb = confirmBehavior();
             if (cb && cb._passing(el) === true) return action();   // o ozi-confirm acabou de perguntar
-            var m = modalApi();
-            if (!m) { noModal('wire:confirm'); return orig.call(this, action, instead); }
+            var ask = dialogApi('confirm');
+            if (!ask) { noModal('wire:confirm', 'confirm'); return orig.call(this, action, instead); }
             if (_asking && _asking.has(el)) { instead(); return undefined; }   // clique repetido com o diálogo aberto
             if (_asking) _asking.add(el);
             var msg = wc.message.trim() ? wc.message : t('confirm.default', 'Confirmar esta ação?');
             var opts = cb && typeof cb._options === 'function' ? cb._options(el) : {};
-            m.confirm(msg, opts).then(function (ok) {
+            ask(msg, opts).then(function (ok) {
                 if (_asking) _asking['delete'](el);
                 if (ok === true) action(); else instead();
             }, function () {
@@ -231,7 +268,7 @@
         return layer ? m.close(layer, 'api') : false;
     }
 
-    Object.defineProperty(window, 'OziLayerHost', { value: { close: close, scan: scan, dialog: dialog }, enumerable: false, configurable: true });
+    Object.defineProperty(window, 'OziLayerHost', { value: { close: close, scan: scan, dialog: dialog, notify: notify }, enumerable: false, configurable: true });
 
     function boot() {
         var hooks = window.OZI && window.OZI.hooks;

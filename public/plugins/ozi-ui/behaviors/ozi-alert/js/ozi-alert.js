@@ -22,7 +22,12 @@
  *   Extras (avisos da sessão, "não mostrar de novo", fechado depois do morph) e o <x-ozi-alert> (B13)
  *   ficam para depois.
  *
- * Dependências: ozi.js (OZI.hooks, OZI.helpers, OZI.lang, OZI.attrs) — zero jQuery.
+ * 3.0 (2026-12-22) — K3, camada 2 (ozi-notify.md §8 ponto 3, A2; #68, autor): o ozi-alert é o dono do "alert",
+ *   caixa fixa (o atributo) ou diálogo pela API: OZI.behaviors.alert.open(msg, opções) → Promise<void>, com o diálogo
+ *   do K2 (a mesma cara, autor 22/12) feito pelo motor do ozi-modal. A chave `modal` é pedida, não dependência fixa:
+ *   sem ela, Promise rejeitada + aviso. Substitui o OZI.components.modal.alert(), que saiu sem apelido.
+ *
+ * Dependências: ozi.js (OZI.hooks, OZI.helpers, OZI.lang, OZI.attrs) — zero jQuery. O open() usa o ozi-modal (pedido).
  * Expõe: OZI.behaviors.alert. Sem valor de formulário.
  */
 
@@ -75,7 +80,7 @@
             {"name": "ozi:alert-close", "detail": {"component": "'ozi-alert'", "name": "string | null", "value": "null", "source": "'user' | 'api'", "variant": "string"}},
             {"name": "ozi:alert-closed", "detail": {"component": "'ozi-alert'", "name": "string | null", "value": "null", "source": "'user' | 'api'", "variant": "string"}}
         ],
-        "api": ["close", "inspect"],
+        "api": ["close", "open", "inspect"],
         "slots": [],
         "value": null
     };
@@ -289,8 +294,30 @@
     // [8] API PÚBLICA — OZI.behaviors.alert
     // ---------------------------------------------
 
+    /**
+     * [K3 camada 2, #68] o alert como diálogo, sobre o motor do ozi-modal. A chave `modal` é pedida (A2), não é dependência
+     * fixa: sem ela, a Promise é REJEITADA e o console avisa (autor, 19/12): o código depois do `await` não roda, e
+     * nada redireciona sem ter mostrado a mensagem.
+     */
+    function open(message, opts) {
+        var m = window.OZI && window.OZI.components && window.OZI.components.modal;
+        if (m && typeof m._dialog === 'function') return m._dialog('alert', message, opts, 'OZI.behaviors.alert.open');
+        var h = window.OZI && window.OZI.helpers;
+        var text = {
+            'pt-BR': 'OZI.behaviors.alert.open(): o diálogo precisa do ozi-modal. Inclua a chave "modal" (@oziScripts ou oziConf); a Promise foi rejeitada',
+            en:      'OZI.behaviors.alert.open(): the dialog needs ozi-modal. Include the "modal" key (@oziScripts or oziConf); the Promise was rejected',
+            es:      'OZI.behaviors.alert.open(): el diálogo necesita ozi-modal. Incluya la clave "modal" (@oziScripts u oziConf); la Promise fue rechazada'
+        };
+        if (h && typeof h._devWarn === 'function') h._devWarn('alert:no-modal', text, 'alert');
+        else if (window.console) console.warn('[OZI:alert] ' + text['pt-BR']);
+        var err = new Error('ozi-alert: open() needs the "modal" key (ozi-modal) on the page');
+        err.code = 'no-modal';
+        return Promise.reject(err);
+    }
+
     var alertBehavior = {
         close: function (el) { return close(el, 'api'); },
+        open: open,
         /* gancho do OZI.inspect (core/ozi-inspect.js): só leitura */
         inspect: function (el) {
             if (!el || !el.hasAttribute || !el.hasAttribute(ATTRS.root)) return { mounted: false };

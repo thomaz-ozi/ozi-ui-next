@@ -158,8 +158,9 @@ class OziAssetsTest extends TestCase
     public function test_styles_follow_the_dependencies(): void
     {
         $this->assertSame(
-            ['shared/css/ozi-reset.css', 'modules/ozi-validate/css/ozi-validate.css', 'modules/ozi-load/css/ozi-load.css',
-             'components/ozi-select/css/ozi-select.css'],
+            // K3 camada 2: load → actions → notify (a ação notify)
+            ['shared/css/ozi-reset.css', 'modules/ozi-validate/css/ozi-validate.css', 'modules/ozi-notify/css/ozi-notify.css',
+             'modules/ozi-load/css/ozi-load.css', 'components/ozi-select/css/ozi-select.css'],
             $this->pluginPaths($this->assets()->styles(['select']))
         );
     }
@@ -192,6 +193,17 @@ class OziAssetsTest extends TestCase
         );
     }
 
+    public function test_actions_key_brings_notify_before_it(): void
+    {
+        // K3 camada 2: a ação notify (toast = apelido) usa o OZI.modules.notify; o CSS vem junto (styles segue as deps)
+        $paths = $this->pluginPaths($this->assets()->scripts(['actions']));
+        $notify = 'modules/ozi-notify/js/ozi-notify.js';
+        $this->assertContains($notify, $paths);
+        $this->assertLessThan(array_search(self::ACTIONS, $paths), array_search($notify, $paths), 'notify antes do actions');
+        $this->assertContains('modules/ozi-notify/css/ozi-notify.css', $this->pluginPaths($this->assets()->styles(['actions'])));
+        $this->assertContains($notify, $this->pluginPaths($this->assets()->scripts(['load'])), 'o load traz o actions e o notify');
+    }
+
     public function test_modal_and_sidebar_keys_bring_the_layer_engine(): void
     {
         $paths = $this->pluginPaths($this->assets()->scripts(['modal', 'sidebar']));
@@ -203,8 +215,8 @@ class OziAssetsTest extends TestCase
         $this->assertContains(self::LOADDATA, $paths);
         $this->assertLessThan(array_search('modules/ozi-layer/js/ozi-layer.js', $paths), array_search(self::LOADDATA, $paths));
         $this->assertSame(
-            ['shared/css/ozi-reset.css', 'modules/ozi-validate/css/ozi-validate.css', 'modules/ozi-load/css/ozi-load.css',
-             'modules/ozi-layer/css/ozi-layer.css', 'components/ozi-sidebar/css/ozi-sidebar.css'],
+            ['shared/css/ozi-reset.css', 'modules/ozi-validate/css/ozi-validate.css', 'modules/ozi-notify/css/ozi-notify.css',
+             'modules/ozi-load/css/ozi-load.css', 'modules/ozi-layer/css/ozi-layer.css', 'components/ozi-sidebar/css/ozi-sidebar.css'],
             $this->pluginPaths($this->assets()->styles(['sidebar']))
         );
     }

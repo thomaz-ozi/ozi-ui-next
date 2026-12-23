@@ -14,7 +14,12 @@
  * variant 'danger'); Esc/X/fundo/close() = false; resolve na escolha; mensagem só como texto; role="alertdialog";
  * eventos do modal com content 'confirm'|'alert' e a escolha em value; empilham sem fila; size 'sm'.
  *
- * Dependências: ozi.js, modules/ozi-layer. Expõe: OZI.components.modal (open, close, destroy, inspect, confirm, alert).
+ * 3.0 (2026-12-22) — K3, camada 2 (ozi-notify.md §8 ponto 3, A2; #68, autor): os diálogos mudam de dono. O alert é
+ * do ozi-alert (OZI.behaviors.alert.open) e o confirm do ozi-confirm (OZI.behaviors.confirm.ask); aqui fica só o
+ * construtor, interno (`_dialog`, não enumerável). Saem `confirm` e `alert` da API do modal, sem apelido. A cara do
+ * diálogo não muda (autor, 22/12: "fica como está, janela neutra").
+ *
+ * Dependências: ozi.js, modules/ozi-layer. Expõe: OZI.components.modal (open, close, destroy, inspect).
  */
 
 (function (window, document) {
@@ -44,7 +49,7 @@
             {"name": "ozi:modal-closed", "detail": {"component": "'ozi-modal'", "name": "string", "value": "null | boolean", "source": "'user' | 'api'", "content": "'template' | 'url' | 'element' | 'confirm' | 'alert'", "kept": "boolean"}},
             {"name": "ozi:modal-error", "detail": {"component": "'ozi-modal'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'url'", "kept": "boolean", "reason": "'http' | 'network' | 'timeout' | 'parse'", "status": "number", "url": "string"}}
         ],
-        "api": ["open", "close", "destroy", "inspect", "confirm", "alert"],
+        "api": ["open", "close", "destroy", "inspect"],
         "slots": [],
         "value": null
     };
@@ -160,23 +165,28 @@
         return s;
     }
 
-    function dialog(api, kind, message, opts) {
+    /**
+     * O diálogo pronto. `caller` é a API pública que chamou ('OZI.behaviors.alert.open' ou 'OZI.behaviors.confirm.ask'),
+     * para os avisos de desenvolvimento dizerem o nome que o dev escreveu.
+     */
+    function dialog(api, kind, message, opts, caller) {
         var layers = window.OZI.modules.layer;
+        caller = caller || (kind === 'confirm' ? 'OZI.behaviors.confirm.ask' : 'OZI.behaviors.alert.open');
         opts = opts && typeof opts === 'object' ? opts : {};
         Object.keys(opts).forEach(function (k) {
             if (DIALOG_OPTS[k]) return;
             _devWarn('modal:' + kind + ':opt:' + k, {
-                'pt-BR': 'OZI.components.modal.' + kind + '(): a opção "' + k + '" não existe e foi ignorada (aceitas: ' + Object.keys(DIALOG_OPTS).join(', ') + ')',
-                en:      'OZI.components.modal.' + kind + '(): option "' + k + '" does not exist and was ignored (accepted: ' + Object.keys(DIALOG_OPTS).join(', ') + ')',
-                es:      'OZI.components.modal.' + kind + '(): la opción "' + k + '" no existe y fue ignorada (aceptadas: ' + Object.keys(DIALOG_OPTS).join(', ') + ')'
+                'pt-BR': caller + '(): a opção "' + k + '" não existe e foi ignorada (aceitas: ' + Object.keys(DIALOG_OPTS).join(', ') + ')',
+                en:      caller + '(): option "' + k + '" does not exist and was ignored (accepted: ' + Object.keys(DIALOG_OPTS).join(', ') + ')',
+                es:      caller + '(): la opción "' + k + '" no existe y fue ignorada (aceptadas: ' + Object.keys(DIALOG_OPTS).join(', ') + ')'
             });
         });
         var variant = opts.variant == null ? 'primary' : String(opts.variant);
         if (!VARIANTS[variant]) {
             _devWarn('modal:' + kind + ':variant:' + variant, {
-                'pt-BR': 'OZI.components.modal.' + kind + '(): variant "' + variant + '" não existe; ficou "primary"',
-                en:      'OZI.components.modal.' + kind + '(): variant "' + variant + '" does not exist; using "primary"',
-                es:      'OZI.components.modal.' + kind + '(): variant "' + variant + '" no existe; quedó "primary"'
+                'pt-BR': caller + '(): variant "' + variant + '" não existe; ficou "primary"',
+                en:      caller + '(): variant "' + variant + '" does not exist; using "primary"',
+                es:      caller + '(): variant "' + variant + '" no existe; quedó "primary"'
             });
             variant = 'primary';
         }
@@ -184,9 +194,9 @@
         var id = opts.id ? String(opts.id) : '';
         if (id && (layers.get(id) || document.getElementById(id))) {
             _devWarn('modal:' + kind + ':id:' + id, {
-                'pt-BR': 'OZI.components.modal.' + kind + '(): o id "' + id + '" já está em uso; foi gerado outro',
-                en:      'OZI.components.modal.' + kind + '(): id "' + id + '" is already in use; another one was generated',
-                es:      'OZI.components.modal.' + kind + '(): el id "' + id + '" ya está en uso; se generó otro'
+                'pt-BR': caller + '(): o id "' + id + '" já está em uso; foi gerado outro',
+                en:      caller + '(): id "' + id + '" is already in use; another one was generated',
+                es:      caller + '(): el id "' + id + '" ya está en uso; se generó otro'
             });
             id = '';
         }
@@ -254,8 +264,15 @@
         }
         var api = layer.shell(spec);
         api.attrs = ATTRS;
-        api.confirm = function (message, opts) { return dialog(api, 'confirm', message, opts); };
-        api.alert   = function (message, opts) { return dialog(api, 'alert', message, opts); };
+        // [K3 camada 2, #68] o construtor dos diálogos prontos, interno (não enumerável, fora do contrato): o alert é do
+        // ozi-alert (OZI.behaviors.alert.open) e o confirm do ozi-confirm (OZI.behaviors.confirm.ask); o modal fica com
+        // a janela genérica e o motor. Sem apelido modal.alert()/confirm(): nunca saíram numa versão (autor, 22/12).
+        Object.defineProperty(api, '_dialog', {
+            value: function (kind, message, opts, caller) {
+                return dialog(api, kind === 'confirm' ? 'confirm' : 'alert', message, opts, caller);
+            },
+            enumerable: false, configurable: true
+        });
         Object.defineProperty(window, 'OziModal', { value: api, enumerable: false, configurable: true });
         window.OZI.components.modal = api;
     }

@@ -17,6 +17,10 @@ use OziUI\Core\OziLayer;
  *
  * As opções têm o nome dos atributos sem o prefixo (`noBackdrop` = `-no-backdrop`). O pedido vai assinado
  * (OziLayer). O resultado volta pelos eventos do próprio Livewire (`$this->dispatch('cliente-salvo')`).
+ *
+ * Também os diálogos e o aviso, que não precisam do hospedeiro: `oziAlert()`, `oziConfirm()` (K2) e `oziNotify()`
+ * (K3 camada 2). O trait é a ponte do Livewire para o que aparece por cima da página; cada método leva o nome do
+ * plugin dono (#68).
  */
 trait WithOziLayers
 {
@@ -31,7 +35,7 @@ trait WithOziLayers
     }
 
     /**
-     * O diálogo pronto `OZI.components.modal.alert()` (K2 camada 3, ozi-modal-dialogos.md §8 ponto 3). Opções com os
+     * O diálogo pronto `OZI.behaviors.alert.open()` (K2 camada 3; dono desde a K3 camada 2, #68). Opções com os
      * nomes da API: title, variant, icon, okText, cancelText, size. Não precisa do <livewire:ozi-layer-host />.
      *
      *     $this->oziAlert('Nível excluído.', variant: 'success');
@@ -42,7 +46,7 @@ trait WithOziLayers
     }
 
     /**
-     * O diálogo pronto `OZI.components.modal.confirm()`: confirmado, o navegador chama `$then(...$params)` neste mesmo
+     * O diálogo pronto `OZI.behaviors.confirm.ask()`: confirmado, o navegador chama `$then(...$params)` neste mesmo
      * componente; cancelado, `$else(...$elseParams)` (se houver). **Confirmação não é autorização:** o método do `then`
      * confere a permissão de novo (qualquer cliente pode chamá-lo direto).
      *
@@ -58,6 +62,19 @@ trait WithOziLayers
             }
         }
         $this->js(OziLayer::dialogJs(OziLayer::dialog('confirm', $message, $options, $then, $params, $else, $elseParams)));
+    }
+
+    /**
+     * O aviso no canto `OZI.modules.notify` (K3 camada 2, ozi-notify.md §8 ponto 4; #68: o nome herda o do dono). Opções
+     * com os nomes da API: type (info, success, warning, error; danger = error), title, duration (ms; 0 = fica), closable,
+     * icon, position, html. Não espera nem volta nada ao componente, e não precisa do <livewire:ozi-layer-host />.
+     * `html: true` só com HTML montado pelo seu servidor, nunca com dado de usuário.
+     *
+     *     $this->oziNotify('Cliente salvo.', type: 'success');
+     */
+    public function oziNotify(string $message, mixed ...$options): void
+    {
+        $this->js(OziLayer::notifyJs(OziLayer::notify($message, $options)));
     }
 
     /** Fecha pelo caminho normal do motor (o -close cancelável, a animação, e só então o hospedeiro tira a entrada). */

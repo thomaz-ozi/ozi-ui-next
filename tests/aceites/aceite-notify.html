@@ -35,7 +35,7 @@ seguinte, sem roubar o foco, pausa com mouse, foco e aba escondida (o tempo cont
 
 <script src="../plugins/ozi-ui/ozi.js"></script>
 <script>
-    oziConf({ plugins: ['notify', 'modal', 'sidebar'], lang: 'pt-BR' });
+    oziConf({ plugins: ['notify', 'modal', 'sidebar', 'confirm'], lang: 'pt-BR' });
 
     var avisos = [];
     var _warn = console.warn;
@@ -294,7 +294,7 @@ seguinte, sem roubar o foco, pausa com mouse, foco e aba escondida (o tempo cont
         modal.close('mmA');
         await wait(400);
         // o confirm do K2 (descartado ao fechar)
-        var pc = modal.confirm('Confirma?');
+        var pc = OZI.behaviors.confirm.ask('Confirma?');
         await wait(50);
         var cd = OZI.modules.layer.top().el;
         notify.error('erro no meio do confirm', { duration: 0 });

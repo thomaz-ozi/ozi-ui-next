@@ -6,8 +6,8 @@
  *
  * 3.0 (2026-12-17) — K2, camada 2: novo (ozi-modal-dialogos.md §7, os 4 pontos decididos com o autor em 17/12).
  * O caso real: o `data-zld-confirm` do Central RH nunca existiu e os botões excluíam sem perguntar.
- *   1. data-ozi-confirm="pergunta" + -title, -variant, -ok, -cancel, -icon; o diálogo é o
- *      OZI.components.modal.confirm() da camada 1 (deps: modal). Atributos lidos na hora do clique.
+ *   1. data-ozi-confirm="pergunta" + -title, -variant, -ok, -cancel, -icon; o diálogo é o da camada 1
+ *      (desde 22/12, o do OZI.behaviors.confirm.ask(); deps: modal). Atributos lidos na hora do clique.
  *   2. Fora de formulário: ouvinte de click na CAPTURA do document (antes do ozi-load, do wire:click e dos ouvintes
  *      do app); segura, pergunta e, se confirmar, refaz o clique no mesmo elemento, marcado para passar direto.
  *      Com o diálogo daquele elemento aberto, os cliques nele são segurados. Ctrl/Shift + clique também pergunta.
@@ -25,6 +25,10 @@
  *     RH escreveu esperando a pergunta). Os `data-ozi-confirm-*` do mesmo elemento valem; com os dois, vale o novo.
  *   - ponto 3e: `_passing(el)` (o clique/envio refeito pelo ozi-confirm está passando por `el` ou um ancestral) e
  *     `_options(el)`, para a integração Livewire assumir o `wire:confirm` sem perguntar duas vezes.
+ *
+ * 3.0 (2026-12-22) — K3, camada 2 (ozi-notify.md §8 ponto 3, A2; #68, autor): o ozi-confirm é o dono do "confirm".
+ *   OZI.behaviors.confirm.ask(msg, opções) → Promise<boolean> (as opções e o diálogo do K2, sem mudança), no lugar do
+ *   OZI.components.modal.confirm(), que saiu sem apelido. O atributo usa o mesmo diálogo.
  *
  * Dependências: ozi.js (OZI.helpers, OZI.lang, OZI.attrs), components/ozi-modal. Expõe: OZI.behaviors.confirm.
  */
@@ -63,7 +67,7 @@
             {"name": "ozi:confirm-confirmed", "detail": {"component": "'ozi-confirm'", "name": "string | null", "value": "true", "source": "'user'", "message": "string"}},
             {"name": "ozi:confirm-canceled", "detail": {"component": "'ozi-confirm'", "name": "string | null", "value": "false", "source": "'user'", "message": "string"}}
         ],
-        "api": ["inspect"],
+        "api": ["ask", "inspect"],
         "slots": [],
         "value": null
     };
@@ -108,7 +112,12 @@
 
     function modalApi() {
         var m = window.OZI && window.OZI.components && window.OZI.components.modal;
-        return m && typeof m.confirm === 'function' ? m : null;
+        return m && typeof m._dialog === 'function' ? m : null;   // o construtor interno do motor (K3 camada 2)
+    }
+
+    /** O diálogo de confirmação (o mesmo do `ask()` público): Promise<boolean>. */
+    function dialog(msg, opts) {
+        return modalApi()._dialog('confirm', msg, opts, 'OZI.behaviors.confirm.ask');
     }
 
     /** Tem a pergunta: o atributo novo ou o apelido `data-zld-confirm`. */
@@ -157,10 +166,10 @@
     }
 
     /** Abre o diálogo para `src` (quem tem o atributo); `lock` fica segurado enquanto ele está aberto. */
-    function ask(src, lock, then) {
+    function askFor(src, lock, then) {
         var msg = messageOf(src);
         if (_pending) _pending.add(lock);
-        modalApi().confirm(msg, optionsOf(src)).then(function (ok) {
+        dialog(msg, optionsOf(src)).then(function (ok) {
             if (_pending) _pending['delete'](lock);
             var detail = { component: 'ozi-confirm', name: src.id || null, value: !!ok, source: 'user', message: msg };
             if (ok) {
@@ -205,7 +214,7 @@
         hold(e);
         // refaz onde a pessoa clicou (o botão dentro de um <div data-ozi-confirm> é quem tem o ouvinte)
         var again = target.nodeType === 1 && el.contains(target) ? target : el;
-        ask(el, el, function () {
+        askFor(el, el, function () {
             if (!el.isConnected) return;
             if (!again.isConnected) again = el;
             if (_pass) _pass.add(el);
@@ -240,7 +249,7 @@
         if (_pending && _pending.has(form)) { hold(e); return; }
         if (!modalApi()) { noModal(src); return; }
         hold(e);
-        ask(src, form, function () {
+        askFor(src, form, function () {
             if (!form.isConnected) return;
             if (_pass) _pass.add(form);
             try {
@@ -276,8 +285,26 @@
         return !!(el && el.form && _pass.has(el.form));
     }
 
+    /**
+     * [K3 camada 2, #68] a pergunta pela API: Promise<boolean>. O confirm já depende do modal (deps); se mesmo assim ele
+     * faltar, a Promise é rejeitada e o console avisa: nunca resolve sozinha (nem `true`, que faria sem perguntar,
+     * nem `false`, que esconderia o erro de montagem).
+     */
+    function askApi(message, opts) {
+        if (modalApi()) return dialog(message, opts);
+        devWarn('confirm:ask-no-modal', {
+            'pt-BR': 'OZI.behaviors.confirm.ask(): o diálogo precisa do ozi-modal (a chave "confirm" já o traz pelas deps); a Promise foi rejeitada',
+            en:      'OZI.behaviors.confirm.ask(): the dialog needs ozi-modal (the "confirm" key already brings it through deps); the Promise was rejected',
+            es:      'OZI.behaviors.confirm.ask(): el diálogo necesita ozi-modal (la clave "confirm" ya lo trae por las deps); la Promise fue rechazada'
+        });
+        var err = new Error('ozi-confirm: ask() needs ozi-modal on the page');
+        err.code = 'no-modal';
+        return Promise.reject(err);
+    }
+
     var api = {
         attrs: ATTRS,
+        ask: askApi,
         // internos (integrations/): não são contrato público
         _passing: passing,
         _options: function (el) { return el && el.nodeType === 1 ? optionsOf(el) : {}; },

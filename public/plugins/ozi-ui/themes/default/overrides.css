@@ -94,30 +94,6 @@
     border-color: var(--ozi-color-warning);
 }
 
-/* ─── TOAST (actions) ───────────────────────────────── */
-
-.ozi-toast {
-    position:      fixed;
-    bottom:        var(--ozi-spacing-4);
-    right:         var(--ozi-spacing-4);
-    padding:       var(--ozi-spacing-3) var(--ozi-spacing-4);
-    border-radius: var(--ozi-radius-md);
-    box-shadow:    var(--ozi-shadow-lg);
-    font-size:     var(--ozi-font-size-sm);
-    z-index:       var(--ozi-z-toast);
-    max-width:     320px;
-    animation:     ozi-toast-in var(--ozi-transition-base) ease;
-}
-.ozi-toast-success { background: var(--ozi-color-success); color: var(--ozi-color-white); }
-.ozi-toast-error   { background: var(--ozi-color-danger);  color: var(--ozi-color-white); }
-.ozi-toast-warning { background: var(--ozi-color-warning); color: var(--ozi-color-white); }
-.ozi-toast-info    { background: var(--ozi-color-info);    color: var(--ozi-color-white); }
-
-@keyframes ozi-toast-in {
-    from { opacity: 0; transform: translateY(8px); }
-    to   { opacity: 1; transform: translateY(0); }
-}
-
 /* ─── COPY — feedback ───────────────────────────────── */
 
 .ozi-copy-feedback {

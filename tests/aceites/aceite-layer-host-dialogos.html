@@ -38,7 +38,7 @@ nativo do Livewire (nunca sem perguntar). O Livewire aqui é um dublê: a mesma 
 <script src="../plugins/ozi-ui/ozi.js"></script>
 <script src="../plugins/ozi-ui/integrations/adapters/ozi-layer-host.js"></script>
 <script>
-    oziConf({ plugins: ['modal', 'confirm'], lang: 'pt-BR' });
+    oziConf({ plugins: ['modal', 'confirm', 'alert', 'notify'], lang: 'pt-BR' });
 
     var avisos = [];
     var _warn = console.warn;
@@ -99,8 +99,10 @@ nativo do Livewire (nunca sem perguntar). O Livewire aqui é um dublê: a mesma 
 
     OZI.ready(async function () {
         var H = window.OziLayerHost, todos = true;
-        todos = check('0 OziLayerHost.dialog exposto; modal e ozi-confirm carregados', !!H && typeof H.dialog === 'function'
-            && typeof OZI.components.modal.confirm === 'function' && typeof OZI.behaviors.confirm._passing === 'function') && todos;
+        todos = check('0 OziLayerHost.dialog/notify expostos; modal, ozi-alert, ozi-confirm e ozi-notify carregados', !!H && typeof H.dialog === 'function'
+            && typeof H.notify === 'function' && typeof OZI.components.modal._dialog === 'function' && typeof OZI.behaviors.alert.open === 'function'
+            && typeof OZI.behaviors.confirm.ask === 'function' && typeof OZI.behaviors.confirm._passing === 'function'
+            && typeof OZI.modules.notify === 'function') && todos;
 
         // D — o oziAlert()/oziConfirm() do trait
         var w = wire4();
@@ -143,6 +145,30 @@ nativo do Livewire (nunca sem perguntar). O Livewire aqui é um dublê: a mesma 
         todos = check('D8 sem o modal: o nativo decide; avisa em dev', nativos.join('|') === 'confirm:Nativo?|alert:Aviso nativo|confirm:Nativo 2?'
             && JSON.stringify(w.chamadas) === '[["excluir",2]]' && avisos.some(function (a) { return /ozi-modal/.test(a) && /"modal"/.test(a); }),
             nativos.join('|') + ' ' + JSON.stringify(w.chamadas)) && todos;
+
+        // D9 — (K3 camada 2) o modal está, mas falta o ozi-alert: o oziAlert() cai no nativo e o aviso pede "alert"
+        var behAlert = OZI.behaviors.alert;
+        OZI.behaviors.alert = undefined; avisos.length = 0; nativos.length = 0;
+        await H.dialog(wire4(), { kind: 'alert', message: 'Sem o alert' });
+        OZI.behaviors.alert = behAlert;
+        todos = check('D9 sem o ozi-alert: oziAlert() no nativo, nada no modal, aviso com "alert"', nativos.join() === 'alert:Sem o alert' && nAbertas() === 0
+            && avisos.some(function (a) { return /oziAlert/.test(a) && /"alert"/.test(a); }), avisos.join(' | ').slice(0, 200)) && todos;
+
+        // N — o oziNotify() do trait (K3 camada 2, ponto 4): para o OZI.modules.notify, sem o hospedeiro
+        var r = H.notify({ message: 'Cliente <b>salvo</b>.', options: { type: 'success', title: 'Pronto', duration: 0 } });
+        await new Promise(function (res) { requestAnimationFrame(function () { requestAnimationFrame(res); }); });
+        var ne = document.querySelector('.ozi-notify-stack--top-end .ozi-notify');
+        todos = check('N1 oziNotify(): o aviso do notify, com tipo e título, a mensagem como texto', !!r && r.el === ne
+            && ne.classList.contains('ozi-notify--success') && ne.querySelector('.ozi-notify-title').textContent === 'Pronto'
+            && ne.querySelector('.ozi-notify-message').textContent === 'Cliente <b>salvo</b>.' && !ne.querySelector('b') && nAbertas() === 0) && todos;
+        OZI.modules.notify.clear(); await wait(350);
+        var nmod = OZI.modules.notify, infos = [], _info = console.info;
+        OZI.modules.notify = undefined; avisos.length = 0;
+        console.info = function () { infos.push(Array.prototype.slice.call(arguments).join(' ')); };
+        var r2 = H.notify({ message: 'Sem o notify' });
+        console.info = _info; OZI.modules.notify = nmod;
+        todos = check('N2 sem o ozi-notify: vai ao console e avisa em dev (pede "notify")', r2 === null && infos.some(function (i) { return /Sem o notify/.test(i); })
+            && avisos.some(function (a) { return /oziNotify/.test(a) && /"notify"/.test(a); }), infos.join('|')) && todos;
 
         // W — o wire:confirm assumido
         nativos.length = 0; acoes.length = 0; abertos = 0;

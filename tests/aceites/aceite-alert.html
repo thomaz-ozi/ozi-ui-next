@@ -186,6 +186,15 @@ próximo focável; <code>ozi:alert-close</code> cancelável e <code>ozi:alert-cl
         todos = check('6f API: close(elemento de dentro) fecha o alert, source "api", devolve true', r2 === true && !$('a-api') && c3.length === 2 && c3[0][2].source === 'api') && todos;
         todos = check('6g API: close() fora de alert devolve false', api.close($('antes')) === false && api.close(null) === false) && todos;
 
+        // 6h — (K3 camada 2, #68; autor 19/12, "escolho a A") o alert como diálogo pede a chave modal: aqui ela não
+        // está, então open() REJEITA e avisa; o código depois do await não roda
+        avisos.length = 0;
+        var depois = false, motivo = null;
+        try { await api.open('Salvo.'); depois = true; } catch (e) { motivo = e && e.code; }
+        todos = check('6h open() sem a chave modal: Promise rejeitada (no-modal), o depois do await não roda, e avisa a chave',
+            typeof api.open === 'function' && !depois && motivo === 'no-modal' && !document.querySelector('dialog')
+            && avisos.some(function (a) { return /alert\.open\(\)/.test(a) && /"modal"/.test(a); }), String(motivo)) && todos;
+
         // animação: some com opacidade e só sai do DOM no fim
         var an = $('a-anim');
         api.close(an);

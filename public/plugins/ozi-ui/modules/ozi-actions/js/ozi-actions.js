@@ -15,12 +15,20 @@
  *   - Nao conhece Bootstrap, Tailwind ou qualquer UI framework diretamente
  *   - Nao faz requisicoes HTTP — usa OZI.modules.loadData para zld-load
  *
- * Dependencias: ozi.js (OZI.conf, OZI.lang) — zero jQuery (contrato de camadas
- *   v2 §2). Modulo interno consumido por ozi-loaddata (ja migrado). Integra com
- *   Bootstrap 5 via API NATIVA (window.bootstrap.Modal/Offcanvas/Toast), nunca jQuery.
+ * Dependencias: ozi.js (OZI.conf, OZI.lang), modules/ozi-notify (a ação notify) — zero jQuery (contrato de camadas
+ *   v2 §2). Modulo interno consumido por ozi-load. Integra com
+ *   Bootstrap 5 via API NATIVA (window.bootstrap.Modal/Offcanvas), nunca jQuery.
  * Expoe: OZI.modules.actions, window.OziActions, window.zldActions (compat)
  *
  * Changelog:
+ *   - 3.x (2026-12-22, K3 camada 2; ozi-notify.md §8 pontos 2 e 3, #68, autor): ação `notify` universal sobre o
+ *     OZI.modules.notify (deps: notify). Campos: message|msg; tipo em level|variant (no payload, também type);
+ *     duration|delay (sem eles, os 5 s do app); title, closable, icon, position, html: true; desconhecido → devWarn.
+ *     Não espera. **`toast` é apelido com aviso até a 4.0** (a ação, o registerHandler('toast') e o `toast` do
+ *     registerThemeAdapter seguem servindo). **Saem os toasts por tema** (UIToast/toastr/Toast do Bootstrap e o
+ *     div.ozi-toast): outra biblioteca entra por registerHandler('notify', fn). Os diálogos `alert`/`confirm` passam
+ *     aos donos (#68): OZI.behaviors.alert.open() e OZI.behaviors.confirm.ask(), com o modal na página; faltando
+ *     algum, o nativo + aviso, como antes.
  *   - 3.x (2026-12-17, K2 camada 3; ozi-modal-dialogos.md §8 pontos 1 e 2, autor): ações `alert` e `confirm`, pelo
  *     OZI.components.modal.alert()/confirm(). Campos da API (message|msg, title, variant, icon, okText, cancelText,
  *     size; `variant: "error"` → danger); só texto (`html: true` avisa e é ignorado); `confirm` com `then: [ações]` e
@@ -120,13 +128,8 @@
 
     /* [2.0.1, SEGURANCA] mensagem do servidor costuma levar dado de usuario
        ("Cliente <nome> salvo"): vira TEXTO. HTML so com `html: true` no payload,
-       opt-in do backend. Antes ia direto para innerHTML (auditoria 2026-11-19). */
-    var _escMap = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-    function _escape(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return _escMap[c]; }); }
-    function _setMessage(el, p, message) {
-        if (p && p.html === true) el.innerHTML = String(message);
-        else el.textContent = String(message);
-    }
+       opt-in do backend. [3.x K3] quem desenha o aviso agora é o OZI.modules.notify, que segue a mesma regra
+       (textContent; innerHTML só com html: true). */
 
     /* [2.0.1, SEGURANCA] destino de redirect: so http(s) ou relativo, decidido pelo parser
        de URL do navegador (`java<TAB>script:` passa numa regex e executa no location). */
@@ -150,50 +153,9 @@
 
     // ── bootstrap5 (API NATIVA — sem jQuery) ──────
 
+    // [3.x K3 camada 2] o `toast` por tema saiu (UIToast/toastr/Toast do Bootstrap e o div.ozi-toast): o aviso é a ação
+    // universal `notify`, sobre o OZI.modules.notify. Outra biblioteca: registerHandler('notify', fn).
     _themeAdapters['bootstrap5'] = {
-
-        'toast': function (action) {
-            var p       = action.payload || action;
-            var message = p.message || p.msg || '';
-            var level   = p.level || p.type || 'info';
-            var delay   = p.delay || 4000;
-
-            // UIToast (tema Up-Bond)
-            if (typeof window.UIToast === 'function') {
-                window.UIToast({ message: message, type: level, delay: delay });
-                return;
-            }
-            // toastr (renderiza HTML: escapa, a nao ser com html:true)
-            if (window.toastr && typeof window.toastr[level] === 'function') {
-                window.toastr[level](p.html === true ? message : _escape(message));
-                return;
-            }
-            // bootstrap 5 toast nativo
-            if (window.bootstrap && window.bootstrap.Toast) {
-                // [2.0.2] o Bootstrap chama o vermelho de `danger`: `text-bg-error` não existe e o
-                // toast de erro saía sem cor. Só a classe muda; o toastr acima segue com `error`.
-                var bsLevel = level === 'error' ? 'danger' : level;
-                var toast = document.createElement('div');
-                toast.className = 'toast align-items-center text-bg-' + bsLevel +
-                    ' border-0 position-fixed bottom-0 end-0 m-3';
-                toast.setAttribute('role', 'alert');
-                toast.innerHTML =
-                    '<div class="d-flex">' +
-                    '<div class="toast-body"></div>' +
-                    '<button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>' +
-                    '</div>';
-                _setMessage(toast.querySelector('.toast-body'), p, message);
-                document.body.appendChild(toast);
-                var t = new window.bootstrap.Toast(toast, { delay: delay });
-                t.show();
-                toast.addEventListener('hidden.bs.toast', function () {
-                    if (toast.parentNode) toast.parentNode.removeChild(toast);
-                });
-                return;
-            }
-            // fallback: console
-            console.info('[OZI:actions] toast:', level, message);
-        },
 
         'modal-open': function (action) {
             var p  = action.payload || action;
@@ -245,21 +207,6 @@
     // ── default (sem framework UI) ─────────────────
 
     _themeAdapters['default'] = {
-
-        'toast': function (action) {
-            var p       = action.payload || action;
-            var message = p.message || p.msg || '';
-            var level   = p.level || 'info';
-            var toast   = document.createElement('div');
-            toast.className = 'ozi-toast ozi-toast-' + level;
-            _setMessage(toast, p, message);
-            document.body.appendChild(toast);
-            setTimeout(function () {
-                toast.style.transition = 'opacity 300ms';
-                toast.style.opacity    = '0';
-                setTimeout(function () { if (toast.parentNode) toast.parentNode.removeChild(toast); }, 300);
-            }, 3500);
-        },
 
         'modal-open': function (action) {
             var p  = action.payload || action;
@@ -342,9 +289,18 @@
         return false;
     }
 
-    function _modalApi() {
-        var m = window.OZI && window.OZI.components && window.OZI.components.modal;
-        return m && typeof m.confirm === 'function' && typeof m.alert === 'function' ? m : null;
+    /**
+     * [3.x K3 camada 2, #68] quem abre o diálogo: o dono (`alert` → OZI.behaviors.alert.open, `confirm` →
+     * OZI.behaviors.confirm.ask), com o motor do modal na página. Falta o dono ou o modal: null (cai no nativo + aviso,
+     * como antes; a mensagem nunca some calada e o confirm nunca segue sem perguntar).
+     */
+    function _dialogApi(kind) {
+        var O = window.OZI || {};
+        var m = O.components && O.components.modal;
+        if (!m || typeof m._dialog !== 'function') return null;
+        var b = O.behaviors && O.behaviors[kind];
+        var fn = b && (kind === 'confirm' ? b.ask : b.open);
+        return typeof fn === 'function' ? fn : null;
     }
 
     /** As ações de um ramo do confirm (`then`/`else`): lista de ações ou nada. */
@@ -392,21 +348,79 @@
             return list && list.length ? _runList(list, ctx, 0) : undefined;
         };
 
-        var m = _modalApi();
-        if (!m) {
-            _devWarn('actions:dialog-no-modal', {
-                'pt-BR': 'ação ' + kind + ' sem o ozi-modal carregado: caiu no ' + kind + '() nativo do navegador. Adicione "modal" ao @oziScripts',
-                en:      kind + ' action without ozi-modal loaded: fell back to the browser\'s native ' + kind + '(). Add "modal" to @oziScripts',
-                es:      'acción ' + kind + ' sin ozi-modal cargado: cayó en el ' + kind + '() nativo del navegador. Agregue "modal" a @oziScripts'
+        var fn = _dialogApi(kind);
+        if (!fn) {
+            // o que falta: o motor (modal) ou o dono (ozi-alert/ozi-confirm); um aviso por caso
+            var M = window.OZI && window.OZI.components && window.OZI.components.modal;
+            var miss = M && typeof M._dialog === 'function' ? 'ozi-' + kind : 'ozi-modal';
+            var key  = miss === 'ozi-modal' ? 'modal' : kind;
+            _devWarn('actions:dialog-missing:' + kind + ':' + key, {
+                'pt-BR': 'ação ' + kind + ' sem o ' + miss + ' carregado: caiu no ' + kind + '() nativo do navegador. Adicione "' + key + '" ao @oziScripts',
+                en:      kind + ' action without ' + miss + ' loaded: fell back to the browser\'s native ' + kind + '(). Add "' + key + '" to @oziScripts',
+                es:      'acción ' + kind + ' sin ' + miss + ' cargado: cayó en el ' + kind + '() nativo del navegador. Agregue "' + key + '" a @oziScripts'
             });
             if (kind === 'alert') { window.alert(String(message)); return undefined; }
             return follow(window.confirm(String(message)) === true);
         }
-        if (kind === 'alert') return m.alert(String(message), opts);
-        return m.confirm(String(message), opts).then(follow);
+        if (kind === 'alert') return fn(String(message), opts);
+        return fn(String(message), opts).then(follow);
+    }
+
+    // ── aviso no canto (K3 camada 2, ozi-notify.md §8 pontos 2 e 3; #68) ──────────
+
+    var NOTIFY_KNOWN = ['type', 'payload', 'message', 'msg', 'level', 'variant', 'duration', 'delay',
+        'title', 'closable', 'icon', 'position', 'html'];
+
+    function _renamed(oldName, newName) {
+        var h = (window.OZI && window.OZI.helpers) || window.OziHelpers;
+        if (h && typeof h._renamed === 'function') h._renamed(oldName, newName, 'actions');
+    }
+
+    /**
+     * `notify` (e o apelido `toast`): os campos do 2.x e os do alert/confirm, para o OZI.modules.notify. Não espera: a
+     * próxima ação roda na hora (com `redirect` depois, o aviso some na navegação; para avisar antes de sair, `alert`).
+     */
+    function _notify(action) {
+        var flat = !(action.payload && typeof action.payload === 'object');
+        var p = flat ? action : action.payload;
+        Object.keys(p).forEach(function (k) {
+            if (NOTIFY_KNOWN.indexOf(k) !== -1) return;
+            _devWarn('actions:notify-field:' + k, {
+                'pt-BR': 'ação notify: campo "' + k + '" desconhecido, ignorado (conhecidos: ' + NOTIFY_KNOWN.slice(2).join(', ') + ')',
+                en:      'notify action: unknown field "' + k + '", ignored (known: ' + NOTIFY_KNOWN.slice(2).join(', ') + ')',
+                es:      'acción notify: campo "' + k + '" desconocido, ignorado (conocidos: ' + NOTIFY_KNOWN.slice(2).join(', ') + ')'
+            });
+        });
+        var message = p.message != null ? p.message : (p.msg != null ? p.msg : '');
+        // o tipo: `level` (o do 2.x) ou `variant` (o do alert/confirm); na forma plana o `type` é o da ação, no payload
+        // ele também pode ser o tipo (o 2.x lia `p.level || p.type`)
+        var level = p.level != null ? p.level : (p.variant != null ? p.variant : (!flat && p.type != null ? p.type : null));
+        var opts = {};
+        if (level != null) opts.type = String(level);
+        var dur = p.duration != null ? p.duration : p.delay;
+        if (dur != null) opts.duration = dur;
+        ['title', 'closable', 'icon', 'position'].forEach(function (k) { if (p[k] != null) opts[k] = p[k]; });
+        if (p.html === true) opts.html = true;
+
+        var n = window.OZI && window.OZI.modules && window.OZI.modules.notify;
+        if (typeof n !== 'function') {
+            _devWarn('actions:notify-missing', {
+                'pt-BR': 'ação notify sem o ozi-notify carregado: o aviso foi só para o console. Adicione "notify" ao @oziScripts (o "actions" já o traz pelas deps)',
+                en:      'notify action without ozi-notify loaded: the notice only went to the console. Add "notify" to @oziScripts ("actions" already brings it through deps)',
+                es:      'acción notify sin ozi-notify cargado: el aviso solo fue a la consola. Agregue "notify" a @oziScripts ("actions" ya lo trae por las deps)'
+            });
+            console.info('[OZI:actions] notify:', opts.type || 'info', String(message));
+            return undefined;
+        }
+        n(String(message), opts);
+        return undefined;   // não espera (D2)
     }
 
     var _universalHandlers = {
+
+        'notify': function (action) {
+            return _notify(action);
+        },
 
         'alert': function (action, ctx) {
             return _dialog('alert', action, ctx);
@@ -510,19 +524,26 @@
         if (!action || !action.type) return undefined;
 
         var type = String(action.type).toLowerCase();
+        // [3.x #68] a ação herda o nome do dono (ozi-notify): `toast` é apelido com aviso até a 4.0
+        if (type === 'toast') {
+            _renamed("{ type: 'toast' }", "{ type: 'notify' }");
+            type = 'notify';
+        }
         _log('executando:', type, action);
 
-        // 1. handler customizado (dev registrou via registerHandler)
-        if (_handlers[type]) {
-            try { return _handlers[type](action, ctx); } catch (e) { _log('erro em handler "' + type + '":', e); }
+        // 1. handler customizado (dev registrou via registerHandler); o registrado como 'toast' serve o notify
+        var custom = _handlers[type] || (type === 'notify' ? _handlers.toast : null);
+        if (custom) {
+            try { return custom(action, ctx); } catch (e) { _log('erro em handler "' + type + '":', e); }
             return undefined;
         }
 
-        // 2. adapter de tema
+        // 2. adapter de tema (idem: um 'toast' registrado por registerThemeAdapter serve o notify)
         var theme   = _theme();
         var adapter = _themeAdapters[theme] || _themeAdapters['default'];
-        if (adapter && adapter[type]) {
-            try { return adapter[type](action, ctx); } catch (e) { _log('erro em adapter "' + theme + '" para "' + type + '":', e); }
+        var byTheme = adapter && (adapter[type] || (type === 'notify' ? adapter.toast : null));
+        if (byTheme) {
+            try { return byTheme(action, ctx); } catch (e) { _log('erro em adapter "' + theme + '" para "' + type + '":', e); }
             return undefined;
         }
 
@@ -571,7 +592,10 @@
                 _log('registerHandler: type e fn sao obrigatorios.');
                 return;
             }
-            _handlers[String(type).toLowerCase()] = fn;
+            var key = String(type).toLowerCase();
+            // [3.x #68] o handler 'toast' segue servindo a ação (notify e o apelido toast), com aviso até a 4.0
+            if (key === 'toast') _renamed("registerHandler('toast', fn)", "registerHandler('notify', fn)");
+            _handlers[key] = fn;
             _log('handler registrado:', type);
         },
 
@@ -579,6 +603,9 @@
             if (!theme || !handlers || typeof handlers !== 'object') {
                 _log('registerThemeAdapter: theme e handlers sao obrigatorios.');
                 return;
+            }
+            if (Object.prototype.hasOwnProperty.call(handlers, 'toast')) {
+                _renamed("registerThemeAdapter(tema, { toast })", "registerThemeAdapter(tema, { notify })");
             }
             _themeAdapters[theme] = _extend(_themeAdapters[theme] || {}, handlers);
             _log('theme adapter registrado:', theme);

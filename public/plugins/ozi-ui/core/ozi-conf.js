@@ -41,6 +41,7 @@
  *      classes do classmap.js (o @source dele, B38, continua cobrindo). O classmap.js do tema segue para personalizar.
  *    - (2026-12-19, K3 camada 1) entrada 'notify' (modules/ozi-notify, sem deps nem lang próprio), no 'all' antes do
  *      actions (a ação `toast` passa a usá-lo na camada 2).
+ *    - (2026-12-22, K3 camada 2) 'actions' depende do 'notify' (ação `notify`, `toast` apelido; #68).
  *    - (2026-12-16, K1) entradas 'layer' (modules/ozi-layer, o motor), 'modal' e 'sidebar' (deps: layer), no 'all'
  *    - (2026-12-16, K1 camada 2) 'layer' depende do 'load' (conteúdo por URL) e tem lang/{lang}.js
  *      antes do alert.
@@ -207,7 +208,7 @@
         },
 
         'actions': {
-            deps: [],
+            deps: ['notify'],   // 3.x (K3 camada 2): a ação `notify` (e o apelido `toast`) usa o OZI.modules.notify
             js:   'modules/ozi-actions/js/ozi-actions.js',
             css:  null,
             lang: null

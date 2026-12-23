@@ -27,9 +27,22 @@ final class OziLayer
 
     /**
      * As opções dos diálogos prontos (K2 camada 3, ozi-modal-dialogos.md §8 ponto 3): os nomes da API
-     * OZI.components.modal.alert()/confirm().
+     * OZI.behaviors.alert.open()/OZI.behaviors.confirm.ask() (desde a K3 camada 2, #68: o alert é do ozi-alert e o
+     * confirm do ozi-confirm).
      */
     public const DIALOG_OPTIONS = ['title', 'variant', 'icon', 'okText', 'cancelText', 'size'];
+
+    /**
+     * As opções do aviso no canto (K3 camada 2, ozi-notify.md §8 ponto 4): os nomes da API OZI.modules.notify, os
+     * mesmos campos da ação `notify` (D2). `html: true` só com HTML que o SEU servidor montou, nunca com dado de usuário.
+     */
+    public const NOTIFY_OPTIONS = ['type', 'title', 'duration', 'closable', 'icon', 'position', 'html'];
+
+    /** Os tipos do aviso (`danger` é sinônimo de `error`). */
+    public const NOTIFY_TYPES = ['info', 'success', 'warning', 'error', 'danger'];
+
+    /** As posições do aviso. */
+    public const NOTIFY_POSITIONS = ['top-start', 'top-center', 'top-end', 'bottom-start', 'bottom-center', 'bottom-end'];
 
     /**
      * O pedido de um diálogo pronto (`oziAlert()`/`oziConfirm()` do trait), para o `OziLayerHost.dialog()` do navegador.
@@ -85,6 +98,57 @@ final class OziLayer
             . ' var ok = window.confirm(r.message) === true, m = ok ? r.then : r["else"];'
             . ' if (m) (w.$call || w.call).apply(w, [m].concat((ok ? r.params : r.elseParams) || []));'
             . ' })(' . $json . ', $wire)';
+    }
+
+    /**
+     * O pedido do aviso no canto (`oziNotify()` do trait), para o `OziLayerHost.notify()` do navegador. Opção, tipo ou
+     * posição desconhecidos falham alto aqui (no PHP o erro aparece no teste e no log; no navegador seria só um aviso).
+     *
+     * @return array{message:string, options:object}
+     */
+    public static function notify(string $message, array $options = []): array
+    {
+        $unknown = array_diff(array_keys($options), self::NOTIFY_OPTIONS);
+        if ($unknown) {
+            throw new InvalidArgumentException('ozi-notify: unknown option(s): ' . implode(', ', $unknown)
+                . ' (known: ' . implode(', ', self::NOTIFY_OPTIONS) . ')');
+        }
+        if (isset($options['type']) && !in_array($options['type'], self::NOTIFY_TYPES, true)) {
+            throw new InvalidArgumentException('ozi-notify: type "' . $options['type'] . '" (use ' . implode(', ', self::NOTIFY_TYPES) . ')');
+        }
+        if (isset($options['position']) && !in_array($options['position'], self::NOTIFY_POSITIONS, true)) {
+            throw new InvalidArgumentException('ozi-notify: position "' . $options['position'] . '" (use ' . implode(', ', self::NOTIFY_POSITIONS) . ')');
+        }
+        if (isset($options['duration']) && (!is_int($options['duration']) || $options['duration'] < 0)) {
+            throw new InvalidArgumentException('ozi-notify: duration must be an int >= 0 (milliseconds; 0 = stays)');
+        }
+        foreach (['closable', 'html'] as $flag) {
+            if (isset($options[$flag]) && !is_bool($options[$flag])) {
+                throw new InvalidArgumentException("ozi-notify: \"{$flag}\" must be a bool");
+            }
+        }
+        if (isset($options['icon']) && !is_string($options['icon']) && $options['icon'] !== false) {
+            throw new InvalidArgumentException('ozi-notify: "icon" must be a string (icon classes) or false');
+        }
+
+        return ['message' => $message, 'options' => (object) $options];
+    }
+
+    /**
+     * O JavaScript do `$this->js()` do `oziNotify()`: o `OziLayerHost.notify(pedido)`; sem o layer-host na página, o
+     * `OZI.modules.notify` direto e, sem ele também, o console com aviso (a mensagem nunca se perde calada).
+     */
+    public static function notifyJs(array $request): string
+    {
+        $json = json_encode($request, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
+            | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+
+        return '(function (r) {'
+            . ' if (window.OziLayerHost && window.OziLayerHost.notify) return window.OziLayerHost.notify(r);'
+            . ' var n = window.OZI && window.OZI.modules && window.OZI.modules.notify;'
+            . ' if (typeof n === "function") return n(r.message, r.options);'
+            . ' console.warn("[OZI] oziNotify() sem o ozi-notify (chave notify no @oziScripts): " + r.message);'
+            . ' })(' . $json . ')';
     }
 
     /** @return array{type:string, name:string, params:array, options:array, signature:string} */

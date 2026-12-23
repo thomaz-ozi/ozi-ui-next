@@ -68,11 +68,13 @@ handlers universais, registry, e path bootstrap5 via <b>API nativa</b>
         var reqJq = performance.getEntriesByType('resource').filter(function (r) { return /jquery/i.test(r.name); });
         todos = check('zero requests a jQuery', reqJq.length === 0) && todos;
 
-        // ---- adapter default: toast (DOM nativo, antes $('<div>').append) ----
+        // ---- [3.x K3 camada 2] o toast por tema saiu: sem o notify carregado, vai só ao console ----
+        var infos = [], _info = console.info;
+        console.info = function () { infos.push(Array.prototype.slice.call(arguments).join(' ')); };
         a.run([{ type: 'toast', payload: { message: 'olá', level: 'info' } }]);
-        var toast = document.querySelector('.ozi-toast.ozi-toast-info');
-        todos = check('default toast: cria .ozi-toast no body via createElement',
-            !!toast && toast.textContent === 'olá' && toast.parentNode === document.body) && todos;
+        console.info = _info;
+        todos = check('toast sem o ozi-notify: nenhum .ozi-toast no DOM; vai ao console',
+            !document.querySelector('.ozi-toast') && infos.some(function (i) { return /notify/.test(i) && /olá/.test(i); }), infos.join('|')) && todos;
 
         // ---- adapter default: modal-open / modal-close (display) ----
         var modal = document.getElementById('meu-modal');
