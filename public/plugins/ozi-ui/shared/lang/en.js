@@ -53,6 +53,7 @@
             format:   'Use the {format} format.',
             range:    'Use a value between {min} and {max}.',
             step:     'Use multiples of {step}.',
+            exclude:  'Unavailable value ({from}–{to}).',
             checkMin: 'Check at least {min}.',
             checkMax: 'Check at most {max}.',
             optional: 'Optional',

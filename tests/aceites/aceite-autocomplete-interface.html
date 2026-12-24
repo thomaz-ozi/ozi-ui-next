@@ -66,6 +66,7 @@ recalculado na rolagem; medidas pelo <code>--ozi-rem</code>; 6 partes públicas 
     }
     var $id = function (id) { return document.getElementById(id); };
     var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var quadro = function () { return new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(r); }); }); };
     var js = function (o) { return JSON.stringify(o); };
     var cs = function (el) { return getComputedStyle(el); };
     function tecla(el, key) { el.dispatchEvent(new KeyboardEvent('keydown', { key: key, bubbles: true, cancelable: true })); }
@@ -177,10 +178,12 @@ recalculado na rolagem; medidas pelo <code>--ozi-rem</code>; 6 partes públicas 
             todos = check('10a no fim da tela: abre para cima (.is-drop-up, lista acima do input)',
                 dB.classList.contains('is-drop-up') && rD.bottom <= rI.top + 1, js({ c: dB.className, d: rD.bottom, i: rI.top })) && todos;
             $id('baixo').style.bottom = 'auto'; $id('baixo').style.top = '0';
-            window.dispatchEvent(new Event('scroll'));
+            // [3.x K5 camada 2] o reposicionamento é do OZI.helpers.popover: um por quadro (requestAnimationFrame,
+            // antes da pintura), como no select; o aceite espera esse quadro
+            window.dispatchEvent(new Event('scroll')); await quadro();
             todos = check('10b o input foi para o topo: na rolagem, volta a abrir para baixo', !dB.classList.contains('is-drop-up')) && todos;
             $id('baixo').style.top = 'auto'; $id('baixo').style.bottom = '0';
-            window.dispatchEvent(new Event('resize'));
+            window.dispatchEvent(new Event('resize')); await quadro();
             todos = check('10c de volta ao fim da tela: no resize, para cima de novo', dB.classList.contains('is-drop-up')) && todos;
             tecla(bx, 'Escape');
             todos = check('10d fechar tira o .is-drop-up', !dB.classList.contains('is-drop-up')) && todos;

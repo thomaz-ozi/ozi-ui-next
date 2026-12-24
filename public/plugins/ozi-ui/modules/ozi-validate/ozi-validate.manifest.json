@@ -253,6 +253,18 @@
     "en": "Message when the value is off the step (native `step`, or `data-ozi-time-step` of `ozi-time`). Takes precedence over `data-ozi-required-message` for this rule",
     "es": "Mensaje cuando el valor sale del paso (`step` nativo, o `data-ozi-time-step` de `ozi-time`). Prevalece sobre `data-ozi-required-message` para esta regla"
    }
+  },
+  {
+   "name": "data-ozi-exclude-message",
+   "shared": true,
+   "group": "messages",
+   "type": "string",
+   "default": "lang:common.exclude",
+   "desc": {
+    "pt-BR": "Mensagem quando o valor cai numa faixa bloqueada (ex.: `ozi-time` com `data-ozi-time-exclude=\"12:00-13:00\"`; `{from}` e `{to}` = a faixa). Vence o `data-ozi-required-message` para esta regra",
+    "en": "Message when the value falls in a blocked range (e.g. `ozi-time` with `data-ozi-time-exclude=\"12:00-13:00\"`; `{from}` and `{to}` = the range). Takes precedence over `data-ozi-required-message` for this rule",
+    "es": "Mensaje cuando el valor cae en un rango bloqueado (ej.: `ozi-time` con `data-ozi-time-exclude=\"12:00-13:00\"`; `{from}` y `{to}` = el rango). Prevalece sobre `data-ozi-required-message` para esta regla"
+   }
   }
  ],
  "shared": [],

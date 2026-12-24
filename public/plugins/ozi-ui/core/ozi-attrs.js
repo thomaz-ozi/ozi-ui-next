@@ -139,7 +139,7 @@
         // <<< manifest:autocomplete
         // >>> manifest:time — gerado de components/ozi-time/ozi-time.manifest.json por tools/build-manifest.mjs; não editar à mão
         time: {
-            author: ['', 'hint-message', 'max', 'min', 'seconds', 'step'],
+            author: ['', 'exclude', 'hint-message', 'list', 'max', 'min', 'seconds', 'step'],
             internal: ['hint', 'live']
         },
         // <<< manifest:time
@@ -261,7 +261,9 @@
         'data-ozi-number-message', 'data-ozi-minlength-message', 'data-ozi-maxlength-message',
         'data-ozi-min-message', 'data-ozi-max-message', 'data-ozi-pattern-message', 'data-ozi-match-message',
         // [3.x K5 camada 1, ponto 6] regras novas do validate (formato, faixa noturna, passo)
-        'data-ozi-format-message', 'data-ozi-range-message', 'data-ozi-step-message'];
+        'data-ozi-format-message', 'data-ozi-range-message', 'data-ozi-step-message',
+        // [3.x K5 camada 2, ponto 3d] faixa bloqueada do ozi-time
+        'data-ozi-exclude-message'];
     var SHARED_INTERNAL = ['data-ozi-base', 'data-ozi-locale', 'data-ozi-debug', 'data-ozi-satellites', 'data-ozi-component-hidden', 'data-ozi-group',
         'data-ozi-group-toggle', 'data-ozi-heading', 'data-ozi-class', 'data-ozi-img-tmp', 'data-ozi-page',
         // [3.x #49 A9] a <mark> do OZI.helpers.highlight (search, autocomplete). Achado do anel 2 do autocomplete: o

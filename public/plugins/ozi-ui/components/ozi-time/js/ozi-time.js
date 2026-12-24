@@ -23,6 +23,23 @@
  *     inputmode/autocomplete/placeholder só quando o app não pôs.
  *   - Eventos e API (ponto 8): `ozi:change` { component, name, value, minutes, source }; API em OZI.components.time.
  *
+ * 3.0 (2026-12-24) — K5, camada 2: a lista de horários (os 7 pontos decididos com o autor, ozi-time.md "Camada 2").
+ *   - Opcional (1): `data-ozi-time-list`; abre no clique no campo, com Alt+↓ e no relógio da ponta
+ *     (`-list="button"`, fora do Tab); o Tab ao entrar não abre. Fecha com Esc (só a lista), ao escolher, ao clicar
+ *     fora e no Tab. Sem `-step`, de 30 em 30.
+ *   - O que mostra (2): de -min a -max no passo contado do -min (na ordem do turno quando passa da meia-noite); o
+ *     texto pelo idioma (`Intl`: 8:30 AM em en-US), o valor sempre HH:MM; digitar não filtra, leva o destaque ao
+ *     item mais perto; o valor atual marcado; acima de 288 itens não monta (aviso) e o campo segue sem lista.
+ *   - Faixas bloqueadas (3): `data-ozi-time-exclude="12:00-13:00, 15:00-15:30"` (início bloqueado, fim livre);
+ *     apagadas na lista (aria-disabled, as setas pulam, o clique não escolhe); digitado dentro: regra `exclude` do
+ *     validate; as setas do campo pulam a faixa. Também sem lista.
+ *   - Teclado e ARIA (4): combobox no <input> (como o autocomplete, A5); aberta, ↑/↓ andam na lista,
+ *     PageUp/PageDown pulam 1 hora, Enter escolhe e fecha sem enviar o form (destaque da digitação: vale o
+ *     digitado); uma voz por vez (aria-activedescendant); dica `time.hintList`.
+ *   - Posição (5): pelo OZI.helpers.popover do core (o mesmo do select e do autocomplete).
+ *   - Visual e eventos (7): `.ozi-time-wrap` em volta do campo, relógio por cima na ponta; tokens --ozi-time-*;
+ *     `ozi:open`/`ozi:close` (detail igual ao do ozi:change); API open(k)/close(k).
+ *
  * Dependências: ozi.js (helpers, attrs, integrations, lang), ozi-time-engine; ozi-validate (adapter). Expõe:
  * OZI.components.time.
  */
@@ -43,12 +60,16 @@
             {"name": "data-ozi-time-step", "type": "int", "min": 1},
             {"name": "data-ozi-time-min", "type": "time"},
             {"name": "data-ozi-time-max", "type": "time"},
+            {"name": "data-ozi-time-exclude", "type": "string"},
+            {"name": "data-ozi-time-list", "type": "enum", "empty": "list", "values": ["list", "button"]},
             {"name": "data-ozi-time-hint-message", "type": "string", "default": "lang:time.hint"}
         ],
         "events": [
-            {"name": "ozi:change", "detail": {"component": "'ozi-time'", "name": "string", "value": "string", "minutes": "number | null", "source": "'user' | 'api'"}}
+            {"name": "ozi:change", "detail": {"component": "'ozi-time'", "name": "string", "value": "string", "minutes": "number | null", "source": "'user' | 'api'"}},
+            {"name": "ozi:open", "detail": {"component": "'ozi-time'", "name": "string", "value": "string", "minutes": "number | null", "source": "'user' | 'api'"}},
+            {"name": "ozi:close", "detail": {"component": "'ozi-time'", "name": "string", "value": "string", "minutes": "number | null", "source": "'user' | 'api'"}}
         ],
-        "api": ["init", "get", "getAll", "value", "clear", "reload", "destroy", "inspect"],
+        "api": ["init", "get", "getAll", "value", "clear", "reload", "destroy", "open", "close", "inspect"],
         "slots": [],
         "value": "string",
         "internal": ["data-ozi-time-hint", "data-ozi-time-live"]
@@ -68,6 +89,8 @@
         step:    'data-ozi-time-step',
         min:     'data-ozi-time-min',
         max:     'data-ozi-time-max',
+        list:    'data-ozi-time-list',
+        exclude: 'data-ozi-time-exclude',
         hint:    'data-ozi-time-hint-message'
     };
     function _conf(v, name) { return v[name.slice(BASE.length + 1)]; }
@@ -76,6 +99,12 @@
     var TEXT_TYPES = { '': 1, text: 1, search: 1, tel: 1 };
     var ANNOUNCE_DELAY = 300;   // ms: segurar a seta não fala a cada toque (ponto 7c)
     var DAY = 86400;
+    var LIST_LIMIT = 288;       // camada 2, ponto 2e: 5 em 5 o dia todo
+    // camada 2, 7a: o relógio do MDI (clock-outline), a mesma fonte dos ícones do editor
+    var CLOCK = 'M12,20A8,8 0 0,0 20,12A8,8 0 0,0 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20M12,2A10,10 0 0,1 22,12A10,10 0 0,1 12,22' +
+                'C6.47,22 2,17.5 2,12A10,10 0 0,1 12,2M12.5,7V12.25L17,14.92L16.25,16.15L11,13V7H12.5Z';
+    // camada 2, 4a: o ARIA do combobox que o OZI põe no <input>; o destroy devolve como era
+    var ARIA_SAVE = ['role', 'aria-haspopup', 'aria-expanded', 'aria-controls', 'aria-activedescendant'];
 
     var _seq = 0;
     var _registry = null;
@@ -166,9 +195,50 @@
         this.step    = typeof step === 'number' && step > 0 ? step : null;
         this.min     = _conf(v, ATTR.min) || null;
         this.max     = _conf(v, ATTR.max) || null;
+
+        // camada 2, ponto 3: faixas bloqueadas; trecho inválido avisa e é ignorado (3f)
+        var exc      = _conf(v, ATTR.exclude);
+        var pr       = _engine().parseRanges(exc || '');
+        this.ranges  = pr.ranges;
+        if (pr.invalid.length) this._warnExclude(pr.invalid);
+
+        // camada 2, ponto 1: a lista é opcional; `button` põe o relógio na ponta do campo
+        var list     = _conf(v, ATTR.list);
+        this.listMode = (list === 'list' || list === 'button') ? list : null;
+        this.slots   = null;
+        if (this.listMode) {
+            this.slots = _engine().slots({ min: this.min, max: this.max, step: this.step, limit: LIST_LIMIT });
+            if (!this.slots) { this._warnListLimit(); this.listMode = null; }
+        }
+
         var hint     = _conf(v, ATTR.hint);
         this.hint    = (hint && String(hint).indexOf('lang:') !== 0) ? String(hint)
-                     : _t('time.hint', 'Hora no formato HH:MM, 24 horas. Use as setas para ajustar.');
+                     : this.listMode
+                       ? _t('time.hintList', 'Hora no formato HH:MM, 24 horas. Use as setas para ajustar. Alt+seta para baixo abre a lista.')
+                       : _t('time.hint', 'Hora no formato HH:MM, 24 horas. Use as setas para ajustar.');
+    };
+
+    OziTime.prototype._name = function () { return this.key || this.input.name || ''; };
+
+    OziTime.prototype._warnExclude = function (bad) {
+        var k = this._name(), b = bad.join(', ');
+        _devWarn('exclude:' + k + ':' + b, {
+            'pt-BR': 'data-ozi-time-exclude do campo "' + k + '": "' + b + '" não é faixa HH:MM-HH:MM e foi ignorado (o resto vale).',
+            en:      'data-ozi-time-exclude of field "' + k + '": "' + b + '" is not an HH:MM-HH:MM range and was ignored (the rest applies).',
+            es:      'data-ozi-time-exclude del campo "' + k + '": "' + b + '" no es un rango HH:MM-HH:MM y se ignoró (el resto vale).'
+        });
+    };
+
+    OziTime.prototype._warnListLimit = function () {
+        var k = this._name();
+        _devWarn('list-limit:' + k, {
+            'pt-BR': 'a lista do campo de hora "' + k + '" passaria de ' + LIST_LIMIT + ' horários: não montou. O campo segue por ' +
+                     'digitação e setas. Use um data-ozi-time-step maior ou estreite -min/-max.',
+            en:      'the list of time field "' + k + '" would have more than ' + LIST_LIMIT + ' times: not built. The field still works ' +
+                     'by typing and arrows. Use a larger data-ozi-time-step or narrow -min/-max.',
+            es:      'la lista del campo de hora "' + k + '" pasaría de ' + LIST_LIMIT + ' horarios: no se montó. El campo sigue por ' +
+                     'escritura y flechas. Use un data-ozi-time-step mayor o reduzca -min/-max.'
+        });
     };
 
     OziTime.prototype._opts = function () { return { seconds: this.seconds }; };
@@ -180,6 +250,15 @@
         this._last = this.getValue();
 
         el.classList.add('ozi-time-input');
+
+        // camada 2, 7a: com a lista, o campo vai num invólucro (como o .ozi-autocomplete-wrap); a dica, a lista e o
+        // botão ficam dentro dele
+        if (this.listMode) {
+            this.wrap = document.createElement('div');
+            this.wrap.className = 'ozi-time-wrap';
+            el.parentNode.insertBefore(this.wrap, el);
+            this.wrap.appendChild(el);
+        }
 
         // ponto 7e: o OZI completa o que o app não pôs
         var fill = {
@@ -215,7 +294,11 @@
         }, true);
 
         this._on(el, 'keydown', function (e) { self._onKeydown(e); });
-        this._on(el, 'blur', function () { if (!self._destroyed) self.commit('user'); });
+        this._on(el, 'blur', function () {
+            if (self._destroyed) return;
+            self.close('user');   // camada 2, 1c: clicar fora e o Tab fecham a lista
+            self.commit('user');
+        });
 
         this.form = el.form;
         if (this.form) {
@@ -223,6 +306,8 @@
                 setTimeout(function () { if (!self._destroyed) self.commit('api'); }, 0);
             });
         }
+
+        if (this.listMode) this._buildList();
     };
 
     /**
@@ -308,8 +393,13 @@
 
     OziTime.prototype._onTyping = function (e) {
         var el = this.input, text = _textOf(el);
-        if (e && (e.inputType === 'insertFromPaste' || e.inputType === 'insertFromDrop')) { this.commit('user'); return; }
-        if (el.selectionStart === text.length && _engine().complete(text, this._opts())) this.commit('user');
+        if (e && (e.inputType === 'insertFromPaste' || e.inputType === 'insertFromDrop')) { this.commit('user'); }
+        else if (el.selectionStart === text.length && _engine().complete(text, this._opts())) this.commit('user');
+        // camada 2, 2c: com a lista aberta, digitar não filtra: leva o destaque ao item mais perto, sem escolher
+        if (this.isOpen) {
+            var p = _engine().parse(text.trim(), this._opts());
+            this._highlight(p.valid ? this._nearest(p.seconds) : -1, true, false);
+        }
     };
 
     OziTime.prototype._part = function (caret, text) {
@@ -320,8 +410,34 @@
     };
 
     OziTime.prototype._onKeydown = function (e) {
-        if (e.altKey || e.ctrlKey || e.metaKey) return;
         var el = this.input;
+        // camada 2, 4b: Alt+↓ abre, Alt+↑ fecha
+        if (this.dropdown && e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+            e.preventDefault();
+            if (e.key === 'ArrowDown') this.open('user'); else this.close('user');
+            return;
+        }
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
+        // camada 2, 4b: com a lista aberta, as setas andam nela (o campo não muda); Home/End ficam com o texto
+        if (this.isOpen) {
+            switch (e.key) {
+                case 'ArrowDown': case 'ArrowUp':
+                    e.preventDefault(); this._move(e.key === 'ArrowDown' ? 1 : -1); return;
+                case 'PageDown': case 'PageUp':
+                    e.preventDefault(); this._page(e.key === 'PageDown' ? 1 : -1); return;
+                case 'Enter':
+                    // escolhe e fecha SEM enviar o form (autor, 24/12); destaque vindo da digitação: vale o digitado
+                    e.preventDefault();
+                    if (this._hl > -1 && !this._hlTyping) this._choose(this._hl);
+                    else { this.commit('user'); this.close('user'); }
+                    return;
+                case 'Escape':
+                    // só a lista; com ela fechada o Esc é da camada em volta (como no select e no autocomplete)
+                    e.preventDefault(); this.close('user'); return;
+                case 'Tab':
+                    this.close('user'); break;   // e segue: o Tab sai do campo (3c)
+            }
+        }
         if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
             e.preventDefault();
             this._arrow(e.key === 'ArrowUp' ? 1 : -1);
@@ -352,7 +468,7 @@
             var now = new Date();
             next = now.getHours() * 3600 + now.getMinutes() * 60;
             if (st) { var off0 = (((next - base) % st) + st) % st; if (off0) next += st - off0; }
-            next = next % DAY;
+            next = this._skip(next % DAY, 1, st, base) % DAY;
             if (!night && lo !== null && next < lo) next = lo;
             if (!night && hi !== null && next > hi) next = hi;
             part = 'm';
@@ -367,6 +483,9 @@
                 var off = (((cur - base) % st) + st) % st;
                 next = off ? (dir > 0 ? cur + (st - off) : cur - off) : cur + dir * st;
             } else next = cur + dir * 60;
+
+            // camada 2, 3e: a seta pula a faixa bloqueada (11:45 ↑ com passo 15 → 13:00)
+            next = this._skip(next, dir, st, base);
 
             if (night) {
                 var allowed = function (s) { s = ((s % DAY) + DAY) % DAY; return s >= lo || s <= hi; };
@@ -388,6 +507,28 @@
             limit === 'min' ? '{value}, mínimo' : '{value}, máximo', { value: value }) : value);
     };
 
+    /**
+     * Camada 2, 3e: `s` (segundos, sem dar a volta no dia, para os limites ainda verem a virada) caiu numa faixa
+     * bloqueada → para frente, o fim da faixa (livre), no passo; para trás, o último horário antes do início.
+     */
+    OziTime.prototype._skip = function (s, dir, st, base) {
+        if (!this.ranges || !this.ranges.length) return s;
+        var E = _engine();
+        for (var n = 0; n < 8; n++) {
+            var m = ((s % DAY) + DAY) % DAY;
+            var r = E.excluded(m / 60, this.ranges);
+            if (!r) return s;
+            if (dir > 0) {
+                s += (r.toS - m + DAY) % DAY;
+                if (st) { var up = (((s - base) % st) + st) % st; if (up) s += st - up; }
+            } else {
+                s -= ((m - r.fromS + DAY) % DAY) + 1;
+                s -= st ? ((((s - base) % st) + st) % st) : (((s % 60) + 60) % 60);
+            }
+        }
+        return s;
+    };
+
     OziTime.prototype._announce = function (text) {
         var self = this;
         clearTimeout(this._announceTimer);
@@ -397,6 +538,237 @@
             region.textContent = '';
             setTimeout(function () { region.textContent = text; }, 30);
         }, ANNOUNCE_DELAY);
+    };
+
+    /* ─── a lista de horários (camada 2) ─────────── */
+
+    function _make(tag, cls, attrs) {
+        var n = document.createElement(tag);
+        if (cls) n.className = cls;
+        Object.keys(attrs || {}).forEach(function (k) { n.setAttribute(k, attrs[k]); });
+        return n;
+    }
+
+    function _locale() {
+        var l = window.OZI && window.OZI.lang && window.OZI.lang.current;
+        return l || (document.documentElement && document.documentElement.lang) || '';
+    }
+
+    // camada 2, 2b: o texto do item no costume do idioma (`8:30 AM` em en-US); o valor continua HH:MM
+    var _fmt = {};
+    function _label(s) {
+        var loc = _locale();
+        if (!(loc in _fmt)) {
+            try {
+                var f0 = new Intl.DateTimeFormat(loc || undefined, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
+                // idioma de 24 h: a hora com 2 dígitos, como o campo (08:30 em pt-BR; o `numeric` daria 8:30)
+                var ro = f0.resolvedOptions();
+                var h24 = ro.hourCycle ? (ro.hourCycle === 'h23' || ro.hourCycle === 'h24') : ro.hour12 === false;
+                _fmt[loc] = h24 ? new Intl.DateTimeFormat(loc || undefined, { hour: '2-digit', minute: '2-digit', timeZone: 'UTC', hourCycle: 'h23' }) : f0;
+            } catch (e) { _fmt[loc] = null; }
+        }
+        var f = _fmt[loc];
+        return f ? f.format(new Date(Date.UTC(1970, 0, 1, Math.floor(s / 3600), Math.floor((s % 3600) / 60))))
+                 : _engine().formatSeconds(s - (s % 60));
+    }
+
+    OziTime.prototype._buildList = function () {
+        var el = this.input, self = this;
+        var h = window.OziHelpers || (window.OZI && window.OZI.helpers);
+        this.listId = 'ozi-time-list-' + (++_seq);
+
+        this.dropdown = _make('div', 'ozi-time-dropdown');
+        this.dropdown.style.display = 'none';
+        this.listEl = _make('div', 'ozi-time-list', {
+            id: this.listId, role: 'listbox', 'aria-label': _t('time.listLabel', 'Horários')
+        });
+        this.dropdown.appendChild(this.listEl);
+        this.wrap.appendChild(this.dropdown);
+
+        // 7a/4e: o relógio por cima do campo, na ponta; fora do Tab (o teclado tem o Alt+↓), para mouse e toque
+        if (this.listMode === 'button') {
+            this.toggle = _make('button', 'ozi-time-toggle', {
+                type: 'button', tabindex: '-1', 'aria-label': _t('time.openList', 'Abrir a lista de horários')
+            });
+            var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            svg.setAttribute('viewBox', '0 0 24 24');
+            svg.setAttribute('aria-hidden', 'true');
+            svg.setAttribute('focusable', 'false');
+            var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            path.setAttribute('d', CLOCK);
+            path.setAttribute('fill', 'currentColor');
+            svg.appendChild(path);
+            this.toggle.appendChild(svg);
+            el.insertAdjacentElement('afterend', this.toggle);
+            this.wrap.classList.add('has-toggle');
+            this._on(this.toggle, 'mousedown', function (e) { e.preventDefault(); });   // o foco fica no campo
+            this._on(this.toggle, 'click', function () {
+                if (self.isOpen) self.close('user');
+                else { try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); } self.open('user'); }
+            });
+        }
+
+        // 4a: o combobox no próprio <input>; o foco fica sempre nele
+        this._ariaSaved = {};
+        ARIA_SAVE.forEach(function (a) { self._ariaSaved[a] = el.getAttribute(a); });
+        el.setAttribute('role', 'combobox');
+        el.setAttribute('aria-haspopup', 'listbox');
+        el.setAttribute('aria-expanded', 'false');
+        el.setAttribute('aria-controls', this.listId);
+        el.removeAttribute('aria-activedescendant');
+
+        // 5a–5c: o popover do core (top layer, abre para cima, fecha quando o campo sai da vista)
+        this._pop = h.popover(this.dropdown, {
+            field:    el,
+            box:      this.wrap,
+            onLost:   function () { self.close('user'); },
+            onClosed: function () { self.close('user'); }
+        });
+
+        // 1b: o clique no campo abre (o foco pelo Tab não)
+        this._on(el, 'click', function () { if (!self.isOpen) self.open('user'); });
+        // a lista não tira o foco do campo (clique no item, na barra de rolagem)
+        this._on(this.dropdown, 'mousedown', function (e) { e.preventDefault(); });
+        this._on(this.dropdown, 'click', function (e) {
+            var opt = e.target.closest && e.target.closest('[role="option"]');
+            if (!opt || !self.listEl.contains(opt)) return;
+            self._choose(+opt.getAttribute('data-index'));   // 3c: o apagado não escolhe (_choose confere)
+        });
+    };
+
+    /** Os itens da lista (2a): o valor, se está bloqueado (3c) e se é o valor atual (2d). */
+    OziTime.prototype._render = function () {
+        var E = _engine(), self = this, current = this.getValue();
+        this.listEl.textContent = '';
+        this._items = this.slots.map(function (s, i) {
+            var value = E.formatSeconds(s, { seconds: self.seconds });
+            var off = !!E.excluded(s / 60, self.ranges);
+            var sel = value === current;
+            var opt = _make('div', 'ozi-time-option' + (off ? ' is-disabled' : '') + (sel ? ' is-selected' : ''), {
+                id: self.listId + '-' + i, role: 'option', 'data-index': String(i), 'data-value': value,
+                'aria-selected': sel ? 'true' : 'false'
+            });
+            if (off) opt.setAttribute('aria-disabled', 'true');
+            opt.textContent = _label(s);
+            self.listEl.appendChild(opt);
+            return { s: s, value: value, off: off, el: opt };
+        });
+    };
+
+    /** O índice do item mais perto de `s` (segundos), contando a volta do dia; pula os bloqueados. -1 sem itens. */
+    OziTime.prototype._nearest = function (s) {
+        var items = this._items || [], best = -1, dist = Infinity;
+        if (s === null || s === undefined) return -1;
+        for (var i = 0; i < items.length; i++) {
+            var d = Math.abs(items[i].s - s);
+            d = Math.min(d, DAY - d);
+            if (d < dist) { dist = d; best = i; }
+        }
+        if (best > -1 && items[best].off) {
+            var f = this._step(best, 1);
+            best = f !== best ? f : this._step(best, -1);
+        }
+        return best > -1 && items[best].off ? -1 : best;
+    };
+
+    /** A partir de `i`, o próximo item livre na direção `dir` (para no fim, sem dar a volta); `i` se não há. */
+    OziTime.prototype._step = function (i, dir) {
+        var items = this._items;
+        for (var j = i + dir; j >= 0 && j < items.length; j += dir) if (!items[j].off) return j;
+        return i;
+    };
+
+    OziTime.prototype._highlight = function (i, fromTyping, center) {
+        var items = this._items || [];
+        if (this._hl > -1 && items[this._hl]) items[this._hl].el.classList.remove('is-active');
+        this._hl = (i > -1 && items[i]) ? i : -1;
+        this._hlTyping = !!fromTyping;
+        if (this._hl < 0) { this.input.removeAttribute('aria-activedescendant'); return; }
+        var o = items[this._hl].el, box = this.dropdown;
+        o.classList.add('is-active');
+        // 4c: quem fala com a lista aberta é o aria-activedescendant
+        this.input.setAttribute('aria-activedescendant', o.id);
+        // rola só a lista (scrollIntoView rolaria a página também)
+        if (center) box.scrollTop = Math.max(0, o.offsetTop - (box.clientHeight - o.offsetHeight) / 2);
+        else if (o.offsetTop < box.scrollTop) box.scrollTop = o.offsetTop;
+        else if (o.offsetTop + o.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = o.offsetTop + o.offsetHeight - box.clientHeight;
+    };
+
+    /** 4b: ↑/↓ com a lista aberta (pula os bloqueados, para no fim). */
+    OziTime.prototype._move = function (dir) {
+        if (!this._items || !this._items.length) return;
+        var i = this._hl;
+        if (i < 0) i = this._nearest(this._target());
+        else i = this._step(i, dir);
+        this._highlight(i, false, false);
+    };
+
+    /** 4b: PageUp/PageDown pulam 1 hora (o item mais perto de uma hora adiante ou atrás, sem dar a volta). */
+    OziTime.prototype._page = function (dir) {
+        var items = this._items;
+        if (!items || !items.length) return;
+        if (this._hl < 0) { this._move(dir); return; }
+        var per = Math.max(1, Math.round(3600 / ((this.step || 30) * 60)));
+        var j = Math.max(0, Math.min(items.length - 1, this._hl + dir * per));
+        if (items[j].off) { var k = this._step(j, dir); j = k !== j ? k : this._step(j, -dir); }
+        if (!items[j].off) this._highlight(j, false, false);
+    };
+
+    /** Para onde a lista abre (1b/2d): a hora do campo, ou a hora de agora com o campo vazio ou sem hora. */
+    OziTime.prototype._target = function () {
+        var p = _engine().parse(_textOf(this.input).trim(), this._opts());
+        if (p.valid) return p.seconds;
+        var now = new Date();
+        return now.getHours() * 3600 + now.getMinutes() * 60;
+    };
+
+    OziTime.prototype._detail = function (source) {
+        return { component: 'ozi-time', name: this._name(), value: this.getValue(), minutes: this._minutes(), source: source };
+    };
+
+    OziTime.prototype._emitState = function (name, source) {
+        var h = window.OZI && window.OZI.helpers, d = this._detail(source);
+        if (h && typeof h.emit === 'function') h.emit(this.input, name, d);
+        else this.input.dispatchEvent(new CustomEvent(name, { bubbles: true, detail: d }));
+    };
+
+    /** API e 1b: abre a lista (`ozi:open`). Campo desabilitado ou só leitura não abre. */
+    OziTime.prototype.open = function (source) {
+        var el = this.input;
+        if (!this.dropdown || this.isOpen || this._destroyed || el.disabled || el.readOnly) return false;
+        this._render();
+        this.isOpen = true;
+        this.dropdown.style.display = '';
+        this._pop.open();          // antes de medir
+        el.setAttribute('aria-expanded', 'true');
+        this._pop.place();
+        this._hl = -1;
+        this._highlight(this._nearest(this._target()), false, true);
+        this._emitState('ozi:open', source || 'api');
+        return true;
+    };
+
+    /** API e 1c: fecha a lista sem escolher (`ozi:close`). */
+    OziTime.prototype.close = function (source) {
+        if (!this.isOpen) return false;
+        this.isOpen = false;
+        this._pop.close();
+        this.dropdown.style.display = 'none';
+        this.input.setAttribute('aria-expanded', 'false');
+        this._highlight(-1, false, false);
+        this._emitState('ozi:close', source || 'api');
+        return true;
+    };
+
+    /** Escolhe o item `i` (clique, Enter): o valor entra no campo, `ozi:change` da camada 1, a lista fecha. */
+    OziTime.prototype._choose = function (i) {
+        var it = this._items && this._items[i];
+        if (!it || it.off) return;
+        var el = this.input;
+        _setTextOf(el, it.value);
+        try { el.setSelectionRange(it.value.length, it.value.length); } catch (e) { /* sem seleção */ }
+        this.commit('user');
+        this.close('user');
     };
 
     /* ─── regras para o validate (ponto 6) ─────── */
@@ -414,6 +786,9 @@
             if (lo && E.compare(p.value, lo) < 0) return { valid: false, rule: 'min', params: { min: show(lo) }, lang: 'time.min' };
             if (hi && E.compare(p.value, hi) > 0) return { valid: false, rule: 'max', params: { max: show(hi) }, lang: 'time.max' };
         }
+        // camada 2, 3d: dentro de uma faixa bloqueada; o texto não é corrigido
+        var r = E.excluded(p.value, this.ranges);
+        if (r) return { valid: false, rule: 'exclude', params: { from: r.from, to: r.to }, lang: 'time.exclude' };
         if (this.step && !E.onStep(p.value, this.step, lo)) return { valid: false, rule: 'step', params: { step: this.step }, lang: 'time.step' };
         return { valid: true, rule: null };
     };
@@ -422,11 +797,22 @@
 
     OziTime.prototype.destroy = function () {
         if (this._destroyed) return;
+        this.close('api');
         this._destroyed = true;
         clearTimeout(this._announceTimer);
         this._off.forEach(function (f) { f(); });
         this._off = [];
-        var el = this.input;
+        var el = this.input, self = this;
+        // camada 2: a lista, o botão, o ARIA do combobox e o invólucro saem; o <input> volta ao lugar
+        if (this._pop) this._pop.destroy();
+        if (this.dropdown && this.dropdown.parentNode) this.dropdown.parentNode.removeChild(this.dropdown);
+        if (this.toggle && this.toggle.parentNode) this.toggle.parentNode.removeChild(this.toggle);
+        if (this._ariaSaved) {
+            ARIA_SAVE.forEach(function (a) {
+                var v = self._ariaSaved[a];
+                if (v === null || v === undefined) el.removeAttribute(a); else el.setAttribute(a, v);
+            });
+        }
         if (this.hintEl) {
             var id = this.hintEl.id;
             var t = _tokens(el, 'aria-describedby').filter(function (x) { return x !== id; });
@@ -435,6 +821,12 @@
         }
         this._added.forEach(function (k) { el.removeAttribute(k); });
         el.classList.remove('ozi-time-input');
+        if (this.wrap && this.wrap.parentNode) {
+            // o que o app pôs no invólucro (o feedback do validate, por exemplo) sai junto com o campo, na mesma ordem
+            var parent = this.wrap.parentNode;
+            while (this.wrap.firstChild) parent.insertBefore(this.wrap.firstChild, this.wrap);
+            parent.removeChild(this.wrap);
+        }
         var reg = _reg();
         if (reg) reg.remove(el, this);
     };
@@ -517,6 +909,9 @@
         clear:   function (k) { var i = _resolve(k); if (i) i.clear(); },
         reload:  function (k) { var i = _resolve(k); return i ? i.reload() : null; },
         destroy: function (k) { var i = _resolve(k); if (i) i.destroy(); },
+        // camada 2, 7c: abre e fecha a lista pela API (`ozi:open`/`ozi:close` com source 'api'); sem lista, false
+        open:    function (k) { var i = _resolve(k); return i ? i.open('api') : false; },
+        close:   function (k) { var i = _resolve(k); return i ? i.close('api') : false; },
         inspect: function (el) {
             var reg = _reg(), i = reg ? reg.of(el) : null;
             if (!i) return { mounted: false, problems: [] };
@@ -529,7 +924,11 @@
                     seconds: i.seconds,
                     step:    i.step,
                     min:     i.min,
-                    max:     i.max
+                    max:     i.max,
+                    exclude: (i.ranges || []).map(function (r) { return r.from + '-' + r.to; }),
+                    list:    i.listMode,
+                    open:    !!i.isOpen,
+                    items:   i.slots ? i.slots.length : 0
                 },
                 problems: []
             };

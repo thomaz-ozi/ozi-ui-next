@@ -19,6 +19,11 @@
  *   Sem `seconds`, segundos que vieram (`08:30:00` de uma coluna TIME) somem quando são `:00`; outros (`08:30:15`)
  *   ficam no valor e o resultado marca `extraSeconds` (o componente avisa, ponto 2e).
  *
+ * 3.0 (2026-12-24) — K5, camada 2 (a lista de horários): `slots({ min, max, step, limit })` monta os horários da
+ *   lista (de 30 em 30 sem passo, na ordem do turno quando passa da meia-noite, `null` acima de 288);
+ *   `parseRanges(texto)` lê o `-exclude` (`12:00-13:00, 15:00-15:30`) e `excluded(hora, faixas)` diz qual faixa
+ *   bloqueia a hora (início bloqueado, fim livre).
+ *
  * Dependências: nenhuma. Expõe: OZI.modules.timeEngine.
  * O que NÃO faz: não lê atributo, não mexe no DOM, não emite evento (é do ozi-time).
  */
@@ -165,6 +170,74 @@
         return /^\d{2}$/.test(parts[parts.length - 1]) && parse(t, opts).valid;
     }
 
+    /* ─── camada 2: a lista e as faixas bloqueadas ─── */
+
+    // uma faixa do -exclude: `HH:MM-HH:MM` (segundos opcionais), no formato do atributo `time` (sem `830`, sem `8h`)
+    var RANGE = /^([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?\s*-\s*([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/;
+
+    /**
+     * parseRanges('12:00-13:00, 15:00-15:30') → { ranges: [{ from, to, fromS, toS }], invalid: ['12h-13'] }
+     * (ponto 3a/3f da camada 2). `from` e `to` saem como `HH:MM` (ou `HH:MM:SS` quando os segundos não são :00);
+     * `fromS`/`toS` em segundos. Trecho que não é faixa vai para `invalid` (o componente avisa e o ignora).
+     */
+    function parseRanges(text) {
+        var out = { ranges: [], invalid: [] };
+        String(text == null ? '' : text).split(',').forEach(function (raw) {
+            var piece = raw.trim();
+            if (!piece) return;
+            var m = RANGE.exec(piece);
+            if (!m) { out.invalid.push(piece); return; }
+            var a = (+m[1]) * 3600 + (+m[2]) * 60 + (+(m[3] || 0));
+            var b = (+m[4]) * 3600 + (+m[5]) * 60 + (+(m[6] || 0));
+            if (a === b) { out.invalid.push(piece); return; }   // faixa vazia: não bloqueia nada
+            out.ranges.push({
+                from: formatSeconds(a, { seconds: a % 60 !== 0 }), to: formatSeconds(b, { seconds: b % 60 !== 0 }),
+                fromS: a, toS: b
+            });
+        });
+        return out;
+    }
+
+    /**
+     * excluded(hora, faixas) → a faixa que bloqueia a hora, ou null (ponto 3b): o início é bloqueado e o fim é livre
+     * (`12:00-13:00`: 12:59 bloqueia, 13:00 não). `from` > `to` (`23:00-01:00`) passa da meia-noite. `faixas`: o
+     * `ranges` do parseRanges ou o texto do atributo.
+     */
+    function excluded(time, ranges) {
+        var s = _secondsOf(time);
+        if (s === null) return null;
+        var list = typeof ranges === 'string' ? parseRanges(ranges).ranges : (ranges || []);
+        for (var i = 0; i < list.length; i++) {
+            var r = list[i];
+            var hit = r.fromS < r.toS ? (s >= r.fromS && s < r.toS) : (s >= r.fromS || s < r.toS);
+            if (hit) return r;
+        }
+        return null;
+    }
+
+    /**
+     * slots({ min, max, step, limit }) → os horários da lista em segundos, na ordem do turno (ponto 2a), ou null
+     * quando passam de `limit` (ponto 2e; padrão 288). Sem `step`, de 30 em 30 (ponto 1d). Sem min/max, o dia todo
+     * (00:00–23:59). O passo conta do `min` (4c). min > max (22:00–06:00): de 22:00 até 06:00, passando da
+     * meia-noite.
+     */
+    function slots(opts) {
+        var o = opts || {};
+        var st = Math.round((Number(o.step) > 0 ? Number(o.step) : 30) * 60);
+        var limit = Number(o.limit) > 0 ? Number(o.limit) : 288;
+        var lo = (o.min === null || o.min === undefined || o.min === '') ? null : _secondsOf(o.min);
+        var hi = (o.max === null || o.max === undefined || o.max === '') ? null : _secondsOf(o.max);
+        var start = lo === null ? 0 : lo;
+        var end = hi === null ? DAY - 1 : hi;
+        if (lo !== null && hi !== null && lo > hi) end = hi + DAY;   // atravessa a meia-noite
+        var out = [];
+        for (var s = start; s <= end; s += st) {
+            if (out.length >= limit) return null;
+            out.push(s % DAY);
+        }
+        return out;
+    }
+
     var timeEngine = {
         parse:         parse,
         format:        format,
@@ -173,7 +246,10 @@
         compare:       compare,
         inRange:       inRange,
         onStep:        onStep,
-        complete:      complete
+        complete:      complete,
+        parseRanges:   parseRanges,
+        excluded:      excluded,
+        slots:         slots
     };
 
     // atribuído já no carregamento (quem depende o encontra sem esperar o boot); o DOMReady repete por segurança,

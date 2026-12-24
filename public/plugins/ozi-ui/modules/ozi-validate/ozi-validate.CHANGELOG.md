@@ -2,6 +2,14 @@
 
 ---
 
+## [3.x] — 2026-12-24 · regra `exclude` (faixa bloqueada do ozi-time, K5 camada 2)
+
+- Regra nova `exclude`: o valor caiu numa faixa bloqueada (`data-ozi-time-exclude`). Mensagem pelo
+  `data-ozi-exclude-message` (formato de hoje, V9), senão o texto do plugin (`time.exclude`, "Horário indisponível
+  (12:00–13:00).") e, por último, `common.exclude` nos três idiomas.
+- Observação (de antes do K5, vale para todas as regras): a mensagem escrita no atributo é usada como está, sem trocar
+  `{min}`, `{from}` e afins; só os textos dos dicionários recebem os valores.
+
 ## [3.x] — 2026-12-24 · `check` no adapter e regras `format`/`range`/`step` (para o ozi-time, K5)
 
 - Adapter com `check(el)` → `{ valid, rule, params, lang }`: o campo segue **nativo** para o validate (required,

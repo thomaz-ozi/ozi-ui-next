@@ -25,6 +25,10 @@
  * Usado por: todos os plugins
  *
  * Changelog:
+ *   - 3.x (2026-12-24, K5 camada 2, ponto 5e): popover(el, { field, box, upEl, onLost, onClosed }) — a lista aberta
+ *       junto do campo, no top layer (Popover API; sem ela, absolute): abrir para cima (S7), fechar quando o campo
+ *       sai da vista (S8), acompanhar resize/rolagem só enquanto aberta. Era código copiado no select e no
+ *       autocomplete; os dois passam a usar, e o ozi-time nasce com ele.
  *   - 3.x (2026-12-16, K1/B8): instancesIn(root) — as instâncias de todos os registros montadas em `root` ou dentro
  *       dele (base do OZI.destroy(root)).
  *   - 3.x (2026-12-12, porte do editor, E3): registry(attrs, tag) aceita uma lista de atributos de chave (o editor
@@ -956,6 +960,131 @@
 
 
     // ---------------------------------------------
+    // [10c] POPOVER — a lista aberta junto do campo (3.x, K5 camada 2, ponto 5e)
+    // Veio do select (S7/S8) e do autocomplete (A7), que tinham o mesmo código copiado; o ozi-time é o 3º.
+    // ---------------------------------------------
+
+    var POPOVER_OK = typeof HTMLElement !== 'undefined' && typeof HTMLElement.prototype.showPopover === 'function';
+
+    function _popShow(el) { if (el.popover && !el.matches(':popover-open')) { try { el.showPopover(); } catch (e) {} } }
+    function _popHide(el) { if (el.popover && el.matches(':popover-open')) { try { el.hidePopover(); } catch (e) {} } }
+
+    /** O campo sumiu: sem caixa (oculto) ou fora da janela ou da área visível de algum ancestral que corta. */
+    function _fieldGone(el, rect) {
+        if (!el.isConnected || (rect.width === 0 && rect.height === 0)) return true;
+        var vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+        if (rect.bottom <= 0 || rect.top >= vh || rect.right <= 0 || rect.left >= vw) return true;
+        for (var p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+            var cs = getComputedStyle(p);
+            if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
+            var r = p.getBoundingClientRect();
+            if (rect.bottom <= r.top || rect.top >= r.bottom || rect.right <= r.left || rect.left >= r.right) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Põe a lista (popover) junto do campo: mesma largura e borda esquerda de `box`, 2px abaixo, ou acima com `up`.
+     * Ancorada pela borda de baixo quando abre para cima, para a lista que encolhe ao filtrar continuar colada.
+     */
+    function _popPlace(el, box, up) {
+        var vh = document.documentElement.clientHeight;
+        el.style.left  = box.left + 'px';
+        el.style.width = box.width + 'px';
+        el.style.top    = up ? 'auto' : (box.bottom + 2) + 'px';
+        el.style.bottom = up ? (vh - box.top + 2) + 'px' : 'auto';
+    }
+
+    /**
+     * popover(el, options) — a lista `el` aberta junto de um campo.
+     *
+     * Com a Popover API, `el` vira `popover="manual"` no mesmo lugar do DOM: vai para o top layer e não é cortada
+     * pelo que rola (modal com -scroll, sidebar, card de altura fixa, tabela). A posição é fixa, calculada pelo
+     * campo. Sem a API, `el` fica como o CSS do plugin o põe (absolute) e só a regra de abrir para cima vale.
+     *
+     * @param {Element} el                     a lista (o dropdown do plugin)
+     * @param {Object}  options
+     * @param {Element} options.field          o campo: mede "abrir para cima" e "sumiu da vista"
+     * @param {Element} [options.box]          de quem a lista copia largura e borda esquerda (padrão: field)
+     * @param {Element} [options.upEl]         quem recebe `.is-drop-up` ao abrir para cima (padrão: el)
+     * @param {Function} [options.onLost]      o campo saiu da vista com a lista aberta: o plugin fecha
+     * @param {Function} [options.onClosed]    o popover fechou por fora (camada em volta, hidePopover do app)
+     * @returns {{ isPopover, open(), place(), close(), destroy() }}
+     *   open():  mostra (antes de medir) e passa a acompanhar resize e rolagem de qualquer ancestral;
+     *   place(): posiciona agora (ao abrir e quando a altura da lista muda);
+     *   close(): esconde, tira `.is-drop-up` e para de acompanhar.
+     */
+    function popover(el, options) {
+        var o = options || {};
+        var field = o.field, upEl = o.upEl || el;
+        var isPop = POPOVER_OK;
+        var isOpen = false, seen = false, pending = false;
+
+        if (isPop) {
+            el.setAttribute('popover', 'manual');
+            el.addEventListener('toggle', onToggle);
+        }
+        // fechou por fora; o close() daqui marca isOpen = false antes de esconder, e o `toggle` (assíncrono) chega depois
+        function onToggle(e) { if (e.newState === 'closed' && isOpen && o.onClosed) o.onClosed(); }
+
+        function place() {
+            if (!isOpen) return;
+            var rect = field.getBoundingClientRect();
+            // [S8] o campo SAIU da área visível (estava visível com a lista aberta): a lista fecha em vez de ficar
+            // boiando solta. Aberta com o campo fora da vista (API, página de teste), só fecha depois que ele aparecer.
+            if (isPop) {
+                if (!_fieldGone(field, rect)) seen = true;
+                else if (seen) { if (o.onLost) o.onLost(); return; }
+            }
+            upEl.classList.remove('is-drop-up');
+            var box = (o.box || field).getBoundingClientRect();
+            if (isPop) _popPlace(el, box, false);
+            var height = el.offsetHeight;
+            var vh     = window.innerHeight || document.documentElement.clientHeight;
+            var below  = vh - rect.bottom, above = rect.top;
+            var up     = height > below && above > below;   // [S7] sem espaço embaixo e mais espaço em cima
+            if (up) upEl.classList.add('is-drop-up');
+            if (isPop && up) _popPlace(el, box, true);
+        }
+
+        function reposition() {
+            if (pending || !isOpen) return;
+            pending = true;
+            (window.requestAnimationFrame || setTimeout)(function () { pending = false; place(); });
+        }
+        function watch(on) {
+            var fn = on ? 'addEventListener' : 'removeEventListener';
+            window[fn]('resize', reposition);
+            window[fn]('scroll', reposition, true);   // rolagem de qualquer ancestral
+        }
+
+        return {
+            isPopover: isPop,
+            open: function () {
+                if (isOpen) return;
+                isOpen = true;
+                seen = false;
+                if (isPop) _popShow(el);
+                watch(true);
+            },
+            place: place,
+            close: function () {
+                if (!isOpen) return;
+                isOpen = false;
+                if (isPop) _popHide(el);
+                upEl.classList.remove('is-drop-up');
+                watch(false);
+            },
+            destroy: function () {
+                this.close();
+                if (isPop) el.removeEventListener('toggle', onToggle);
+            }
+        };
+    }
+    popover.supported = POPOVER_OK;
+
+
+    // ---------------------------------------------
     // [11] EXPOSICAO — window.OziHelpers
     // Contrato interno para ozi.js.
     // Apos boot, disponivel em OZI.helpers.
@@ -990,6 +1119,9 @@
         // [5c] registro de instâncias por elemento (3.x, B9)
         registry:       registry,
         instancesIn:    instancesIn,   // 3.x (B8): base do OZI.destroy(root)
+
+        // [10c] a lista junto do campo, no top layer (3.x, K5 camada 2): select, autocomplete, time
+        popover:        popover,
 
         // [6] eventos — contrato v2
         emit:           emit,

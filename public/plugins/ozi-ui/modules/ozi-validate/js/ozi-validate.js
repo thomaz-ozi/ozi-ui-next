@@ -414,7 +414,9 @@
         // [3.x K5]
         format:    'data-ozi-format-message',
         range:     'data-ozi-range-message',
-        step:      'data-ozi-step-message'
+        step:      'data-ozi-step-message',
+        // [3.x K5 camada 2] faixa bloqueada (ozi-time `-exclude`)
+        exclude:   'data-ozi-exclude-message'
     };
     var RULE_FALLBACK = {
         required:  'Campo obrigatório',
@@ -430,6 +432,7 @@
         format:    'Use o formato {format}.',
         range:     'Use um valor entre {min} e {max}.',
         step:      'Use múltiplos de {step}.',
+        exclude:   'Valor indisponível ({from}–{to}).',
         invalid:   'Valor inválido.'
     };
 

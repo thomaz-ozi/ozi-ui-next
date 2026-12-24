@@ -54,6 +54,7 @@
             format:   '',   // {format}
             range:    '',   // {min} {max}
             step:     '',   // {step}
+            exclude:  '',   // {from}, {to}
             checkMin: '',   // {min}
             checkMax: '',   // {max}
             optional: '',

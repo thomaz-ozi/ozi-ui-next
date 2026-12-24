@@ -10,6 +10,10 @@
     lang.register('pt-BR', {
         time: {
             hint:               'Hora no formato HH:MM, 24 horas. Use as setas para ajustar.',
+            hintList:           'Hora no formato HH:MM, 24 horas. Use as setas para ajustar. Alt+seta para baixo abre a lista.',
+            listLabel:          'Horários',
+            openList:           'Abrir a lista de horários',
+            exclude:            'Horário indisponível ({from}–{to}).',
             placeholder:        'hh:mm',
             placeholderSeconds: 'hh:mm:ss',
             format:             'Informe uma hora válida ({format}).',

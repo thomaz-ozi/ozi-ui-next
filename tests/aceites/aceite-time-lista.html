@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-time: a lista de horários (K5, camada 2)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    .palco input { width: 200px; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-time</code> — a lista de horários <small>(3.x, K5 camada 2, ozi-time.md pontos 1–7)</small></h1>
+<p>Critério: a lista só existe com <code>data-ozi-time-list</code>; abre no clique, com Alt+↓ e no relógio (o foco
+pelo Tab não abre); fecha com Esc (só ela), Alt+↑, Tab, ao sair e quando o popover fecha por fora; os itens vão de
+<code>-min</code> a <code>-max</code> no passo contado do <code>-min</code> (de 30 em 30 sem passo; na ordem do turno
+na virada da meia-noite), no costume do idioma; o valor atual marcado; acima de 288 não monta; aberta, as setas andam
+nela, PageUp/PageDown pulam 1 hora, Enter escolhe sem enviar e digitar só leva o destaque; faixas do
+<code>-exclude</code> apagadas, puladas e marcadas pelo validate; dentro de modal o Esc fecha só a lista e fechar o
+modal não deixa lista no top layer; <code>destroy()</code> devolve o campo como era.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div class="palco">
+<form id="f" onsubmit="enviou++; return false" novalidate>
+    <div><input id="sem" data-ozi-time="sem"></div>
+    <div><input id="L" name="l" data-ozi-time="l" data-ozi-time-list></div>
+    <div><input id="B" name="b" data-ozi-time="b" data-ozi-time-list="button" data-ozi-time-step="15" data-ozi-time-min="08:00" data-ozi-time-max="18:00" value="08:30"></div>
+    <div><input id="N" data-ozi-time="n" data-ozi-time-list data-ozi-time-min="22:00" data-ozi-time-max="06:00"></div>
+    <div><input id="M" data-ozi-time="m" data-ozi-time-list data-ozi-time-min="08:10" data-ozi-time-step="30" data-ozi-time-max="10:00"></div>
+    <div><input id="X" name="x" data-ozi-time="x" data-ozi-time-list data-ozi-time-step="30" data-ozi-time-min="08:00" data-ozi-time-max="18:00" data-ozi-time-exclude="12:00-13:00, 15:00-15:30, 12h-13"></div>
+    <div><input id="XM" data-ozi-time="xm" data-ozi-time-exclude="12:00-13:00" data-ozi-time-step="15" data-ozi-exclude-message="No almoço não dá."></div>
+    <div><input id="G" data-ozi-time="g" data-ozi-time-list data-ozi-time-step="4"></div>
+    <div><input id="D" data-ozi-time="d" data-ozi-time-list disabled></div>
+    <div><input id="S" data-ozi-time="s" data-ozi-time-list data-ozi-time-seconds data-ozi-time-step="60"></div>
+    <div id="casaF"><input id="F" data-ozi-time="fim" data-ozi-time-list="button" aria-describedby="ajuda"><span id="ajuda">ajuda do app</span></div>
+    <button id="enviar" type="submit">Enviar</button>
+</form>
+</div>
+<button id="b-mod" data-ozi-modal="#t-mod" data-ozi-modal-id="mq" data-ozi-modal-title="Hora">modal</button>
+<template id="t-mod"><div><input id="Q" data-ozi-time="q" data-ozi-time-list></div></template>
+
+<script>
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).join(' ')); return _warn.apply(console, arguments); };
+    var NATIVO = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    function texto(el) { return NATIVO.get.call(el); }
+    var enviou = 0;
+</script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['time', 'validate', 'modal'], lang: 'pt-BR', theme: 'default' });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $id = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var quadro = function () { return new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(r); }); }); };
+    var js = function (o) { return JSON.stringify(o); };
+    function digitar(el, t) {
+        el.focus();
+        NATIVO.set.call(el, t);
+        el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+    }
+    function sair(el) { el.dispatchEvent(new Event('blur')); el.blur(); }
+    /** keydown; devolve true se ninguém chamou preventDefault (o que o navegador faria segue) */
+    function tecla(el, key, opts, caret) {
+        el.focus();
+        if (caret !== undefined) el.setSelectionRange(caret, caret);
+        var o = Object.assign({ key: key, bubbles: true, cancelable: true }, opts || {});
+        return el.dispatchEvent(new KeyboardEvent('keydown', o));
+    }
+    function feedback(el) {
+        var n = el.nextElementSibling;
+        while (n && !n.hasAttribute('data-ozi-validate-feedback')) n = n.nextElementSibling;
+        return n;
+    }
+    var dd     = function (el) { return el.parentNode.querySelector('.ozi-time-dropdown'); };
+    var itens  = function (el) { return Array.prototype.slice.call(dd(el).querySelectorAll('[role="option"]')); };
+    var valores = function (el) { return itens(el).map(function (o) { return o.getAttribute('data-value'); }); };
+    var ativo  = function (el) { var o = dd(el).querySelector('.is-active'); return o ? o.getAttribute('data-value') : null; };
+    var aberta = function (el) { var d = dd(el); return !!d && d.style.display !== 'none' && (!d.popover || d.matches(':popover-open')); };
+    var abertas = function () { return OZI.modules.layer.stack().map(function (l) { return l.id; }).join(','); };
+
+    var vered = $id('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 20s'; vered.className = 'fail'; }, 20000);
+
+    var log = [];
+    ['L', 'B', 'X'].forEach(function (id) {
+        ['ozi:open', 'ozi:close', 'ozi:change'].forEach(function (t) {
+            $id(id).addEventListener(t, function (e) { log.push(id + ' ' + t.slice(4) + ':' + e.detail.source + (t === 'ozi:change' ? ':' + e.detail.value : '')); });
+        });
+    });
+
+    OZI.ready(async function () {
+        var todos = true;
+        try {
+            await wait(80);
+            var T = OZI.components.time, V = OZI.modules.validate;
+            var L = $id('L'), B = $id('B'), X = $id('X');
+
+            // ── 1. montagem (1a, 4a, 4d, 4e, 7a, 2e, 3f) ──
+            var sem = $id('sem');
+            todos = check('1a sem data-ozi-time-list nada muda: sem invólucro, sem combobox',
+                !sem.parentNode.classList.contains('ozi-time-wrap') && !sem.hasAttribute('role') && !sem.hasAttribute('aria-expanded')) && todos;
+            var lb = $id(L.getAttribute('aria-controls'));
+            todos = check('1b com a lista: invólucro .ozi-time-wrap e combobox no <input> (aria-haspopup, -expanded, -controls na listbox)',
+                L.parentNode.classList.contains('ozi-time-wrap') && L.getAttribute('role') === 'combobox' &&
+                L.getAttribute('aria-haspopup') === 'listbox' && L.getAttribute('aria-expanded') === 'false' &&
+                !!lb && lb.getAttribute('role') === 'listbox' && !!lb.getAttribute('aria-label') &&
+                (!HTMLElement.prototype.showPopover || dd(L).getAttribute('popover') === 'manual'),
+                js({ role: L.getAttribute('role'), ctl: L.getAttribute('aria-controls') })) && todos;
+            var hintL = L.parentNode.querySelector('[data-ozi-time-hint]');
+            todos = check('1c a dica com lista ganha a frase do Alt+↓ (time.hintList)',
+                !!hintL && hintL.textContent === 'Hora no formato HH:MM, 24 horas. Use as setas para ajustar. Alt+seta para baixo abre a lista.',
+                hintL && hintL.textContent) && todos;
+            var tg = B.parentNode.querySelector('.ozi-time-toggle');
+            todos = check('1d -list="button": relógio <button type="button" tabindex="-1"> com aria-label, ícone escondido; .has-toggle',
+                !!tg && tg.type === 'button' && tg.getAttribute('tabindex') === '-1' && tg.getAttribute('aria-label') === 'Abrir a lista de horários' &&
+                tg.querySelector('svg').getAttribute('aria-hidden') === 'true' && B.parentNode.classList.contains('has-toggle') &&
+                getComputedStyle(B).paddingRight !== getComputedStyle(L).paddingRight) && todos;
+            var G = $id('G');
+            todos = check('1e passo 4 (360 itens, acima de 288): a lista não monta e avisa; o campo segue montado',
+                !G.parentNode.classList.contains('ozi-time-wrap') && !G.hasAttribute('role') && !!T.get(G) &&
+                avisos.some(function (a) { return a.indexOf('288') > -1; })) && todos;
+            todos = check('1f trecho inválido do -exclude ("12h-13") avisa e só ele é ignorado',
+                avisos.some(function (a) { return a.indexOf('12h-13') > -1; }) && js(T.inspect(X).state.exclude) === js(['12:00-13:00', '15:00-15:30']),
+                js(T.inspect(X).state.exclude)) && todos;
+
+            // ── 2. abrir e fechar (1b, 1c, 7c) ──
+            L.focus(); await quadro();
+            todos = check('2a só o foco (Tab) não abre', !aberta(L) && L.getAttribute('aria-expanded') === 'false') && todos;
+            log.length = 0;
+            L.click(); await quadro();
+            todos = check('2b clique no campo abre: popover no top layer, aria-expanded, ozi:open source user',
+                aberta(L) && L.getAttribute('aria-expanded') === 'true' && js(log) === js(['L open:user']), js(log)) && todos;
+            log.length = 0;
+            var passouEsc = tecla(L, 'Escape');
+            var passouEsc2 = tecla(L, 'Escape');
+            todos = check('2c Esc fecha só a lista (preventDefault); com ela fechada o Esc segue para a camada em volta',
+                !aberta(L) && !passouEsc && passouEsc2 && js(log) === js(['L close:user']), js({ log: log, p1: passouEsc, p2: passouEsc2 })) && todos;
+            tecla(L, 'ArrowDown', { altKey: true }); await quadro();
+            var abriuAlt = aberta(L);
+            tecla(L, 'ArrowUp', { altKey: true });
+            todos = check('2d Alt+↓ abre e Alt+↑ fecha', abriuAlt && !aberta(L)) && todos;
+            log.length = 0;
+            var btn = B.parentNode.querySelector('.ozi-time-toggle');
+            btn.click(); await quadro();
+            var abriuBtn = aberta(B) && document.activeElement === B;
+            btn.click();
+            todos = check('2e o relógio abre (o foco fica no campo) e fecha', abriuBtn && !aberta(B) && js(log) === js(['B open:user', 'B close:user']), js(log)) && todos;
+            log.length = 0;
+            var a1 = T.open('l'), a2 = T.open('l'), c1 = T.close('l'), c2 = T.close('l');
+            todos = check('2f API open/close com source api; repetir devolve false; sem lista ou desabilitado, false',
+                a1 && !a2 && c1 && !c2 && js(log) === js(['L open:api', 'L close:api']) && T.open('d') === false && T.open('sem') === false,
+                js({ log: log, d: T.open('d') })) && todos;
+            L.click(); await quadro();
+            tecla(L, 'Tab');
+            todos = check('2g o Tab fecha a lista e segue (não é segurado)', !aberta(L)) && todos;
+            L.click(); await quadro();
+            sair(L);
+            todos = check('2h sair do campo (clicar fora) fecha', !aberta(L)) && todos;
+            if (HTMLElement.prototype.showPopover) {
+                L.click(); await quadro();
+                log.length = 0;
+                dd(L).hidePopover(); await wait(30);
+                todos = check('2i o popover fechado por fora (camada em volta, app): o time fecha junto e avisa ozi:close',
+                    !T.inspect(L).state.open && L.getAttribute('aria-expanded') === 'false' && js(log) === js(['L close:user']), js(log)) && todos;
+            }
+
+            // ── 3. o que mostra (1d, 2a, 2b, 2d) ──
+            T.open('l');
+            var vL = valores(L);
+            todos = check('3a sem -step: 48 itens de 30 em 30, 00:00 a 23:30', vL.length === 48 && vL[0] === '00:00' && vL[1] === '00:30' && vL[47] === '23:30', vL.length) && todos;
+            T.close('l');
+            T.open('b'); var vB = valores(B); T.close('b');
+            todos = check('3b 08:00–18:00 passo 15: 41 itens', vB.length === 41 && vB[0] === '08:00' && vB[40] === '18:00', vB.length) && todos;
+            T.open('n'); var vN = valores($id('N')); T.close('n');
+            todos = check('3c 22:00–06:00: na ordem do turno, passando da meia-noite',
+                vN.length === 17 && vN[0] === '22:00' && vN[4] === '00:00' && vN[16] === '06:00', vN.join(' ')) && todos;
+            T.open('m'); var vM = valores($id('M')); T.close('m');
+            todos = check('3d -min 08:10 passo 30: o passo conta do -min', js(vM) === js(['08:10', '08:40', '09:10', '09:40']), js(vM)) && todos;
+            T.open('b');
+            var selB = dd(B).querySelector('[aria-selected="true"]');
+            todos = check('3e o valor atual (08:30) marcado (is-selected, aria-selected) e destacado (aria-activedescendant)',
+                !!selB && selB.getAttribute('data-value') === '08:30' && selB.classList.contains('is-selected') &&
+                ativo(B) === '08:30' && B.getAttribute('aria-activedescendant') === selB.id &&
+                dd(B).querySelectorAll('[aria-selected="true"]').length === 1) && todos;
+            T.close('b');
+            T.value('l', '08:10'); T.open('l');
+            todos = check('3f valor fora do passo (08:10): nada marcado, destaque no vizinho mais perto (08:00)',
+                !dd(L).querySelector('[aria-selected="true"]') && ativo(L) === '08:00', ativo(L)) && todos;
+            T.close('l');
+            OZI.lang.use('en'); T.open('b');
+            var en = dd(B).querySelector('[data-value="08:30"]').textContent, en2 = dd(B).querySelector('[data-value="14:00"]').textContent;
+            T.close('b'); OZI.lang.use('pt-BR'); T.open('b');
+            var pt = dd(B).querySelector('[data-value="14:00"]').textContent, pt8 = dd(B).querySelector('[data-value="08:30"]').textContent;
+            T.close('b');
+            todos = check('3g texto pelo idioma (Intl): en → "8:30 AM"/"2:00 PM", pt-BR → "08:30"/"14:00"; o valor continua HH:MM',
+                /^8:30\sAM$/.test(en) && /^2:00\sPM$/.test(en2) && pt === '14:00' && pt8 === '08:30', js([en, en2, pt, pt8])) && todos;
+            var S = $id('S');
+            T.open('s');
+            var itS = dd(S).querySelector('[data-value="08:00:00"]');
+            var okS = !!itS && itS.textContent === '08:00';
+            itS.click();
+            todos = check('3h com -seconds: a lista mostra HH:MM e entra HH:MM:SS', okS && texto(S) === '08:00:00' && !aberta(S), js({ ok: okS, txt: itS && itS.textContent, v: texto(S), aberta: aberta(S) })) && todos;
+
+            // ── 4. teclado com a lista aberta (4b) ──
+            T.value('b', '08:30'); T.open('b'); log.length = 0;
+            tecla(B, 'ArrowDown');
+            todos = check('4a ↓ anda na lista (08:45); o campo não muda', ativo(B) === '08:45' && texto(B) === '08:30', ativo(B)) && todos;
+            tecla(B, 'PageDown'); var pd = ativo(B);
+            tecla(B, 'PageUp'); var pu = ativo(B);
+            todos = check('4b PageDown/PageUp pulam 1 hora (09:45, volta 08:45)', pd === '09:45' && pu === '08:45', js([pd, pu])) && todos;
+            var homeSegue = tecla(B, 'Home'), endSegue = tecla(B, 'End');
+            todos = check('4c Home/End ficam com o texto (não são segurados)', homeSegue && endSegue && aberta(B)) && todos;
+            var enterSegue = tecla(B, 'Enter');
+            await wait(20);
+            todos = check('4d Enter escolhe (08:45), fecha e NÃO envia o form (preventDefault); ozi:change source user',
+                !enterSegue && texto(B) === '08:45' && B.value === '08:45' && !aberta(B) && enviou === 0 &&
+                js(log) === js(['B change:user:08:45', 'B close:user']), js(log)) && todos;
+            T.open('b');
+            dd(B).querySelector('[data-value="10:00"]').click();
+            todos = check('4e clique no item escolhe e fecha', texto(B) === '10:00' && !aberta(B)) && todos;
+
+            // ── 5. digitar com a lista aberta (2c) ──
+            T.open('b'); var nItens = itens(B).length;
+            digitar(B, '14');
+            todos = check('5a digitar "14": a lista não filtra e o destaque vai a 14:00', itens(B).length === nItens && ativo(B) === '14:00', ativo(B)) && todos;
+            tecla(B, 'Enter');
+            todos = check('5b Enter depois de digitar vale o digitado: 14:00', texto(B) === '14:00' && !aberta(B), texto(B)) && todos;
+            T.open('b');
+            digitar(B, '835');
+            var at835 = ativo(B);
+            tecla(B, 'Enter');
+            todos = check('5c "835" com passo 15: o destaque vai ao vizinho (08:30), mas o Enter vale o digitado (08:35)',
+                at835 === '08:30' && texto(B) === '08:35', js([at835, texto(B)])) && todos;
+            T.open('b');
+            digitar(B, 'abc');
+            todos = check('5d texto que não é hora: sem destaque (sem aria-activedescendant)', ativo(B) === null && !B.hasAttribute('aria-activedescendant')) && todos;
+            T.close('b');
+
+            // ── 6. faixas bloqueadas (3a–3f) ──
+            T.open('x');
+            var it = function (v) { return dd(X).querySelector('[data-value="' + v + '"]'); };
+            todos = check('6a na lista, os bloqueados aparecem apagados (aria-disabled), não somem; o fim da faixa é livre',
+                it('12:00').getAttribute('aria-disabled') === 'true' && it('12:30').classList.contains('is-disabled') &&
+                !it('13:00').hasAttribute('aria-disabled') && it('15:00').getAttribute('aria-disabled') === 'true' &&
+                !it('15:30').hasAttribute('aria-disabled') && valores(X).length === 21) && todos;
+            T.close('x');
+            T.value('x', '11:30'); T.open('x');
+            tecla(X, 'ArrowDown'); var pula = ativo(X);
+            tecla(X, 'ArrowUp'); var volta = ativo(X);
+            todos = check('6b ↓ de 11:30 pula para 13:00; ↑ volta a 11:30', pula === '13:00' && volta === '11:30', js([pula, volta])) && todos;
+            it('12:00').click();
+            todos = check('6c clicar num apagado não escolhe (a lista fica aberta)', texto(X) === '11:30' && aberta(X)) && todos;
+            T.close('x');
+            tecla(X, 'ArrowUp', null, 4);
+            var setaX = texto(X);
+            var XM = $id('XM');
+            T.value('xm', '11:45'); tecla(XM, 'ArrowUp', null, 4); var up = texto(XM);
+            tecla(XM, 'ArrowDown', null, 4); var down = texto(XM);
+            todos = check('6d setas do campo pulam a faixa: 11:30 ↑ (passo 30) → 13:00; sem lista, 11:45 ↑ (passo 15) → 13:00 e ↓ → 11:45',
+                setaX === '13:00' && up === '13:00' && down === '11:45', js([setaX, up, down])) && todos;
+            digitar(X, '12:30'); sair(X);
+            V.field(X); var fbX = feedback(X);
+            todos = check('6e digitado dentro da faixa: o validate marca com a regra exclude do time ("Horário indisponível (12:00–13:00).")',
+                X.getAttribute('aria-invalid') === 'true' && !!fbX && fbX.textContent === 'Horário indisponível (12:00–13:00).' &&
+                T.get(X).check().rule === 'exclude', fbX && fbX.textContent) && todos;
+            digitar(XM, '12:15'); sair(XM);
+            V.field(XM); var fbM = feedback(XM);
+            todos = check('6f sem lista também vale; data-ozi-exclude-message troca o texto ("No almoço não dá.")',
+                XM.getAttribute('aria-invalid') === 'true' && !!fbM && fbM.textContent === 'No almoço não dá.', fbM && fbM.textContent) && todos;
+            digitar(XM, '13:00'); sair(XM); V.field(XM);
+            todos = check('6g o fim da faixa (13:00) é livre', XM.getAttribute('aria-invalid') !== 'true') && todos;
+
+            // ── 7. dentro de um modal (5d) ──
+            $id('b-mod').click();
+            await wait(350);
+            var Q = $id('Q');
+            Q.click(); await quadro();
+            var noTopo = aberta(Q);
+            var escSegue = tecla(Q, 'Escape'); await quadro();
+            todos = check('7a no modal: a lista abre no top layer; o Esc fecha só ela, o modal fica',
+                noTopo && !escSegue && !aberta(Q) && abertas() === 'mq', js({ pilha: abertas(), topo: noTopo })) && todos;
+            Q.click(); await quadro();
+            OZI.components.modal.close();
+            await wait(450);
+            todos = check('7b fechar o modal com a lista aberta: nenhuma lista fica no top layer',
+                abertas() === '' && !document.querySelector('.ozi-time-dropdown:popover-open')) && todos;
+
+            // ── 8. inspect e destroy ──
+            var st = T.inspect(L).state;
+            todos = check('8a inspect: list, open, items', st.list === 'list' && st.open === false && st.items === 48, js(st)) && todos;
+            var F = $id('F');
+            T.destroy('fim');
+            todos = check('8b destroy(): sai o invólucro, o relógio, a lista e o ARIA do combobox; aria-describedby do app volta como era',
+                F.parentNode === $id('casaF') && !$id('casaF').querySelector('.ozi-time-wrap, .ozi-time-toggle, .ozi-time-dropdown') &&
+                !F.hasAttribute('role') && !F.hasAttribute('aria-controls') && !F.hasAttribute('aria-expanded') &&
+                F.getAttribute('aria-describedby') === 'ajuda' && F.nextElementSibling === $id('ajuda'),
+                $id('casaF').innerHTML) && todos;
+
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            todos = false;
+        }
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE ozi-time lista: PASSOU' : '✗ ACEITE ozi-time lista: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

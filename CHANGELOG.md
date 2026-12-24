@@ -188,7 +188,7 @@ listed where they changed.
   - Look only by tokens `--ozi-alert-*`, in every theme: `bootstrap5` uses the `--bs-{color}-*-subtle` variables
     (and follows `data-bs-theme`); `tailwind` reads the app palette (`--color-red-50`…) from `@theme`.
 - Manifest format 2: `"empty"` (the value of a bare attribute) also works on `enum` attributes.
-- **`ozi-time`** (3.0, new, layer 1 of 4): a time field on a plain `<input type="text" data-ozi-time>`. Key `time`
+- **`ozi-time`** (3.0, new, layers 1 and 2 of 4): a time field on a plain `<input type="text" data-ozi-time>`. Key `time`
   in `@oziScripts`/`@oziStyles` (it brings `time-engine` and `validate`).
   - The value is always `HH:MM` in 24 h (`HH:MM:SS` with `data-ozi-time-seconds`), whatever is typed: `830`, `1430`,
     `8:30`, `8h30`, `8.30`, `8:5` (08:05), `8pm`, `8:30 PM`. `el.value`, the form `name`, `wire:model` and
@@ -208,14 +208,34 @@ listed where they changed.
     hidden live region that speaks the value after the arrows ("08:00, minimum" at a limit). `inputmode="numeric"`,
     `autocomplete="off"` and a placeholder are added only when the app did not set them.
   - On a `type="time"` input it warns and does not mount (the browser controls that field).
+  - **List of times** (layer 2), with `data-ozi-time-list`: a popover with the times from `-min` to `-max` by
+    `-step` (every 30 minutes without it; in shift order across midnight), written the language's way (`8:30 AM` in
+    en-US, `08:30` in pt-BR) while the value stays `HH:MM`. It opens on a click on the field and with Alt+↓;
+    `data-ozi-time-list="button"` adds a clock at the end of the field (out of the Tab order). Entering by Tab does
+    not open it. Typing still works while it is open (no filtering: the highlight moves to the nearest time); ↑/↓
+    move in the list, PageUp/PageDown jump an hour, Enter picks **without submitting the form**, Esc closes only the
+    list (inside a modal, a second Esc closes the modal). The current value is checked. Above 288 items the list is
+    not built (development warning) and the field works without it. ARIA as in the autocomplete (combobox on the
+    `<input>`, `aria-activedescendant`). Events `ozi:open`/`ozi:close`; API `open(el)`/`close(el)`.
+  - **Blocked ranges**, `data-ozi-time-exclude="12:00-13:00, 15:00-15:30"` (start blocked, end free; may cross
+    midnight): dimmed in the list (`aria-disabled`, skipped by the arrows), skipped by the field arrows, and a time
+    typed inside one is marked by `ozi-validate` (rule `exclude`, `data-ozi-exclude-message`). Works without the list
+    too. An invalid piece warns and is ignored.
+  - Look by tokens `--ozi-time-*` on top of the theme's global tokens.
 - **`OZI.modules.timeEngine`** (3.0, new; key `time-engine`): the time engine with no DOM, for the app too:
   `parse('830')` → `{ valid, value: '08:30', minutes: 510 }`, `format`, `add('08:30', 45)`, `compare`, `inRange`,
-  `onStep`, `complete`.
+  `onStep`, `complete`; for the list, `slots({ min, max, step })`, `parseRanges('12:00-13:00')` and
+  `excluded(time, ranges)`.
+- **`OZI.helpers.popover(el, { field, box, upEl, onLost, onClosed })`** (3.0): the list opened next to a field, in the
+  top layer (Popover API; without it, `position: absolute`): opens upwards when there is no room below, closes when
+  the field leaves the view, follows resize and scroll while open. The select and the autocomplete had this code
+  copied; both use the helper now, with the same behavior (the autocomplete now listens to resize/scroll only while
+  its list is open, one update per frame, like the select). The `ozi-time` list uses it too.
 - **`ozi-validate`**: an adapter may declare `check(el)` → `{ valid, rule, params, lang }`. The field stays native
   for the validate (required, format on an optional field, feedback, ARIA, messages) and the adapter's rules come
-  after the browser's; `lang` is the plugin's text key, used before `common.{rule}`. New rules `format`, `range` and
-  `step`, with `data-ozi-format-message`, `data-ozi-range-message`, `data-ozi-step-message` and the `common.*` keys
-  in the three languages.
+  after the browser's; `lang` is the plugin's text key, used before `common.{rule}`. New rules `format`, `range`,
+  `step` and `exclude`, with `data-ozi-format-message`, `data-ozi-range-message`, `data-ozi-step-message`,
+  `data-ozi-exclude-message` and the `common.*` keys in the three languages.
 - Manifest format 2: attribute type `time` (`HH:MM` or `HH:MM:SS`); an invalid value warns and the default applies.
 
 ### Changed
