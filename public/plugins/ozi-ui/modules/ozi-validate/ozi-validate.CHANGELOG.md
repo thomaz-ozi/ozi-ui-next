@@ -2,6 +2,11 @@
 
 ---
 
+## [3.x] — 2026-12-24 · o erro sobrevive ao redesenho do Livewire
+- O HTML do servidor não traz as marcas do navegador: com `wire:model.live`, o erro sumia na resposta logo depois de
+  aparecer. Agora, com o mesmo valor, o campo é conferido de novo; com outro valor, ou quando o erro era do servidor e
+  ele não o repetiu, o campo fica limpo.
+
 ## [3.x] — 2026-12-24 · o clique não se perde
 - Com `data-ozi-validate` no form e o foco num campo inválido, clicar em Enviar podia não enviar nem mostrar os outros
   erros: a mensagem aparecia entre o apertar e o soltar, empurrava o botão e o navegador não disparava o clique.

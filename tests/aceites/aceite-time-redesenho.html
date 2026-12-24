@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>OZI-UI 3.x — Aceite ozi-time: o redesenho do Livewire (K5, camada 4)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    .pass { color: #15803d; } .fail { color: #b91c1c; } #veredito { font-weight: bold; }
+</style>
+<script>
+    // ── Livewire simulado ANTES do ozi.js: os ganchos com os nomes e campos do Livewire 3/4 ──
+    window.__ganchos = {};
+    window.Livewire = {
+        find: function () { return { set: function () {}, call: function () {}, $watch: function () {} }; },
+        on: function () {},
+        hook: function (nome, fn) { (window.__ganchos[nome] = window.__ganchos[nome] || []).push(fn); }
+    };
+    function disparar(nome, p) { (window.__ganchos[nome] || []).forEach(function (fn) { fn(p); }); }
+
+    // ── morph simulado: posicional como o do Alpine, com wire:key; um filho [wire:id] não é redesenhado pelo pai ──
+    function chave(el) { return el.getAttribute('wire:key'); }
+    function removendo(el) {
+        var pula = false;
+        disparar('morph.removing', { el: el, component: {}, skip: function () { pula = true; } });
+        return pula;
+    }
+    function remendar(f, t) {
+        var pula = false;
+        disparar('morph.updating', { el: f, toEl: t, component: {}, skip: function () { pula = true; },
+            childrenOnly: function () {}, skipChildren: function () {}, skipUntil: function () {} });
+        if (pula) return;
+        Array.prototype.slice.call(f.attributes).forEach(function (a) { if (!t.hasAttribute(a.name)) f.removeAttribute(a.name); });
+        Array.prototype.forEach.call(t.attributes, function (a) { if (f.getAttribute(a.name) !== a.value) f.setAttribute(a.name, a.value); });
+        if (f.tagName === 'TEXTAREA') return;
+        if (f.hasAttribute('wire:id')) return;   // filho Livewire: o morph dele é outro
+        if (!f.firstElementChild && !t.firstElementChild) {
+            if (f.textContent !== t.textContent) f.textContent = t.textContent;
+            return;
+        }
+        filhos(f, t);
+    }
+    function filhos(from, to) {
+        var f = from.firstElementChild;
+        Array.prototype.slice.call(to.children).forEach(function (t) {
+            if (f && chave(t) !== chave(f)) {
+                if (chave(t)) {
+                    var m = null;
+                    for (var x = f; x; x = x.nextElementSibling) if (chave(x) === chave(t)) { m = x; break; }
+                    if (m) { from.insertBefore(m, f); f = m; }
+                    else { from.insertBefore(t, f); return; }
+                } else if (chave(f)) { from.insertBefore(t, f); return; }
+            }
+            if (!f) { from.appendChild(t); return; }
+            if (f.tagName !== t.tagName) {
+                var prox = f.nextElementSibling;
+                if (removendo(f)) from.insertBefore(t, prox); else from.replaceChild(t, f);
+                f = prox;
+                return;
+            }
+            remendar(f, t);
+            f = f.nextElementSibling;
+        });
+        while (f) { var n = f.nextElementSibling; if (!removendo(f)) from.removeChild(f); f = n; }
+    }
+    function morph(el, html) {
+        var to = document.createElement(el.tagName);
+        Array.prototype.forEach.call(el.attributes, function (a) { to.setAttribute(a.name, a.value); });
+        to.innerHTML = html;
+        disparar('morph', { el: el, toEl: to, component: {} });
+        filhos(el, to);
+        disparar('morphed', { el: el, component: {} });
+    }
+
+
+    // o "servidor": o HTML do componente pelo estado
+    function render(st) {
+        return '<p>idas ' + st.idas + '</p>' + (st.aviso ? '<p id="aviso">Aviso</p>' : '') +
+            '<div wire:key="cL"><input id="L" name="l" wire:model="l" data-ozi-time data-ozi-time-list="button" data-ozi-time-min="' + (st.min || '06:00') + '" data-ozi-time-max="' + (st.max || '12:00') + '"' +
+                (st.erro ? ' data-ozi-error="' + st.erro + '"' : '') + '></div>' +
+            '<div wire:key="cN"><input id="N" name="n" wire:model="n" data-ozi-time' + (st.passo ? ' data-ozi-time-step="' + st.passo + '"' : '') + '></div>' +
+            '<div wire:key="cI"><input id="I" name="i" data-ozi-time value="22:00"></div>' +
+            '<div wire:key="cF"><input id="F" name="f" data-ozi-time data-ozi-time-list data-ozi-time-start="#I" value="06:00"' + (st.noite ? ' data-ozi-time-overnight' : '') + '></div>' +
+            '<strong wire:key="cT" id="T" data-ozi-time-total="#F"></strong>' +
+            '<div wire:key="cM"><input id="M" name="m" data-ozi-time' + (st.lista ? ' data-ozi-time-list' : '') + '></div>' +
+            '<div wire:key="cQ"><input id="Q" name="q" required></div>' + (st.semX ? '' : '<div id="cX" wire:key="cX"><input id="X" name="x" data-ozi-time data-ozi-time-list></div>');
+    }
+</script>
+</head>
+<body>
+<h1>Aceite <code>ozi-time</code> — o redesenho do Livewire <small>(3.x, K5 camada 4, ponto 2)</small></h1>
+<p>Critério: o campo com lista é o <strong>mesmo elemento</strong> depois do redesenho (foco, cursor, texto pela metade e
+lista aberta ficam); os atributos que o servidor mudou valem na hora; o que o OZI pôs no campo volta; o erro do navegador
+não some sozinho nem fica velho. O Livewire real é provado nas bancadas (<code>tools/time</code>).</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+<div id="cmp" wire:id="cmp" data-ozi-validate></div>
+<script>document.getElementById('cmp').innerHTML = render({ idas: 0 });</script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['time', 'validate', 'livewire'], lang: 'pt-BR', theme: 'default' });
+    var erros = [], todos = true;
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push(ev.message + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+    var $id = function (id) { return document.getElementById(id); };
+    var NATIVO = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    var texto = function (el) { return NATIVO.get.call(el); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra !== undefined ? ' — ' + JSON.stringify(extra) : '');
+        $id('resultados').appendChild(li);
+        todos = todos && !!ok;
+    }
+    function digitar(el, t) {
+        el.focus(); NATIVO.set.call(el, t); el.setSelectionRange(t.length, t.length);
+        el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+    }
+    var inv = function (id) { return $id(id).getAttribute('aria-invalid') === 'true'; };
+    var fb = function (id) { var n = $id(id).parentNode.querySelector('[data-ozi-validate-feedback]'); return n && n.style.display !== 'none' ? n.textContent : ''; };
+    var aberta = function (el) { var d = el.parentNode.querySelector('.ozi-time-dropdown'); return !!d && d.getClientRects().length > 0; };
+    var horas = function (el) { return Array.prototype.map.call(el.parentNode.querySelectorAll('[role="option"]'), function (o) { return o.getAttribute('data-value'); }); };
+    var st = { idas: 0 };
+    async function ida(muda) {
+        Object.assign(st, muda || {}); st.idas++;
+        morph($id('cmp'), render(st));
+        OZI.hooks.afterRender.run($id('cmp'));
+        await wait(20);
+    }
+    var vered = $id('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 20s'; vered.className = 'fail'; }, 20000);
+
+    OZI.ready(async function () {
+        try {
+            await wait(120);
+            var T = OZI.components.time, L = $id('L'), N = $id('N'), W = L.parentNode;
+            var foraDoDom = [];
+            new MutationObserver(function (ms) { ms.forEach(function (m) { foraDoDom.push.apply(foraDoDom, Array.prototype.slice.call(m.removedNodes)); }); }).observe($id('cmp'), { childList: true, subtree: true });
+
+            // 1. lista aberta e texto pela metade
+            digitar(L, '1'); T.open(L);
+            await ida({ aviso: true });
+            check('1a o mesmo campo, no mesmo invólucro, sem sair do documento', $id('L') === L && L.parentNode === W && foraDoDom.indexOf(L) < 0 && foraDoDom.indexOf(W) < 0);
+            check('1b foco, cursor e texto pela metade ficam', document.activeElement === L && texto(L) === '1' && L.selectionStart === 1, [texto(L), L.selectionStart]);
+            check('1c a lista continua aberta, com o ARIA', aberta(L) && L.getAttribute('aria-expanded') === 'true' && L.getAttribute('role') === 'combobox' && !!$id(L.getAttribute('aria-controls')));
+            check('1d um relógio, uma lista, uma ajuda; nenhum marcador sobrou', W.querySelectorAll('.ozi-time-toggle').length === 1 && W.querySelectorAll('.ozi-time-dropdown').length === 1 &&
+                W.querySelectorAll('[data-ozi-time-hint]').length === 1 && W.querySelector('.ozi-time-toggle svg') && document.querySelectorAll('.ozi-time-wrap .ozi-time-wrap').length === 0);
+
+            // 2. limites novos com a lista aberta
+            await ida({ min: '22:00', max: '06:00' });
+            check('2 -min/-max novos valem na lista aberta, sem perder o foco', aberta(L) && horas(L)[0] === '22:00' && document.activeElement === L, horas(L).slice(0, 2));
+            L.blur();
+
+            // 3. campo sem lista
+            await ida({ passo: 15 }); digitar(N, '0810'); N.blur();
+            var aj = $id((N.getAttribute('aria-describedby') || '').split(' ')[0]);
+            check('3a sem lista: classe, placeholder, inputmode e ajuda voltam', N.classList.contains('ozi-time-input') && N.placeholder === 'hh:mm' && N.getAttribute('inputmode') === 'numeric' && !!aj && aj.textContent.length > 10);
+            check('3b o -step novo vale na validação', inv('N') && /15/.test(fb('N')), fb('N'));
+
+            // 4. o erro do navegador
+            await ida();
+            check('4a o erro continua depois do redesenho (mesmo valor)', inv('N') && /15/.test(fb('N')), fb('N'));
+            var Q = $id('Q'); Q.focus(); Q.blur(); await ida();
+            check('4b também num campo nativo', inv('Q'));
+            N.value = '08:15'; await ida();
+            check('4c o servidor pôs outro valor: o erro sai', !inv('N') && !fb('N'), fb('N'));
+
+            // 5. erro do servidor
+            await ida({ erro: 'Já reservado.' }); var com = [inv('L'), fb('L')]; await ida({ erro: '' });
+            check('5 data-ozi-error aparece no invólucro e sai quando o servidor não o repete', com[0] && com[1] === 'Já reservado.' && !inv('L') && !fb('L'), com);
+
+            // 6. overnight ligado pelo servidor
+            var F = $id('F'); F.focus(); F.dispatchEvent(new Event('change', { bubbles: true })); F.blur(); await wait(10);
+            OZI.modules.validate.container({ $container: $id('cmp') }); var antes = [inv('F'), $id('T').textContent];
+            await ida({ noite: true });
+            check('6 -overnight novo: o erro sai e o total aparece', antes[0] && antes[1] === '' && !inv('F') && $id('T').textContent === '08:00', [antes, $id('T').textContent]);
+
+            // 7. a lista ligada pelo servidor remonta, com o foco
+            var M = $id('M'); digitar(M, '09'); await ida({ lista: true });
+            check('7 -list novo: remonta com o foco e o texto', $id('M') === M && !!M.closest('.ozi-time-wrap') && document.activeElement === M && T.getAll().filter(function (i) { return i.input === M; }).length === 1);
+            M.blur();
+
+            // 8. o servidor tira o campo
+            var X = $id('X'); T.open(X); await ida({ semX: true });
+            check('8 campo removido: sai com a lista, e a instância também', !$id('X') && !T.getAll().some(function (i) { return i.input === X; }) && !document.querySelector('.ozi-time-dropdown:popover-open'));
+
+            check('zero erros JS', erros.length === 0, erros);
+        } catch (err) { check('exceção não tratada: ' + err + ' ' + (err && err.stack), false); }
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE ozi-time redesenho: PASSOU' : '✗ ACEITE ozi-time redesenho: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

@@ -18,6 +18,10 @@
  * Consumido por: ozi-core.js (window.OziIntegrations)
  *
  * Changelog:
+ *   - 3.x (2026-12-24, K5 camada 4): `_own(..., { wrap: true, mirror })` — o invólucro posto EM VOLTA do campo (o
+ *     .ozi-time-wrap) também sobrevive ao redesenho: o `_mirror` embrulha o gêmeo do campo no HTML novo, o morph
+ *     entra no invólucro e atualiza só o campo (o mesmo elemento: foco, cursor, texto pela metade e lista aberta
+ *     ficam); o resto do invólucro é pulado.
  *   - 3.x (2026-12-15, porte do ozi-editor, camada 5; autor: "genérico no adapter"): a interface que um plugin monta
  *     FORA do elemento do servidor (o wrap do editor depois do <textarea>) sobrevive ao redesenho de um framework.
  *     Internos: `_own(no, host, { keys, park, restore })`/`_disown`, `_mirror(raiz, raizNova, aceita)` (marcador no
@@ -175,7 +179,7 @@
     // seleção e rolagem (o desfazer se perde só nesse caso).
     // ─────────────────────────────────────────────
 
-    var _owned = [];   // { node, host, park, restore }
+    var _owned = [];   // { node, host, park, restore, wrap, mirror }
 
     /**
      * Registra (ou troca) o nó que o plugin montou logo depois do host. `hooks`: função (= restore) ou
@@ -183,6 +187,9 @@
      * chave do plugin, ex.: data-ozi-editor-html). park(host, node) roda antes de o nó sair (ex.: o plugin guarda a sua seleção salva
      * como posição, porque um Range vivo dentro de um nó que sai do documento colapsa para fora dele);
      * restore(host, node) roda depois de o nó voltar (ex.: esconder de novo o host).
+     *
+     * [K5 camada 4] wrap: true = o nó está EM VOLTA do host (filho direto dele), não ao lado. mirror(host, gêmeo) roda
+     * antes do redesenho, para o plugin pôr no gêmeo os atributos que ele mesmo escreveu no host (o morph os tiraria).
      */
     function _own(node, host, hooks) {
         if (!node || !host) return;
@@ -192,6 +199,8 @@
         _owned.push({
             node: node, host: host,
             keys:    Array.isArray(hooks.keys) ? hooks.keys : null,
+            wrap:    hooks.wrap === true,
+            mirror:  typeof hooks.mirror  === 'function' ? hooks.mirror  : null,
             park:    typeof hooks.park    === 'function' ? hooks.park    : null,
             restore: typeof hooks.restore === 'function' ? hooks.restore : null
         });
@@ -293,10 +302,15 @@
     }
 
     /** O nó é uma interface registrada (o adapter pula o par no redesenho). */
-    function _isOwned(node) { return !!(node && _ownedRec(node)); }
+    function _isOwned(node) {
+        var rec = node && _ownedRec(node);
+        if (rec) return !rec.wrap;   // no invólucro o redesenho entra, para atualizar o campo
+        var out = node && node.parentNode ? _ownedRec(node.parentNode) : null;
+        return !!(out && out.wrap && node !== out.host);
+    }
 
     function _kids(parent) {
-        return Array.prototype.filter.call(parent.children, function (c) { return !_ownedRec(c); });
+        return Array.prototype.filter.call(parent.children, function (c) { var rec = _ownedRec(c); return !rec || rec.wrap; });
     }
 
     /** Identidade do host: id, name, wire:key, wire:model* e as chaves que o plugin declarou (`keys`). */
@@ -320,7 +334,7 @@
      * confirmar a identidade. O caminho sozinho erraria quando o servidor muda a forma antes do campo (o morph
      * alinha os @if por marcadores de comentário, que o caminho não vê): sem certeza, nenhum gêmeo (reserva).
      */
-    function _twin(fromRoot, toRoot, host, keys) {
+    function _twin(fromRoot, toRoot, host, keys, start) {
         var sig = _identity(host, keys);
         var cands = Array.prototype.filter.call(toRoot.getElementsByTagName(host.tagName), function (el) {
             return _sameIdentity(el, sig);
@@ -328,7 +342,7 @@
         if (sig.length && cands.length === 1) return cands[0];
         if (!cands.length) return null;
         var path = [];
-        for (var n = host; n && n !== fromRoot; n = n.parentElement) {
+        for (var n = start || host; n && n !== fromRoot; n = n.parentElement) {   // start: o invólucro, que o servidor não conhece
             if (!n.parentElement) return null;
             path.unshift(_kids(n.parentElement).indexOf(n));
         }
@@ -353,11 +367,12 @@
             return true;
         });
         // todos os gêmeos primeiro: um marcador já posto mudaria o caminho dos seguintes
-        var twins = recs.map(function (r) { return _twin(fromRoot, toRoot, r.host, r.keys); });
+        var twins = recs.map(function (r) { return _twin(fromRoot, toRoot, r.host, r.keys, r.wrap ? r.node : null); });
         var lost = [];
         recs.forEach(function (r, i) {
             var t = twins[i];
-            if (!t || !t.parentNode) { lost.push(r); return; }
+            if (!t || !t.parentNode) { if (!r.wrap) lost.push(r); return; }   // invólucro sem gêmeo: o plugin remonta
+            if (r.wrap) { _mirrorWrap(r, t); state.placed.push(r); return; }
             t.parentNode.insertBefore(document.createElement(r.node.tagName), t.nextSibling);
             state.placed.push(r);
         });
@@ -365,11 +380,19 @@
         return state;
     }
 
+    /** O gêmeo do campo entra num invólucro igual ao da página, com um marcador para cada peça que o plugin montou. */
+    function _mirrorWrap(r, twin) {
+        var shell = r.node.cloneNode(false);
+        twin.parentNode.replaceChild(shell, twin);
+        Array.prototype.forEach.call(r.node.children, function (c) { shell.appendChild(c === r.host ? twin : c.cloneNode(false)); });
+        if (r.mirror) _safeCall(function () { r.mirror(r.host, twin); }, 'mirror antes do redesenho');
+    }
+
     /** Depois do redesenho: o host volta escondido; os estacionados voltam ao lugar. */
     function _settle(state) {
         if (!state) return;
         state.placed.forEach(function (r) {
-            if (!r.host.isConnected || r.host.nextSibling !== r.node) return;
+            if (!r.host.isConnected || (r.wrap ? r.host.parentNode !== r.node : r.host.nextSibling !== r.node)) return;
             if (r.restore) _safeCall(function () { r.restore(r.host, r.node); }, 'restore depois do redesenho');
         });
         _unpark(state.parked);

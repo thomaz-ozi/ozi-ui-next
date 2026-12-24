@@ -40,6 +40,11 @@
  *   - Visual e eventos (7): `.ozi-time-wrap` em volta do campo, relógio por cima na ponta; tokens --ozi-time-*;
  *     `ozi:open`/`ozi:close` (detail igual ao do ozi:change); API open(k)/close(k).
  *
+ * 3.0 (2026-12-24) — K5, camada 4: achados da demo e das bancadas (Livewire real).
+ *   - O relógio e a lista seguem o CAMPO (largura e altura), não o invólucro; o ícone do validate fica ao lado do relógio.
+ *   - No redesenho do Livewire o campo com lista é o mesmo elemento (OZI.integrations._own com wrap): foco, cursor, texto
+ *     pela metade e lista aberta ficam. Atributo mudado pelo servidor vale na hora (_refresh).
+ *
  * 3.0 (2026-12-24) — K5, camada 3: duração e intervalo (os 6 pontos decididos com o autor, ozi-time.md "Camada 3").
  *   - Duração (1–3): `data-ozi-time-duration`, HH:MM sem o teto de 24 h; negativo só com `="signed"`. As setas passam
  *     de 24 h, ↑ sempre aumenta, param em -min/-max (e no zero sem `signed`); vazio começa em 00:00. -min > -max,
@@ -374,6 +379,9 @@
             this.wrap.className = 'ozi-time-wrap';
             el.parentNode.insertBefore(this.wrap, el);
             this.wrap.appendChild(el);
+            // a mensagem que o validate já criou (data-ozi-error na carga) entra junto: ela é irmã do campo
+            var fb = this.wrap.nextElementSibling;
+            if (fb && fb.hasAttribute('data-ozi-validate-feedback')) this.wrap.appendChild(fb);
         }
 
         // ponto 7e: o OZI completa o que o app não pôs
@@ -382,6 +390,7 @@
             autocomplete: 'off',
             placeholder:  this.seconds ? _t('time.placeholderSeconds', 'hh:mm:ss') : _t('time.placeholder', 'hh:mm')
         };
+        this._fill = fill;
         if (this.signed) delete fill.inputmode;   // camada 3, 3f: o teclado numérico do iPhone não tem o `-`
         Object.keys(fill).forEach(function (k) {
             if (!el.hasAttribute(k)) { el.setAttribute(k, fill[k]); self._added.push(k); }
@@ -425,8 +434,57 @@
         }
 
         if (this.listMode) this._buildList();
+        this._sig = this._signature();
+        // camada 4: num redesenho (Livewire) o invólucro e o campo continuam os mesmos (ozi-integrations)
+        var integ = window.OZI && window.OZI.integrations;
+        if (this.wrap && integ && typeof integ._own === 'function') {
+            integ._own(this.wrap, el, { wrap: true, keys: [BASE], mirror: function (host, twin) { self._dress(twin, host); } });
+        }
         // camada 3, 4d: depois do init dos vizinhos, para o aviso não sair com o campo ainda por chegar
         if (this.startRef) setTimeout(function () { if (!self._destroyed) self._startEl(true); }, 0);
+    };
+
+    /** Camada 4: os atributos data-ozi-time* do momento (o servidor pode trocá-los num redesenho). */
+    OziTime.prototype._signature = function () {
+        return Array.prototype.filter.call(this.input.attributes, function (a) { return a.name.indexOf(BASE) === 0; })
+            .map(function (a) { return a.name + '=' + a.value; }).sort().join('\n');
+    };
+
+    /** Camada 4: põe em `el` o que o OZI escreveu no campo e que falta nele (o HTML do servidor não traz). */
+    OziTime.prototype._dress = function (el, from) {
+        var names = this._added.concat(this._ariaSaved ? ARIA_SAVE : []);
+        names.forEach(function (k) { if (!el.hasAttribute(k) && from.hasAttribute(k)) el.setAttribute(k, from.getAttribute(k)); });
+        el.classList.add('ozi-time-input');
+        var t = _tokens(el, 'aria-describedby');
+        if (this.hintEl && t.indexOf(this.hintEl.id) === -1) { t.push(this.hintEl.id); el.setAttribute('aria-describedby', t.join(' ')); }
+    };
+
+    /**
+     * Camada 4: a página foi redesenhada e o campo continua montado. Repõe o que o redesenho tirou e, se o servidor
+     * mudou os atributos, relê a configuração (limites na hora; lista, duração e segundos remontam, com o foco de volta).
+     */
+    OziTime.prototype._refresh = function () {
+        var el = this.input, self = this;
+        if (this._sig !== this._signature()) {
+            var was = [this.listMode, this.duration, this.signed, this.seconds].join();
+            this._sig = this._signature();
+            this._readConfig();
+            if (was !== [this.listMode, this.duration, this.signed, this.seconds].join()) {
+                var had = document.activeElement === el, s = el.selectionStart, e = el.selectionEnd;
+                this.reload();
+                if (had) { el.focus({ preventScroll: true }); try { el.setSelectionRange(s, e); } catch (x) {} }
+                return;
+            }
+            if (this.hintEl) this.hintEl.textContent = this.hint;
+            if (this.isOpen) {
+                this._render();
+                if (!this._items.length) this.close('api');
+                else { this._pop.place(); this._highlight(this._nearest(this._target()), false, true); }
+            }
+        }
+        if (this.hintEl && !this.hintEl.isConnected) el.insertAdjacentElement('afterend', this.hintEl);
+        this._added.forEach(function (k) { if (!el.hasAttribute(k)) el.setAttribute(k, self._fill[k]); });
+        this._dress(el, el);
     };
 
     /**
@@ -1085,6 +1143,7 @@
         }
         this._added.forEach(function (k) { el.removeAttribute(k); });
         el.classList.remove('ozi-time-input');
+        if (this.wrap && window.OZI && OZI.integrations && OZI.integrations._disown) OZI.integrations._disown(this.wrap);
         if (this.wrap && this.wrap.parentNode) {
             // o que o app pôs no invólucro (o feedback do validate, por exemplo) sai junto com o campo, na mesma ordem
             var parent = this.wrap.parentNode;
@@ -1151,7 +1210,9 @@
             var targets = (scope.nodeType === 1 && scope.matches && scope.matches('[' + BASE + ']')) ? [scope] : [];
             targets = targets.concat(Array.prototype.slice.call(scope.querySelectorAll('[' + BASE + ']')));
             targets.forEach(function (el) {
-                if (reg.of(el) || !_mountable(el)) return;
+                var mounted = reg.of(el);
+                if (mounted) { mounted._refresh(); return; }
+                if (!_mountable(el)) return;
                 try {
                     var inst = reg.set(el, new OziTime(el));
                     inst.init();

@@ -57,6 +57,12 @@
     position: relative;
 }
 
+/* a mensagem que o app escreve depois do campo (Bootstrap: .is-invalid ~ .invalid-feedback) deixa de ser irmã dele */
+.ozi-time-wrap:has(> .is-invalid) ~ .invalid-feedback,
+.ozi-time-wrap:has(> .is-valid) ~ .valid-feedback {
+    display: block;
+}
+
 /*
  * 7a: o relógio por cima do campo, na ponta direita; o campo ganha espaço para o texto não passar por baixo.
  * O relógio vem logo depois do campo e recua a própria largura (ocupa zero): fica na ponta do CAMPO, com a largura que

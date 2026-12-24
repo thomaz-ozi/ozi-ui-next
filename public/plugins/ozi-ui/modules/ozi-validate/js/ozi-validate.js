@@ -4,6 +4,10 @@
  * ------------------------------------------
  * Pacote ozi-ui/core 3.x — sem número próprio: a versão é a do pacote (tag, #56/#57).
  *
+ * 3.x (2026-12-24) — o erro mostrado sobrevive ao redesenho do Livewire (bancada do ozi-time): o HTML do servidor não traz
+ *   as marcas do navegador, e um wire:model.live apagava o erro logo depois de ele aparecer. Com o mesmo valor, o campo
+ *   é conferido de novo; com outro valor, ou se o erro era do servidor e ele não o repetiu, fica limpo.
+ *
  * 3.x (2026-12-24) — o clique não se perde (autor, achado da demo do ozi-time): com o botão do mouse apertado, a marcação
  *   de quem perdeu o foco espera soltar. Antes a mensagem aparecia entre o apertar e o soltar, empurrava o botão de
  *   enviar e o navegador não disparava o clique. Vale para qualquer alvo; com Tab, nada muda.
@@ -506,8 +510,11 @@
         else el.removeAttribute('aria-describedby');
     }
 
+    var _shown = new WeakMap();   // [3.x] campo → { value, server } do erro na tela (ver _restoreMarks)
+
     /** Estado visual + ARIA de um campo nativo. `message` força o texto (erro do servidor, V6). */
     function _applyState(el, state, message) {
+        if (state === 'invalid') _shown.set(el, { value: el.value, server: !!message }); else _shown.delete(el);
         var clsInvalid = _classMap('invalid', 'ozi-invalid');
         var clsValid   = _classMap('valid',   'ozi-valid');
 
@@ -920,6 +927,17 @@
         });
     }
 
+    /** [3.x] depois de um redesenho: o campo que mostrava erro e perdeu as marcas (o HTML do servidor não as traz). */
+    function _restoreMarks(root) {
+        var scope = (root && root.querySelectorAll) ? root : document;
+        _collectFields(scope).forEach(function (el) {
+            var was = _shown.get(el);
+            if (!was || el.hasAttribute('data-ozi-error') || el.getAttribute('aria-invalid') === 'true') return;
+            if (!was.server && el.value === was.value) _validateNow(el);
+            else _applyState(el, 'reset');
+        });
+    }
+
     /** [V12] limpa classes, feedback, ARIA e o erro do servidor de todos os campos do escopo. */
     function _reset(scopeArg) {
         var helpers = window.OZI && window.OZI.helpers;
@@ -1237,6 +1255,7 @@
         if (window.OZI && window.OZI.hooks) {
             window.OZI.hooks.afterRender.register('module:validate', function (root) {
                 _initInteractive();
+                Promise.resolve().then(function () { _restoreMarks(root); });   // depois dos componentes relerem os atributos
                 _applyServerErrors(root);
             });
         } else {
