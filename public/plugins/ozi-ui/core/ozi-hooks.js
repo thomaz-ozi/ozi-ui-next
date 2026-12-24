@@ -27,6 +27,10 @@
  *   { source: 'replay' }) na hora. Antes o hook tardio não rodava, e cada plugin carregado
  *   depois do boot (ozi.js/OZI.assets) precisava sincronizar à mão (contorno do toggle 3.0.1).
  *
+ * 3.x (2026-12-24) — beforeRender no Livewire 4: o canal lia component.el do 1o argumento, que no
+ *   LW4 e o payload, e rodava no documento inteiro a cada commit. Agora le os dois formatos e,
+ *   sem o elemento do componente, nao roda.
+ *
  * Changelog v1.0.2:
  *   - Corrigido: Livewire 4 — adicionado hook 'commit' no formato v4
  *     (payload unico {component, succeed, ...}) — dispara afterRender apos
@@ -301,15 +305,25 @@
         }
     });
 
-    // beforeRender: fonte Livewire 3 para cleanup
-    beforeRender.registerSource('livewire3', function (channel) {
+    // beforeRender: cleanup antes do update do componente (Livewire 3 e 4)
+    // O 'commit' chega como objeto unico { component, succeed, ... } (o LW4, conferido na 4.4.10)
+    // ou como (component, succeed). Sem o elemento do componente NAO roda: o documento inteiro
+    // como escopo faria o cleanup de um componente derrubar as instancias de toda a pagina.
+    beforeRender.registerSource('livewire', function (channel) {
         if (typeof window.Livewire === 'undefined') return;
         if (typeof window.Livewire.hook !== 'function') return;
 
         try {
-            window.Livewire.hook('commit', function (component) {
-                var el = component && component.el ? component.el : null;
-                channel.run(el, { source: 'livewire3', component: component });
+            window.Livewire.hook('commit', function (payload, succeed) {
+                var twoArgs   = typeof succeed === 'function';
+                var component = twoArgs ? payload : (payload && payload.component);
+                var el        = component && component.el;
+                if (!el) return;
+                channel.run(el, {
+                    source: twoArgs ? 'livewire3' : 'livewire4',
+                    event: 'commit',
+                    component: component
+                });
             });
         } catch (e) {
             // silencioso

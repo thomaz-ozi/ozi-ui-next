@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI v3 — Aceite OZI.hooks.beforeRender com Livewire</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .35rem 0; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<h1>OZI-UI v3 — Aceite <small>(OZI.hooks.beforeRender no commit do Livewire)</small></h1>
+<p>Livewire falso, que guarda os hooks. O <code>commit</code> chega em dois formatos: objeto único
+(<code>{ component, succeed }</code>) e dois argumentos (<code>component, succeed</code>). O canal roda só no
+elemento do componente; sem ele, não roda.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div wire:id="c1" id="c1"></div>
+<div wire:id="c2" id="c2"></div>
+
+<script>
+    /* Livewire falso, ANTES do ozi.js */
+    var _commit = [];
+    window.Livewire = {
+        on: function () {},
+        find: function () { return null; },
+        hook: function (n, fn) { if (n === 'commit') _commit.push(fn); }
+    };
+    function commit() {
+        var args = arguments;
+        _commit.forEach(function (fn) { fn.apply(null, args); });
+    }
+</script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['toggle'] });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) { erros.push(ev.message + ' @ ' + ev.filename + ':' + ev.lineno); });
+
+    var todos = true;
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        todos = todos && ok;
+    }
+    var vered = document.getElementById('veredito');
+    function fim(ok, txt) {
+        vered.textContent = (ok ? '✓ ACEITE hooks beforeRender: PASSOU' : '✗ ACEITE hooks beforeRender: FALHOU') + (txt || '');
+        vered.className = ok ? 'pass' : 'fail';
+    }
+
+    OZI.ready(function () {
+        try {
+            var c1 = document.getElementById('c1'), c2 = document.getElementById('c2');
+            var antes = [], depois = [], fila = [];
+            var succeed = function (fn) { fila.push(fn); };
+            function nomes(l) { return l.map(function (r) { return r.root === document ? 'document' : (r.root && r.root.id); }).join(','); }
+
+            OZI.hooks.beforeRender.register('teste:antes', function (root, ctx) { antes.push({ root: root, ctx: ctx }); });
+            OZI.hooks.afterRender.register('teste:depois', function (root, ctx) { depois.push({ root: root, ctx: ctx }); });
+            depois = [];
+
+            check('os canais ligaram no commit', _commit.length > 0, 'hooks=' + _commit.length);
+
+            // [1] objeto único
+            var comp1 = { id: 'c1', el: c1 };
+            commit({ component: comp1, succeed: succeed });
+            check('[1] objeto único: roda uma vez, só no componente', antes.length === 1 && antes[0].root === c1, nomes(antes));
+            check('[1] o contexto leva o componente', !!antes[0] && antes[0].ctx.component === comp1 && antes[0].ctx.source === 'livewire4');
+            check('[1] roda antes do afterRender', depois.length === 0);
+            fila.splice(0).forEach(function (fn) { fn(); });
+            check('[1] o afterRender segue rodando uma vez, no componente', depois.length === 1 && depois[0].root === c1, nomes(depois));
+
+            // [2] dois argumentos
+            antes = []; depois = [];
+            var comp2 = { id: 'c2', el: c2 };
+            commit(comp2, succeed);
+            check('[2] dois argumentos: roda uma vez, só no componente', antes.length === 1 && antes[0].root === c2, nomes(antes));
+            check('[2] o contexto leva o componente', !!antes[0] && antes[0].ctx.component === comp2 && antes[0].ctx.source === 'livewire3');
+            fila.splice(0).forEach(function (fn) { fn(); });
+            check('[2] o afterRender roda uma vez, no componente', depois.length === 1 && depois[0].root === c2, nomes(depois));
+
+            // [3] sem escopo não roda
+            antes = [];
+            commit({ component: { id: 'x' }, succeed: succeed });
+            commit({ succeed: succeed });
+            commit({ id: 'y' }, succeed);
+            commit();
+            check('[3] sem o elemento do componente: não roda', antes.length === 0, nomes(antes) || null);
+
+            // [4] chamada direta continua como era
+            OZI.hooks.beforeRender.run(null, { source: 'manual' });
+            check('[4] run() manual sem escopo ainda é o documento', antes.length === 1 && antes[0].root === document);
+
+            check('zero erros JS', erros.length === 0, erros.join(' | ') || null);
+            fim(todos);
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err));
+            fim(false, ' (exceção)');
+        }
+    });
+</script>
+</body>
+</html>
