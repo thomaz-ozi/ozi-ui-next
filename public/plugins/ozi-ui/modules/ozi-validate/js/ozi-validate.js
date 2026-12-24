@@ -4,6 +4,10 @@
  * ------------------------------------------
  * Pacote ozi-ui/core 3.x — sem número próprio: a versão é a do pacote (tag, #56/#57).
  *
+ * 3.x (2026-12-24) — o clique não se perde (autor, achado da demo do ozi-time): com o botão do mouse apertado, a marcação
+ *   de quem perdeu o foco espera soltar. Antes a mensagem aparecia entre o apertar e o soltar, empurrava o botão de
+ *   enviar e o navegador não disparava o clique. Vale para qualquer alvo; com Tab, nada muda.
+ *
  * 3.x (2026-12-09) — porte, camada 1: estrutura (#46, #40 B25/B26/B37, #42 B18):
  *   - manifesto formato 2 embutido (fatia abaixo): W001, valor inválido e o histórico do OZI.inspect.
  *   - API nova: OZI.modules.validate.isRequired(el).
@@ -821,20 +825,45 @@
         });
     }
 
+    // [3.x] Com o mouse apertado FORA do campo, marcar já mudaria a altura da página e o soltar cairia em outro lugar
+    // (o clique se perde). A marcação espera o `mouseup`: ali o alvo do clique já foi escolhido, e ela ainda sai antes
+    // do `click`. No toque, o navegador manda mousedown/mouseup/click juntos depois do dedo sair: vale a mesma regra.
+    var _pressEl = null;   // onde o mouse foi apertado (null: solto)
+    var _held    = [];     // [{ type, target }] à espera do soltar
+
+    function _onPress(e) {
+        _release();        // o soltar anterior pode ter se perdido
+        if (e.button === 0 && e.target && e.target.nodeType === 1) _pressEl = e.target;
+    }
+
+    function _release() {
+        _pressEl = null;
+        _held.splice(0).forEach(function (h) { if (h.target.isConnected) _handleInteractive(h.type, h.target); });
+    }
+
     function _onInteractiveEvent(e) {
         var t = e.target;
         if (!t || t.nodeType !== 1) return;
+        // apertado no próprio campo (range, setas do number, opção do componente): marca na hora
+        if (_pressEl && !t.contains(_pressEl)) {
+            if (!_held.some(function (h) { return h.type === e.type && h.target === t; })) _held.push({ type: e.type, target: t });
+            return;
+        }
+        _handleInteractive(e.type, t);
+    }
+
+    function _handleInteractive(type, t) {
 
         // [3.x V6] o erro do servidor fica até a pessoa mexer no campo, em QUALQUER campo (não só dentro de
         // um container data-ozi-validate: achado da demo do anel 1); sair do campo sem mexer não o apaga
         if (t.hasAttribute('data-ozi-error')) {
-            if (e.type === 'focusout') return;
+            if (type === 'focusout') return;
             t.removeAttribute('data-ozi-error');
             _call(_getAdapter(t), 'setState', t, 'reset');
         }
 
         // [3.x V7] o ozi:change sai da raiz do componente (select, autocomplete, editor…), que não é input
-        var el = e.type === 'ozi:change'
+        var el = type === 'ozi:change'
             ? (t.closest('[data-ozi-validate]') ? t : null)
             : t.closest(_interactiveSelector);
         if (!el) return;
@@ -859,6 +888,13 @@
         document.addEventListener('change',     _onInteractiveEvent);
         document.addEventListener('focusout',   _onInteractiveEvent);
         document.addEventListener('ozi:change', _onInteractiveEvent);   // [3.x V7]
+
+        // no window e na captura: um stopPropagation do app não prende a marcação
+        window.addEventListener('mousedown', _onPress, true);
+        // arrastar, menu de contexto e trocar de janela podem engolir o mouseup
+        ['mouseup', 'dragend', 'contextmenu', 'blur'].forEach(function (n) {
+            window.addEventListener(n, function (e) { if (n !== 'blur' || e.target === window) _release(); }, true);
+        });
     }
 
     // ---------------------------------------------

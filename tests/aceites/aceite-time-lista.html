@@ -39,6 +39,11 @@ modal não deixa lista no top layer; <code>destroy()</code> devolve o campo como
     <div id="casaF"><input id="F" data-ozi-time="fim" data-ozi-time-list="button" aria-describedby="ajuda"><span id="ajuda">ajuda do app</span></div>
     <button id="enviar" type="submit">Enviar</button>
 </form>
+<form id="geo" novalidate style="width: 600px">
+    <div><input id="G1" name="g1" data-ozi-time data-ozi-time-list="button" data-ozi-required></div>
+    <div><input id="G2" name="g2" style="width: 100%; box-sizing: border-box; display: block" data-ozi-time data-ozi-time-list="button" data-ozi-required></div>
+    <div><input id="G3" name="g3" style="width: 130px" data-ozi-time data-ozi-time-list="button" data-ozi-required></div>
+</form>
 </div>
 <button id="b-mod" data-ozi-modal="#t-mod" data-ozi-modal-id="mq" data-ozi-modal-title="Hora">modal</button>
 <template id="t-mod"><div><input id="Q" data-ozi-time="q" data-ozi-time-list></div></template>
@@ -308,6 +313,31 @@ modal não deixa lista no top layer; <code>destroy()</code> devolve o campo como
             todos = check('8a inspect: list, open, items', st.list === 'list' && st.open === false && st.items === 48, js(st)) && todos;
             var F = $id('F');
             T.destroy('fim');
+            // ── 9. o relógio e a lista acompanham o CAMPO (camada 4: campo mais estreito que a linha; com a mensagem de erro) ──
+            var geo = function (id) {
+                var el = $id(id), a = el.getBoundingClientRect(), t = el.parentNode.querySelector('.ozi-time-toggle').getBoundingClientRect();
+                OZI.components.time.open(el);
+                var l = el.parentNode.querySelector('.ozi-time-dropdown').getBoundingClientRect(), up = l.top < a.top;
+                OZI.components.time.close(el);
+                return { id: id, relogio: Math.abs(t.right - a.right) <= 1 && Math.abs(t.top - a.top) <= 1 && Math.abs(t.bottom - a.bottom) <= 1,
+                         lista: Math.abs(l.left - a.left) <= 1 && Math.abs(l.width - a.width) <= 1 && Math.abs(up ? a.top - l.bottom - 2 : l.top - a.bottom - 2) <= 1 };
+            };
+            var certo = function (g) { return g.relogio && g.lista; };
+            $id('geo').scrollIntoView({ block: 'center' });
+            var g1 = ['G1', 'G2', 'G3'].map(geo);
+            todos = check('9a relógio sobre a ponta do campo e lista na largura dele: campo solto, 100% e estreito', g1.every(certo), js(g1)) && todos;
+            OZI.modules.validate.container({ $container: $id('geo') });
+            var g2 = ['G1', 'G2', 'G3'].map(geo);
+            var fbs = ['G1', 'G2', 'G3'].map(function (id) {
+                var fb = $id(id).parentNode.querySelector('[data-ozi-validate-feedback]');
+                return !!fb && fb.getBoundingClientRect().height > 0 && fb.getBoundingClientRect().top >= $id(id).getBoundingClientRect().bottom - 1;
+            });
+            todos = check('9b com a mensagem de erro: a mensagem abaixo do campo, relógio e lista no mesmo lugar', g2.every(certo) && fbs.every(Boolean), js([g2, fbs])) && todos;
+            var cs = getComputedStyle($id('G2')), tg2 = $id('G2').parentNode.querySelector('.ozi-time-toggle').offsetWidth;
+            var recuo = parseFloat((cs.backgroundPositionX.match(/([\d.]+)px/) || [])[1]);
+            todos = check('9c o ícone de erro do validate fica ao lado do relógio, e o texto antes dos dois',
+                cs.backgroundImage !== 'none' && recuo >= tg2 - 0.5 && parseFloat(cs.paddingRight) >= recuo + parseFloat(cs.backgroundSize), js([cs.backgroundPositionX, cs.backgroundSize, cs.paddingRight, tg2])) && todos;
+
             todos = check('8b destroy(): sai o invólucro, o relógio, a lista e o ARIA do combobox; aria-describedby do app volta como era',
                 F.parentNode === $id('casaF') && !$id('casaF').querySelector('.ozi-time-wrap, .ozi-time-toggle, .ozi-time-dropdown') &&
                 !F.hasAttribute('role') && !F.hasAttribute('aria-controls') && !F.hasAttribute('aria-expanded') &&

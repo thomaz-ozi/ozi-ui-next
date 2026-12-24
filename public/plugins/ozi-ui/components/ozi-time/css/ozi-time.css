@@ -57,22 +57,46 @@
     position: relative;
 }
 
-/* 7a: o relógio por cima do campo, na ponta direita; o campo ganha espaço para o texto não passar por baixo */
+/*
+ * 7a: o relógio por cima do campo, na ponta direita; o campo ganha espaço para o texto não passar por baixo.
+ * O relógio vem logo depois do campo e recua a própria largura (ocupa zero): fica na ponta do CAMPO, com a largura que
+ * o app deu (100% ou menor), e na altura dele. A mensagem do validate, que entra no invólucro, vai para a linha de baixo.
+ */
+.ozi-time-wrap.has-toggle {
+    display:   flex;
+    flex-wrap: wrap;
+}
+
+.ozi-time-wrap.has-toggle > * {
+    order: 2;
+    flex:  0 0 100%;
+}
+
 .ozi-time-wrap.has-toggle > .ozi-time-input {
+    order:         0;
+    flex:          0 1 auto;
     padding-right: calc(2.25 * var(--ozi-rem, 1rem));
 }
 
+/* o ícone de certo/errado do validate (fundo do campo) fica ao lado do relógio, não embaixo dele; is-* = Bootstrap */
+.ozi-time-wrap.has-toggle > .ozi-time-input:is(.ozi-invalid, .ozi-valid, .is-invalid, .is-valid) {
+    padding-right:       calc(2.25 * var(--ozi-rem, 1rem) + 1.25em);
+    background-position: right calc(2.25 * var(--ozi-rem, 1rem)) center;
+}
+
+.ozi-time-wrap.has-toggle > .ozi-time-toggle {
+    order: 1;
+    flex:  none;
+}
+
 .ozi-time-toggle {
-    position:        absolute;
-    top:             0;
-    right:           0;
-    bottom:          0;
+    position:        relative;
     display:         inline-flex;
     align-items:     center;
     justify-content: center;
     width:           calc(2.25 * var(--ozi-rem, 1rem));
     padding:         0;
-    margin:          0;
+    margin:          0 0 0 calc(-2.25 * var(--ozi-rem, 1rem));
     border:          0;
     background:      transparent;
     color:           var(--ozi-time-toggle-color);

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>OZI-UI 3.x — Aceite ozi-validate: o clique não se perde</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    .pass { color: #15803d; } .fail { color: #b91c1c; } #veredito { font-weight: bold; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-validate</code> — o clique não se perde <small>(3.x)</small></h1>
+<p>Critério: com o mouse apertado fora do campo, a marcação espera soltar (nada se move) e sai antes do clique; com Tab,
+no próprio campo ou com o botão direito, sai na hora. O clique com mouse e toque reais é provado na demo (CDP).</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+<form id="f" data-ozi-validate novalidate onsubmit="return false">
+    <div><input id="A" name="a" required></div>
+    <div><input id="T" name="t" data-ozi-time data-ozi-time-min="08:00"></div>
+    <div><input id="R" name="r" type="range" required></div>
+    <div><input id="E" name="e" data-ozi-error="Do servidor"></div>
+    <button type="button" id="outro">Outro</button>
+</form>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['validate', 'time'], lang: 'pt-BR', theme: 'default' });
+    var erros = [], todos = true;
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push(ev.message + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+    var $id = function (id) { return document.getElementById(id); };
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra !== undefined ? ' — ' + JSON.stringify(extra) : '');
+        $id('resultados').appendChild(li);
+        todos = todos && !!ok;
+    }
+    var mouse = function (el, tipo, botao) { el.dispatchEvent(new MouseEvent(tipo, { bubbles: true, cancelable: true, button: botao || 0 })); };
+    var inv = function (id) { return $id(id).getAttribute('aria-invalid') === 'true'; };
+    var limpa = function () { document.activeElement.blur(); OZI.modules.validate.reset('#f'); };
+    var vered = $id('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 20s'; vered.className = 'fail'; }, 20000);
+
+    OZI.ready(async function () {
+        try {
+            await new Promise(function (r) { setTimeout(r, 80); });
+            var b = $id('outro'), A = $id('A'), T = $id('T');
+
+            A.focus(); A.blur();
+            check('1 sem mouse (Tab): marca na hora', inv('A'));
+
+            limpa(); A.focus(); var y = b.getBoundingClientRect().top;
+            mouse(b, 'mousedown'); A.blur();
+            var durante = inv('A'), parado = b.getBoundingClientRect().top === y, noClique = null;
+            b.addEventListener('click', function () { noClique = inv('A'); }, { once: true });
+            mouse(b, 'mouseup'); mouse(b, 'click');
+            check('2 apertado no botão: nada marca nem se move; ao soltar marca, antes do click', !durante && parado && noClique === true, [durante, parado, noClique]);
+
+            limpa(); T.focus(); T.value = '0700'; T.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+            OZI.modules.validate.reset('#f');
+            mouse(b, 'mousedown'); T.blur(); var tD = inv('T');
+            mouse(b, 'mouseup');
+            check('3 componente que arruma o valor ao sair (ozi-time: input/change/ozi:change): também espera', !tD && inv('T') && T.value === '07:00', [tD, T.value]);
+
+            limpa(); var par = b.parentNode, para = function (e) { e.stopPropagation(); };
+            par.addEventListener('mouseup', para); par.addEventListener('mousedown', para);
+            A.focus(); mouse(b, 'mousedown'); A.blur(); var s1 = inv('A'); mouse(b, 'mouseup');
+            par.removeEventListener('mouseup', para); par.removeEventListener('mousedown', para);
+            check('4 app com stopPropagation no mouse: continua valendo', !s1 && inv('A'));
+
+            limpa(); A.focus(); mouse(A, 'mousedown'); A.dispatchEvent(new InputEvent('input', { bubbles: true })); var proprio = inv('A'); mouse(A, 'mouseup');
+            check('5 apertado no próprio campo: marca na hora', proprio);
+
+            limpa(); A.focus(); mouse(b, 'mousedown', 2); A.blur(); var dir = inv('A'); mouse(b, 'mouseup', 2);
+            check('6 botão direito: marca na hora', dir);
+
+            var perdidos = ['dragend', 'contextmenu', 'blur'].filter(function (n) {
+                limpa(); A.focus(); mouse(b, 'mousedown'); A.blur();
+                var antes = inv('A');
+                if (n === 'blur') window.dispatchEvent(new Event('blur')); else b.dispatchEvent(new Event(n, { bubbles: true }));
+                return antes || !inv('A');
+            });
+            check('7 sem mouseup (arrastar, menu de contexto, outra janela): marca assim mesmo', !perdidos.length, perdidos);
+
+            limpa(); A.focus(); mouse(b, 'mousedown'); A.blur(); mouse(b, 'mousedown');
+            check('8 mouseup perdido: o próximo apertar solta o que esperava', inv('A')); mouse(b, 'mouseup');
+
+            limpa(); var casa = document.createElement('div'); casa.innerHTML = '<input id="Z" name="z" required>';
+            $id('f').appendChild(casa); $id('Z').focus(); mouse(b, 'mousedown'); $id('Z').blur(); casa.remove(); mouse(b, 'mouseup');
+            check('9 campo removido enquanto apertado: nada quebra nem é marcado', !casa.querySelector('[aria-invalid="true"]') && !erros.length);
+
+            var E = $id('E'); E.setAttribute('data-ozi-error', 'Do servidor'); E.focus(); mouse(b, 'mousedown');
+            E.value = 'x'; E.dispatchEvent(new Event('change', { bubbles: true })); var ficou = E.hasAttribute('data-ozi-error'); mouse(b, 'mouseup');
+            check('10 erro do servidor: sai ao soltar', ficou && !E.hasAttribute('data-ozi-error'));
+
+            check('zero erros JS', erros.length === 0, erros);
+        } catch (err) { check('exceção não tratada: ' + err + ' ' + (err && err.stack), false); }
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE ozi-validate (clique): PASSOU' : '✗ ACEITE ozi-validate (clique): FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

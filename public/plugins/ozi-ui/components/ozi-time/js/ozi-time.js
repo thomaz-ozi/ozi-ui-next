@@ -809,8 +809,7 @@
 
         // 5a–5c: o popover do core (top layer, abre para cima, fecha quando o campo sai da vista)
         this._pop = h.popover(this.dropdown, {
-            field:    el,
-            box:      this.wrap,
+            field:    el,   // a lista tem a largura do campo, não a do invólucro (camada 4)
             onLost:   function () { self.close('user'); },
             onClosed: function () { self.close('user'); }
         });

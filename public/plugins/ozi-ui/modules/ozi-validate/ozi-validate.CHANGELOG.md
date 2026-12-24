@@ -2,6 +2,12 @@
 
 ---
 
+## [3.x] — 2026-12-24 · o clique não se perde
+- Com `data-ozi-validate` no form e o foco num campo inválido, clicar em Enviar podia não enviar nem mostrar os outros
+  erros: a mensagem aparecia entre o apertar e o soltar, empurrava o botão e o navegador não disparava o clique.
+- Com o botão do mouse apertado fora do campo, a marcação agora espera soltar e sai antes do `click`. Vale para qualquer
+  alvo (Cancelar, link) e para o toque. Com Tab, no próprio campo ou com o botão direito, continua na hora.
+
 ## [3.x] — 2026-12-24 · regra `exclude` (faixa bloqueada do ozi-time, K5 camada 2)
 
 - Regra nova `exclude`: o valor caiu numa faixa bloqueada (`data-ozi-time-exclude`). Mensagem pelo
