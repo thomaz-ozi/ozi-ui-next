@@ -47,6 +47,7 @@
     --ozi-time-option-selected-bg:   var(--ozi-color-primary-light, color-mix(in srgb, var(--ozi-color-primary, #3b82f6) 8%, #ffffff));
     --ozi-time-option-selected-color: var(--ozi-color-primary, #3b82f6);
     --ozi-time-option-disabled-color: var(--ozi-color-gray-400, #9ca3af);
+    --ozi-time-option-duration-color: var(--ozi-color-gray-500, #6b7280);
     --ozi-time-toggle-color:         var(--ozi-color-gray-500, #6b7280);
     --ozi-time-toggle-size:          calc(1.25 * var(--ozi-rem, 1rem));
 }
@@ -147,6 +148,17 @@
 .ozi-time-option.is-selected.is-active {
     outline:        2px solid var(--ozi-time-option-selected-color);
     outline-offset: -2px;
+}
+
+/* camada 3, 6a: a duração ao lado do horário */
+.ozi-time-option-duration {
+    margin-left: calc(0.25 * var(--ozi-rem, 1rem));
+    color:       var(--ozi-time-option-duration-color);
+}
+
+.ozi-time-option.is-selected > .ozi-time-option-duration,
+.ozi-time-option.is-disabled > .ozi-time-option-duration {
+    color: inherit;
 }
 
 /* 3c: bloqueado aparece apagado, não some */

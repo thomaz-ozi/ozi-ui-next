@@ -55,6 +55,7 @@
             range:    '',   // {min} {max}
             step:     '',   // {step}
             exclude:  '',   // {from}, {to}
+            after:    '',   // {start}
             checkMin: '',   // {min}
             checkMax: '',   // {max}
             optional: '',

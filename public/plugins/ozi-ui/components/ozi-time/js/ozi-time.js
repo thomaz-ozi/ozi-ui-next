@@ -40,6 +40,15 @@
  *   - Visual e eventos (7): `.ozi-time-wrap` em volta do campo, relógio por cima na ponta; tokens --ozi-time-*;
  *     `ozi:open`/`ozi:close` (detail igual ao do ozi:change); API open(k)/close(k).
  *
+ * 3.0 (2026-12-24) — K5, camada 3: duração e intervalo (os 6 pontos decididos com o autor, ozi-time.md "Camada 3").
+ *   - Duração (1–3): `data-ozi-time-duration`, HH:MM sem o teto de 24 h; negativo só com `="signed"`. As setas passam
+ *     de 24 h, ↑ sempre aumenta, param em -min/-max (e no zero sem `signed`); vazio começa em 00:00. -min > -max,
+ *     -exclude e -start não valem nela (aviso). Textos próprios no validate; com `signed`, sem inputmode numérico.
+ *   - Intervalo (4–5): o fim aponta para o início (`data-ozi-time-start="name|#id"`): regra `after`, conferida de novo
+ *     quando o início muda; fim vazio + seta = 00:00 (ou o -min). `-overnight`: fim antes do início = dia seguinte.
+ *     `data-ozi-time-total="name|#id"` em outro elemento mostra (e, num <input>, envia) a duração do par.
+ *   - Lista (6): a do fim só traz horários depois do início, com a duração ao lado; a da duração exige -max.
+ *
  * Dependências: ozi.js (helpers, attrs, integrations, lang), ozi-time-engine; ozi-validate (adapter). Expõe:
  * OZI.components.time.
  */
@@ -58,10 +67,14 @@
             {"name": "data-ozi-time", "type": "string"},
             {"name": "data-ozi-time-seconds", "type": "flag"},
             {"name": "data-ozi-time-step", "type": "int", "min": 1},
-            {"name": "data-ozi-time-min", "type": "time"},
-            {"name": "data-ozi-time-max", "type": "time"},
+            {"name": "data-ozi-time-min", "type": "time", "wide": "data-ozi-time-duration"},
+            {"name": "data-ozi-time-max", "type": "time", "wide": "data-ozi-time-duration"},
             {"name": "data-ozi-time-exclude", "type": "string"},
             {"name": "data-ozi-time-list", "type": "enum", "empty": "list", "values": ["list", "button"]},
+            {"name": "data-ozi-time-duration", "type": "enum", "empty": "positive", "values": ["positive", "signed"]},
+            {"name": "data-ozi-time-start", "type": "string"},
+            {"name": "data-ozi-time-overnight", "type": "flag"},
+            {"name": "data-ozi-time-total", "type": "string"},
             {"name": "data-ozi-time-hint-message", "type": "string", "default": "lang:time.hint"}
         ],
         "events": [
@@ -91,8 +104,12 @@
         max:     'data-ozi-time-max',
         list:    'data-ozi-time-list',
         exclude: 'data-ozi-time-exclude',
-        hint:    'data-ozi-time-hint-message'
+        hint:    'data-ozi-time-hint-message',
+        duration:  'data-ozi-time-duration',
+        start:     'data-ozi-time-start',
+        overnight: 'data-ozi-time-overnight'
     };
+    var TOTAL = 'data-ozi-time-total';   // camada 3, 5b: vai em outro elemento, não no campo
     function _conf(v, name) { return v[name.slice(BASE.length + 1)]; }
     var NATIVE_VALUE = (typeof HTMLInputElement !== 'undefined')
         ? Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value') : null;
@@ -196,26 +213,94 @@
         this.min     = _conf(v, ATTR.min) || null;
         this.max     = _conf(v, ATTR.max) || null;
 
+        // camada 3: duração (1a, 1b) e o par início–fim (4a, 5a)
+        var dur        = _conf(v, ATTR.duration);
+        this.duration  = dur === 'positive' || dur === 'signed';
+        this.signed    = dur === 'signed';
+        this.startRef  = String(_conf(v, ATTR.start) || '').trim();
+        this.overnight = _conf(v, ATTR.overnight) === true;
+        if (this.duration) this._readDuration();
+
         // camada 2, ponto 3: faixas bloqueadas; trecho inválido avisa e é ignorado (3f)
         var exc      = _conf(v, ATTR.exclude);
         var pr       = _engine().parseRanges(exc || '');
         this.ranges  = pr.ranges;
+        if (this.duration && exc) { this._warnIgnored(ATTR.exclude); this.ranges = []; pr.invalid = []; }
         if (pr.invalid.length) this._warnExclude(pr.invalid);
 
         // camada 2, ponto 1: a lista é opcional; `button` põe o relógio na ponta do campo
         var list     = _conf(v, ATTR.list);
         this.listMode = (list === 'list' || list === 'button') ? list : null;
         this.slots   = null;
+        if (this.listMode && this.duration && !this.max) { this._warnListMax(); this.listMode = null; }   // camada 3, 6d
         if (this.listMode) {
-            this.slots = _engine().slots({ min: this.min, max: this.max, step: this.step, limit: LIST_LIMIT });
+            this.slots = _engine().slots({ min: this.min, max: this.max, step: this.step, limit: LIST_LIMIT, duration: this.duration });
             if (!this.slots) { this._warnListLimit(); this.listMode = null; }
         }
 
         var hint     = _conf(v, ATTR.hint);
         this.hint    = (hint && String(hint).indexOf('lang:') !== 0) ? String(hint)
+                     : this.duration ? this._durationHint()
                      : this.listMode
                        ? _t('time.hintList', 'Hora no formato HH:MM, 24 horas. Use as setas para ajustar. Alt+seta para baixo abre a lista.')
                        : _t('time.hint', 'Hora no formato HH:MM, 24 horas. Use as setas para ajustar.');
+    };
+
+    /** Camada 3, 2d: limites da duração. Negativo sem `signed` e -min > -max avisam e não valem. */
+    OziTime.prototype._readDuration = function () {
+        var self = this;
+        ['min', 'max'].forEach(function (k) {
+            if (self[k] && !_engine().parse(self[k], { duration: true, signed: self.signed, seconds: true }).valid) {
+                self._warnLimits(ATTR[k] + '="' + self[k] + '"', {
+                    'pt-BR': 'limite negativo só com data-ozi-time-duration="signed"', en: 'a negative limit needs data-ozi-time-duration="signed"',
+                    es: 'un límite negativo necesita data-ozi-time-duration="signed"'
+                });
+                self[k] = null;
+            }
+        });
+        var lo = _durSec(this.min), hi = _durSec(this.max);
+        if (lo !== null && hi !== null && lo > hi) {
+            this._warnLimits('-min="' + this.min + '" -max="' + this.max + '"', {
+                'pt-BR': 'numa duração o -min não pode ser maior que o -max', en: 'in a duration -min cannot be greater than -max',
+                es: 'en una duración -min no puede ser mayor que -max'
+            });
+            this.min = this.max = null;
+        }
+        if (this.startRef) { this._warnIgnored(ATTR.start); this.startRef = ''; }
+        if (this.overnight) { this._warnIgnored(ATTR.overnight); this.overnight = false; }
+    };
+
+    OziTime.prototype._durationHint = function () {
+        return [_t('time.hintDuration', 'Duração no formato HH:MM. Use as setas para ajustar.'),
+                this.signed ? _t('time.hintSigned', 'Comece com menos para valor negativo.') : '',
+                this.listMode ? _t('time.hintOpen', 'Alt+seta para baixo abre a lista.') : ''].filter(Boolean).join(' ');
+    };
+
+    OziTime.prototype._warnLimits = function (what, why) {
+        var k = this._name();
+        _devWarn('limits:' + k + ':' + what, {
+            'pt-BR': 'campo de duração "' + k + '": ' + what + ' ignorado (' + why['pt-BR'] + ').',
+            en:      'duration field "' + k + '": ' + what + ' ignored (' + why.en + ').',
+            es:      'campo de duración "' + k + '": ' + what + ' ignorado (' + why.es + ').'
+        });
+    };
+
+    OziTime.prototype._warnIgnored = function (attr) {
+        var k = this._name();
+        _devWarn('ignored:' + attr + ':' + k, {
+            'pt-BR': attr + ' não vale com data-ozi-time-duration (campo "' + k + '"): foi ignorado.',
+            en:      attr + ' does not apply with data-ozi-time-duration (field "' + k + '"): it was ignored.',
+            es:      attr + ' no vale con data-ozi-time-duration (campo "' + k + '"): se ignoró.'
+        });
+    };
+
+    OziTime.prototype._warnListMax = function () {
+        var k = this._name();
+        _devWarn('list-max:' + k, {
+            'pt-BR': 'a lista do campo de duração "' + k + '" precisa de data-ozi-time-max: não montou. O campo segue por digitação e setas.',
+            en:      'the list of duration field "' + k + '" needs data-ozi-time-max: not built. The field still works by typing and arrows.',
+            es:      'la lista del campo de duración "' + k + '" necesita data-ozi-time-max: no se montó. El campo sigue por escritura y flechas.'
+        });
     };
 
     OziTime.prototype._name = function () { return this.key || this.input.name || ''; };
@@ -241,7 +326,38 @@
         });
     };
 
-    OziTime.prototype._opts = function () { return { seconds: this.seconds }; };
+    OziTime.prototype._opts = function () { return { seconds: this.seconds, duration: this.duration, signed: this.signed }; };
+
+    /** Camada 3, 4a: o campo do início (`name` no mesmo form, ou `#id`); null sem `-start` ou se não achado. */
+    OziTime.prototype._startEl = function (warn) {
+        if (!this.startRef) return null;
+        var el = _byRef(this.startRef, this.input);
+        if (el === this.input) el = null;
+        if (!el && warn) {
+            var r = ATTR.start + '="' + this.startRef + '"';
+            _devWarn('start:' + this.startRef, {
+                'pt-BR': r + ': campo não achado (use o name de um campo do mesmo form, ou #id). O campo segue como hora comum.',
+                en:      r + ': field not found (use the name of a field in the same form, or #id). The field works as a plain time.',
+                es:      r + ': campo no encontrado (use el name de un campo del mismo form, o #id). El campo sigue como hora común.'
+            });
+        }
+        return el;
+    };
+
+    /** Os segundos do início já preenchido com uma hora válida; senão null. */
+    OziTime.prototype._startSec = function () {
+        var el = this._startEl(false);
+        return el ? _sec(_engine(), _textOf(el).trim()) : null;
+    };
+
+    /** Camada 3, 5b/5c: a duração do par em segundos; null enquanto faltar hora ou houver erro numa delas. */
+    OziTime.prototype._total = function () {
+        var a = this._startSec(), b = _sec(_engine(), _textOf(this.input).trim());
+        if (a === null || b === null || !this.check().valid) return null;
+        var si = _reg().of(this._startEl(false));
+        if (si && !si.check().valid) return null;
+        return Math.round(_engine().diff(a / 60, b / 60, { overnight: this.overnight }) * 60);
+    };
 
     OziTime.prototype.init = function () {
         var el = this.input, self = this;
@@ -266,6 +382,7 @@
             autocomplete: 'off',
             placeholder:  this.seconds ? _t('time.placeholderSeconds', 'hh:mm:ss') : _t('time.placeholder', 'hh:mm')
         };
+        if (this.signed) delete fill.inputmode;   // camada 3, 3f: o teclado numérico do iPhone não tem o `-`
         Object.keys(fill).forEach(function (k) {
             if (!el.hasAttribute(k)) { el.setAttribute(k, fill[k]); self._added.push(k); }
         });
@@ -308,6 +425,8 @@
         }
 
         if (this.listMode) this._buildList();
+        // camada 3, 4d: depois do init dos vizinhos, para o aviso não sair com o campo ainda por chegar
+        if (this.startRef) setTimeout(function () { if (!self._destroyed) self._startEl(true); }, 0);
     };
 
     /**
@@ -453,17 +572,65 @@
         }
     };
 
+    /** Camada 3: segundos de uma duração (com sinal); null se vazia ou inválida. */
+    function _durSec(v) { if (!v) return null; var p = _engine().parse(v, { duration: true, signed: true, seconds: true }); return p.valid ? p.seconds : null; }
+
+    /** Camada 3, 4a/5b: `#id`, ou o `name` no mesmo form (fora de form, só entre os sem form), como o data-ozi-match. */
+    function _byRef(ref, from) {
+        if (ref.charAt(0) === '#') return document.getElementById(ref.slice(1));
+        var form = from.form || (from.closest && from.closest('form'));
+        if (form) {
+            var n = form.elements.namedItem(ref);
+            if (n && !n.tagName && n.length !== undefined) n = n[0];
+            return n || null;
+        }
+        var list = document.getElementsByName(ref);
+        for (var i = 0; i < list.length; i++) if (list[i] !== from && !list[i].form) return list[i];
+        return null;
+    }
+
+    /** Camada 3, ponto 2: ↑/↓ numa duração. Sem volta no dia; ↑ sempre aumenta; sem `signed` para no zero. */
+    OziTime.prototype._arrowDuration = function (dir) {
+        var E = _engine(), el = this.input, text = _textOf(el);
+        var min = _durSec(this.min), hi = _durSec(this.max), lo = min === null ? (this.signed ? null : 0) : min;
+        var st = this.step ? this.step * 60 : 0, base = min === null ? 0 : min;
+        var next, part = 'm', limit = null;
+        if (!text.trim()) {
+            next = Math.max(0, lo === null ? 0 : lo);   // 2c
+            if (hi !== null && next > hi) next = hi;
+        } else {
+            var p = E.parse(text, this._opts());
+            if (!p.valid) return;
+            part = this._part(el.selectionStart, text);
+            var cur = p.seconds;
+            if (part === 'h') next = cur + dir * 3600;
+            else if (part === 's') next = cur + dir;
+            else if (st) {
+                var off = (((cur - base) % st) + st) % st;
+                next = off ? (dir > 0 ? cur + (st - off) : cur - off) : cur + dir * st;
+            } else next = cur + dir * 60;
+            if (hi !== null && next > hi) { next = hi; limit = 'max'; }
+            if (lo !== null && next < lo) { next = lo; limit = 'min'; }
+        }
+        this._applyArrow(E.formatSeconds(next, { duration: true, seconds: this.seconds || next % 60 !== 0 }), part, limit);
+    };
+
     function _sec(engine, v) { if (!v) return null; var p = engine.parse(v, { seconds: true }); return p.valid ? p.seconds : null; }
 
     /** ↑/↓ (ponto 3b): parte do cursor, transporte, passo a partir do -min, para no limite. */
     OziTime.prototype._arrow = function (dir) {
+        if (this.duration) { this._arrowDuration(dir); return; }
         var E = _engine(), el = this.input, text = _textOf(el);
         var lo = _sec(E, this.min), hi = _sec(E, this.max);
         var night = lo !== null && hi !== null && lo > hi;
         var st = this.step ? this.step * 60 : 0, base = lo === null ? 0 : lo;
         var next, part, limit = null;
 
-        if (!text.trim()) {
+        if (!text.trim() && this._startEl(false)) {
+            // camada 3, 4e (autor, 24/12): o fim vazio começa em 00:00, ou no -min
+            next = this._skip(lo === null ? 0 : lo, 1, st, base) % DAY;
+            part = 'm';
+        } else if (!text.trim()) {
             // vazio: a hora atual, no passo (para cima), ou o -min se ele vier depois
             var now = new Date();
             next = now.getHours() * 3600 + now.getMinutes() * 60;
@@ -498,9 +665,14 @@
             next = ((next % DAY) + DAY) % DAY;
         }
 
-        var value = E.formatSeconds(next, { seconds: this.seconds || (next % 60 !== 0) });
+        this._applyArrow(E.formatSeconds(next, { seconds: this.seconds || (next % 60 !== 0) }), part, limit);
+    };
+
+    /** O fim comum das setas: grava, devolve o cursor à parte, fecha a hora e anuncia (com o limite, se parou nele). */
+    OziTime.prototype._applyArrow = function (value, part, limit) {
+        var el = this.input, c1 = value.indexOf(':');
         _setTextOf(el, value);
-        var caret = part === 'h' ? 2 : (part === 's' ? 8 : 5);
+        var caret = part === 'h' ? c1 : (part === 's' ? value.length : c1 + 3);
         try { el.setSelectionRange(caret, caret); } catch (e) { /* sem seleção */ }
         this.commit('user');
         this._announce(limit ? _t(limit === 'min' ? 'time.atMin' : 'time.atMax',
@@ -572,6 +744,22 @@
                  : _engine().formatSeconds(s - (s % 60));
     }
 
+    /** Camada 3, 6a: a duração ao lado do horário (`30 min`, `1 h`, `1 h 30 min`: símbolos iguais nos três idiomas). */
+    function _gap(s) {
+        var m = Math.floor(s / 60), h = Math.floor(m / 60);
+        m = m % 60;
+        return [h ? h + ' h' : '', (m || !h) ? m + ' min' : ''].filter(Boolean).join(' ');
+    }
+
+    /** Camada 3, 6a/6b: os horários de agora. Com o início preenchido, só os depois dele (com -overnight, dando a volta). */
+    OziTime.prototype._slotsNow = function () {
+        var a = this._startSec(), all = this.slots || [];
+        if (a === null) return all;
+        if (!this.overnight) return all.filter(function (s) { return s > a; });
+        return all.filter(function (s) { return s !== a; })
+                  .sort(function (x, y) { return ((x - a + DAY) % DAY) - ((y - a + DAY) % DAY); });
+    };
+
     OziTime.prototype._buildList = function () {
         var el = this.input, self = this;
         var h = window.OziHelpers || (window.OZI && window.OZI.helpers);
@@ -580,7 +768,8 @@
         this.dropdown = _make('div', 'ozi-time-dropdown');
         this.dropdown.style.display = 'none';
         this.listEl = _make('div', 'ozi-time-list', {
-            id: this.listId, role: 'listbox', 'aria-label': _t('time.listLabel', 'Horários')
+            id: this.listId, role: 'listbox',
+            'aria-label': this.duration ? _t('time.listLabelDuration', 'Durações') : _t('time.listLabel', 'Horários')
         });
         this.dropdown.appendChild(this.listEl);
         this.wrap.appendChild(this.dropdown);
@@ -588,7 +777,8 @@
         // 7a/4e: o relógio por cima do campo, na ponta; fora do Tab (o teclado tem o Alt+↓), para mouse e toque
         if (this.listMode === 'button') {
             this.toggle = _make('button', 'ozi-time-toggle', {
-                type: 'button', tabindex: '-1', 'aria-label': _t('time.openList', 'Abrir a lista de horários')
+                type: 'button', tabindex: '-1',
+                'aria-label': this.duration ? _t('time.openListDuration', 'Abrir a lista de durações') : _t('time.openList', 'Abrir a lista de horários')
             });
             var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
             svg.setAttribute('viewBox', '0 0 24 24');
@@ -638,10 +828,10 @@
 
     /** Os itens da lista (2a): o valor, se está bloqueado (3c) e se é o valor atual (2d). */
     OziTime.prototype._render = function () {
-        var E = _engine(), self = this, current = this.getValue();
+        var E = _engine(), self = this, current = this.getValue(), start = this._startSec();
         this.listEl.textContent = '';
-        this._items = this.slots.map(function (s, i) {
-            var value = E.formatSeconds(s, { seconds: self.seconds });
+        this._items = this._slotsNow().map(function (s, i) {
+            var value = E.formatSeconds(s, { seconds: self.seconds, duration: self.duration });
             var off = !!E.excluded(s / 60, self.ranges);
             var sel = value === current;
             var opt = _make('div', 'ozi-time-option' + (off ? ' is-disabled' : '') + (sel ? ' is-selected' : ''), {
@@ -649,7 +839,13 @@
                 'aria-selected': sel ? 'true' : 'false'
             });
             if (off) opt.setAttribute('aria-disabled', 'true');
-            opt.textContent = _label(s);
+            opt.textContent = self.duration ? E.formatSeconds(s, { duration: true }) : _label(s);
+            if (start !== null) {
+                opt.appendChild(document.createTextNode(' '));
+                var gap = _make('span', 'ozi-time-option-duration');
+                gap.textContent = '(' + _gap((s - start + DAY) % DAY) + ')';
+                opt.appendChild(gap);
+            }
             self.listEl.appendChild(opt);
             return { s: s, value: value, off: off, el: opt };
         });
@@ -661,7 +857,7 @@
         if (s === null || s === undefined) return -1;
         for (var i = 0; i < items.length; i++) {
             var d = Math.abs(items[i].s - s);
-            d = Math.min(d, DAY - d);
+            if (!this.duration) d = Math.min(d, DAY - d);
             if (d < dist) { dist = d; best = i; }
         }
         if (best > -1 && items[best].off) {
@@ -718,6 +914,9 @@
     OziTime.prototype._target = function () {
         var p = _engine().parse(_textOf(this.input).trim(), this._opts());
         if (p.valid) return p.seconds;
+        if (this.duration) return 0;
+        // camada 3, 6a: fim vazio com o início preenchido: a lista abre no 1º horário depois dele
+        if (this._startSec() !== null && this._items && this._items.length) return this._items[0].s;
         var now = new Date();
         return now.getHours() * 3600 + now.getMinutes() * 60;
     };
@@ -737,6 +936,7 @@
         var el = this.input;
         if (!this.dropdown || this.isOpen || this._destroyed || el.disabled || el.readOnly) return false;
         this._render();
+        if (!this._items.length) return false;   // camada 3: nenhum horário depois do início
         this.isOpen = true;
         this.dropdown.style.display = '';
         this._pop.open();          // antes de medir
@@ -777,6 +977,7 @@
         var E = _engine(), text = _textOf(this.input).trim();
         if (!text) return { valid: true, rule: null };   // vazio: o obrigatório é do validate
         var p = E.parse(text, this._opts());
+        if (this.duration) return this._checkDuration(p);
         if (!p.valid) return { valid: false, rule: 'format', params: { format: this.seconds ? 'HH:MM:SS' : 'HH:MM' }, lang: 'time.format' };
         var show = function (v) { var q = E.parse(v, { seconds: true }); return q.valid ? (q.seconds % 60 ? q.value : E.formatSeconds(q.seconds)) : v; };
         var lo = this.min, hi = this.max;
@@ -786,12 +987,76 @@
             if (lo && E.compare(p.value, lo) < 0) return { valid: false, rule: 'min', params: { min: show(lo) }, lang: 'time.min' };
             if (hi && E.compare(p.value, hi) > 0) return { valid: false, rule: 'max', params: { max: show(hi) }, lang: 'time.max' };
         }
+        // camada 3, 4b/5a: o fim depois do início (igual é erro; com -overnight, antes é o dia seguinte)
+        var a = this._startSec();
+        if (a !== null && (p.seconds === a || (p.seconds < a && !this.overnight))) {
+            return { valid: false, rule: 'after', params: { start: show(E.formatSeconds(a, { seconds: true })) }, lang: 'time.after' };
+        }
         // camada 2, 3d: dentro de uma faixa bloqueada; o texto não é corrigido
         var r = E.excluded(p.value, this.ranges);
         if (r) return { valid: false, rule: 'exclude', params: { from: r.from, to: r.to }, lang: 'time.exclude' };
         if (this.step && !E.onStep(p.value, this.step, lo)) return { valid: false, rule: 'step', params: { step: this.step }, lang: 'time.step' };
         return { valid: true, rule: null };
     };
+
+    /** Camada 3, ponto 3: as mesmas regras, com os textos da duração. */
+    OziTime.prototype._checkDuration = function (p) {
+        var E = _engine();
+        if (!p.valid) {
+            return p.reason === 'sign'
+                ? { valid: false, rule: 'format', params: { format: this.seconds ? 'HH:MM:SS' : 'HH:MM' }, lang: 'time.formatSign' }
+                : { valid: false, rule: 'format', params: { format: this.seconds ? 'HH:MM:SS' : 'HH:MM' }, lang: 'time.formatDuration' };
+        }
+        var show = function (s) { return E.formatSeconds(s, { duration: true, seconds: s % 60 !== 0 }); };
+        var lo = _durSec(this.min), hi = _durSec(this.max);
+        if (lo !== null && p.seconds < lo) return { valid: false, rule: 'min', params: { min: show(lo) }, lang: 'time.minDuration' };
+        if (hi !== null && p.seconds > hi) return { valid: false, rule: 'max', params: { max: show(hi) }, lang: 'time.maxDuration' };
+        if (this.step && (p.seconds - (lo || 0)) % (this.step * 60) !== 0) {
+            return { valid: false, rule: 'step', params: { step: this.step }, lang: 'time.step' };
+        }
+        return { valid: true, rule: null };
+    };
+
+    /* ─── o total do par (camada 3, 5b) ─────────── */
+
+    /**
+     * Escreve a duração em cada [data-ozi-time-total]. `changed`: só os totais do par desse campo, e o <input> avisa
+     * (input + change, como a integração do core, para o wire:model). Sem ele (montagem, morph, reset): todos, calado.
+     */
+    function _updateTotals(changed) {
+        var reg = _reg();
+        if (!reg || !_engine()) return;
+        Array.prototype.forEach.call(document.querySelectorAll('[' + TOTAL + ']'), function (out) {
+            var ref = String(out.getAttribute(TOTAL) || '').trim();
+            var end = ref ? _byRef(ref, out) : null, inst = end ? reg.of(end) : null;
+            if (!inst || !inst.startRef) { if (!changed) _warnTotal(ref); return; }
+            if (changed && changed !== end && changed !== inst._startEl(false)) return;
+            var s = inst._total();
+            var v = s === null ? '' : _engine().formatSeconds(s, { duration: true, seconds: s % 60 !== 0 });
+            if (!/^(INPUT|TEXTAREA)$/.test(out.tagName)) { if (out.textContent !== v) out.textContent = v; return; }
+            if (out.value === v) return;
+            out.value = v;
+            if (!changed) return;
+            out.dispatchEvent(new CustomEvent('input',  { bubbles: true, detail: v }));
+            out.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: v }));
+        });
+    }
+
+    function _warnTotal(ref) {
+        var r = TOTAL + '="' + ref + '"';
+        _devWarn('total:' + ref, {
+            'pt-BR': r + ': aponte para o campo do fim (name no mesmo form, ou #id), um data-ozi-time com data-ozi-time-start. O total ficou vazio.',
+            en:      r + ': point to the end field (name in the same form, or #id), a data-ozi-time with data-ozi-time-start. The total stays empty.',
+            es:      r + ': apunte al campo del fin (name en el mismo form, o #id), un data-ozi-time con data-ozi-time-start. El total quedó vacío.'
+        });
+    }
+
+    function _bindTotals() {
+        var onChange = function (e) { if (e.target && e.target.nodeType === 1) _updateTotals(e.target); };
+        document.addEventListener('ozi:change', onChange);
+        document.addEventListener('change', onChange);   // início que não é ozi-time
+        document.addEventListener('reset', function () { setTimeout(function () { _updateTotals(null); }, 0); });
+    }
 
     /* ─── ciclo de vida ─────────────────────────── */
 
@@ -902,6 +1167,7 @@
                     });
                 }
             });
+            _updateTotals(null);
         },
         get:     function (k) { return _resolve(k); },
         getAll:  function (k) { var reg = _reg(); return reg ? reg.getAll(k) : []; },
@@ -926,9 +1192,12 @@
                     min:     i.min,
                     max:     i.max,
                     exclude: (i.ranges || []).map(function (r) { return r.from + '-' + r.to; }),
+                    duration:  i.duration ? (i.signed ? 'signed' : 'positive') : null,
+                    start:     i.startRef || null,
+                    overnight: i.overnight,
                     list:    i.listMode,
                     open:    !!i.isOpen,
-                    items:   i.slots ? i.slots.length : 0
+                    items:   i.slots ? i._slotsNow().length : 0
                 },
                 problems: []
             };
@@ -943,7 +1212,12 @@
         validate.registerAdapter({
             name:  'ozi-time',
             match: function (el) { return el.hasAttribute(BASE) && !!_resolve(el); },
-            check: function (el) { var i = _resolve(el); return i ? i.check() : { valid: true, rule: null }; }
+            check: function (el) { var i = _resolve(el); return i ? i.check() : { valid: true, rule: null }; },
+            // camada 3, 4c: mexeu no início, o fim é conferido de novo
+            dependents: function (el) {
+                return timeAPI.getAll().filter(function (i) { return i.startRef && i._startEl(false) === el; })
+                              .map(function (i) { return i.input; });
+            }
         });
     }
 
@@ -954,6 +1228,7 @@
             OZI.components.time = timeAPI;
         }
         _registerAdapter();
+        _bindTotals();
         timeAPI.init();
         if (OZI && OZI.hooks && OZI.hooks.afterRender && typeof OZI.hooks.afterRender.register === 'function') {
             OZI.hooks.afterRender.register('component:time', function (root) { timeAPI.init(root); });

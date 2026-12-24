@@ -22,7 +22,18 @@
             range:              'Use a time between {min} and {max}.',
             step:               'Use {step}-minute intervals.',
             atMin:              '{value}, minimum',
-            atMax:              '{value}, maximum'
+            atMax:              '{value}, maximum',
+            // camada 3: duração e intervalo
+            formatDuration:    'Enter a valid duration ({format}).',
+            formatSign:        'Enter a duration without a minus sign.',
+            minDuration:       'Enter at least {min}.',
+            maxDuration:       'Enter at most {max}.',
+            after:             'Enter a time after {start}.',
+            hintDuration:      'Duration in HH:MM format. Use the arrows to adjust.',
+            hintSigned:        'Start with a minus for a negative value.',
+            hintOpen:          'Alt+Down arrow opens the list.',
+            listLabelDuration: 'Durations',
+            openListDuration:  'Open the list of durations'
         }
     });
 })(window);

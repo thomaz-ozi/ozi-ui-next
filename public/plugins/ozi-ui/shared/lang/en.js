@@ -54,6 +54,7 @@
             range:    'Use a value between {min} and {max}.',
             step:     'Use multiples of {step}.',
             exclude:  'Unavailable value ({from}–{to}).',
+            after:    'Use a value after {start}.',
             checkMin: 'Check at least {min}.',
             checkMax: 'Check at most {max}.',
             optional: 'Optional',

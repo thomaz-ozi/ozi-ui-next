@@ -188,7 +188,7 @@ listed where they changed.
   - Look only by tokens `--ozi-alert-*`, in every theme: `bootstrap5` uses the `--bs-{color}-*-subtle` variables
     (and follows `data-bs-theme`); `tailwind` reads the app palette (`--color-red-50`…) from `@theme`.
 - Manifest format 2: `"empty"` (the value of a bare attribute) also works on `enum` attributes.
-- **`ozi-time`** (3.0, new, layers 1 and 2 of 4): a time field on a plain `<input type="text" data-ozi-time>`. Key `time`
+- **`ozi-time`** (3.0, new, layers 1 to 3 of 4): a time field on a plain `<input type="text" data-ozi-time>`. Key `time`
   in `@oziScripts`/`@oziStyles` (it brings `time-engine` and `validate`).
   - The value is always `HH:MM` in 24 h (`HH:MM:SS` with `data-ozi-time-seconds`), whatever is typed: `830`, `1430`,
     `8:30`, `8h30`, `8.30`, `8:5` (08:05), `8pm`, `8:30 PM`. `el.value`, the form `name`, `wire:model` and
@@ -221,11 +221,26 @@ listed where they changed.
     midnight): dimmed in the list (`aria-disabled`, skipped by the arrows), skipped by the field arrows, and a time
     typed inside one is marked by `ozi-validate` (rule `exclude`, `data-ozi-exclude-message`). Works without the list
     too. An invalid piece warns and is ignored.
+  - **Durations** (layer 3), `data-ozi-time-duration`: `HH:MM` without the 24 h ceiling (`22030` → `220:30`, `44` →
+    `44:00`); negatives only with `data-ozi-time-duration="signed"` (`-230` → `-02:30`). With digits only, the text is
+    tidied on Enter or on leaving. `-min`/`-max` become durations; the arrows go past 24 h, ↑ always increases, they
+    stop at the limits (and at zero without `signed`), and an empty field starts at `00:00`. `minutes` carries the
+    sign. The list needs `-max`. `-exclude` and `-start` do not apply (warning). Laravel's `date_format:H:i` does not
+    accept `44:00`: use a `regex`.
+  - **Start and end** (layer 3): the end field points to the start, `data-ozi-time-start="name"` (same form) or `#id`.
+    The end must come after the start, equal is an error (new `ozi-validate` rule `after`,
+    `data-ozi-after-message`); changing the start checks the end again, without correcting it.
+    `data-ozi-time-overnight` makes an earlier end the next day (`22:00`–`06:00`). An empty end starts at `00:00` (or
+    `-min`) with the arrows. Its list only has times after the start, with the duration beside them: `09:30 (1 h 30 min)`.
+  - **Total of the pair** (layer 3), `data-ozi-time-total="end-field"` on another element: a `<span>` shows it, an
+    `<input readonly>` also submits it (and fires `input`/`change` for `wire:model`). Empty while a time is missing or
+    wrong. Recompute on the server.
   - Look by tokens `--ozi-time-*` on top of the theme's global tokens.
 - **`OZI.modules.timeEngine`** (3.0, new; key `time-engine`): the time engine with no DOM, for the app too:
   `parse('830')` → `{ valid, value: '08:30', minutes: 510 }`, `format`, `add('08:30', 45)`, `compare`, `inRange`,
   `onStep`, `complete`; for the list, `slots({ min, max, step })`, `parseRanges('12:00-13:00')` and
-  `excluded(time, ranges)`.
+  `excluded(time, ranges)`; for durations, `{ duration: true, signed: true }` in `parse`/`format`/`add`, and
+  `diff('22:00', '06:00', { overnight: true })` → `480`.
 - **`OZI.helpers.popover(el, { field, box, upEl, onLost, onClosed })`** (3.0): the list opened next to a field, in the
   top layer (Popover API; without it, `position: absolute`): opens upwards when there is no room below, closes when
   the field leaves the view, follows resize and scroll while open. The select and the autocomplete had this code
@@ -781,6 +796,12 @@ listed where they changed.
 - **`check-plugin`** (the check's Livewire integration file, which never worked). In 3.0 Livewire binds through
   `wire:model` on the checkboxes themselves. Asking for `check-plugin` in `@oziScripts` warns that it was removed
   in 3.0.
+
+### Fixed
+- **`OZI.hooks.beforeRender` with Livewire 4** ran on the whole document at every component update, because the
+  `commit` hook now receives a single object. It runs only on the component's element, and does not run when that
+  element is unknown. `ctx` carries `component`, `event: 'commit'` and `source` (`livewire4`, or `livewire3` for the
+  two-argument form). Calling `beforeRender.run()` yourself is unchanged.
 
 ## [2.14.0] — 2026-12-02
 

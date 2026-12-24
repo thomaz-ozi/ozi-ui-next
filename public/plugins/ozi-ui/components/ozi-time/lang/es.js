@@ -22,7 +22,18 @@
             range:              'Use un horario entre {min} y {max}.',
             step:               'Use intervalos de {step} minutos.',
             atMin:              '{value}, mínimo',
-            atMax:              '{value}, máximo'
+            atMax:              '{value}, máximo',
+            // camada 3: duração e intervalo
+            formatDuration:    'Ingrese una duración válida ({format}).',
+            formatSign:        'Ingrese una duración sin signo menos.',
+            minDuration:       'Ingrese como mínimo {min}.',
+            maxDuration:       'Ingrese como máximo {max}.',
+            after:             'Ingrese un horario después de las {start}.',
+            hintDuration:      'Duración en formato HH:MM. Use las flechas para ajustar.',
+            hintSigned:        'Empiece con menos para un valor negativo.',
+            hintOpen:          'Alt+flecha abajo abre la lista.',
+            listLabelDuration: 'Duraciones',
+            openListDuration:  'Abrir la lista de duraciones'
         }
     });
 })(window);

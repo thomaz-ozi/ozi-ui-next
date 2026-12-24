@@ -48,6 +48,7 @@
                 range:    'Use un valor entre {min} y {max}.',
                 step:     'Use múltiplos de {step}.',
                 exclude:  'Valor no disponible ({from}–{to}).',
+                after:    'Use un valor posterior a {start}.',
                 checkMin: 'Marque al menos {min}.',
                 checkMax: 'Marque como máximo {max}.',
                 optional: 'Opcional',

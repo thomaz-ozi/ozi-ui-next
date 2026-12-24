@@ -24,6 +24,11 @@
  *   `parseRanges(texto)` lê o `-exclude` (`12:00-13:00, 15:00-15:30`) e `excluded(hora, faixas)` diz qual faixa
  *   bloqueia a hora (início bloqueado, fim livre).
  *
+ * 3.0 (2026-12-24) — K5, camada 3 (duração e intervalo): `{ duration: true, signed? }` em parse, complete, format,
+ *   formatSeconds, add e slots: sem o teto de 24 h (`22030` → `220:30`; a partir de 3 dígitos os 2 últimos são os
+ *   minutos), negativo só com `signed` (sem ele, `reason: 'sign'`), sem dar a volta no dia. `diff(início, fim,
+ *   { overnight? })` devolve os minutos entre duas horas do dia.
+ *
  * Dependências: nenhuma. Expõe: OZI.modules.timeEngine.
  * O que NÃO faz: não lê atributo, não mexe no DOM, não emite evento (é do ozi-time).
  */
@@ -68,11 +73,49 @@
     }
 
     /**
-     * parse(texto, { seconds? }) → { valid, value, minutes, seconds, extraSeconds }
+     * [camada 3, 1a–1c e 2g] duração: horas sem teto, sinal opcional. { valid, …, reason: 'sign' } quando só o sinal
+     * impede (negativo sem `signed`).
+     */
+    var DURATION = /^(\d{1,6})\s*(?:[:h.,]|\s)\s*(\d{1,2})?(?:\s*[:.,]\s*(\d{1,2}))?$/;
+    function _parseDuration(text, opts) {
+        var withSeconds = !!opts.seconds;
+        var bad = { valid: false, value: null, minutes: null, seconds: null, extraSeconds: false };
+        var t = String(text == null ? '' : text).trim().toLowerCase();
+        var neg = /^[-\u2212]/.test(t);
+        if (neg) t = t.slice(1).trim();
+        var h, m = 0, s = 0, L = t.length;
+        if (/^\d{1,10}$/.test(t)) {
+            if (L <= 2) h = +t;
+            else if (withSeconds && L > 4) { h = +t.slice(0, L - 4); m = +t.slice(L - 4, L - 2); s = +t.slice(L - 2); }
+            else { h = +t.slice(0, L - 2); m = +t.slice(L - 2); }
+        } else {
+            var p = DURATION.exec(t);
+            if (!p) return bad;
+            h = +p[1]; m = p[2] === undefined ? 0 : +p[2]; s = p[3] === undefined ? 0 : +p[3];
+        }
+        if (h > 999999 || m > 59 || s > 59) return bad;
+        var total = h * 3600 + m * 60 + s;
+        if (neg && total) {
+            if (!opts.signed) { bad.reason = 'sign'; return bad; }
+            total = -total;
+        }
+        var extra = !withSeconds && s !== 0;
+        return {
+            valid: true,
+            value: formatSeconds(total, { seconds: withSeconds || extra, duration: true }),
+            minutes: total < 0 ? -Math.floor(-total / 60) || 0 : Math.floor(total / 60),
+            seconds: total,
+            extraSeconds: extra
+        };
+    }
+
+    /**
+     * parse(texto, { seconds?, duration?, signed? }) → { valid, value, minutes, seconds, extraSeconds, reason? }
      *   value:   'HH:MM' (ou 'HH:MM:SS' com `seconds`, ou com segundos que vieram e não são :00); null se não vira hora
      *   minutes: minutos desde 00:00 (inteiro); seconds: segundos desde 00:00
      */
     function parse(text, opts) {
+        if (opts && opts.duration) return _parseDuration(text, opts);
         var withSeconds = !!(opts && opts.seconds);
         var bad = { valid: false, value: null, minutes: null, seconds: null, extraSeconds: false };
         var r = _split(text, withSeconds);
@@ -94,8 +137,16 @@
         };
     }
 
-    /** Segundos desde 00:00 → 'HH:MM' (ou 'HH:MM:SS'); dá a volta no dia (86400 → 00:00). */
+    /**
+     * Segundos desde 00:00 → 'HH:MM' (ou 'HH:MM:SS'); dá a volta no dia (86400 → 00:00). Com `duration`, não dá a
+     * volta e leva o sinal (158400 → 44:00; -9000 → -02:30).
+     */
     function formatSeconds(total, opts) {
+        if (opts && opts.duration) {
+            var n = Math.round(total), a = Math.abs(n);
+            var d = pad(Math.floor(a / 3600)) + ':' + pad(Math.floor(a / 60) % 60) + (opts.seconds ? ':' + pad(a % 60) : '');
+            return (n < 0 ? '-' : '') + d;
+        }
         var s = ((Math.round(total) % DAY) + DAY) % DAY;
         var out = pad(Math.floor(s / 3600)) + ':' + pad(Math.floor(s / 60) % 60);
         return (opts && opts.seconds) ? out + ':' + pad(s % 60) : out;
@@ -112,12 +163,33 @@
         return p.valid ? p.seconds : null;
     }
 
-    /** add('08:30', 45) → '09:15' (minutos; negativo subtrai; dá a volta no dia). null se a hora não vale. */
-    function add(time, minutes) {
+    /**
+     * add('08:30', 45) → '09:15' (minutos; negativo subtrai; dá a volta no dia). null se a hora não vale. Com
+     * `{ duration: true }` soma durações: add('44:00', 30, { duration: true }) → '44:30' (o resultado pode ser negativo).
+     */
+    function add(time, minutes, opts) {
+        if (opts && opts.duration) {
+            var q = parse(time, { duration: true, signed: true, seconds: true });
+            if (!q.valid || !isFinite(Number(minutes))) return null;
+            var sum = q.seconds + Math.round(Number(minutes) * 60);
+            return formatSeconds(sum, { duration: true, seconds: sum % 60 !== 0 });
+        }
         var s = _secondsOf(time);
         if (s === null || !isFinite(Number(minutes))) return null;
         var hasSec = typeof time === 'string' && parse(time, { seconds: true }).seconds % 60 !== 0;
         return formatSeconds(s + Math.round(Number(minutes) * 60), { seconds: hasSec });
+    }
+
+    /**
+     * [camada 3, 5d] diff('08:00', '12:00') → 240 (minutos); null se alguma não vale. Fim antes do início dá negativo;
+     * com `overnight`, é o dia seguinte: diff('22:00', '06:00', { overnight: true }) → 480.
+     */
+    function diff(start, end, opts) {
+        var a = _secondsOf(start), b = _secondsOf(end);
+        if (a === null || b === null) return null;
+        var d = b - a;
+        if (d < 0 && opts && opts.overnight) d += DAY;
+        return d / 60;
     }
 
     /** compare('08:30', '09:00') → -1 | 0 | 1; null se alguma não vale. Aceita minutos (número) também. */
@@ -164,6 +236,8 @@
         var withSeconds = !!(opts && opts.seconds);
         var t = String(text == null ? '' : text).trim();
         if (!t || AMPM.test(t)) return false;
+        // [camada 3, 1d] duração só com dígitos nunca está completa: `4400` ainda pode virar `44000`
+        if (opts && opts.duration && /^[-\u2212]?\s*\d+$/.test(t)) return false;
         if (/^\d+$/.test(t)) return t.length === (withSeconds ? 6 : 4) && parse(t, opts).valid;
         var parts = t.split(/\s*(?:[:h.,]|\s)\s*/i);
         if (parts.length !== (withSeconds ? 3 : 2)) return false;
@@ -219,7 +293,7 @@
      * slots({ min, max, step, limit }) → os horários da lista em segundos, na ordem do turno (ponto 2a), ou null
      * quando passam de `limit` (ponto 2e; padrão 288). Sem `step`, de 30 em 30 (ponto 1d). Sem min/max, o dia todo
      * (00:00–23:59). O passo conta do `min` (4c). min > max (22:00–06:00): de 22:00 até 06:00, passando da
-     * meia-noite.
+     * meia-noite. Com `duration` (camada 3, 6d): de `min` (ou 00:00) até `max`, que é obrigatório (sem ele, null).
      */
     function slots(opts) {
         var o = opts || {};
@@ -227,6 +301,17 @@
         var limit = Number(o.limit) > 0 ? Number(o.limit) : 288;
         var lo = (o.min === null || o.min === undefined || o.min === '') ? null : _secondsOf(o.min);
         var hi = (o.max === null || o.max === undefined || o.max === '') ? null : _secondsOf(o.max);
+        if (o.duration) {
+            var wide = { duration: true, signed: true, seconds: true };
+            var from = o.min ? parse(o.min, wide) : { valid: true, seconds: 0 }, to = parse(o.max, wide);
+            if (!from.valid || !to.valid) return null;
+            var list = [];
+            for (var n = from.seconds; n <= to.seconds; n += st) {
+                if (list.length >= limit) return null;
+                list.push(n);
+            }
+            return list;
+        }
         var start = lo === null ? 0 : lo;
         var end = hi === null ? DAY - 1 : hi;
         if (lo !== null && hi !== null && lo > hi) end = hi + DAY;   // atravessa a meia-noite
@@ -243,6 +328,7 @@
         format:        format,
         formatSeconds: formatSeconds,
         add:           add,
+        diff:          diff,
         compare:       compare,
         inRange:       inRange,
         onStep:        onStep,

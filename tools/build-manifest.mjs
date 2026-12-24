@@ -174,6 +174,8 @@ function validate(m) {
         if (a.type === 'int' && a.default != null && !Number.isInteger(a.default) && !(typeof a.default === 'string' && /^-?\d+$/.test(a.default))) fail(`${where}: "${n}": default de int deve ser inteiro`);
         // [3.x K4] enum também aceita "empty" (data-ozi-alert sem valor = info), desde que seja um dos values
         if (a.empty !== undefined && !(f2 && ((a.type === 'int' && Number.isInteger(a.empty)) || (a.type === 'enum' && Array.isArray(a.values) && a.values.includes(a.empty))))) fail(`${where}: "${n}": "empty" só em int (inteiro) ou enum (um dos values) do formato 2`);
+        // time + "wide" (K5 camada 3): o atributo que, presente, faz o valor ser duração (sem teto, com sinal)
+        if (a.wide !== undefined && !(a.type === 'time' && typeof a.wide === 'string')) fail(`${where}: "${n}": "wide" só em time, com o nome do atributo`);
         if (a.min !== undefined && !(a.type === 'int' && Number.isInteger(a.min))) fail(`${where}: "${n}": "min" só em int, inteiro`);
         for (const l of LANGS) if (!a.desc || !String(a.desc[l] || '').trim()) fail(`${where}: "${n}" sem descrição ${l}`);
     }
@@ -487,7 +489,7 @@ for (const m of manifests) {
             const pick = (a) => {
                 const o = { name: a.name, type: a.type };
                 // `on` (script/template): atributo de outro elemento com a mesma chave; o inspect o mostra em parts
-                for (const k of ['default', 'empty', 'min', 'values', 'on']) if (a[k] !== undefined) o[k] = a[k];
+                for (const k of ['default', 'empty', 'min', 'values', 'on', 'wide']) if (a[k] !== undefined) o[k] = a[k];
                 return o;
             };
             const slice = {

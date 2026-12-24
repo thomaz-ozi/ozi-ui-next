@@ -139,7 +139,8 @@
         // <<< manifest:autocomplete
         // >>> manifest:time — gerado de components/ozi-time/ozi-time.manifest.json por tools/build-manifest.mjs; não editar à mão
         time: {
-            author: ['', 'exclude', 'hint-message', 'list', 'max', 'min', 'seconds', 'step'],
+            author: ['', 'duration', 'exclude', 'hint-message', 'list', 'max', 'min', 'overnight',
+                'seconds', 'start', 'step', 'total'],
             internal: ['hint', 'live']
         },
         // <<< manifest:time
@@ -263,7 +264,9 @@
         // [3.x K5 camada 1, ponto 6] regras novas do validate (formato, faixa noturna, passo)
         'data-ozi-format-message', 'data-ozi-range-message', 'data-ozi-step-message',
         // [3.x K5 camada 2, ponto 3d] faixa bloqueada do ozi-time
-        'data-ozi-exclude-message'];
+        'data-ozi-exclude-message',
+        // [3.x K5 camada 3, ponto 4b] fim depois do início (ozi-time `-start`)
+        'data-ozi-after-message'];
     var SHARED_INTERNAL = ['data-ozi-base', 'data-ozi-locale', 'data-ozi-debug', 'data-ozi-satellites', 'data-ozi-component-hidden', 'data-ozi-group',
         'data-ozi-group-toggle', 'data-ozi-heading', 'data-ozi-class', 'data-ozi-img-tmp', 'data-ozi-page',
         // [3.x #49 A9] a <mark> do OZI.helpers.highlight (search, autocomplete). Achado do anel 2 do autocomplete: o
@@ -666,6 +669,9 @@
             case 'time':
                 // [3.x K5] hora HH:MM (ou HH:MM:SS) em 24 h; o resto avisa e vale o padrão (ponto 4e)
                 return /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(v) ? { ok: true, value: v } : { ok: false };
+            case 'duration':
+                // [3.x K5 camada 3] duração: sem teto de 24 h, sinal opcional (44:00, -10:00)
+                return /^-?\d{2,6}:[0-5]\d(:[0-5]\d)?$/.test(v) ? { ok: true, value: v } : { ok: false };
             case 'bool':
                 if (v === '' || TRUE_WORDS[v.toLowerCase()]) return { ok: true, value: true };
                 if (FALSE_WORDS[v.toLowerCase()]) return { ok: true, value: false };
@@ -712,7 +718,9 @@
             var key = a.name === base ? ns : a.name.slice(base.length + 1);
             if (el.hasAttribute(a.name)) {
                 var raw = el.getAttribute(a.name);
-                var r = _typed(a, raw);
+                // [3.x K5 camada 3] "wide" num atributo `time`: com esse outro atributo no elemento, vale duração
+                var at = (a.type === 'time' && a.wide && el.hasAttribute(a.wide)) ? { name: a.name, type: 'duration' } : a;
+                var r = _typed(at, raw);
                 // presença sem valor ("empty"): o padrão do site (pluginConf) vence o do manifesto
                 if (r.ok && r.empty && Object.prototype.hasOwnProperty.call(pc, key)) {
                     var re = (typeof pc[key] === 'string') ? _typed(a, pc[key]) : { ok: true, value: pc[key] };

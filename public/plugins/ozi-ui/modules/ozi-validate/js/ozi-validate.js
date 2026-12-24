@@ -44,6 +44,11 @@
  *   - regras novas: `format`, `range` e `step` (data-ozi-{regra}-message, common.{regra}); o `stepMismatch` do
  *     campo nativo (ex.: <input type="number" step>) passa a `step` (era `invalid`).
  *
+ * 3.x (2026-12-24) — para o intervalo do ozi-time (K5 camada 3, ponto 4), genérico:
+ *   - regra nova `after` (data-ozi-after-message, common.after): o fim tem de vir depois do início;
+ *   - adapter com `dependents(el)` → elementos cuja validade depende de `el`: mexeu em `el`, os que já têm valor são
+ *     conferidos de novo (como a confirmação do data-ozi-match).
+ *
  * Changelog (linha 2.x):
  *
  * Responsabilidade:
@@ -416,7 +421,9 @@
         range:     'data-ozi-range-message',
         step:      'data-ozi-step-message',
         // [3.x K5 camada 2] faixa bloqueada (ozi-time `-exclude`)
-        exclude:   'data-ozi-exclude-message'
+        exclude:   'data-ozi-exclude-message',
+        // [3.x K5 camada 3] fim depois do início (ozi-time `-start`)
+        after:     'data-ozi-after-message'
     };
     var RULE_FALLBACK = {
         required:  'Campo obrigatório',
@@ -433,6 +440,7 @@
         range:     'Use um valor entre {min} e {max}.',
         step:      'Use múltiplos de {step}.',
         exclude:   'Valor indisponível ({from}–{to}).',
+        after:     'Use um valor depois de {start}.',
         invalid:   'Valor inválido.'
     };
 
@@ -801,6 +809,18 @@
         });
     }
 
+    /** [K5 camada 3] mexeu em `el`: os campos que dependem dele (adapter com `dependents`) são conferidos de novo. */
+    function _revalidateDependents(el) {
+        _adapters.forEach(function (a) {
+            if (typeof a.dependents !== 'function') return;
+            var list = [];
+            try { list = a.dependents(el) || []; } catch (e) { list = []; }
+            list.forEach(function (d) {
+                if (d !== el && _isFilled(d) && d.closest('[data-ozi-validate]')) _validateNow(d);
+            });
+        });
+    }
+
     function _onInteractiveEvent(e) {
         var t = e.target;
         if (!t || t.nodeType !== 1) return;
@@ -821,6 +841,7 @@
 
         _validateNow(el);
         _revalidateMatches(el);
+        _revalidateDependents(el);
 
         // [3.x #47 C5] o campo pode ter um dono de adapter acima dele (o item dentro do container do
         // ozi-check): o dono também é revalidado

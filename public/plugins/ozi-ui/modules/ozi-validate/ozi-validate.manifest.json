@@ -265,6 +265,18 @@
     "en": "Message when the value falls in a blocked range (e.g. `ozi-time` with `data-ozi-time-exclude=\"12:00-13:00\"`; `{from}` and `{to}` = the range). Takes precedence over `data-ozi-required-message` for this rule",
     "es": "Mensaje cuando el valor cae en un rango bloqueado (ej.: `ozi-time` con `data-ozi-time-exclude=\"12:00-13:00\"`; `{from}` y `{to}` = el rango). Prevalece sobre `data-ozi-required-message` para esta regla"
    }
+  },
+  {
+   "name": "data-ozi-after-message",
+   "shared": true,
+   "group": "messages",
+   "type": "string",
+   "default": "lang:common.after",
+   "desc": {
+    "pt-BR": "Mensagem quando o fim não vem depois do início (`ozi-time` com `data-ozi-time-start`). Vence o `data-ozi-required-message` para esta regra",
+    "en": "Message when the end does not come after the start (`ozi-time` with `data-ozi-time-start`). Takes precedence over `data-ozi-required-message` for this rule",
+    "es": "Mensaje cuando el fin no viene después del inicio (`ozi-time` con `data-ozi-time-start`). Prevalece sobre `data-ozi-required-message` para esta regla"
+   }
   }
  ],
  "shared": [],

@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-time: duração e intervalo (K5, camada 3)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    .palco input { width: 200px; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-time</code> — duração e intervalo <small>(3.x, K5 camada 3, ozi-time.md pontos 1–6)</small></h1>
+<p>Critério: a duração passa de 24 h e só aceita negativo com <code>signed</code>; as setas não dão a volta no dia e
+param nos limites; os textos do validate falam em duração; o fim aponta para o início, é conferido de novo quando ele
+muda e nada é corrigido; a virada da meia-noite só com <code>-overnight</code>; o total acompanha o par; a lista do fim
+só traz horários depois do início, com a duração ao lado.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div class="palco">
+<form id="f" onsubmit="return false" novalidate data-ozi-validate>
+    <div><input id="J"  name="jornada" data-ozi-time="jornada" data-ozi-time-duration data-ozi-time-step="15" data-ozi-time-max="44:00"></div>
+    <div><input id="S"  name="saldo" data-ozi-time="saldo" data-ozi-time-duration="signed" data-ozi-time-step="15" data-ozi-time-min="-10:00" data-ozi-time-max="40:00"></div>
+    <div><input id="U"  name="solta" data-ozi-time data-ozi-time-duration="signed"></div>
+    <div><input id="M1" name="m1" data-ozi-time data-ozi-time-duration data-ozi-time-min="01:30"></div>
+    <div><input id="SEG" name="seg" data-ozi-time data-ozi-time-duration data-ozi-time-seconds></div>
+    <div><input id="W1" name="w1" data-ozi-time="w1" data-ozi-time-duration data-ozi-time-min="10:00" data-ozi-time-max="02:00"></div>
+    <div><input id="W2" name="w2" data-ozi-time="w2" data-ozi-time-duration data-ozi-time-exclude="12:00-13:00" data-ozi-time-start="entrada"></div>
+    <div><input id="W3" name="w3" data-ozi-time="w3" data-ozi-time-duration data-ozi-time-list></div>
+    <div><input id="W4" name="w4" data-ozi-time="w4" data-ozi-time-duration data-ozi-time-min="-02:00"></div>
+    <div><input id="LD" name="ld" data-ozi-time data-ozi-time-duration data-ozi-time-list data-ozi-time-step="30" data-ozi-time-max="26:00"></div>
+
+    <div><input id="E"  name="entrada" data-ozi-time="entrada" value="08:00"></div>
+    <div><input id="F"  name="saida" data-ozi-time="saida" data-ozi-time-start="entrada" data-ozi-time-list value="12:30"></div>
+    <div><span id="TS" data-ozi-time-total="saida"></span></div>
+    <div><input id="TI" name="total" readonly data-ozi-time-total="saida"></div>
+
+    <div><input id="NE" name="ne" data-ozi-time value="22:00"></div>
+    <div><input id="NF" name="nf" data-ozi-time data-ozi-time-start="#NE" data-ozi-time-overnight data-ozi-time-list value="06:00"></div>
+    <div><span id="NT" data-ozi-time-total="#NF"></span></div>
+
+    <div><input id="PF" name="pf" data-ozi-time="pf" data-ozi-time-start="naoexiste"></div>
+    <div><input id="MF" name="mf" data-ozi-time data-ozi-time-start="entrada" data-ozi-time-min="09:00" data-ozi-after-message="Saída antes da entrada."></div>
+    <div><span id="TX" data-ozi-time-total="entrada"></span></div>
+</form>
+</div>
+
+<script>
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).join(' ')); return _warn.apply(console, arguments); };
+    var NATIVO = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    function texto(el) { return NATIVO.get.call(el); }
+</script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['time', 'validate'], lang: 'pt-BR', theme: 'default' });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+    var todos = true;
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra !== undefined ? ' — ' + (typeof extra === 'string' ? extra : JSON.stringify(extra)) : '');
+        document.getElementById('resultados').appendChild(li);
+        todos = todos && !!ok;
+    }
+    var $id = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    function digitar(el, t) {
+        el.focus();
+        NATIVO.set.call(el, t);
+        el.setSelectionRange(t.length, t.length);
+        el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+    }
+    function sair(el) { el.blur(); }
+    function por(el, t) { digitar(el, t); sair(el); return texto(el); }
+    function tecla(el, key, caret, opts) {
+        el.focus();
+        if (caret !== undefined) el.setSelectionRange(caret, caret);
+        return el.dispatchEvent(new KeyboardEvent('keydown', Object.assign({ key: key, bubbles: true, cancelable: true }, opts || {})));
+    }
+    /** texto inicial `v`, cursor em `caret`, uma seta: o que fica */
+    function seta(el, v, key, caret) { OZI.components.time.value(el, v); tecla(el, key, v ? caret : undefined); return texto(el); }
+    function regra(el) { var r = OZI.components.time.get(el).check(); return r.valid ? 'ok' : r.rule; }
+    function msg(el) {
+        var n = el.parentNode.querySelector('[data-ozi-validate-feedback]');
+        return n && n.style.display !== 'none' ? n.textContent : '';
+    }
+    var itens = function (el) { return Array.prototype.slice.call(el.parentNode.querySelectorAll('[role="option"]')); };
+    var txts  = function (el) { return itens(el).map(function (o) { return o.textContent; }); };
+    var avisou = function (re) { return avisos.some(function (a) { return re.test(a); }); };
+
+    var vered = $id('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 20s'; vered.className = 'fail'; }, 20000);
+
+    OZI.ready(async function () {
+        try {
+            await wait(80);
+            var T = OZI.components.time, E = OZI.modules.timeEngine;
+            var J = $id('J'), S = $id('S'), U = $id('U');
+
+            // ── 1. motor ──
+            var D = { duration: true }, DS = { duration: true, signed: true };
+            var tab = [['8', '08:00'], ['44', '44:00'], ['830', '08:30'], ['22030', '220:30'], ['100000', '1000:00'], ['8:30', '08:30'],
+                       ['44h', '44:00'], ['220h30', '220:30'], ['0', '00:00'], ['8:75', null], ['875', null], ['abc', null], ['-230', null]];
+            var ruins = tab.filter(function (t) { return E.parse(t[0], D).value !== t[1]; }).map(function (t) { return t[0] + '→' + E.parse(t[0], D).value; });
+            check('1a parse da duração: tabela do ponto 1', !ruins.length, ruins);
+            check('1b negativo só com signed; sem ele, reason "sign"', E.parse('-230', DS).value === '-02:30' && E.parse('-230', D).reason === 'sign' &&
+                E.parse('-8:75', D).reason === undefined && E.parse('\u2212230', DS).value === '-02:30');
+            check('1c minutes com sinal; -00:00 vira 00:00', E.parse('-230', DS).minutes === -150 && E.parse('44:00', D).minutes === 2640 && E.parse('-0', DS).value === '00:00');
+            check('1d segundos: 83015 → 08:30:15; 1203015 → 120:30:15', E.parse('83015', { duration: true, seconds: true }).value === '08:30:15' &&
+                E.parse('1203015', { duration: true, seconds: true }).value === '120:30:15');
+            check('1e complete: 44:00 sim; 4400, -230 e 44:0 não', E.complete('44:00', D) && E.complete('-2:30', DS) && !E.complete('4400', D) && !E.complete('-230', DS) && !E.complete('44:0', D));
+            check('1f diff, format e add', E.diff('08:00', '12:30') === 270 && E.diff('22:00', '06:00', { overnight: true }) === 480 &&
+                E.diff('22:00', '06:00') === -960 && E.diff('x', '06:00') === null && E.format(2640, D) === '44:00' && E.format(-150, D) === '-02:30' &&
+                E.add('44:00', 30, D) === '44:30' && E.add('00:15', -30, D) === '-00:15');
+            check('1g a hora do dia não mudou: 44:00 e 24:00 não valem, format dá a volta', !E.parse('44:00').valid && !E.parse('24:00').valid && E.format(1500) === '01:00');
+
+            // ── 2. o campo de duração (ponto 1 e 3f) ──
+            check('2a sair arruma: 22030 → 220:30; el.value é o texto', por(U, '22030') === '220:30' && U.value === '220:30');
+            digitar(U, '4400'); var durante = texto(U); sair(U);
+            check('2b só dígitos: não mexe durante a digitação; arruma ao sair', durante === '4400' && texto(U) === '44:00', durante);
+            var ev = [], on = function (e) { ev.push(e.type + ':' + (e.detail && e.detail.minutes)); };
+            U.addEventListener('ozi:change', on);
+            digitar(U, '-2:30');
+            check('2c com separador e 2 dígitos, sai na hora; minutes -150', texto(U) === '-02:30' && ev.join() === 'ozi:change:-150', ev);
+            U.removeEventListener('ozi:change', on); sair(U);
+            check('2d negativo sem signed: fica como digitado', por(J, '-230') === '-230' && J.value === '-230');
+            check('2e inputmode numérico só sem signed', J.getAttribute('inputmode') === 'numeric' && !U.hasAttribute('inputmode'));
+
+            // ── 3. setas da duração (ponto 2) ──
+            check('3a 23:45 ↑ passo 15 → 24:00', seta(J, '23:45', 'ArrowUp', 5) === '24:00', texto(J));
+            check('3b para no -max 44:00', seta(J, '44:00', 'ArrowUp', 5) === '44:00');
+            check('3c sem signed para no zero', seta(J, '00:00', 'ArrowDown', 5) === '00:00' && seta(J, '00:30', 'ArrowDown', 1) === '00:00');
+            check('3d com signed passa do zero: 00:00 ↓ → -00:15; e volta', seta(S, '00:00', 'ArrowDown', 5) === '-00:15' && seta(S, '-00:15', 'ArrowUp', 6) === '00:00');
+            check('3e ↑ sempre aumenta: -02:30 ↑ na hora → -01:30; cursor segue na hora', seta(S, '-02:30', 'ArrowUp', 2) === '-01:30' && S.selectionStart === 3, S.selectionStart);
+            check('3f hora de 3 dígitos: 220:30 ↑ na hora e no minuto', seta(U, '220:30', 'ArrowUp', 2) === '221:30' && seta(U, '220:59', 'ArrowUp', 6) === '221:00');
+            check('3g vazio começa em 00:00; ou no -min', seta(J, '', 'ArrowUp') === '00:00' && seta($id('M1'), '', 'ArrowDown') === '01:30');
+            check('3h para no -min negativo', seta(S, '-10:00', 'ArrowDown', 6) === '-10:00');
+            check('3i segundos: 08:30:59 ↑ no fim → 08:31:00', seta($id('SEG'), '08:30:59', 'ArrowUp', 8) === '08:31:00');
+
+            // ── 4. limites inválidos e avisos (2d, 2f, 4d, 6d) ──
+            var w1 = T.get($id('W1')), w2 = T.get($id('W2'));
+            check('4a -min > -max: avisa e ignora os dois', w1.min === null && w1.max === null && avisou(/w1.*-min não pode ser maior/));
+            check('4b -exclude e -start na duração: avisam e não valem', w2.ranges.length === 0 && !w2.startRef && avisou(/data-ozi-time-exclude não vale/) && avisou(/data-ozi-time-start não vale/));
+            check('4c lista sem -max: avisa e não monta', !$id('W3').hasAttribute('role') && avisou(/w3.*precisa de data-ozi-time-max/));
+            check('4d -min negativo sem signed: avisa e ignora', T.get($id('W4')).min === null && avisou(/limite negativo só com/));
+            check('4e o core aceita 44:00 e -10:00 como limite de duração', T.get(J).max === '44:00' && T.get(S).min === '-10:00' && !avisou(/data-ozi-time-max="44:00" inválido/));
+
+            // ── 5. validate da duração (ponto 3) ──
+            por(J, '8:75');
+            check('5a formato: "Informe uma duração válida (HH:MM)."', msg(J) === 'Informe uma duração válida (HH:MM).', msg(J));
+            por(J, '-230');
+            check('5b sinal: "Informe uma duração sem sinal de menos."', msg(J) === 'Informe uma duração sem sinal de menos.' && regra(J) === 'format', msg(J));
+            por(J, '45:00');
+            check('5c -max: "Informe no máximo 44:00."', msg(J) === 'Informe no máximo 44:00.', msg(J));
+            por(S, '-11:00');
+            check('5d -min negativo: "Informe no mínimo -10:00."', msg(S) === 'Informe no mínimo -10:00.', msg(S));
+            por(J, '08:10'); var p1 = regra(J); por(S, '-00:15'); var p2 = regra(S);
+            check('5e passo: 08:10 não, -00:15 sim', p1 === 'step' && p2 === 'ok', [p1, p2]);
+            var dicaS = S.parentNode.querySelector('[data-ozi-time-hint]').textContent;
+            check('5f dica da duração, com a frase do signed', dicaS === 'Duração no formato HH:MM. Use as setas para ajustar. Comece com menos para valor negativo.', dicaS);
+
+            // ── 6. início e fim (ponto 4) ──
+            var En = $id('E'), F = $id('F'), MF = $id('MF');
+            check('6a 08:00–12:30 válido', regra(F) === 'ok');
+            por(F, '0730');
+            check('6b fim antes: "Informe um horário depois de 08:00."', regra(F) === 'after' && msg(F) === 'Informe um horário depois de 08:00.', msg(F));
+            check('6c fim igual ao início é erro', (por(F, '0800'), regra(F)) === 'after');
+            por(F, '1200');
+            check('6d de volta a 12:00: válido, sem mensagem', regra(F) === 'ok' && msg(F) === '', msg(F));
+            por(En, '1300');
+            check('6e mudar o início confere o fim de novo, sem mexer no valor', msg(F) === 'Informe um horário depois de 13:00.' && texto(F) === '12:00', msg(F));
+            por(En, '');
+            check('6f início vazio: sem erro no fim', regra(F) === 'ok' && msg(F) === '', msg(F));
+            por(En, '0800');
+            check('6g fim vazio + seta = 00:00 (autor, 24/12); com -min, o -min', seta(F, '', 'ArrowUp') === '00:00' && seta(MF, '', 'ArrowUp') === '09:00', [texto(F), texto(MF)]);
+            por(En, '1000'); por(MF, '0930');
+            check('6h data-ozi-after-message vence', msg(MF) === 'Saída antes da entrada.', msg(MF));
+            por(En, '0800');
+            await wait(20);
+            check('6i início não achado: avisa e o campo segue como hora comum', avisou(/naoexiste.*campo não achado/) && !!T.get($id('PF')) && (por($id('PF'), '0700'), regra($id('PF'))) === 'ok');
+
+            // ── 7. virada e total (ponto 5) ──
+            var TS = $id('TS'), TI = $id('TI'), NT = $id('NT'), NF = $id('NF');
+            check('7a -overnight: 22:00–06:00 válido, total 08:00 já na montagem', regra(NF) === 'ok' && NT.textContent === '08:00', NT.textContent);
+            check('7b com -overnight, igual ainda é erro e o total esvazia', (por(NF, '2200'), regra(NF)) === 'after' && NT.textContent === '', NT.textContent);
+            por(NF, '2300');
+            check('7c 22:00–23:00 no mesmo dia: 01:00', NT.textContent === '01:00', NT.textContent);
+            var sai = []; ['input', 'change'].forEach(function (t) { TI.addEventListener(t, function (e) { sai.push(t + ':' + e.detail + ':' + TI.value); }); });
+            por(F, '1230');
+            check('7d total no <span> e no <input>; o <input> avisa uma vez', TS.textContent === '04:30' && TI.value === '04:30' && sai.join() === 'input:04:30:04:30,change:04:30:04:30', sai);
+            check('7e o total vai no envio', new FormData($id('f')).get('total') === '04:30');
+            por(En, '0900');
+            check('7f mudar o início refaz o total', TS.textContent === '03:30', TS.textContent);
+            por(F, '0700');
+            check('7g com erro, o total fica vazio', TS.textContent === '' && TI.value === '');
+            T.value(F, '17:00');
+            check('7h pela API também', TS.textContent === '08:00', TS.textContent);
+            TS.textContent = ''; OZI.hooks.afterRender.run($id('f'));
+            check('7i depois de um morph que apaga o <span>, o afterRender refaz', TS.textContent === '08:00');
+            check('7j total que não aponta para um fim: avisa e fica vazio', $id('TX').textContent === '' && avisou(/data-ozi-time-total="entrada"/));
+            $id('f').reset(); await wait(30);
+            check('7k form.reset(): campos e total voltam (08:00–12:30 = 04:30)', texto(F) === '12:30' && TS.textContent === '04:30' && TI.value === '04:30', [texto(En), texto(F), TI.value]);
+            $id('f').reset(); await wait(30);
+            check('7l reset com os campos já no inicial: o navegador apaga só o total, e ele volta', TI.value === '04:30', TI.value);
+
+            // ── 8. a lista (ponto 6) ──
+            T.open(F);
+            var t8 = txts(F);
+            check('8a só depois do início, com a duração ao lado', t8[0] === '08:30 (30 min)' && t8[1] === '09:00 (1 h)' && t8[2] === '09:30 (1 h 30 min)' && t8[t8.length - 1] === '23:30 (15 h 30 min)', t8.slice(0, 3).concat(t8.slice(-1)));
+            itens(F)[2].click();
+            check('8b escolher põe só a hora no campo', texto(F) === '09:30' && TS.textContent === '01:30', texto(F));
+            T.value(F, ''); T.open(F);
+            var at = F.parentNode.querySelector('.is-active');
+            check('8c fim vazio: a lista abre no 1º horário depois do início', at && at.getAttribute('data-value') === '08:30', at && at.getAttribute('data-value'));
+            T.close(F);
+            T.value(En, ''); T.open(F);
+            check('8d início vazio: lista normal, sem duração', txts(F).length === 48 && txts(F)[0] === '00:00', txts(F)[0]);
+            T.close(F);
+            T.value(En, '23:45');
+            check('8e nenhum horário depois do início: não abre', T.open(F) === false && F.getAttribute('aria-expanded') === 'false');
+            T.value(En, '08:00');
+            T.value(NF, '06:00'); T.open(NF);
+            var n8 = txts(NF);
+            check('8f -overnight: dá a volta (22:30 … 21:30), sem o próprio início', n8.length === 47 && n8[0] === '22:30 (30 min)' && n8[15] === '06:00 (8 h)' && n8[46] === '21:30 (23 h 30 min)', [n8.length, n8[0], n8[15], n8[46]]);
+            T.close(NF);
+            var LD = $id('LD'); T.open(LD);
+            var d8 = txts(LD);
+            check('8g lista da duração: 00:00 a 26:00, abre no começo', d8.length === 53 && d8[0] === '00:00' && d8[52] === '26:00' &&
+                LD.parentNode.querySelector('.is-active').getAttribute('data-value') === '00:00', [d8.length, d8[52]]);
+            itens(LD)[51].click();
+            check('8h escolher 25:30', texto(LD) === '25:30');
+
+            // ── 9. inspect e geral ──
+            var st = T.inspect(NF).state;
+            check('9a inspect mostra duration, start e overnight', st.start === '#NE' && st.overnight === true && st.duration === null && T.inspect(S).state.duration === 'signed');
+            check('9b nenhum aviso de atributo desconhecido (W001)', !avisou(/OZI-W001/));
+            check('zero erros JS', erros.length === 0, erros);
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+        }
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE ozi-time (duração e intervalo): PASSOU' : '✗ ACEITE ozi-time (duração e intervalo): FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>
