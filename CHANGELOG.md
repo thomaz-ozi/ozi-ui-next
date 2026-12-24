@@ -106,7 +106,11 @@ listed where they changed.
   - Accessible: `role="status"` (`role="alert"` for `error`), `aria-atomic`; the text is set one frame after the
     notice is in the page, so screen readers announce it. It never takes the focus. Mouse or focus over the stack
     pauses its notices, a hidden tab pauses all, and the time resumes where it stopped. Esc closes a notice only
-    with the focus on it.
+    with the focus on it; a notice already leaving (the focus still on the X that closed it) lets Esc reach the modal
+    below.
+  - **Page swaps:** when the page replaces the `<body>` with the container inside (`wire:navigate`, Turbo), its
+    notices, on screen and queued, go away with the page (their `closed` resolves); the next notice starts a clean
+    container instead of bringing the old ones back.
   - The same notice (type, title, text and position) does not repeat: the one on screen restarts its time
     (`duplicates: true` turns this off).
   - Look: the `ozi-alert` colors (`--ozi-alert-{color}-*`, `error` → `danger`) painted over a solid surface, with a

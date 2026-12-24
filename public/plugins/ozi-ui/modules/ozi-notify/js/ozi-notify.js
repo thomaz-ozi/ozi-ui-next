@@ -24,6 +24,10 @@
  *   - Sem repetir (ponto 7): mesmo tipo + título + texto + posição, na tela ou na fila, não abre outro: o da tela
  *     recomeça o tempo e pulsa; não é anunciado de novo. modules.notify.duplicates: true libera.
  *   - Visual (ponto 8): as cores do ozi-alert (K4) pelos tokens --ozi-notify-*; barra de tempo. Ver o CSS.
+ * 3.0 (2026-12-23) — K3, camada 3: o aviso saindo de cena (foco ainda no X que o fechou) não segura mais o Esc, que
+ *   vai para o modal de baixo (achado do roteiro com teclado de verdade, demo-notify.mjs). E a página que troca o
+ *   <body> com o contêiner dentro (wire:navigate, Turbo) leva os avisos junto: antes, o próximo aviso recolocava o
+ *   contêiner antigo e o aviso da página anterior voltava (achado do anel2-notify.mjs).
  *
  * Dependências: ozi.js (OZI.helpers._devWarn, OZI.lang). Usa o ozi-layer se estiver carregado (pela API pública
  * e pelos eventos do modal e do sidebar), sem depender dele. Expõe: OZI.modules.notify.
@@ -155,13 +159,38 @@
         try { if (isOpen(el)) el.hidePopover(); } catch (e) { /* já fechado */ }
     }
 
+    /**
+     * A página trocou o <body> com o contêiner dentro (wire:navigate, Turbo, um innerHTML no body): o que estava nele
+     * saiu da tela junto com a página. Sem isto, o próximo aviso recolocaria o contêiner antigo e o aviso da página
+     * anterior voltaria. Tudo dele (na tela e na fila) termina: o tempo para e o `closed` resolve.
+     */
+    function orphan(box) {
+        return box.placed && !box.el.isConnected;
+    }
+
+    function drop(box) {
+        box.shown.slice().forEach(function (n) { stopTimer(n); if (n.bar) n.bar.cancel(); finish(n); });
+        box.queue.slice().forEach(finish);
+        box.shown = [];
+        box.queue = [];
+        while (box.el.firstChild) box.el.removeChild(box.el.firstChild);
+        box.hover = false;
+        box.focus = false;
+        box.back = null;
+        box.placed = false;
+        box.el.classList.remove('ozi-notify-stack--paused');
+    }
+
     function boxOf(position) {
-        if (_boxes[position]) return _boxes[position];
+        if (_boxes[position]) {
+            if (orphan(_boxes[position])) drop(_boxes[position]);
+            return _boxes[position];
+        }
         var el = document.createElement('div');
         el.className = 'ozi-notify-stack ozi-notify-stack--' + position;
         el.setAttribute('popover', 'manual');
         el.setAttribute('data-ozi-notify-position', position);
-        var box = { el: el, position: position, shown: [], queue: [], hover: false, focus: false, back: null };
+        var box = { el: el, position: position, shown: [], queue: [], hover: false, focus: false, back: null, placed: false };
         el.addEventListener('pointerenter', function () { box.hover = true; syncPause(box); });
         el.addEventListener('pointerleave', function () { box.hover = false; syncPause(box); });
         el.addEventListener('focusin', function (e) {
@@ -178,7 +207,8 @@
         el.addEventListener('keydown', function (e) {
             if (e.key !== 'Escape') return;
             var n = recordOf(e.target);
-            if (!n) return;
+            // o aviso saindo de cena (foco ainda no X que fechou) não segura o Esc: ele vai para o modal de baixo
+            if (!n || n.state !== 'shown') return;
             e.preventDefault();
             e.stopPropagation();
             close(n);
@@ -195,10 +225,12 @@
     function place(raise) {
         var host = hostEl();
         Object.keys(_boxes).forEach(function (p) {
-            var el = _boxes[p].el;
+            var box = _boxes[p], el = box.el;
+            if (orphan(box)) drop(box);
             if (!el.firstChild) { hideBox(el); return; }
             if (el.parentNode !== host) { hideBox(el); host.appendChild(el); }
             else if (raise === true) hideBox(el);
+            box.placed = true;
             showBox(el);
         });
     }
@@ -331,7 +363,7 @@
         var title = n.el.querySelector('.ozi-notify-title');
         if (title) title.textContent = n.title;
         var msg = n.el.querySelector('.ozi-notify-message');
-        if (n.html) msg.innerHTML = n.message;   // só a ação `toast` do servidor (K3-g)
+        if (n.html) msg.innerHTML = n.message;   // só a ação `notify` do servidor (K3-g)
         else msg.textContent = n.message;
     }
 
@@ -388,6 +420,7 @@
         // quem estava com o foco no aviso não fica no vazio: o X de outro aviso do contêiner ou quem estava antes
         var hadFocus = n.el.contains(document.activeElement);
         var done = function () {
+            if (n.state === 'closed') return;   // a página trocou no meio da saída: o drop() já tirou tudo
             if (n.el.parentNode) n.el.parentNode.removeChild(n.el);
             box.shown.splice(box.shown.indexOf(n), 1);
             finish(n);

@@ -278,6 +278,19 @@ seguinte, sem roubar o foco, pausa com mouse, foco e aba escondida (o tempo cont
         fe2.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
         await wait(SAI);
         todos = check('3c Esc no aviso fecha o aviso, não o modal', !t1.el.isConnected && dlg.open) && todos;
+        // 3c2: o X fechou o aviso e o foco ainda está nele (saindo de cena): o Esc seguinte é do modal, não do aviso
+        var t2 = notify('fecha e Esc', { duration: 0 });
+        await quadro();
+        var x2 = t2.el.querySelector('.ozi-notify-close');
+        x2.focus();
+        x2.click();
+        var chegou = null;
+        var espia = function (e) { if (e.key === 'Escape') { chegou = !e.defaultPrevented; e.preventDefault(); } };
+        dlg.addEventListener('keydown', espia);
+        x2.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        dlg.removeEventListener('keydown', espia);
+        todos = check('3c2 o aviso saindo de cena não segura o Esc: ele chega ao modal', chegou === true, String(chegou)) && todos;
+        await wait(SAI);
         modal.close('mm1');
         await wait(10);
         todos = check('3d o modal começa a fechar: o contêiner volta para o <body> e segue aberto', caixa().parentNode === document.body && caixa().matches(':popover-open')) && todos;
@@ -315,6 +328,32 @@ seguinte, sem roubar o foco, pausa com mouse, foco e aba escondida (o tempo cont
             alvo2 && (alvo2.className || alvo2.tagName)) && todos;
         OZI.components.sidebar.close(sb.id);
         await wait(400);
+        await limpa();
+
+        // ── camada 3: a página que troca o <body> (wire:navigate) leva o contêiner e os avisos junto
+        var velho = notify('da página anterior', { duration: 0 });
+        var velhoFila = [];
+        for (var vf = 0; vf < 5; vf++) velhoFila.push(notify('velho ' + vf, { duration: 0 }));   // 1 na tela + 5: 1 na fila
+        await quadro();
+        var fechou = resolvido(velho.closed), fechouFila = resolvido(velhoFila[4].closed);
+        caixa().remove();   // o que o wire:navigate faz: o <body> novo não tem o contêiner
+        var novo = notify('da página nova', { duration: 0 });
+        await quadro();
+        await wait(10);
+        todos = check('10a depois da troca, o próximo aviso aparece sozinho (o da página anterior não volta)', textos() === 'da página nova' && caixa().parentNode === document.body,
+            textos()) && todos;
+        todos = check('10b os avisos da página anterior terminaram: o closed resolveu, inclusive o da fila', fechou.feito && fechouFila.feito && !velho.el.isConnected) && todos;
+        // um aviso saindo de cena no meio da troca: o fim da saída dele não tira o aviso novo da lista
+        var saindo = notify('saindo', { duration: 0 });
+        await quadro();
+        saindo.close();
+        caixa().remove();
+        var depois = notify('depois da troca', { duration: 0 });
+        await wait(SAI);
+        notify('depois da troca', { duration: 0 });   // o mesmo: o sem repetir só o reconhece se ele continua na lista
+        await quadro();
+        todos = check('10c a saída interrompida pela troca não tira o aviso novo da lista (sem cópia)', textos() === 'depois da troca', textos()) && todos;
+        depois.close();
         await limpa();
 
         todos = check('9a sem erro de JS e sem aviso inesperado', !avisos.some(function (a) { return /error|erro/i.test(a) && !/não existe/.test(a); }), avisos.join(' || ')) && todos;
