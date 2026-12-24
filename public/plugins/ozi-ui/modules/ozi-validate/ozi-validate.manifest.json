@@ -217,6 +217,42 @@
     "en": "Message when the value differs from the `data-ozi-match` field. Takes precedence over `data-ozi-required-message` for this rule",
     "es": "Mensaje cuando el valor difiere del campo de `data-ozi-match`. Prevalece sobre `data-ozi-required-message` para esta regla"
    }
+  },
+  {
+   "name": "data-ozi-format-message",
+   "shared": true,
+   "group": "messages",
+   "type": "string",
+   "default": "lang:common.format",
+   "desc": {
+    "pt-BR": "Mensagem quando o valor não tem o formato que o componente espera (ex.: uma hora no `ozi-time`). Vence o `data-ozi-required-message` para esta regra",
+    "en": "Message when the value does not have the format the component expects (e.g. a time in `ozi-time`). Takes precedence over `data-ozi-required-message` for this rule",
+    "es": "Mensaje cuando el valor no tiene el formato que el componente espera (ej.: una hora en `ozi-time`). Prevalece sobre `data-ozi-required-message` para esta regla"
+   }
+  },
+  {
+   "name": "data-ozi-range-message",
+   "shared": true,
+   "group": "messages",
+   "type": "string",
+   "default": "lang:common.range",
+   "desc": {
+    "pt-BR": "Mensagem quando o valor fica fora de uma faixa que dá a volta (ex.: `ozi-time` com `-min` 22:00 e `-max` 06:00). Vence o `data-ozi-required-message` para esta regra",
+    "en": "Message when the value is outside a wrapping range (e.g. `ozi-time` with `-min` 22:00 and `-max` 06:00). Takes precedence over `data-ozi-required-message` for this rule",
+    "es": "Mensaje cuando el valor queda fuera de un rango que da la vuelta (ej.: `ozi-time` con `-min` 22:00 y `-max` 06:00). Prevalece sobre `data-ozi-required-message` para esta regla"
+   }
+  },
+  {
+   "name": "data-ozi-step-message",
+   "shared": true,
+   "group": "messages",
+   "type": "string",
+   "default": "lang:common.step",
+   "desc": {
+    "pt-BR": "Mensagem quando o valor sai do passo (`step` nativo, ou `data-ozi-time-step` do `ozi-time`). Vence o `data-ozi-required-message` para esta regra",
+    "en": "Message when the value is off the step (native `step`, or `data-ozi-time-step` of `ozi-time`). Takes precedence over `data-ozi-required-message` for this rule",
+    "es": "Mensaje cuando el valor sale del paso (`step` nativo, o `data-ozi-time-step` de `ozi-time`). Prevalece sobre `data-ozi-required-message` para esta regla"
+   }
   }
  ],
  "shared": [],

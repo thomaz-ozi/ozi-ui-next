@@ -27,6 +27,7 @@ class OziAssets
         'load'         => 'modules/ozi-load/css/ozi-load.css',
         'select'       => 'components/ozi-select/css/ozi-select.css',
         'autocomplete' => 'components/ozi-autocomplete/css/ozi-autocomplete.css',
+        'time'         => 'components/ozi-time/css/ozi-time.css',    // 3.x (K5): só as partes do leitor de tela
         'editor'       => 'components/ozi-editor/css/ozi-editor.css',
         'auth'         => 'components/ozi-auth/css/ozi-auth.css',
         'check'        => 'components/ozi-check/css/ozi-check.css',
@@ -47,11 +48,13 @@ class OziAssets
         // o editor declara deps:['validate','editor-sanitize'] no _pluginMap,
         // então precisa vir ANTES dele — mesma ordem do _allPlugins
         'editor-sanitize'     => 'modules/ozi-editor-sanitize/js/ozi-editor-sanitize.js',
+        'time-engine'         => 'modules/ozi-time-engine/js/ozi-time-engine.js',   // 3.x (K5): o motor de hora, sem DOM
         'load-collector'      => 'modules/ozi-load/js/ozi-load-collector.js',   // 3.x L13: pelo deps
         'load'                => 'modules/ozi-load/js/ozi-load.js',
         'suggest'             => 'modules/ozi-suggest/js/ozi-suggest.js',   // 3.x: depois do load (deps, #48 S17)
         'select'              => 'components/ozi-select/js/ozi-select.js',
         'autocomplete'        => 'components/ozi-autocomplete/js/ozi-autocomplete.js',
+        'time'                => 'components/ozi-time/js/ozi-time.js',   // 3.x (K5): o campo de hora
         'editor'              => 'components/ozi-editor/js/ozi-editor.js',
         'editor-md'           => 'components/ozi-editor/js/ozi-editor-md.js',
         // 3.x (#52 E8): ferramentas table/image em módulo. Listadas, chegam no carregamento; sem a chave, o
@@ -95,6 +98,7 @@ class OziAssets
         'load'         => 'modules/ozi-load/lang/{lang}.js',
         'select'       => 'components/ozi-select/lang/{lang}.js',
         'autocomplete' => 'components/ozi-autocomplete/lang/{lang}.js',
+        'time'         => 'components/ozi-time/lang/{lang}.js',   // 3.x (K5)
         'editor'       => 'components/ozi-editor/lang/{lang}.js',
         'auth'         => 'components/ozi-auth/lang/{lang}.js',
         'search'       => 'components/ozi-search/lang/{lang}.js',
@@ -124,6 +128,7 @@ class OziAssets
         'suggest'             => ['load'],   // 3.x (#48 S17): o transporte da busca é o ozi-load
         'select'              => ['load', 'suggest', 'validate'],
         'autocomplete'        => ['load', 'suggest', 'validate'],
+        'time'                => ['time-engine', 'validate'],   // 3.x (K5)
         'editor'              => ['validate', 'editor-sanitize'],
         'editor-md'           => ['editor'],
         'editor-table'        => ['editor'],

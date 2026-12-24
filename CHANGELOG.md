@@ -188,8 +188,39 @@ listed where they changed.
   - Look only by tokens `--ozi-alert-*`, in every theme: `bootstrap5` uses the `--bs-{color}-*-subtle` variables
     (and follows `data-bs-theme`); `tailwind` reads the app palette (`--color-red-50`…) from `@theme`.
 - Manifest format 2: `"empty"` (the value of a bare attribute) also works on `enum` attributes.
+- **`ozi-time`** (3.0, new, layer 1 of 4): a time field on a plain `<input type="text" data-ozi-time>`. Key `time`
+  in `@oziScripts`/`@oziStyles` (it brings `time-engine` and `validate`).
+  - The value is always `HH:MM` in 24 h (`HH:MM:SS` with `data-ozi-time-seconds`), whatever is typed: `830`, `1430`,
+    `8:30`, `8h30`, `8.30`, `8:5` (08:05), `8pm`, `8:30 PM`. `el.value`, the form `name`, `wire:model` and
+    `form.reset()` all see that value, with no hidden field. A `TIME` column value (`08:30:00`) shows as `08:30`;
+    `08:30:15` without `-seconds` keeps its seconds and warns in development.
+  - Typing first, no mask: the text is not touched while typing. The native `input`/`change` are held until the time
+    is complete (4 digits, or a separator plus two minute digits), on Enter (before the form submits), on leaving the
+    field and on paste; then `input` + `change` + `ozi:change` go out once. A `wire:model.live` only sees whole times.
+  - ↑/↓ change the part under the cursor (hour ±1, minute ±1 or ±`data-ozi-time-step`), carrying over (`08:45` ↑
+    with step 15 → `09:00`; `23:59` → `00:00`) and stopping at `data-ozi-time-min`/`-max`. On an empty field, the
+    arrow puts the current time on the step. Tab leaves the field; `:` jumps to the minutes.
+  - `-step` is in minutes, counted from `-min`. `-min` greater than `-max` (`22:00`–`06:00`) is a range that crosses
+    midnight. Out of range or off the step, OZI does not correct the text: `ozi-validate` marks the field.
+  - `ozi:change` detail `{ component, name, value, minutes, source }` (`minutes` since 00:00). API
+    `OZI.components.time`: `init`, `get`, `getAll`, `value`, `clear`, `reload`, `destroy`, `inspect`.
+  - Screen readers: a hidden instruction linked by `aria-describedby` (`data-ozi-time-hint-message` replaces it) and a
+    hidden live region that speaks the value after the arrows ("08:00, minimum" at a limit). `inputmode="numeric"`,
+    `autocomplete="off"` and a placeholder are added only when the app did not set them.
+  - On a `type="time"` input it warns and does not mount (the browser controls that field).
+- **`OZI.modules.timeEngine`** (3.0, new; key `time-engine`): the time engine with no DOM, for the app too:
+  `parse('830')` → `{ valid, value: '08:30', minutes: 510 }`, `format`, `add('08:30', 45)`, `compare`, `inRange`,
+  `onStep`, `complete`.
+- **`ozi-validate`**: an adapter may declare `check(el)` → `{ valid, rule, params, lang }`. The field stays native
+  for the validate (required, format on an optional field, feedback, ARIA, messages) and the adapter's rules come
+  after the browser's; `lang` is the plugin's text key, used before `common.{rule}`. New rules `format`, `range` and
+  `step`, with `data-ozi-format-message`, `data-ozi-range-message`, `data-ozi-step-message` and the `common.*` keys
+  in the three languages.
+- Manifest format 2: attribute type `time` (`HH:MM` or `HH:MM:SS`); an invalid value warns and the default applies.
 
 ### Changed
+- **`ozi-validate`: a native `step` mismatch** (e.g. `<input type="number" min="0" step="5">` with 7) is now the
+  `step` rule, "Use multiples of 5." (`data-ozi-step-message`), instead of the generic "Invalid value.".
 - **The `toast` action is now `notify`** (3.x, rule "the name follows its owner"): `{ "type": "notify" }` draws an
   `ozi-notify` notice. `toast` still works as an alias with a development warning, and so do
   `registerHandler('toast', fn)` and a `toast` in `registerThemeAdapter()` (they serve both names); removed in 4.0.

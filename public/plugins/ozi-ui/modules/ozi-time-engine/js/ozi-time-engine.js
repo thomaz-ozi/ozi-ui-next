@@ -1,0 +1,190 @@
+/**
+ * ------------------------------------------
+ * ozi-time-engine
+ * ------------------------------------------
+ * Pacote ozi-ui/core 3.x — sem número próprio: a versão é a do pacote (#57).
+ *
+ * 3.0 (2026-12-24) — K5, camada 1 (ozi-time.md, ponto 1): o motor de hora, sem DOM e sem estado, no padrão do
+ *   ozi-password-rules e do ozi-editor-sanitize. Lê o que a pessoa digitou (`830` → `08:30`), formata, soma, compara,
+ *   confere faixa e passo. Quem usa: o componente ozi-time (camada 1) e, depois, o ozi-date (K6, motor comum, K5-j);
+ *   o app também pode chamar direto (conta de horas sem campo).
+ *
+ *   Leitura (ponto 3a):
+ *     - só dígitos: 1–2 = hora (`8` → 08:00); 3–4 = hora + minutos (`830`, `1430`); com segundos, 5–6 dígitos
+ *       (`83015` → 08:30:15);
+ *     - separadores `:` `h` `.` `,` espaço: `8:30`, `8h30`, `8.30`, `8,30`, `8 30`; um dígito depois do separador é o
+ *       minuto (`8:5` → 08:05); `8h` → 08:00;
+ *     - am/pm em qualquer idioma (`8pm`, `8:30 PM`, `12am` → 00:00);
+ *     - `24:00`, `83`, `25:99` não viram hora (`24:00` é do modo duração, camada 3).
+ *   Sem `seconds`, segundos que vieram (`08:30:00` de uma coluna TIME) somem quando são `:00`; outros (`08:30:15`)
+ *   ficam no valor e o resultado marca `extraSeconds` (o componente avisa, ponto 2e).
+ *
+ * Dependências: nenhuma. Expõe: OZI.modules.timeEngine.
+ * O que NÃO faz: não lê atributo, não mexe no DOM, não emite evento (é do ozi-time).
+ */
+
+(function (window) {
+    'use strict';
+
+    if (window.OZI && window.OZI.modules && window.OZI.modules.timeEngine) return;
+
+    var DAY = 86400;   // segundos num dia
+
+    function pad(n) { return (n < 10 ? '0' : '') + n; }
+
+    // am/pm no fim, com ou sem pontos e espaço (`8pm`, `8:30 PM`, `8 p.m.`)
+    var AMPM = /\s*([ap])\.?\s*m\.?$/i;
+
+    /**
+     * Lê o texto em { h, m, s, ampm } (números ainda sem conferir) ou null quando não tem forma de hora.
+     */
+    function _split(text, withSeconds) {
+        var t = String(text == null ? '' : text).trim().toLowerCase();
+        if (!t) return null;
+        var ampm = null;
+        var mm = AMPM.exec(t);
+        if (mm) { ampm = mm[1]; t = t.slice(0, mm.index).trim(); }
+        if (!t) return null;
+
+        if (/^\d+$/.test(t)) {
+            var L = t.length;
+            if (L <= 2) return { h: +t, m: 0, s: 0, ampm: ampm };
+            if (L <= 4) return { h: +t.slice(0, L - 2), m: +t.slice(L - 2), s: 0, ampm: ampm };
+            if (withSeconds && L <= 6) {
+                return { h: +t.slice(0, L - 4), m: +t.slice(L - 4, L - 2), s: +t.slice(L - 2), ampm: ampm };
+            }
+            return null;
+        }
+
+        // com separador: `8:30`, `8h30`, `8h`, `8.30`, `8,30`, `8 30`, `08:30:15`
+        var p = /^(\d{1,2})\s*(?:[:h.,]|\s)\s*(\d{1,2})?(?:\s*[:.,]\s*(\d{1,2}))?$/.exec(t);
+        if (!p) return null;
+        return { h: +p[1], m: p[2] === undefined ? 0 : +p[2], s: p[3] === undefined ? 0 : +p[3], ampm: ampm };
+    }
+
+    /**
+     * parse(texto, { seconds? }) → { valid, value, minutes, seconds, extraSeconds }
+     *   value:   'HH:MM' (ou 'HH:MM:SS' com `seconds`, ou com segundos que vieram e não são :00); null se não vira hora
+     *   minutes: minutos desde 00:00 (inteiro); seconds: segundos desde 00:00
+     */
+    function parse(text, opts) {
+        var withSeconds = !!(opts && opts.seconds);
+        var bad = { valid: false, value: null, minutes: null, seconds: null, extraSeconds: false };
+        var r = _split(text, withSeconds);
+        if (!r) return bad;
+        var h = r.h;
+        if (r.ampm) {
+            if (h < 1 || h > 12) return bad;
+            h = (h % 12) + (r.ampm === 'p' ? 12 : 0);
+        }
+        if (h > 23 || r.m > 59 || r.s > 59) return bad;
+        var total = h * 3600 + r.m * 60 + r.s;
+        var extra = !withSeconds && r.s !== 0;
+        return {
+            valid: true,
+            value: formatSeconds(total, { seconds: withSeconds || extra }),
+            minutes: h * 60 + r.m,
+            seconds: total,
+            extraSeconds: extra
+        };
+    }
+
+    /** Segundos desde 00:00 → 'HH:MM' (ou 'HH:MM:SS'); dá a volta no dia (86400 → 00:00). */
+    function formatSeconds(total, opts) {
+        var s = ((Math.round(total) % DAY) + DAY) % DAY;
+        var out = pad(Math.floor(s / 3600)) + ':' + pad(Math.floor(s / 60) % 60);
+        return (opts && opts.seconds) ? out + ':' + pad(s % 60) : out;
+    }
+
+    /** Minutos desde 00:00 → 'HH:MM' (dá a volta no dia). */
+    function format(minutes, opts) {
+        return formatSeconds(Math.round(Number(minutes) * 60), opts);
+    }
+
+    function _secondsOf(v) {
+        if (typeof v === 'number') return isFinite(v) ? Math.round(v * 60) : null;
+        var p = parse(v, { seconds: true });
+        return p.valid ? p.seconds : null;
+    }
+
+    /** add('08:30', 45) → '09:15' (minutos; negativo subtrai; dá a volta no dia). null se a hora não vale. */
+    function add(time, minutes) {
+        var s = _secondsOf(time);
+        if (s === null || !isFinite(Number(minutes))) return null;
+        var hasSec = typeof time === 'string' && parse(time, { seconds: true }).seconds % 60 !== 0;
+        return formatSeconds(s + Math.round(Number(minutes) * 60), { seconds: hasSec });
+    }
+
+    /** compare('08:30', '09:00') → -1 | 0 | 1; null se alguma não vale. Aceita minutos (número) também. */
+    function compare(a, b) {
+        var x = _secondsOf(a), y = _secondsOf(b);
+        if (x === null || y === null) return null;
+        return x < y ? -1 : (x > y ? 1 : 0);
+    }
+
+    /**
+     * inRange(hora, min, max) → true | false | null (hora inválida). min/max vazios = sem limite daquele lado.
+     * min > max (22:00–06:00) = faixa que atravessa a meia-noite, como o `type="time"` da spec (ponto 4d).
+     */
+    function inRange(time, min, max) {
+        var s = _secondsOf(time);
+        if (s === null) return null;
+        var lo = (min === null || min === undefined || min === '') ? null : _secondsOf(min);
+        var hi = (max === null || max === undefined || max === '') ? null : _secondsOf(max);
+        if (lo !== null && hi !== null && lo > hi) return s >= lo || s <= hi;
+        if (lo !== null && s < lo) return false;
+        if (hi !== null && s > hi) return false;
+        return true;
+    }
+
+    /**
+     * onStep(hora, passoEmMinutos, base?) → true | false | null. O passo conta a partir da base (o -min; sem ela,
+     * 00:00), como no nativo (ponto 4c): min 08:10 + passo 30 → 08:10, 08:40…
+     */
+    function onStep(time, step, base) {
+        var s = _secondsOf(time);
+        if (s === null) return null;
+        var st = Math.round(Number(step) * 60);
+        if (!(st > 0)) return true;
+        var b = (base === null || base === undefined || base === '') ? 0 : _secondsOf(base);
+        if (b === null) b = 0;
+        return (((s - b) % st) + st) % st === 0;
+    }
+
+    /**
+     * complete(texto, { seconds? }) → true quando o texto já diz uma hora inteira durante a digitação (ponto 3a):
+     * 4 dígitos (6 com segundos) ou separador + 2 dígitos no último pedaço. `830` não está completo (pode virar 0830).
+     */
+    function complete(text, opts) {
+        var withSeconds = !!(opts && opts.seconds);
+        var t = String(text == null ? '' : text).trim();
+        if (!t || AMPM.test(t)) return false;
+        if (/^\d+$/.test(t)) return t.length === (withSeconds ? 6 : 4) && parse(t, opts).valid;
+        var parts = t.split(/\s*(?:[:h.,]|\s)\s*/i);
+        if (parts.length !== (withSeconds ? 3 : 2)) return false;
+        return /^\d{2}$/.test(parts[parts.length - 1]) && parse(t, opts).valid;
+    }
+
+    var timeEngine = {
+        parse:         parse,
+        format:        format,
+        formatSeconds: formatSeconds,
+        add:           add,
+        compare:       compare,
+        inRange:       inRange,
+        onStep:        onStep,
+        complete:      complete
+    };
+
+    // atribuído já no carregamento (quem depende o encontra sem esperar o boot); o DOMReady repete por segurança,
+    // como no ozi-password-rules
+    function _expose() {
+        if (window.OZI && window.OZI.modules) window.OZI.modules.timeEngine = timeEngine;
+    }
+    _expose();
+    if (typeof document !== 'undefined') {
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', _expose);
+        else _expose();
+    }
+
+})(window);

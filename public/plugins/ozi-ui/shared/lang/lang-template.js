@@ -51,6 +51,9 @@
             max:      '',
             pattern:  '',
             match:    '',
+            format:   '',   // {format}
+            range:    '',   // {min} {max}
+            step:     '',   // {step}
             checkMin: '',   // {min}
             checkMax: '',   // {max}
             optional: '',

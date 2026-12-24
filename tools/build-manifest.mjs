@@ -61,7 +61,7 @@ const ATTRS_FILE = join(root, 'core', 'ozi-attrs.js');
 const LANGS = ['pt-BR', 'en', 'es'];
 // flag = a presença liga (select, autocomplete); bool = exige "true"/"false" (OZI.helpers.parseBool:
 // editor, validate). Os dois convivem na 2.x; na 3.0 tudo vira flag (decisão B25 do desenho da v3).
-const TYPES = ['flag', 'bool', 'string', 'int', 'enum', 'url', 'list', 'map'];
+const TYPES = ['flag', 'bool', 'string', 'int', 'enum', 'url', 'list', 'map', 'time'];   // time: K5 (HH:MM)
 const KINDS = ['components', 'modules', 'behaviors'];
 
 if (!SAT && !existsSync(ATTRS_FILE)) {

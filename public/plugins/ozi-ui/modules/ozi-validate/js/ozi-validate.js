@@ -37,6 +37,13 @@
  *   - adapter com `optionalFormat: true`: o `isValid` dele vale também no campo opcional (no envio e no
  *     modo interativo). Sem a marca, componente opcional continua sem barrar (como antes).
  *
+ * 3.x (2026-12-24) — para o ozi-time (K5 camada 1, ponto 6), genérico e aditivo:
+ *   - adapter com `check(el)` → `{ valid, rule, params, lang? }`: o campo continua NATIVO para o validate
+ *     (obrigatório, formato no opcional, feedback, ARIA, V6, V9, V12) e as regras do adapter entram depois das do
+ *     navegador. O adapter não pinta nada. `lang` é a chave do texto do plugin, usada antes do `common.{regra}`.
+ *   - regras novas: `format`, `range` e `step` (data-ozi-{regra}-message, common.{regra}); o `stepMismatch` do
+ *     campo nativo (ex.: <input type="number" step>) passa a `step` (era `invalid`).
+ *
  * Changelog (linha 2.x):
  *
  * Responsabilidade:
@@ -364,7 +371,15 @@
             if (vs.patternMismatch) return { valid: false, rule: 'pattern' };
             if (vs.rangeUnderflow)  return { valid: false, rule: 'min', params: { min: el.getAttribute('min') } };
             if (vs.rangeOverflow)   return { valid: false, rule: 'max', params: { max: el.getAttribute('max') } };
-            if (vs.stepMismatch)    return { valid: false, rule: 'invalid' };
+            if (vs.stepMismatch)    return { valid: false, rule: 'step', params: { step: el.getAttribute('step') } };
+        }
+
+        // [3.x K5] regras do adapter de um campo nativo (o ozi-time): depois das do navegador
+        var ra = _ruleAdapter(el);
+        if (ra) {
+            var rr = null;
+            try { rr = ra.check(el); } catch (e) { rr = null; }
+            if (rr && rr.valid === false) return rr;
         }
 
         if (el.hasAttribute('data-ozi-match')) {
@@ -395,7 +410,11 @@
         min:       'data-ozi-min-message',
         max:       'data-ozi-max-message',
         pattern:   'data-ozi-pattern-message',
-        match:     'data-ozi-match-message'
+        match:     'data-ozi-match-message',
+        // [3.x K5]
+        format:    'data-ozi-format-message',
+        range:     'data-ozi-range-message',
+        step:      'data-ozi-step-message'
     };
     var RULE_FALLBACK = {
         required:  'Campo obrigatório',
@@ -408,18 +427,26 @@
         max:       'O valor máximo é {max}.',
         pattern:   'Formato inválido.',
         match:     'Os valores não conferem.',
+        format:    'Use o formato {format}.',
+        range:     'Use um valor entre {min} e {max}.',
+        step:      'Use múltiplos de {step}.',
         invalid:   'Valor inválido.'
     };
 
-    function _ruleMessage(el, rule, params) {
+    // `langKey` (K5): o texto do plugin para a regra (ex.: time.format), antes do common.{regra}
+    function _ruleMessage(el, rule, params, langKey) {
         rule = rule || 'required';
         // [3.x V4] o apelido data-zld-required-message saiu (o W001 avisa)
         var own = RULE_ATTR[rule] ? el.getAttribute(RULE_ATTR[rule]) : null;
         if (own) return own;
         var general = el.getAttribute('data-ozi-required-message');
         if (general) return general;
-        var key  = 'common.' + rule;
         var lang = window.OZI && window.OZI.lang;
+        if (langKey && lang && typeof lang.t === 'function') {
+            var pv = lang.t(langKey, params);
+            if (pv && pv !== langKey) return pv;
+        }
+        var key  = 'common.' + rule;
         var v    = (lang && typeof lang.t === 'function') ? lang.t(key, params) : '';
         if (v && v !== key) return v;
         return String(RULE_FALLBACK[rule] || RULE_FALLBACK.invalid).replace(/\{(\w+)\}/g, function (m, k) {
@@ -475,7 +502,7 @@
         if (state === 'invalid') {
             _classListOp(el, clsInvalid, 'add');
             var r   = message ? null : _check(el);
-            var msg = message || _ruleMessage(el, r && !r.valid ? r.rule : 'required', r && r.params);
+            var msg = message || _ruleMessage(el, r && !r.valid ? r.rule : 'required', r && r.params, r && !r.valid ? r.lang : null);
             var fb  = _feedbackOf(el, true);
             if (fb) { fb.textContent = msg; fb.style.display = ''; }
             _setAria(el, fb);
@@ -549,13 +576,25 @@
     // [6] SELECAO DE ADAPTER PARA ELEMENTO
     // ---------------------------------------------
 
+    // [3.x K5] adapter com `check(el)` não é de componente: o campo segue nativo e ele só acrescenta regras
     function _getAdapter(el) {
         for (var i = 0; i < _adapters.length; i++) {
+            if (typeof _adapters[i].check === 'function') continue;
             try {
                 if (_adapters[i].match(el)) return _adapters[i];
             } catch (e) {}
         }
         return _nativeAdapter;
+    }
+
+    function _ruleAdapter(el) {
+        for (var i = 0; i < _adapters.length; i++) {
+            if (typeof _adapters[i].check !== 'function') continue;
+            try {
+                if (_adapters[i].match(el)) return _adapters[i];
+            } catch (e) {}
+        }
+        return null;
     }
 
 

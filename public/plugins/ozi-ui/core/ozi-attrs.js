@@ -39,6 +39,8 @@
  *        known(), meta(), gone(name), hintText(hint) }.
  *
  * Changelog:
+ *   - 3.x (2026-12-24, K5 ozi-time): tipo `time` no manifesto (`HH:MM` ou `HH:MM:SS`, 24 h; inválido avisa e vale o
+ *       padrão). Compartilhados novos do validate: `data-ozi-format-message`, `-range-message`, `-step-message`.
  *   - 3.x (2026-12-16, K4 ozi-alert): `"empty"` do manifesto também em `enum` (presença sem valor = um dos values).
  *   - 3.x (2026-12-15, porta dos satélites, #63 item 3): o `_registerManifest` de um namespace fora do registro
  *       gerado (plugin de satélite) põe os atributos da fatia no registro do W001 e varre a página de novo;
@@ -135,6 +137,12 @@
             internal: ['hidden']
         },
         // <<< manifest:autocomplete
+        // >>> manifest:time — gerado de components/ozi-time/ozi-time.manifest.json por tools/build-manifest.mjs; não editar à mão
+        time: {
+            author: ['', 'hint-message', 'max', 'min', 'seconds', 'step'],
+            internal: ['hint', 'live']
+        },
+        // <<< manifest:time
         // >>> manifest:editor — gerado de components/ozi-editor/ozi-editor.manifest.json por tools/build-manifest.mjs; não editar à mão
         editor: {
             author: ['class', 'counter', 'ctrl-enter', 'disabled', 'height', 'html', 'log',
@@ -251,7 +259,9 @@
         // [3.x] ozi-validate camada 2 (V6, V9, V10): o build-manifest reprova se um "shared" faltar aqui
         'data-ozi-error', 'data-ozi-match', 'data-ozi-email-message', 'data-ozi-url-message',
         'data-ozi-number-message', 'data-ozi-minlength-message', 'data-ozi-maxlength-message',
-        'data-ozi-min-message', 'data-ozi-max-message', 'data-ozi-pattern-message', 'data-ozi-match-message'];
+        'data-ozi-min-message', 'data-ozi-max-message', 'data-ozi-pattern-message', 'data-ozi-match-message',
+        // [3.x K5 camada 1, ponto 6] regras novas do validate (formato, faixa noturna, passo)
+        'data-ozi-format-message', 'data-ozi-range-message', 'data-ozi-step-message'];
     var SHARED_INTERNAL = ['data-ozi-base', 'data-ozi-locale', 'data-ozi-debug', 'data-ozi-satellites', 'data-ozi-component-hidden', 'data-ozi-group',
         'data-ozi-group-toggle', 'data-ozi-heading', 'data-ozi-class', 'data-ozi-img-tmp', 'data-ozi-page',
         // [3.x #49 A9] a <mark> do OZI.helpers.highlight (search, autocomplete). Achado do anel 2 do autocomplete: o
@@ -651,6 +661,9 @@
                 return { ok: true, value: n };
             case 'flag':
                 return { ok: true, value: true };
+            case 'time':
+                // [3.x K5] hora HH:MM (ou HH:MM:SS) em 24 h; o resto avisa e vale o padrão (ponto 4e)
+                return /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(v) ? { ok: true, value: v } : { ok: false };
             case 'bool':
                 if (v === '' || TRUE_WORDS[v.toLowerCase()]) return { ok: true, value: true };
                 if (FALSE_WORDS[v.toLowerCase()]) return { ok: true, value: false };

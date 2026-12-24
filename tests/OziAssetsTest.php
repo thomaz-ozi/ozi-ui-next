@@ -204,6 +204,25 @@ class OziAssetsTest extends TestCase
         $this->assertContains($notify, $this->pluginPaths($this->assets()->scripts(['load'])), 'o load traz o actions e o notify');
     }
 
+    public function test_time_key_brings_the_engine_and_the_validate(): void
+    {
+        // K5 camada 1: o campo de hora depende do motor (sem DOM) e do validate (adapter com check)
+        $scripts = $this->assets()->scripts(['time']);
+        $paths   = $this->pluginPaths($scripts);
+
+        $this->assertContains('modules/ozi-time-engine/js/ozi-time-engine.js', $paths);
+        $this->assertContains('modules/ozi-validate/js/ozi-validate.js', $paths);
+        $this->assertContains('components/ozi-time/js/ozi-time.js', $paths);
+        $this->assertLessThan(
+            array_search('components/ozi-time/js/ozi-time.js', $paths, true),
+            array_search('modules/ozi-time-engine/js/ozi-time-engine.js', $paths, true),
+            'o motor vem antes do campo'
+        );
+        $this->assertStringContainsString('components/ozi-time/lang/', $scripts);
+        $this->assertStringNotContainsString('OZI-W002', $scripts);
+        $this->assertContains('components/ozi-time/css/ozi-time.css', $this->pluginPaths($this->assets()->styles(['time'])));
+    }
+
     public function test_modal_and_sidebar_keys_bring_the_layer_engine(): void
     {
         $paths = $this->pluginPaths($this->assets()->scripts(['modal', 'sidebar']));

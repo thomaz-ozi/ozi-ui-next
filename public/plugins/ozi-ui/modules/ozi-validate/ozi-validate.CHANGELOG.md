@@ -2,6 +2,16 @@
 
 ---
 
+## [3.x] — 2026-12-24 · `check` no adapter e regras `format`/`range`/`step` (para o ozi-time, K5)
+
+- Adapter com `check(el)` → `{ valid, rule, params, lang }`: o campo segue **nativo** para o validate (required,
+  formato no opcional, feedback, ARIA, mensagens) e as regras do adapter vêm depois das do navegador. `lang` é a
+  chave de texto do plugin, tentada antes de `common.{regra}`. Primeiro uso: o `ozi-time`.
+- Regras novas `format`, `range`, `step`, com `data-ozi-format-message`, `data-ozi-range-message`,
+  `data-ozi-step-message` (formato de hoje, V9) e as chaves `common.*` nos três idiomas.
+- O `stepMismatch` nativo (`<input type="number" step="5">`) passa a ser a regra `step`, "Use múltiplos de 5.",
+  em vez do genérico "Valor inválido.".
+
 ## [3.x] — 2026-12-15 · `optionalFormat` no adapter (para o limite do ozi-editor, #52 E11)
 
 - Adapter com `optionalFormat: true`: o `isValid` dele vale também no campo **opcional**, no envio e no modo

@@ -42,6 +42,9 @@
  *    - (2026-12-19, K3 camada 1) entrada 'notify' (modules/ozi-notify, sem deps nem lang próprio), no 'all' antes do
  *      actions (a ação `toast` passa a usá-lo na camada 2).
  *    - (2026-12-22, K3 camada 2) 'actions' depende do 'notify' (ação `notify`, `toast` apelido; #68).
+ *    - (2026-12-24, K5 camada 1) entradas 'time-engine' (modules/ozi-time-engine, o motor de hora, sem DOM) e 'time'
+ *      (components/ozi-time; deps: time-engine, validate; lang próprio), no 'all' depois do editor-sanitize e do
+ *      autocomplete.
  *    - (2026-12-16, K1) entradas 'layer' (modules/ozi-layer, o motor), 'modal' e 'sidebar' (deps: layer), no 'all'
  *    - (2026-12-16, K1 camada 2) 'layer' depende do 'load' (conteúdo por URL) e tem lang/{lang}.js
  *      antes do alert.
@@ -243,6 +246,14 @@
             lang: null
         },
 
+        // 3.x (K5, 24/12): o motor de hora (OZI.modules.timeEngine), sem DOM; o ozi-time e, depois, o ozi-date usam
+        'time-engine': {
+            deps: [],
+            js:   'modules/ozi-time-engine/js/ozi-time-engine.js',
+            css:  null,
+            lang: null
+        },
+
         // [3.x L13] o collector é dependência declarada, não mais injetado pelo plugin
         'load-collector': {
             deps: [],
@@ -287,6 +298,14 @@
             js:   'components/ozi-autocomplete/js/ozi-autocomplete.js',
             css:  'components/ozi-autocomplete/css/ozi-autocomplete.css',
             lang: 'components/ozi-autocomplete/lang/{lang}.js'
+        },
+
+        // 3.x (K5, 24/12): o campo de hora (OZI.components.time)
+        'time': {
+            deps: ['time-engine', 'validate'],
+            js:   'components/ozi-time/js/ozi-time.js',
+            css:  'components/ozi-time/css/ozi-time.css',
+            lang: 'components/ozi-time/lang/{lang}.js'
         },
 
         'editor': {
@@ -413,11 +432,13 @@
         'actions',
         'password-rules',
         'editor-sanitize',
+        'time-engine',   // 3.x (K5): antes do time (deps)
         'load-collector',
         'load',
         'suggest',   // 3.x: depois do load (deps, #48 S17)
         'select',
         'autocomplete',
+        'time',          // 3.x (K5): o campo de hora
         'editor',
         'editor-md',
         'editor-table',

@@ -1,0 +1,23 @@
+/**
+ * components/ozi-time/css/ozi-time.css
+ * Pacote ozi-ui/core 3.x — a versão é a do pacote (#57).
+ *
+ * 3.0 (2026-12-24) — K5, camada 1: o campo de hora não muda o visual do <input> (a classe ozi-time-input é a parte
+ *   pública "control", sem estilo próprio nesta camada). Aqui só as duas partes escondidas para o leitor de tela: a
+ *   instrução (ozi-time-hint, ponto 7b) e a região viva das setas (ozi-time-live, ponto 7c).
+ */
+
+/* ─── SÓ PARA LEITOR DE TELA ───────────────────── */
+
+.ozi-time-hint,
+.ozi-time-live {
+    position:    absolute;
+    width:       1px;
+    height:      1px;
+    padding:     0;
+    margin:      -1px;
+    overflow:    hidden;
+    clip:        rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border:      0;
+}

@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-time: o campo de hora (K5, camada 1)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    .palco { position: absolute; left: -9999px; top: 0; width: 400px; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-time</code> — o campo de hora <small>(3.x, K5 camada 1, ozi-time.md pontos 1–8)</small></h1>
+<p>Critério: o motor lê o que se digita (tabela do ponto 3a); o campo é um <code>&lt;input&gt;</code> comum com
+<code>el.value</code> = <code>HH:MM</code> arrumado; a digitação não chega a quem ouve no campo até a hora ficar
+completa (Enter, saída, 4 dígitos, colar); setas na parte do cursor, com transporte, passo e limite; o validate
+trata o campo como nativo e acrescenta formato, faixa, faixa noturna e passo, com a mensagem do ozi-time;
+<code>form.reset()</code>, API, <code>destroy()</code>, instrução e região viva para o leitor de tela;
+<code>type="time"</code> não monta.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div class="palco">
+<!-- um invólucro por campo, como no markup real: o validate procura o feedback entre os irmãos do campo -->
+<form id="f" onsubmit="return false" novalidate>
+    <div><input id="tA"  name="entrada" data-ozi-time="entrada"></div>
+    <div><input id="tB"  name="servidor" data-ozi-time value="08:30:00"></div>
+    <div><input id="tC"  name="comseg" data-ozi-time value="08:30:15"></div>
+    <div><input id="tP"  name="passo" data-ozi-time="passo" data-ozi-time-step="15" data-ozi-time-min="08:00" data-ozi-time-max="18:00" placeholder="ex.: 08:00"></div>
+    <div><input id="tN"  name="noite" data-ozi-time="noite" data-ozi-time-min="22:00" data-ozi-time-max="06:00"></div>
+    <div><input id="tS"  name="seg" data-ozi-time="seg" data-ozi-time-seconds></div>
+    <div><input id="tR"  name="obrig" data-ozi-time="obrig" required></div>
+    <div><input id="tM"  name="msg" data-ozi-time="msg" data-ozi-time-step="30" data-ozi-step-message="Só de meia em meia hora."></div>
+    <div><input id="tX"  name="ruim" data-ozi-time="ruim" data-ozi-time-min="25:00"></div>
+    <div><input id="tNat" type="time" name="nativo" data-ozi-time="nativo"></div>
+    <div><input id="num" type="number" min="0" step="5" name="num" value="7"></div>
+    <button id="enviar" type="submit">Enviar</button>
+</form>
+<form id="fr" onsubmit="return false">
+    <div><input id="tReset" name="hora_reset" data-ozi-time="reset" value="0915"></div>
+</form>
+<div><input id="tFim" data-ozi-time="fim"></div>
+</div>
+
+<script>
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).join(' ')); return _warn.apply(console, arguments); };
+    var NATIVO = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    function texto(el) { return NATIVO.get.call(el); }
+</script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['time', 'validate'], lang: 'pt-BR' });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $id = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var js = function (o) { return JSON.stringify(o); };
+    // o dicionário pt-BR embutido no core/ozi-lang.js é sem acento (em observação, de antes do K5): os textos do
+    // common.* são comparados sem acento; os do ozi-time (lang próprio) são exatos
+    var semAcento = function (s) { return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, ''); };
+    // digitação de verdade: o texto pelo value nativo (cursor no fim) + input nativo
+    function digitar(el, t, tipo) {
+        el.focus();
+        NATIVO.set.call(el, t);
+        el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: tipo || 'insertText' }));
+    }
+    function sair(el) { el.dispatchEvent(new Event('blur')); el.blur(); }
+    function tecla(el, key, caret) {
+        el.focus();
+        if (caret !== undefined) el.setSelectionRange(caret, caret);
+        var ev = new KeyboardEvent('keydown', { key: key, bubbles: true, cancelable: true });
+        el.dispatchEvent(ev);
+        return ev;
+    }
+    function feedback(el) {
+        var n = el.nextElementSibling;
+        while (n && !n.hasAttribute('data-ozi-validate-feedback')) n = n.nextElementSibling;
+        return n;
+    }
+    var vered = $id('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 15s'; vered.className = 'fail'; }, 15000);
+
+    // o que chega ao próprio campo (fase alvo: é onde o wire:model ouve) e ao document (bolha)
+    var log = [], logDoc = [];
+    ['tA', 'tP', 'tN', 'tReset', 'tFim'].forEach(function (id) {
+        ['input', 'change', 'ozi:change'].forEach(function (t) {
+            $id(id).addEventListener(t, function (e) {
+                log.push({ id: id, t: t, d: t === 'ozi:change' ? e.detail : e.detail, custom: e instanceof CustomEvent });
+            });
+        });
+    });
+    document.addEventListener('input', function (e) { if (e.target === $id('tA') && !(e instanceof CustomEvent)) logDoc.push('input-nativo'); });
+    var resumo = function (id) {
+        return log.filter(function (l) { return l.id === id; }).map(function (l) {
+            if (l.t === 'ozi:change') return 'ozi:' + l.d.source + ':' + l.d.value;
+            return l.t + ':' + (l.custom ? js(l.d) : 'nativo');
+        });
+    };
+
+    OZI.ready(async function () {
+        var todos = true;
+        try {
+            await wait(50);
+            var T = OZI.components.time, E = OZI.modules.timeEngine, V = OZI.modules.validate;
+
+            // ── 1. motor (ponto 3a e 8c) ──
+            var tabela = [
+                ['8', '08:00'], ['14', '14:00'], ['830', '08:30'], ['1430', '14:30'], ['8:30', '08:30'], ['8h30', '08:30'],
+                ['8.30', '08:30'], ['8,30', '08:30'], ['8 30', '08:30'], ['8:5', '08:05'], ['8h', '08:00'], ['8pm', '20:00'],
+                ['8:30 PM', '20:30'], ['12am', '00:00'], ['24:00', null], ['83', null], ['25:99', null], ['abc', null]
+            ];
+            var erradas = tabela.filter(function (r) { return E.parse(r[0]).value !== r[1]; });
+            todos = check('1a motor: a tabela do ponto 3a inteira (' + tabela.length + ' casos)', erradas.length === 0, js(erradas)) && todos;
+            todos = check('1b motor: minutes, segundos, format, add, compare',
+                E.parse('830').minutes === 510 && E.parse('83015', { seconds: true }).value === '08:30:15' &&
+                E.format(510) === '08:30' && E.add('08:30', 45) === '09:15' && E.add('23:59', 1) === '00:00' &&
+                E.compare('08:30', '09:00') === -1 && E.compare('x', '09:00') === null) && todos;
+            todos = check('1c motor: faixa noturna (4d) e passo a partir do -min (4c)',
+                E.inRange('23:00', '22:00', '06:00') === true && E.inRange('12:00', '22:00', '06:00') === false &&
+                E.onStep('08:40', 30, '08:10') === true && E.onStep('08:07', 15) === false) && todos;
+            todos = check('1d motor: "hora completa" = 4 dígitos ou separador + 2 dígitos; 830 ainda não',
+                E.complete('1430') && E.complete('8:30') && !E.complete('830') && !E.complete('8:3')) && todos;
+
+            // ── 2. montagem (pontos 1, 7) ──
+            var a = $id('tA'), hint = a.nextElementSibling;
+            todos = check('2a monta no <input>: classe ozi-time-input; instrução escondida ligada por aria-describedby',
+                a.classList.contains('ozi-time-input') && hint && hint.hasAttribute('data-ozi-time-hint') &&
+                (a.getAttribute('aria-describedby') || '').split(' ').indexOf(hint.id) > -1 &&
+                hint.textContent === 'Hora no formato HH:MM, 24 horas. Use as setas para ajustar.', hint && hint.textContent) && todos;
+            todos = check('2b completa inputmode, autocomplete e placeholder; o placeholder do app fica',
+                a.getAttribute('inputmode') === 'numeric' && a.getAttribute('autocomplete') === 'off' &&
+                a.getAttribute('placeholder') === 'hh:mm' && $id('tP').getAttribute('placeholder') === 'ex.: 08:00' &&
+                $id('tS').getAttribute('placeholder') === 'hh:mm:ss') && todos;
+            todos = check('2c type="time": não monta e avisa (2f)',
+                !T.get($id('tNat')) && !$id('tNat').classList.contains('ozi-time-input') &&
+                avisos.some(function (w) { return /type="time"/.test(w) && /não monta/.test(w); })) && todos;
+            todos = check('2d sem OZI-W001 nos atributos do ozi-time', !avisos.some(function (w) { return /OZI-W001/.test(w); }),
+                js(avisos.filter(function (w) { return /OZI-W001/.test(w); }))) && todos;
+            todos = check('2e -min inválido ("25:00"): o core avisa e o atributo não vale (4e)',
+                T.get($id('tX')).min === null && avisos.some(function (w) { return /data-ozi-time-min/.test(w) && /25:00/.test(w); })) && todos;
+
+            // ── 3. valor vindo do servidor (2e) ──
+            todos = check('3a "08:30:00" vira "08:30" ao montar, sem evento', texto($id('tB')) === '08:30' && $id('tB').value === '08:30') && todos;
+            todos = check('3b "08:30:15" sem -seconds: mantém os segundos e avisa',
+                $id('tC').value === '08:30:15' && avisos.some(function (w) { return /08:30:15/.test(w) && /data-ozi-time-seconds/.test(w); })) && todos;
+
+            // ── 4. digitação segurada (2c, 3a) ──
+            log.length = 0; logDoc.length = 0;
+            digitar(a, '8'); digitar(a, '83'); digitar(a, '830');
+            todos = check('4a digitar 8, 83, 830: nada chega ao campo nem ao document; o texto fica como digitado',
+                resumo('tA').length === 0 && logDoc.length === 0 && texto(a) === '830', js(resumo('tA'))) && todos;
+            sair(a);
+            todos = check('4b sair do campo: texto "08:30"; ozi:change user, input e change com "08:30"',
+                texto(a) === '08:30' && js(resumo('tA')) === js(['ozi:user:08:30', 'input:"08:30"', 'change:"08:30"']), js(resumo('tA'))) && todos;
+            var last = log.filter(function (l) { return l.t === 'ozi:change'; }).pop();
+            todos = check('4c detail do ozi:change: component, name (a chave), value, minutes, source',
+                last && js(last.d) === js({ component: 'ozi-time', name: 'entrada', value: '08:30', minutes: 510, source: 'user' }), last && js(last.d)) && todos;
+            log.length = 0;
+            digitar(a, '1'); digitar(a, '14'); digitar(a, '143'); digitar(a, '1430');
+            todos = check('4d 4 dígitos = hora completa: arruma na hora ("14:30") e sai um input só',
+                texto(a) === '14:30' && js(resumo('tA')) === js(['ozi:user:14:30', 'input:"14:30"', 'change:"14:30"']), js(resumo('tA'))) && todos;
+            log.length = 0; sair(a);
+            todos = check('4e sair sem mudar: nada sai de novo', resumo('tA').length === 0, js(resumo('tA'))) && todos;
+            log.length = 0;
+            digitar(a, '8h15', 'insertFromPaste');
+            todos = check('4f colar "8h15": arruma na hora, um disparo (3d)',
+                texto(a) === '08:15' && js(resumo('tA')) === js(['ozi:user:08:15', 'input:"08:15"', 'change:"08:15"']), js(resumo('tA'))) && todos;
+            log.length = 0;
+            digitar(a, '9');
+            var enviado = null;
+            $id('f').addEventListener('submit', function once() { enviado = new FormData($id('f')).get('entrada'); $id('f').removeEventListener('submit', once); });
+            tecla(a, 'Enter');
+            $id('f').requestSubmit();
+            todos = check('4g Enter arruma antes do envio: o form leva "09:00" (3e)', enviado === '09:00' && texto(a) === '09:00', js(enviado)) && todos;
+            log.length = 0;
+            digitar(a, '25:99'); sair(a);
+            todos = check('4h "25:99": fica como digitado; el.value é o texto (2d)', texto(a) === '25:99' && a.value === '25:99' &&
+                resumo('tA')[0] === 'ozi:user:25:99') && todos;
+            digitar(a, '8'); sair(a);
+            var ev = tecla(a, ':', 1);
+            todos = check('4i ":" com ":" adiante pula para os minutos (3c)', ev.defaultPrevented && a.selectionStart === 3) && todos;
+
+            // ── 5. el.value e API (8a, 8b) ──
+            log.length = 0;
+            a.value = '1430';
+            todos = check('5a el.value = "1430": mostra "14:30", só ozi:change api (sem input/change)',
+                texto(a) === '14:30' && js(resumo('tA')) === js(['ozi:api:14:30']), js(resumo('tA'))) && todos;
+            log.length = 0; a.value = '14:30';
+            todos = check('5b mesmo valor: nada', resumo('tA').length === 0) && todos;
+            todos = check('5c API: value(chave) lê; value(chave, "9") grava "09:00"; get/getAll',
+                T.value('entrada') === '14:30' && T.value('entrada', '9') === '09:00' && T.get('entrada') === T.get(a) &&
+                T.getAll().length >= 8 && T.getAll('passo').length === 1) && todos;
+            avisos.length = 0;
+            T.value('entrada', 'abc');
+            todos = check('5d valor inválido pela API: fica no campo, com aviso (8b)', texto(a) === 'abc' &&
+                avisos.some(function (w) { return /"abc" não é uma hora/.test(w); })) && todos;
+            log.length = 0; T.clear('entrada');
+            todos = check('5e clear(): vazio, ozi:change api com ""', texto(a) === '' && a.value === '' && js(resumo('tA')) === js(['ozi:api:']), js(resumo('tA'))) && todos;
+            var ins = T.inspect($id('tP'));
+            todos = check('5f inspect: montado, passo, faixa', ins.mounted && ins.state.step === 15 && ins.state.min === '08:00' && ins.state.max === '18:00') && todos;
+
+            // ── 6. setas (3b) ──
+            var p = $id('tP');
+            p.value = '08:45'; log.length = 0;
+            tecla(p, 'ArrowUp', 4);
+            todos = check('6a ↑ nos minutos com passo 15: 08:45 → 09:00 (transporte); um disparo', texto(p) === '09:00' &&
+                js(resumo('tP')) === js(['ozi:user:09:00', 'input:"09:00"', 'change:"09:00"']), js(resumo('tP'))) && todos;
+            p.value = '08:07'; tecla(p, 'ArrowUp', 4);
+            todos = check('6b fora do passo: ↑ vai ao próximo do passo (08:07 → 08:15)', texto(p) === '08:15', texto(p)) && todos;
+            tecla(p, 'ArrowUp', 1);
+            todos = check('6c ↑ na hora: +1 h (08:15 → 09:15), cursor fica na hora', texto(p) === '09:15' && p.selectionStart === 2) && todos;
+            p.value = '17:45'; tecla(p, 'ArrowUp', 1);
+            todos = check('6d para no -max (17:45 ↑ hora → 18:00)', texto(p) === '18:00', texto(p)) && todos;
+            p.value = '08:00'; tecla(p, 'ArrowDown', 4);
+            todos = check('6e para no -min (08:00 ↓ → 08:00)', texto(p) === '08:00', texto(p)) && todos;
+            await wait(450);
+            var regiao = document.body.querySelector(':scope > [data-ozi-time-live]');
+            todos = check('6f região viva escondida fala "08:00, mínimo" (7c)', regiao && regiao.getAttribute('aria-live') === 'polite' &&
+                regiao.textContent === '08:00, mínimo', regiao && regiao.textContent) && todos;
+            var semp = $id('tFim'); T.clear('fim');
+            tecla(semp, 'ArrowUp');
+            var agora = new Date(), esperado = E.format(agora.getHours() * 60 + agora.getMinutes());
+            todos = check('6g vazio + seta = hora atual', texto(semp) === esperado || E.compare(texto(semp), esperado) === 1, texto(semp) + ' × ' + esperado) && todos;
+            semp.value = '23:59'; tecla(semp, 'ArrowUp', 4);
+            todos = check('6h sem limite: 23:59 ↑ → 00:00', texto(semp) === '00:00', texto(semp)) && todos;
+            var n = $id('tN');
+            n.value = '05:59'; tecla(n, 'ArrowUp', 4); tecla(n, 'ArrowUp', 4);
+            todos = check('6i faixa noturna 22:00–06:00: 05:59 ↑ ↑ para em 06:00', texto(n) === '06:00', texto(n)) && todos;
+            n.value = '23:59'; tecla(n, 'ArrowUp', 4);
+            todos = check('6j faixa noturna: 23:59 ↑ → 00:00 (dentro da faixa)', texto(n) === '00:00', texto(n)) && todos;
+
+            // ── 7. validate (ponto 6) ──
+            function marca(el) { V.field(el); var fb = feedback(el); return { inv: el.getAttribute('aria-invalid') === 'true', msg: fb && fb.style.display !== 'none' ? fb.textContent : '' }; }
+            a.value = 'abc';
+            var r1 = marca(a);
+            todos = check('7a formato no campo opcional: inválido, "Informe uma hora válida (HH:MM)."', r1.inv && r1.msg === 'Informe uma hora válida (HH:MM).', js(r1)) && todos;
+            a.value = '';
+            var r2 = marca(a);
+            todos = check('7b opcional vazio: neutro', !r2.inv && !r2.msg, js(r2)) && todos;
+            var r3 = marca($id('tR'));
+            todos = check('7c obrigatório vazio: "Campo obrigatório"', r3.inv && semAcento(r3.msg) === 'Campo obrigatorio', js(r3)) && todos;
+            p.value = '07:30';
+            var r4 = marca(p);
+            todos = check('7d fora da faixa: "Informe a partir de 08:00." (não corrige: o texto fica)', r4.inv && r4.msg === 'Informe a partir de 08:00.' && texto(p) === '07:30', js(r4)) && todos;
+            p.value = '18:30';
+            todos = check('7e acima: "Informe até 18:00."', marca(p).msg === 'Informe até 18:00.') && todos;
+            p.value = '08:07';
+            todos = check('7f fora do passo: "Use intervalos de 15 minutos."', marca(p).msg === 'Use intervalos de 15 minutos.') && todos;
+            p.value = '08:15';
+            var r5 = marca(p);
+            todos = check('7g certo: válido, sem mensagem', !r5.inv && !r5.msg, js(r5)) && todos;
+            n.value = '12:00';
+            todos = check('7h faixa noturna: "Use um horário entre 22:00 e 06:00."', marca(n).msg === 'Use um horário entre 22:00 e 06:00.') && todos;
+            $id('tM').value = '08:10';
+            todos = check('7i data-ozi-step-message do app vence', marca($id('tM')).msg === 'Só de meia em meia hora.') && todos;
+            var g = V.container({ container: $id('f'), silent: true });
+            var nomes = g.invalidFields.map(function (x) { return x.name; });
+            todos = check('7j o gate barra (obrigatório, faixa noturna, passo) e coleta o valor arrumado',
+                g.isValid === false && nomes.indexOf('obrig') > -1 && nomes.indexOf('noite') > -1 && nomes.indexOf('msg') > -1 &&
+                g.data.passo === '08:15', js(nomes) + ' ' + js(g.data.passo)) && todos;
+            var r6 = marca($id('num'));
+            todos = check('7k nativo <input type="number" step="5"> com 7: regra step, "Use múltiplos de 5." (6c)', r6.inv && semAcento(r6.msg) === 'Use multiplos de 5.', js(r6)) && todos;
+            todos = check('7l o time não é adapter de componente (o validate o vê como nativo)',
+                V.getAdapters().filter(function (x) { return x === 'ozi-time'; }).length === 1) && todos;
+
+            // ── 8. segundos ──
+            var s = $id('tS');
+            digitar(s, '83015'); sair(s);
+            todos = check('8a com -seconds: 83015 → 08:30:15', texto(s) === '08:30:15' && s.value === '08:30:15') && todos;
+            tecla(s, 'ArrowUp', 7);
+            todos = check('8b ↑ nos segundos: 08:30:16', texto(s) === '08:30:16', texto(s)) && todos;
+
+            // ── 9. form.reset (8a) ──
+            var rr = $id('tReset');
+            todos = check('9a valor inicial "0915" arrumado: 09:15', texto(rr) === '09:15') && todos;
+            rr.value = '10:00'; log.length = 0;
+            $id('fr').reset();
+            await wait(30);
+            todos = check('9b form.reset(): volta a 09:15 com ozi:change api', texto(rr) === '09:15' && js(resumo('tReset')) === js(['ozi:api:09:15']), js(resumo('tReset'))) && todos;
+
+            // ── 10. destroy ──
+            var fim = $id('tFim');
+            T.destroy('fim');
+            todos = check('10a destroy(): sai a instrução, a classe e o que o OZI completou; o texto fica; el.value volta a ser o nativo',
+                !T.get(fim) && !fim.classList.contains('ozi-time-input') && !fim.hasAttribute('inputmode') &&
+                !fim.hasAttribute('aria-describedby') && !(fim.nextElementSibling && fim.nextElementSibling.hasAttribute('data-ozi-time-hint')) &&
+                texto(fim) === '00:00' && (fim.value = 'livre', texto(fim) === 'livre')) && todos;
+
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            todos = false;
+        }
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE ozi-time: PASSOU' : '✗ ACEITE ozi-time: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>
