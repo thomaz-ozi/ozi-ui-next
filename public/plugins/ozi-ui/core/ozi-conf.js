@@ -169,7 +169,7 @@
             invalid:       'border-red-500 text-red-600',
             valid:         'border-green-500 text-green-600',
             formValidated: 'ozi-validated',
-            feedback:      'text-red-500 text-sm mt-1',
+            feedback:      'text-red-600 text-sm mt-1',
             button:        'px-4 py-2 bg-blue-600 text-white rounded',
             // [K2 camada 4] os mesmos textos de themes/tailwind/classmap.js (o @source dele cobre o build)
             buttonPrimary:   'px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors',

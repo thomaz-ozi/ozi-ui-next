@@ -144,6 +144,7 @@
 
     --ozi-invalid-color:        #ef4444;
     --ozi-invalid-border:       #ef4444;
+    --ozi-feedback-color:       var(--color-red-600, #dc2626);  /* texto da mensagem de erro */
     --ozi-valid-color:          #22c55e;
     --ozi-valid-border:         #22c55e;
     --ozi-feedback-font-size:   0.875rem;

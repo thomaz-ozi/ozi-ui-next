@@ -37,6 +37,8 @@
     --ozi-color-danger-light:   rgba(239, 68, 68, 0.15);
     --ozi-color-warning-light:  rgba(245, 158, 11, 0.15);
 
+    --ozi-feedback-color:       var(--color-red-400, #f87171);  /* texto da mensagem de erro */
+
     --ozi-select-bg:            #1f2937;
     --ozi-editor-toolbar-bg:    #1f2937;
     --ozi-editor-content-bg:    #111827;
@@ -76,6 +78,8 @@
 /* auto — respeita preferência do sistema (paridade com o bloco .dark acima) */
 @media (prefers-color-scheme: dark) {
     :root:not(.light):not([data-ozi-theme="light"]) {
+        --ozi-feedback-color:       var(--color-red-400, #f87171);  /* texto da mensagem de erro */
+
         --ozi-color-white:          #111827;  /* gray-900 */
         --ozi-color-gray-50:        #111827;
         --ozi-color-gray-100:       #1f2937;  /* gray-800 */

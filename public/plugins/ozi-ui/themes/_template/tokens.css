@@ -111,6 +111,8 @@
     /* --ozi-alert-radius:                ; */
     /* --ozi-alert-gap:                   ; */
     /* --ozi-alert-transition:            ; */
+    /* --ozi-time-selected-color:         ; */   /* horário escolhido na lista do ozi-time */
+
     /* --ozi-alert-primary-bg:            ; */
     /* --ozi-alert-primary-color:         ; */
     /* --ozi-alert-primary-border:        ; */
@@ -180,6 +182,7 @@
     /* ─── VALIDAÇÃO ──────────────────────────────────────── */
     /* --ozi-invalid-color:        ; */
     /* --ozi-invalid-border:       ; */
+    /* --ozi-feedback-color:       ; */   /* texto da mensagem de erro (4,5:1 sobre o fundo) */
     /* --ozi-valid-color:          ; */
     /* --ozi-valid-border:         ; */
     /* --ozi-feedback-font-size:   ; */

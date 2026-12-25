@@ -32,7 +32,7 @@
 .ozi-feedback {
     display:    none;
     font-size:  var(--ozi-feedback-font-size);
-    color:      var(--ozi-invalid-color);
+    color:      var(--ozi-feedback-color, color-mix(in srgb, var(--ozi-invalid-color) 80%, var(--ozi-color-gray-900, currentColor)));
     margin-top: var(--ozi-spacing-1);
 }
 .ozi-validated .ozi-feedback { display: block; }
@@ -41,7 +41,7 @@
 .ozi-select-feedback.is-visible {
     display:    block;
     font-size:  var(--ozi-feedback-font-size, 0.875rem);
-    color:      var(--ozi-invalid-color, var(--ozi-color-danger));
+    color:      var(--ozi-feedback-color, color-mix(in srgb, var(--ozi-invalid-color, var(--ozi-color-danger)) 80%, var(--ozi-color-gray-900, currentColor)));
     margin-top: var(--ozi-spacing-1, 0.25rem);
 }
 

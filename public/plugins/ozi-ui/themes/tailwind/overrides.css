@@ -162,6 +162,14 @@
 
 /* ─── VALIDAÇÃO — integração com Tailwind ───────────────── */
 
+/* [3.x K5] mensagem de erro: a classe do classMap (text-red-600) é a do claro; no escuro o dark.css troca o token
+ * (red-400). Não é `dark:` porque, sem configuração, ela segue o sistema operacional e não o tema da página. */
+[data-ozi-validate-feedback].text-red-600,
+.ozi-autocomplete-feedback.text-red-600,
+.ozi-editor-feedback.text-red-600 {
+    color: var(--ozi-feedback-color);
+}
+
 /* [FIX v1.0.3] O classMap.invalid deste tema é `border-red-500 text-red-600 ring-1 ring-red-500`,
  * aplicado no controle do select, no input do autocomplete e na raiz `.ozi-editor-wrap`.
  * A utility sozinha perde para a borda declarada acima e no CSS do componente (mesma

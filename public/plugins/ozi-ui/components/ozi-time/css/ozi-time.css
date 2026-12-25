@@ -32,6 +32,10 @@
  * Tokens (7b): partem dos globais do tema ativo (--ozi-color-*, --ozi-border-color, --ozi-shadow-*), que o bootstrap5
  * liga ao --bs-* (segue o data-bs-theme) e o tailwind ao @theme; o escuro vem do dark.css de cada tema. Os do item
  * são os mesmos do select (hover gray-100, escolhido primary-light).
+ *
+ * Camada 4 (contraste medido, claro e escuro, nos 3 temas): o destaque, a duração, o relógio e o texto do escolhido
+ * saem da cor do texto do tema (gray-900, que se inverte no escuro). Com os cinzas fixos o destaque sumia no escuro, e a
+ * duração e o relógio ficavam claros demais no bootstrap5; o escolhido na cor pura dava 3,4:1 (mínimo 4,5:1).
  */
 :root {
     --ozi-time-list-bg:              var(--ozi-select-bg, var(--ozi-color-white, #ffffff));
@@ -43,12 +47,12 @@
     --ozi-time-list-z:               var(--ozi-z-dropdown, 1000);
     --ozi-time-option-padding:       calc(0.375 * var(--ozi-rem, 1rem)) calc(0.75 * var(--ozi-rem, 1rem));
     --ozi-time-option-color:         var(--ozi-color-gray-900, #111827);
-    --ozi-time-option-hover-bg:      var(--ozi-color-gray-100, #f3f4f6);
+    --ozi-time-option-hover-bg:      color-mix(in srgb, var(--ozi-time-option-color) 8%, var(--ozi-time-list-bg));
     --ozi-time-option-selected-bg:   var(--ozi-color-primary-light, color-mix(in srgb, var(--ozi-color-primary, #3b82f6) 8%, #ffffff));
-    --ozi-time-option-selected-color: var(--ozi-color-primary, #3b82f6);
+    --ozi-time-option-selected-color: var(--ozi-time-selected-color, color-mix(in srgb, var(--ozi-color-primary, #3b82f6) 65%, var(--ozi-time-option-color)));
     --ozi-time-option-disabled-color: var(--ozi-color-gray-400, #9ca3af);
-    --ozi-time-option-duration-color: var(--ozi-color-gray-500, #6b7280);
-    --ozi-time-toggle-color:         var(--ozi-color-gray-500, #6b7280);
+    --ozi-time-option-duration-color: color-mix(in srgb, var(--ozi-time-option-color) 85%, var(--ozi-time-list-bg));
+    --ozi-time-toggle-color:         var(--ozi-time-option-duration-color);
     --ozi-time-toggle-size:          calc(1.25 * var(--ozi-rem, 1rem));
 }
 
@@ -132,6 +136,8 @@
     border:        var(--ozi-time-list-border);
     border-radius: var(--ozi-time-list-radius);
     box-shadow:    var(--ozi-time-list-shadow);
+    /* sem isto a barra de rolagem fica branca na lista escura */
+    scrollbar-color: color-mix(in srgb, var(--ozi-time-option-color) 45%, var(--ozi-time-list-bg)) transparent;
 }
 
 /* sem a Popover API: abre para cima colado no campo (S7) */

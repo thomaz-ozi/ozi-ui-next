@@ -562,7 +562,7 @@
 .ozi-select-feedback.is-visible {
     display:    block;
     font-size:  var(--ozi-feedback-font-size, calc(0.875 * var(--ozi-rem, 1rem)));
-    color:      var(--ozi-select-invalid-color);
+    color:      var(--ozi-feedback-color, color-mix(in srgb, var(--ozi-select-invalid-color) 80%, var(--ozi-color-gray-900, currentColor)));
     margin-top: var(--ozi-spacing-1, calc(0.25 * var(--ozi-rem, 1rem)));
 }
 

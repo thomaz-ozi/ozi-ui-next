@@ -10,6 +10,9 @@
  *   - v1.0.1: [FIX] Dark mode respeita data-ozi-theme="light" (o @media era `:root` sem guarda)
  *     e ganha o bloco por atributo [data-ozi-theme="dark"]. Pacote 2.8.0.
  *
+ * 3.x (K5 camada 4): o texto da mensagem de erro tem cor própria, --ozi-feedback-color (o vermelho puro dava 3,8:1, o
+ * mínimo é 4,5:1). Sem o token, é a --ozi-invalid-color com 20% da cor do texto; a borda e o ícone não mudam.
+ *
  * Responsabilidade:
  *   - Visual de validação para .ozi-invalid e .ozi-valid
  *   - Cobre: input, select, textarea, checkbox, radio, file
@@ -180,7 +183,7 @@ textarea.ozi-invalid ~ .ozi-feedback,
 input[type="checkbox"].ozi-invalid ~ .ozi-feedback,
 input[type="radio"].ozi-invalid    ~ .ozi-feedback {
     display: block;
-    color:   var(--ozi-invalid-color);
+    color:   var(--ozi-feedback-color, color-mix(in srgb, var(--ozi-invalid-color) 80%, var(--ozi-color-gray-900, currentColor)));
 }
 
 /* mostra feedback quando campo tem ozi-valid */
@@ -240,7 +243,7 @@ textarea.ozi-valid ~ .valid-feedback {
 .input-group.ozi-invalid ~ .ozi-feedback,
 .input-group.ozi-invalid ~ .invalid-feedback {
     display: block;
-    color:   var(--ozi-invalid-color);
+    color:   var(--ozi-feedback-color, color-mix(in srgb, var(--ozi-invalid-color) 80%, var(--ozi-color-gray-900, currentColor)));
 }
 
 .input-group.ozi-valid ~ .ozi-feedback,

@@ -254,6 +254,10 @@ listed where they changed.
 - Manifest format 2: attribute type `time` (`HH:MM` or `HH:MM:SS`); an invalid value warns and the default applies.
 
 ### Changed
+- **Error message text is darker** (`default` and `tailwind` themes; it was 3.8:1, below the 4.5:1 minimum). New token
+  `--ozi-feedback-color`; without it, `--ozi-invalid-color` mixed with 20% of the text color. Border and icon are
+  unchanged. In the `tailwind` classMap, `feedback` is now `text-red-600` (red-400 in the dark, through the theme's
+  `overrides.css` and `dark.css`).
 - **`ozi-validate`: a native `step` mismatch** (e.g. `<input type="number" min="0" step="5">` with 7) is now the
   `step` rule, "Use multiples of 5." (`data-ozi-step-message`), instead of the generic "Invalid value.".
 - **The `toast` action is now `notify`** (3.x, rule "the name follows its owner"): `{ "type": "notify" }` draws an
