@@ -258,6 +258,10 @@ listed where they changed.
   mixed with 35% of the text color. New token `--ozi-option-selected-color`, shared with `ozi-time`; the check box of the
   multiple select stays in the primary color (`--ozi-select-check-bg`). In the `bootstrap5` dark theme `gray-700` is now
   inverted: plain options were almost unreadable (1.4:1).
+- **More contrast fixes:** the counter of the multiple `ozi-select` uses the chosen option's colors (the themes no longer
+  define `--ozi-select-count-bg` and `--ozi-select-count-color`; an app still can); in the `bootstrap5` dark theme
+  `gray-200` is a background shade (secondary button, `ozi-auth` badge); in the `tailwind` dark theme the option under the
+  mouse is highlighted again.
 - **Error message text is darker** (`default` and `tailwind` themes; it was 3.8:1, below the 4.5:1 minimum). New token
   `--ozi-feedback-color`; without it, `--ozi-invalid-color` mixed with 20% of the text color. Border and icon are
   unchanged. In the `tailwind` classMap, `feedback` is now `text-red-600` (red-400 in the dark, through the theme's

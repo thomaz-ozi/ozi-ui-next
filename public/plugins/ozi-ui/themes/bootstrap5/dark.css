@@ -20,7 +20,7 @@
     --ozi-color-white:          var(--bs-body-bg,         #212529);
     --ozi-color-gray-50:        var(--bs-tertiary-bg,     #2b3035);
     --ozi-color-gray-100:       var(--bs-secondary-bg,    #343a40);
-    --ozi-color-gray-200:       var(--bs-tertiary-color,  #495057);
+    --ozi-color-gray-200:       color-mix(in srgb, var(--bs-secondary-bg, #343a40) 95%, #ffffff);   /* fundo: até aqui vinha a --bs-tertiary-color, que é de texto */
     --ozi-color-gray-300:       var(--bs-border-color,    #495057);
     --ozi-color-gray-700:       var(--bs-body-color,      #dee2e6);
     --ozi-color-gray-900:       var(--bs-body-color,      #dee2e6);
@@ -47,7 +47,7 @@
         --ozi-color-white:         #212529;
         --ozi-color-gray-50:       #2b3035;
         --ozi-color-gray-100:      #343a40;
-        --ozi-color-gray-200:      #495057;
+        --ozi-color-gray-200:      #3e444a;
         --ozi-color-gray-300:      #495057;
         --ozi-color-gray-700:      #dee2e6;
         --ozi-color-gray-900:      #dee2e6;

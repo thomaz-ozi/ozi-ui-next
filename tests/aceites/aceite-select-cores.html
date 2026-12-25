@@ -10,17 +10,20 @@
 <link rel="stylesheet" href="../plugins/ozi-ui/shared/css/ozi-utilities.css">
 <link rel="stylesheet" href="../plugins/ozi-ui/modules/ozi-validate/css/ozi-validate.css">
 <link rel="stylesheet" href="../plugins/ozi-ui/components/ozi-select/css/ozi-select.css">
+<link rel="stylesheet" href="../plugins/ozi-ui/components/ozi-modal/css/ozi-modal.css">
+<link rel="stylesheet" href="../plugins/ozi-ui/components/ozi-auth/css/ozi-auth.css">
 <style>
     /* o Bootstrap 5.3 (as variáveis que o tema lê) */
     html.bs { --bs-body-bg: #fff; --bs-body-color: #212529; --bs-primary-text-emphasis: #052c65; --bs-primary-bg-subtle: #cfe2ff; }
-    html.bs[data-bs-theme="dark"] { --bs-body-bg: #212529; --bs-body-color: #adb5bd; --bs-secondary-bg: #343a40; --bs-tertiary-bg: #2b3035; --bs-primary-text-emphasis: #6ea8fe; --bs-primary-bg-subtle: #031633; }
+    html.bs[data-bs-theme="dark"] { --bs-body-bg: #212529; --bs-body-color: #adb5bd; --bs-secondary-bg: #343a40; --bs-tertiary-bg: #2b3035; --bs-tertiary-color: rgba(173, 181, 189, .5); --bs-primary-text-emphasis: #6ea8fe; --bs-primary-bg-subtle: #031633; }
     #palco { background: var(--ozi-select-bg, #fff); padding: 1rem; }
 </style>
 </head>
 <body>
 <h1>Aceite cores do <code>ozi-select</code> <small>(K5, camada 4: contraste)</small></h1>
 <p>Critério: nos temas default, tailwind e bootstrap5, no claro e no escuro, e nas duas ordens de CSS (tema antes ou depois
-do componente), a opção comum, a escolhida e o cabeçalho de grupo escolhido têm contraste ≥ 4,5:1; o quadradinho da seleção
+do componente), a opção comum, a escolhida, o cabeçalho de grupo
+escolhido, o contador, o "Cancelar" do modal e o selo do ozi-auth têm contraste ≥ 4,5:1; o destaque do mouse se vê; o quadradinho da seleção
 múltipla segue na cor primária; a marca do app chega ao texto da escolhida.</p>
 <div id="palco"></div>
 <ul id="resultados"></ul>
@@ -68,7 +71,19 @@ múltipla segue na cor primária; a marca do app chega ao texto da escolhida.</p
     }
     $('palco').innerHTML = '<div class="ozi-select-option" id="comum">Um</div><div class="ozi-select-option is-selected" id="escolhida">Dois</div>' +
         '<div class="ozi-select-group-label is-group-selected" id="grupo">Grupo</div>' +
-        '<div class="ozi-select-option has-check is-selected"><span class="ozi-select-check" id="caixa"></span>Três</div><i id="primaria" style="color:var(--ozi-color-primary)"></i>';
+        '<div class="ozi-select-option has-check is-selected"><span class="ozi-select-check" id="caixa"></span>Três</div><span class="ozi-select-multiple-count" id="contador">3</span><button class="ozi-modal-btn ozi-btn-secondary" id="cancelar">Cancelar</button>' +
+        '<b id="selo" style="background:var(--ozi-auth-badge-bg);color:var(--ozi-auth-badge-color)">selo</b><i id="primaria" style="color:var(--ozi-color-primary)"></i>';
+    // o fundo do :hover sem mouse: a última regra .ozi-select-option:hover das folhas, resolvida num elemento
+    function fundoDoMouse() {
+        var v = '';
+        Array.prototype.forEach.call(document.styleSheets, function (sh) {
+            Array.prototype.forEach.call(sh.cssRules, function (x) {
+                if (x.selectorText === '.ozi-select-option:hover') v = /background(?:-color)?:\s*([^;]+);/.exec(x.cssText)[1];
+            });
+        });
+        var i = document.createElement('i'); i.style.backgroundColor = v; $('palco').appendChild(i);
+        var c = getComputedStyle(i).backgroundColor; i.remove(); return c;
+    }
     (async function () {
         var ok = true, n = 0, temas = ['default', 'tailwind', 'bootstrap5'], sel = document.querySelector('link[href*="ozi-select.css"]');
         for (var ordem of ['componente depois', 'tema depois']) {
@@ -80,10 +95,12 @@ múltipla segue na cor primária; a marca do app chega ao texto da escolhida.</p
                 for (var m of ['light', 'dark']) {
                     html.setAttribute('data-ozi-theme', m); html.setAttribute('data-bs-theme', m); await wait(300);
                     var base = px(getComputedStyle($('palco')).backgroundColor), rs = {};
-                    ['comum', 'escolhida', 'grupo'].forEach(function (id) { var cs = getComputedStyle($(id)); rs[id] = +razao(px(cs.color), sobre(px(cs.backgroundColor), base)).toFixed(2); });
+                    ['comum', 'escolhida', 'grupo', 'contador', 'cancelar', 'selo'].forEach(function (id) { var cs = getComputedStyle($(id)); rs[id] = +razao(px(cs.color), sobre(px(cs.backgroundColor), base)).toFixed(2); });
                     var nome = tema + ' ' + m + ' (' + ordem + ')';
                     ok = check(++n + '. ' + nome + ': textos ≥ 4,5:1 no fundo ' + (m === 'light' ? 'claro' : 'escuro'),
                         Object.keys(rs).every(function (k) { return rs[k] >= 4.5; }) && (m === 'light' ? lum(base) > 0.5 : lum(base) < 0.2), JSON.stringify(rs)) && ok;
+                    var hv = lum(sobre(px(fundoDoMouse()), base));
+                    ok = check(++n + '. ' + nome + ': o destaque do mouse se vê na lista', Math.abs(hv - lum(base)) > 0.008, lum(base).toFixed(3) + ' → ' + hv.toFixed(3)) && ok;
                     ok = check(++n + '. ' + nome + ': o quadradinho segue na primária',
                         px(getComputedStyle($('caixa')).backgroundColor).join() === px(getComputedStyle($('primaria')).color).join()) && ok;
                 }

@@ -78,8 +78,6 @@
     --ozi-select-option-selected-bg:var(--ozi-color-primary-light);
     /* [3.x B23] usados pelo ozi-select e antes só pelo valor de reserva do var() */
     --ozi-select-check-color:            var(--ozi-color-white, #ffffff);
-    --ozi-select-count-bg:               var(--ozi-color-primary-light);
-    --ozi-select-count-color:            var(--ozi-color-primary);
     --ozi-select-creatable-color:        var(--ozi-color-primary);
     --ozi-select-footer-color:           var(--ozi-color-primary);
     --ozi-select-footer-hover-bg:        var(--ozi-color-gray-100);

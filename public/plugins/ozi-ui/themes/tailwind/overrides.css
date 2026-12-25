@@ -134,9 +134,9 @@
     gap:         .5rem;
     color:       var(--ozi-color-gray-900, #111827);
 }
-.ozi-select-option:hover        { background: var(--ozi-color-gray-100); }
+.ozi-select-option:hover        { background: var(--ozi-select-hover-bg); }   /* no escuro a gray-100 é o fundo da lista */
 .ozi-select-option.is-selected  { background: var(--ozi-color-primary-light); color: var(--ozi-select-selected-color); }
-.ozi-select-option.is-highlighted { background: var(--ozi-color-gray-100); }
+.ozi-select-option.is-highlighted { background: var(--ozi-select-hover-bg); }
 
 .ozi-select-search {
     width:         100%;

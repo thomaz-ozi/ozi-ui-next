@@ -136,10 +136,11 @@ rótulo, grupo, status); 8 partes públicas no manifesto.</p>
                 cs(ctl).borderTopColor === 'rgb(255, 0, 0)' && cs(tag).color === 'rgb(0, 128, 0)', cs(ctl).borderTopColor + ' / ' + cs(tag).color) && todos;
             root.style.removeProperty('--ozi-select-border');
             root.style.removeProperty('--ozi-select-tag-color');
-            var faltavam = ['--ozi-select-check-color', '--ozi-select-count-bg', '--ozi-select-count-color', '--ozi-select-creatable-color',
+            // o contador (-count-bg, -count-color) saiu dos temas: segue o item escolhido, na regra (aceite-select-cores)
+            var faltavam = ['--ozi-select-check-color', '--ozi-select-creatable-color',
                 '--ozi-select-footer-color', '--ozi-select-footer-hover-bg', '--ozi-select-option-action-color', '--ozi-select-option-action-hover-bg'];
             var vazios = faltavam.filter(function (t) { return !cs(document.documentElement).getPropertyValue(t).trim(); });
-            todos = check('2b os 8 tokens usados sem definição agora estão no tema', vazios.length === 0, vazios.join(', ')) && todos;
+            todos = check('2b os 6 tokens usados sem definição agora estão no tema', vazios.length === 0, vazios.join(', ')) && todos;
 
             // 3. S7: abrir para cima
             S.open('baixo');
