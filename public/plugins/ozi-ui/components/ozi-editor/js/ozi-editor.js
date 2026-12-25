@@ -4013,7 +4013,9 @@
             },
             isValid:  function (el) { var i = _resolve(el); return i ? i.isValid()  : true; },
             getValue: function (el) { var i = _resolve(el); return i ? i.getValue() : _getRaw(el); },
-            setState: function (el, state) { var i = _resolve(el); if (i) i.setState(state); }
+            setState: function (el, state) { var i = _resolve(el); if (i) i.setState(state); },
+            // [3.x K5] quem recebe o foco: o validate põe o aria-required aqui, e não no textarea escondido
+            control:  function (el) { var i = _resolve(el); return i ? i.content : null; }
         });
     }
 

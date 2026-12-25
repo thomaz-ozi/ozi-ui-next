@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>OZI-UI 3.x — Aceite obrigatório anunciado (K5, camada 4)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    .pass { color: #15803d; } .fail { color: #b91c1c; } #veredito { font-weight: bold; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>aria-required</code> <small>(K5, camada 4: leitor de tela)</small></h1>
+<p>Critério: o campo com <code>data-ozi-required</code> é anunciado como obrigatório antes do erro; acompanha o atributo;
+volta depois de um redesenho; o que o app escreveu não é tocado.</p>
+<form id="f">
+    <label>Texto <input type="text" id="texto" name="texto" data-ozi-required></label>
+    <label>Hora <input type="text" id="hora" name="hora" data-ozi-time data-ozi-time-list="button" data-ozi-required></label>
+    <label>Área <textarea id="area" name="area" data-ozi-required="true"></textarea></label>
+    <label>Lista <select id="lista" name="lista" data-ozi-required><option value="">-</option></select></label>
+    <label><input type="checkbox" id="aceito" name="aceito" data-ozi-required> Aceito</label>
+    <label>Desligado <input type="text" id="desligado" name="desligado" data-ozi-required="false"></label>
+    <label>Opcional <input type="text" id="opcional" name="opcional"></label>
+    <label>Nativo <input type="text" id="nativo" name="nativo" required></label>
+    <label>Do app <input type="text" id="doapp" name="doapp" data-ozi-required aria-required="false"></label>
+    <div role="radiogroup" id="grupo" aria-label="Turno">
+        <label><input type="radio" id="r1" name="turno" value="d" data-ozi-required> Dia</label>
+        <label><input type="radio" id="r2" name="turno" value="n"> Noite</label>
+    </div>
+    <textarea id="ed" name="ed" data-ozi-editor-html="ed" data-ozi-required></textarea>
+</form>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['validate', 'time', 'editor'], lang: 'pt-BR' });
+    var erros = []; window.addEventListener('error', function (e) { erros.push(e.message); });
+    var $ = function (id) { return document.getElementById(id); }, ok = true;
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var req = function (id) { return $(id).getAttribute('aria-required'); };
+    function check(nome, certo, extra) {
+        var li = document.createElement('li'); li.className = certo ? 'pass' : 'fail';
+        li.textContent = (certo ? '✓ ' : '✗ ') + nome + (extra !== undefined ? ' — ' + JSON.stringify(extra) : '');
+        $('resultados').appendChild(li); ok = ok && certo;
+    }
+    (async function () {
+        for (var t = 0; t < 8000 && !(window.OZI && OZI.components && OZI.components.time && OZI.components.time.get($('hora')) && document.querySelector('.ozi-editor-content') && OZI.modules.validate); t += 50) await wait(50);
+        await wait(300);
+        var on = ['texto', 'hora', 'area', 'lista', 'aceito'].map(function (i) { return [i, req(i)]; });
+        check('1. texto, hora, textarea, select e caixa obrigatórios: aria-required="true" sem validar nada', on.every(function (x) { return x[1] === 'true'; }), on);
+        check('2. opcional, data-ozi-required="false" e required nativo: sem aria-required', ['opcional', 'desligado', 'nativo'].every(function (i) { return req(i) === null; }));
+        check('3. rádio: no grupo (role="radiogroup"), não em cada opção', req('grupo') === 'true' && req('r1') === null && req('r2') === null, [req('grupo'), req('r1')]);
+        var ed = document.querySelector('.ozi-editor-content');
+        check('4. editor: em quem recebe o foco, não no textarea escondido', ed.getAttribute('aria-required') === 'true' && req('ed') === null, [ed.getAttribute('aria-required'), req('ed')]);
+        check('5. o aria-required do app fica como está', req('doapp') === 'false');
+        ['texto', 'hora', 'grupo'].forEach(function (i) { $(i).removeAttribute('aria-required'); });   // o redesenho: o HTML do servidor não o traz
+        OZI.hooks.afterRender.run($('f')); await wait(100);
+        check('6. volta depois do redesenho', ['texto', 'hora', 'grupo'].every(function (i) { return req(i) === 'true'; }));
+        $('texto').removeAttribute('data-ozi-required'); $('opcional').setAttribute('data-ozi-required', ''); $('doapp').removeAttribute('data-ozi-required');
+        OZI.hooks.afterRender.run($('f')); await wait(100);
+        check('7. acompanha o data-ozi-required, sem tirar o que é do app', req('texto') === null && req('opcional') === 'true' && req('doapp') === 'false', [req('texto'), req('opcional'), req('doapp')]);
+        $('desligado').setAttribute('data-ozi-required', 'true');
+        OZI.modules.validate.container({ $container: $('f') });
+        check('8. mudou sem redesenho: a validação do formulário também atualiza', req('desligado') === 'true' && $('hora').getAttribute('aria-invalid') === 'true');
+        check('sem erros de JS', erros.length === 0, erros);
+        $('veredito').textContent = ok ? '✓ ACEITE validate-aria-required: PASSOU' : '✗ ACEITE validate-aria-required: FALHOU';
+        $('veredito').className = ok ? 'pass' : 'fail';
+    })().catch(function (e) { $('veredito').textContent = '✗ ACEITE validate-aria-required: FALHOU — ' + e.message; });
+</script>
+</body>
+</html>

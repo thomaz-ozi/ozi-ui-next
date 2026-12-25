@@ -177,6 +177,7 @@
 
 .ozi-time-option.is-selected::after {
     content:     "\2713";
+    content:     "\2713" / "";   /* só na tela: o leitor de tela já diz "selecionado" (aria-selected) */
     float:       right;
     margin-left: calc(0.75 * var(--ozi-rem, 1rem));
 }

@@ -33,6 +33,9 @@
  *   - V10 data-ozi-match="name|#id"; a confirmação é revista quando o campo de origem muda.
  *   - V12 OZI.modules.validate.reset(escopo).
  *
+ * 3.x (2026-12-25, K5 camada 4) — o leitor de tela diz que o campo é obrigatório ANTES do erro: aria-required nos
+ *   campos com data-ozi-required (ver _markRequired). Adapter: `control(el)` = o elemento que recebe o foco.
+ *
  * 3.x (2026-12-09) — para o adapter do ozi-check (#47 C5), genérico (o validate não conhece o plugin):
  *   - adapter com `selector`: elementos que são campo dele sem ser input nem ter data-ozi-required entram na
  *     coleta (o container com -min/-max);
@@ -715,6 +718,7 @@
             var scopeEl = containerArg ? helpers.toElement(containerArg) : document;
             fields = _collectFields(scopeEl);
         }
+        _markRequired(fields);
 
         fields.forEach(function (el) {
             var adapter  = _getAdapter(el);
@@ -791,6 +795,43 @@
             ldValidate:      invalidFields.length,
             zldValidateName: invalidFields.map(function (f) { return f.name; })
         };
+    }
+
+
+    // ---------------------------------------------
+    // [8a] OBRIGATÓRIO ANUNCIADO — aria-required
+    // ---------------------------------------------
+
+    var _ariaReq = new WeakSet();   // onde o aria-required é nosso: o que o app escreveu não é tocado
+    // sem papel que aceite aria-required (o rádio: quem aceita é o grupo, role="radiogroup")
+    var NO_ARIA_REQ = { radio: 1, hidden: 1, button: 1, submit: 1, reset: 1, image: 1, range: 1, color: 1, file: 1 };
+
+    /** Quem recebe o aria-required do campo; null = ninguém (o `required` nativo já é anunciado; o componente cuida do seu). */
+    function _requiredTarget(el, adapter) {
+        if (adapter !== _nativeAdapter) return typeof adapter.control === 'function' ? _call(adapter, 'control', el) || null : null;
+        if (el.required || !_nativeAdapter.match(el)) return null;
+        var type = el.tagName === 'INPUT' ? el.type : '';
+        if (type === 'radio') return el.closest('[role="radiogroup"]');
+        return NO_ARIA_REQ[type] ? null : el;
+    }
+
+    /** Põe e tira o aria-required conforme o data-ozi-required de agora (o redesenho do Livewire também o apaga). */
+    function _markRequired(fields) {
+        // antes do OZI de pé, o adapter de um componente pode não ter chegado e a marca cairia no elemento errado
+        if (window.OZI && window.OZI.isReady === false) return;
+        var on = [], off = [];
+        fields.forEach(function (el) {
+            var adapter = _getAdapter(el), t = _requiredTarget(el, adapter);
+            if (t) (_isRequired(el, adapter) ? on : off).push(t);
+        });
+        off.forEach(function (t) {
+            if (_ariaReq.has(t) && on.indexOf(t) === -1) { t.removeAttribute('aria-required'); _ariaReq.delete(t); }
+        });
+        on.forEach(function (t) {
+            if (t.hasAttribute('aria-required')) return;
+            t.setAttribute('aria-required', 'true');
+            _ariaReq.add(t);
+        });
     }
 
 
@@ -1253,9 +1294,13 @@
         // [3.x V6] o erro do servidor (data-ozi-error) aparece na página e em todo conteúdo novo (morph do
         // Livewire, resposta do ozi-load); o replay do ozi-hooks cobre a 1ª passada
         if (window.OZI && window.OZI.hooks) {
+            if (typeof window.OZI.ready === 'function') window.OZI.ready(function () { _markRequired(_collectFields(document)); });
             window.OZI.hooks.afterRender.register('module:validate', function (root) {
                 _initInteractive();
-                Promise.resolve().then(function () { _restoreMarks(root); });   // depois dos componentes relerem os atributos
+                Promise.resolve().then(function () {
+                    _restoreMarks(root);
+                    _markRequired(_collectFields(root && root.querySelectorAll ? root : document));
+                });   // depois dos componentes relerem os atributos
                 _applyServerErrors(root);
             });
         } else {

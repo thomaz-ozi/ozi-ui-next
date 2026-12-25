@@ -254,6 +254,10 @@ listed where they changed.
 - Manifest format 2: attribute type `time` (`HH:MM` or `HH:MM:SS`); an invalid value warns and the default applies.
 
 ### Changed
+- **Required fields are announced as required by screen readers before any error:** `ozi-validate` puts
+  `aria-required="true"` on every field with `data-ozi-required` (for radios, on the `role="radiogroup"` around them; in
+  `ozi-editor`, on the editing area) and keeps it after a Livewire update. An `aria-required` written by the app is not
+  touched. Adapters may declare `control(el)`, the element that receives the focus.
 - **`ozi-select`: the chosen option's text has enough contrast** (it was 3.3:1, now at least 4.5:1): the primary color
   mixed with 35% of the text color. New token `--ozi-option-selected-color`, shared with `ozi-time`; the check box of the
   multiple select stays in the primary color (`--ozi-select-check-bg`). In the `bootstrap5` dark theme `gray-700` is now
