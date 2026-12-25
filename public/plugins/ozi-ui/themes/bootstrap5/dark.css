@@ -6,6 +6,9 @@
  *         (que o tokens.css liga ao --bs-primary): color-mix 15% translúcido = o
  *         rgba(13,110,253,.15) de antes com o azul padrão do Bootstrap.
  *
+ * 3.x (2026-12-24): o gray-700 também se inverte (o texto comum do ozi-select ficava em 1,4:1); cor do item escolhido e
+ * da mensagem de erro.
+ *
  * Dark mode para tema Bootstrap 5.
  * Bootstrap 5.3+ suporta data-bs-theme="dark" nativamente.
  * Este arquivo ajusta os tokens --ozi-* para o contexto dark do BS5.
@@ -19,7 +22,11 @@
     --ozi-color-gray-100:       var(--bs-secondary-bg,    #343a40);
     --ozi-color-gray-200:       var(--bs-tertiary-color,  #495057);
     --ozi-color-gray-300:       var(--bs-border-color,    #495057);
+    --ozi-color-gray-700:       var(--bs-body-color,      #dee2e6);
     --ozi-color-gray-900:       var(--bs-body-color,      #dee2e6);
+
+    --ozi-option-selected-color: color-mix(in srgb, var(--bs-primary-text-emphasis, #6ea8fe) 75%, #ffffff);
+    --ozi-feedback-color:       var(--bs-form-invalid-color, #ea868f);
 
     --ozi-border-color:         var(--bs-border-color,    #495057);
 
@@ -42,7 +49,10 @@
         --ozi-color-gray-100:      #343a40;
         --ozi-color-gray-200:      #495057;
         --ozi-color-gray-300:      #495057;
+        --ozi-color-gray-700:      #dee2e6;
         --ozi-color-gray-900:      #dee2e6;
+        --ozi-option-selected-color: color-mix(in srgb, #6ea8fe 75%, #ffffff);
+        --ozi-feedback-color:      #ea868f;
         --ozi-border-color:        #495057;
         --ozi-select-bg:           #212529;
         --ozi-editor-toolbar-bg:   #2b3035;

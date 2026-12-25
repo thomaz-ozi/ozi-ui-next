@@ -49,7 +49,7 @@
     --ozi-time-option-color:         var(--ozi-color-gray-900, #111827);
     --ozi-time-option-hover-bg:      color-mix(in srgb, var(--ozi-time-option-color) 8%, var(--ozi-time-list-bg));
     --ozi-time-option-selected-bg:   var(--ozi-color-primary-light, color-mix(in srgb, var(--ozi-color-primary, #3b82f6) 8%, #ffffff));
-    --ozi-time-option-selected-color: var(--ozi-time-selected-color, color-mix(in srgb, var(--ozi-color-primary, #3b82f6) 65%, var(--ozi-time-option-color)));
+    --ozi-time-option-selected-color: var(--ozi-option-selected-color, color-mix(in srgb, var(--ozi-color-primary, #3b82f6) 65%, var(--ozi-time-option-color)));
     --ozi-time-option-disabled-color: var(--ozi-color-gray-400, #9ca3af);
     --ozi-time-option-duration-color: color-mix(in srgb, var(--ozi-time-option-color) 85%, var(--ozi-time-list-bg));
     --ozi-time-toggle-color:         var(--ozi-time-option-duration-color);

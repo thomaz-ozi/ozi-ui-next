@@ -129,7 +129,7 @@
     gap:         .5rem;
 }
 .ozi-select-option:hover     { background: var(--ozi-color-gray-100); }
-.ozi-select-option.is-selected { background: var(--ozi-color-primary-light); color: var(--ozi-color-primary); }
+.ozi-select-option.is-selected { background: var(--ozi-color-primary-light); color: var(--ozi-select-selected-color); }
 
 .ozi-select-search {
     width:         100%;

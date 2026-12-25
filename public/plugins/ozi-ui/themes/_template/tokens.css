@@ -111,7 +111,7 @@
     /* --ozi-alert-radius:                ; */
     /* --ozi-alert-gap:                   ; */
     /* --ozi-alert-transition:            ; */
-    /* --ozi-time-selected-color:         ; */   /* horário escolhido na lista do ozi-time */
+    /* --ozi-option-selected-color:       ; */   /* texto do item escolhido nas listas (ozi-select, ozi-time) */
 
     /* --ozi-alert-primary-bg:            ; */
     /* --ozi-alert-primary-color:         ; */

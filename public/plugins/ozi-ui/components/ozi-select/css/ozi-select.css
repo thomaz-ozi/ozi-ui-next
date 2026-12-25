@@ -12,6 +12,10 @@
  *   - B22: partes públicas no manifesto (root, control, dropdown, search, option, tag, footer, feedback);
  *     as outras classes são internas.
  *
+ * 3.x (2026-12-24) — contraste (K5, camada 4): o texto do escolhido é a primária com 35% da cor do texto do tema (a
+ *   primária pura dava 3,3:1; o mínimo é 4,5:1). O quadradinho da seleção múltipla segue na primária
+ *   (--ozi-select-check-bg): num azul claro, o ✓ branco sumiria no escuro.
+ *
  * Changelog (linha 2.x):
  *   - v1.6.3: [FIX] White-label: foco, fundo de destaque e fundo da opção escolhida seguem a
  *     --ozi-color-primary do app. Antes, só a cor do texto seguia; o resto ficava azul fixo
@@ -92,7 +96,8 @@
     --ozi-select-toggle-color:      var(--ozi-color-gray-700,        #374151);
     --ozi-select-hover-bg:          var(--ozi-select-option-hover-bg, var(--ozi-color-gray-100, #f3f4f6));
     --ozi-select-selected-bg:       var(--ozi-select-option-selected-bg, var(--ozi-color-primary-light, color-mix(in srgb, var(--ozi-color-primary, #3b82f6) 8%, #ffffff)));
-    --ozi-select-selected-color:    var(--ozi-select-option-selected-color, var(--ozi-color-primary, #3b82f6));
+    --ozi-select-selected-color:    var(--ozi-select-option-selected-color, var(--ozi-option-selected-color, color-mix(in srgb, var(--ozi-color-primary, #3b82f6) 65%, var(--ozi-color-gray-900, #111827))));
+    --ozi-select-check-bg:          var(--ozi-color-primary, #3b82f6);
     --ozi-select-highlight-bg:      var(--ozi-color-primary-light,   color-mix(in srgb, var(--ozi-color-primary, #3b82f6) 8%, #ffffff));
     --ozi-select-search-bg:         var(--ozi-select-bg,             #ffffff);
     --ozi-select-radius:            var(--ozi-radius-md,             calc(0.375 * var(--ozi-rem, 1rem)));
@@ -130,7 +135,7 @@
     --ozi-select-toggle-color:      var(--ozi-color-gray-700,        #e5e7eb);
     --ozi-select-hover-bg:          var(--ozi-color-gray-200,        #374151);
     --ozi-select-selected-bg:       color-mix(in srgb, var(--ozi-color-primary, #3b82f6) 15%, transparent);
-    --ozi-select-selected-color:    var(--ozi-color-primary,         #60a5fa);
+    --ozi-select-selected-color:    var(--ozi-option-selected-color, color-mix(in srgb, var(--ozi-color-primary, #60a5fa) 65%, var(--ozi-color-gray-900, #f9fafb)));
     --ozi-select-highlight-bg:      color-mix(in srgb, var(--ozi-color-primary, #3b82f6) 15%, transparent);
     --ozi-select-tag-bg:            var(--ozi-color-gray-200,        #374151);
     --ozi-select-tag-border:        var(--ozi-color-gray-300,        #4b5563);
@@ -152,7 +157,7 @@
         --ozi-select-toggle-color:      var(--ozi-color-gray-700,        #e5e7eb);
         --ozi-select-hover-bg:          var(--ozi-color-gray-200,        #374151);
         --ozi-select-selected-bg:       color-mix(in srgb, var(--ozi-color-primary, #3b82f6) 15%, transparent);
-        --ozi-select-selected-color:    var(--ozi-color-primary,         #60a5fa);
+        --ozi-select-selected-color:    var(--ozi-option-selected-color, color-mix(in srgb, var(--ozi-color-primary, #60a5fa) 65%, var(--ozi-color-gray-900, #f9fafb)));
         --ozi-select-highlight-bg:      color-mix(in srgb, var(--ozi-color-primary, #3b82f6) 15%, transparent);
         --ozi-select-tag-bg:            var(--ozi-color-gray-200,        #374151);
         --ozi-select-tag-border:        var(--ozi-color-gray-300,        #4b5563);
@@ -480,8 +485,8 @@
     transition:    background-color 0.15s ease-in-out, border-color 0.15s ease-in-out;
 }
 .ozi-select-option.is-selected .ozi-select-check {
-    border-color: var(--ozi-select-selected-color);
-    background:   var(--ozi-select-selected-color);
+    border-color: var(--ozi-select-check-bg);
+    background:   var(--ozi-select-check-bg);
 }
 .ozi-select-option.is-selected .ozi-select-check::after {
     content:      '';

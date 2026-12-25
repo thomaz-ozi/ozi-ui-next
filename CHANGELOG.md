@@ -254,6 +254,10 @@ listed where they changed.
 - Manifest format 2: attribute type `time` (`HH:MM` or `HH:MM:SS`); an invalid value warns and the default applies.
 
 ### Changed
+- **`ozi-select`: the chosen option's text has enough contrast** (it was 3.3:1, now at least 4.5:1): the primary color
+  mixed with 35% of the text color. New token `--ozi-option-selected-color`, shared with `ozi-time`; the check box of the
+  multiple select stays in the primary color (`--ozi-select-check-bg`). In the `bootstrap5` dark theme `gray-700` is now
+  inverted: plain options were almost unreadable (1.4:1).
 - **Error message text is darker** (`default` and `tailwind` themes; it was 3.8:1, below the 4.5:1 minimum). New token
   `--ozi-feedback-color`; without it, `--ozi-invalid-color` mixed with 20% of the text color. Border and icon are
   unchanged. In the `tailwind` classMap, `feedback` is now `text-red-600` (red-400 in the dark, through the theme's

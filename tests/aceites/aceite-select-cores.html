@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite cores do ozi-select (K5, camada 4)</title>
+<link id="tok" rel="stylesheet" href="../plugins/ozi-ui/themes/default/tokens.css">
+<link id="drk" rel="stylesheet" href="../plugins/ozi-ui/themes/default/dark.css">
+<link id="ovr" rel="stylesheet" href="../plugins/ozi-ui/themes/default/overrides.css">
+<link rel="stylesheet" href="../plugins/ozi-ui/shared/css/ozi-utilities.css">
+<link rel="stylesheet" href="../plugins/ozi-ui/modules/ozi-validate/css/ozi-validate.css">
+<link rel="stylesheet" href="../plugins/ozi-ui/components/ozi-select/css/ozi-select.css">
+<style>
+    /* o Bootstrap 5.3 (as variáveis que o tema lê) */
+    html.bs { --bs-body-bg: #fff; --bs-body-color: #212529; --bs-primary-text-emphasis: #052c65; --bs-primary-bg-subtle: #cfe2ff; }
+    html.bs[data-bs-theme="dark"] { --bs-body-bg: #212529; --bs-body-color: #adb5bd; --bs-secondary-bg: #343a40; --bs-tertiary-bg: #2b3035; --bs-primary-text-emphasis: #6ea8fe; --bs-primary-bg-subtle: #031633; }
+    #palco { background: var(--ozi-select-bg, #fff); padding: 1rem; }
+</style>
+</head>
+<body>
+<h1>Aceite cores do <code>ozi-select</code> <small>(K5, camada 4: contraste)</small></h1>
+<p>Critério: nos temas default, tailwind e bootstrap5, no claro e no escuro, e nas duas ordens de CSS (tema antes ou depois
+do componente), a opção comum, a escolhida e o cabeçalho de grupo escolhido têm contraste ≥ 4,5:1; o quadradinho da seleção
+múltipla segue na cor primária; a marca do app chega ao texto da escolhida.</p>
+<div id="palco"></div>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ lang: 'pt-BR' });
+    var erros = [];
+    window.addEventListener('error', function (ev) { erros.push(ev.message); });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var $ = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var html = document.documentElement;
+    var BASE = '../plugins/ozi-ui/themes/';
+
+    var _cv = document.createElement('canvas'); _cv.width = _cv.height = 1;
+    var _cx = _cv.getContext('2d', { willReadFrequently: true });
+    // qualquer cor do CSS (rgb, color(srgb), oklch do Tailwind 4) pelo canvas; color(srgb) direto
+    function px(cor) {
+        var m = /^color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.]+))?\)$/.exec(cor);
+        if (m) return [Math.round(m[1] * 255), Math.round(m[2] * 255), Math.round(m[3] * 255), m[4] === undefined ? 1 : +m[4]];
+        _cx.clearRect(0, 0, 1, 1); _cx.fillStyle = 'rgba(0,0,0,0)'; _cx.fillStyle = cor; _cx.fillRect(0, 0, 1, 1);
+        var d = _cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255];
+    }
+    function sobre(c, b) { var a = c[3]; return [c[0] * a + b[0] * (1 - a), c[1] * a + b[1] * (1 - a), c[2] * a + b[2] * (1 - a), 1]; }
+    function lum(c) {
+        var v = c.slice(0, 3).map(function (x) { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); });
+        return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+    }
+    function razao(a, b) { var l1 = lum(a), l2 = lum(b); return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05); }
+    function trocar(link, href) {
+        return new Promise(function (ok) {
+            var l = $(link);
+            if (l.getAttribute('href') === href) return ok();
+            l.onload = function () { ok(); };
+            l.setAttribute('href', href);
+        }).then(function () { return wait(30); });
+    }
+    $('palco').innerHTML = '<div class="ozi-select-option" id="comum">Um</div><div class="ozi-select-option is-selected" id="escolhida">Dois</div>' +
+        '<div class="ozi-select-group-label is-group-selected" id="grupo">Grupo</div>' +
+        '<div class="ozi-select-option has-check is-selected"><span class="ozi-select-check" id="caixa"></span>Três</div><i id="primaria" style="color:var(--ozi-color-primary)"></i>';
+    (async function () {
+        var ok = true, n = 0, temas = ['default', 'tailwind', 'bootstrap5'], sel = document.querySelector('link[href*="ozi-select.css"]');
+        for (var ordem of ['componente depois', 'tema depois']) {
+            if (ordem === 'tema depois') { document.head.insertBefore(sel, $('tok')); await wait(200); }
+            for (var i = 0; i < temas.length; i++) {
+                var tema = temas[i];
+                await trocar('tok', BASE + tema + '/tokens.css'); await trocar('drk', BASE + tema + '/dark.css'); await trocar('ovr', BASE + tema + '/overrides.css');
+                html.classList.toggle('bs', tema === 'bootstrap5');
+                for (var m of ['light', 'dark']) {
+                    html.setAttribute('data-ozi-theme', m); html.setAttribute('data-bs-theme', m); await wait(300);
+                    var base = px(getComputedStyle($('palco')).backgroundColor), rs = {};
+                    ['comum', 'escolhida', 'grupo'].forEach(function (id) { var cs = getComputedStyle($(id)); rs[id] = +razao(px(cs.color), sobre(px(cs.backgroundColor), base)).toFixed(2); });
+                    var nome = tema + ' ' + m + ' (' + ordem + ')';
+                    ok = check(++n + '. ' + nome + ': textos ≥ 4,5:1 no fundo ' + (m === 'light' ? 'claro' : 'escuro'),
+                        Object.keys(rs).every(function (k) { return rs[k] >= 4.5; }) && (m === 'light' ? lum(base) > 0.5 : lum(base) < 0.2), JSON.stringify(rs)) && ok;
+                    ok = check(++n + '. ' + nome + ': o quadradinho segue na primária',
+                        px(getComputedStyle($('caixa')).backgroundColor).join() === px(getComputedStyle($('primaria')).color).join()) && ok;
+                }
+            }
+        }
+        html.classList.remove('bs'); html.setAttribute('data-ozi-theme', 'light'); html.setAttribute('data-bs-theme', 'light');
+        await trocar('tok', BASE + 'default/tokens.css'); await trocar('drk', BASE + 'default/dark.css'); await trocar('ovr', BASE + 'default/overrides.css');
+        html.style.setProperty('--ozi-color-primary', '#e11d48'); await wait(300);
+        var c = px(getComputedStyle($('escolhida')).color);
+        ok = check(++n + '. a marca do app chega ao texto da escolhida', c[0] > c[1] + 50 && c[0] > c[2] + 50, c.join()) && ok;
+        html.style.setProperty('--ozi-select-option-selected-color', 'rgb(1, 2, 3)'); await wait(300);
+        ok = check(++n + '. --ozi-select-option-selected-color do app continua valendo', getComputedStyle($('escolhida')).color === 'rgb(1, 2, 3)') && ok;
+        ok = check('sem erros de JS', erros.length === 0, erros.join(' | ')) && ok;
+        var vered = $('veredito');
+        vered.textContent = ok ? '✓ ACEITE select-cores: PASSOU' : '✗ ACEITE select-cores: FALHOU';
+        vered.className = ok ? 'pass' : 'fail';
+    })();
+</script>
+</body>
+</html>
