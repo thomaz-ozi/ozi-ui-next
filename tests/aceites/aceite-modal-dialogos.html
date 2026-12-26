@@ -74,7 +74,17 @@ visíveis.</p>
     var cls = function (k, fb) { return (OZI.conf && OZI.conf.classMap && OZI.conf.classMap[k]) || fb; };
     var temClasses = function (el, s) { return String(s).split(/\s+/).filter(Boolean).every(function (c) { return el.classList.contains(c); }); };
 
+    // o OZI.ready não espera o CSS dos plugins (o ozi-assets o injeta sem bloquear): quem mede estilo espera aqui.
+    // Limite de 5 s: folha que falhou antes de chegar aqui não avisa mais.
+    function cssPronto() {
+        var folhas = Array.prototype.map.call(document.querySelectorAll('link[rel="stylesheet"]'), function (l) {
+            return l.sheet || l.disabled ? null : new Promise(function (r) { l.addEventListener('load', r); l.addEventListener('error', r); });
+        });
+        return Promise.race([Promise.all(folhas), new Promise(function (r) { setTimeout(r, 5000); })]);
+    }
+
     OZI.ready(async function () {
+        await cssPronto();
         var todos = true;
         var modal = OZI.components && OZI.components.modal;
         // K3 camada 2 (#68): o confirm é do ozi-confirm e o alert do ozi-alert; o modal é só a janela e o motor

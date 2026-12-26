@@ -90,7 +90,17 @@ borda translúcida, raio lg, sombra sm), com os valores do 5.3 de reserva, e o e
     async function abrirSide() { $('b-side').click(); await wait(350); }
     async function fechar(api) { api.close(); await wait(FECHA); }
 
+    // o OZI.ready não espera o CSS dos plugins (o ozi-assets o injeta sem bloquear): quem mede estilo espera aqui.
+    // Limite de 5 s: folha que falhou antes de chegar aqui não avisa mais.
+    function cssPronto() {
+        var folhas = Array.prototype.map.call(document.querySelectorAll('link[rel="stylesheet"]'), function (l) {
+            return l.sheet || l.disabled ? null : new Promise(function (r) { l.addEventListener('load', r); l.addEventListener('error', r); });
+        });
+        return Promise.race([Promise.all(folhas), new Promise(function (r) { setTimeout(r, 5000); })]);
+    }
+
     OZI.ready(async function () {
+        await cssPronto();
         var todos = true;
         try {
             var modal = OZI.components.modal, side = OZI.components.sidebar;

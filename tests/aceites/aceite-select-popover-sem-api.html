@@ -58,7 +58,17 @@ dentro do componente, sem posição inline, e o S7/A7 (abrir para cima) continua
     var vered = $('veredito');
     var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 10s'; vered.className = 'fail'; }, 10000);
 
+    // o OZI.ready não espera o CSS dos plugins (o ozi-assets o injeta sem bloquear): quem mede estilo espera aqui.
+    // Limite de 5 s: folha que falhou antes de chegar aqui não avisa mais.
+    function cssPronto() {
+        var folhas = Array.prototype.map.call(document.querySelectorAll('link[rel="stylesheet"]'), function (l) {
+            return l.sheet || l.disabled ? null : new Promise(function (r) { l.addEventListener('load', r); l.addEventListener('error', r); });
+        });
+        return Promise.race([Promise.all(folhas), new Promise(function (r) { setTimeout(r, 5000); })]);
+    }
+
     OZI.ready(async function () {
+        await cssPronto();
         var todos = true;
         try {
             var S = OZI.components.select;

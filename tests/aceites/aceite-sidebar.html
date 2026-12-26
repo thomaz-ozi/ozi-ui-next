@@ -76,7 +76,17 @@ sem fundo). O modal não ganha nada disso.</p>
     });
     var ultimo = function (n) { for (var i = eventos.length - 1; i >= 0; i--) if (eventos[i].n === n) return eventos[i]; return null; };
 
+    // o OZI.ready não espera o CSS dos plugins (o ozi-assets o injeta sem bloquear): quem mede estilo espera aqui.
+    // Limite de 5 s: folha que falhou antes de chegar aqui não avisa mais.
+    function cssPronto() {
+        var folhas = Array.prototype.map.call(document.querySelectorAll('link[rel="stylesheet"]'), function (l) {
+            return l.sheet || l.disabled ? null : new Promise(function (r) { l.addEventListener('load', r); l.addEventListener('error', r); });
+        });
+        return Promise.race([Promise.all(folhas), new Promise(function (r) { setTimeout(r, 5000); })]);
+    }
+
     OZI.ready(async function () {
+        await cssPronto();
         var todos = true;
         var side = OZI.components.sidebar, modal = OZI.components.modal;
 

@@ -87,11 +87,13 @@ próximo focável; <code>ozi:alert-close</code> cancelável e <code>ozi:alert-cl
     function px(cor) { _cx.clearRect(0, 0, 1, 1); _cx.fillStyle = '#000'; _cx.fillStyle = cor; _cx.fillRect(0, 0, 1, 1); return Array.prototype.slice.call(_cx.getImageData(0, 0, 1, 1).data); }
     var bg = function (el) { return px(getComputedStyle(el).backgroundColor).join(','); };
 
-    // o OZI.ready não espera o CSS dos plugins (o ozi-assets o injeta sem bloquear): as medidas de estilo esperam aqui
+    // o OZI.ready não espera o CSS dos plugins (o ozi-assets o injeta sem bloquear): quem mede estilo espera aqui.
+    // Limite de 5 s: folha que falhou antes de chegar aqui não avisa mais.
     function cssPronto() {
-        return Promise.all(Array.prototype.map.call(document.querySelectorAll('link[rel="stylesheet"]'), function (l) {
-            return l.sheet ? null : new Promise(function (r) { l.addEventListener('load', r); l.addEventListener('error', r); });
-        }));
+        var folhas = Array.prototype.map.call(document.querySelectorAll('link[rel="stylesheet"]'), function (l) {
+            return l.sheet || l.disabled ? null : new Promise(function (r) { l.addEventListener('load', r); l.addEventListener('error', r); });
+        });
+        return Promise.race([Promise.all(folhas), new Promise(function (r) { setTimeout(r, 5000); })]);
     }
 
     OZI.ready(async function () {

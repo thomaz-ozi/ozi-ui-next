@@ -102,8 +102,18 @@ select e não tinha regra para <code>is-invalid</code>.</p>
     var vered = document.getElementById('veredito');
     var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 9s'; vered.className = 'fail'; }, 9000);
 
+    // o OZI.ready não espera o CSS dos plugins (o ozi-assets o injeta sem bloquear): quem mede estilo espera aqui.
+    // Limite de 5 s: folha que falhou antes de chegar aqui não avisa mais.
+    function cssPronto() {
+        var folhas = Array.prototype.map.call(document.querySelectorAll('link[rel="stylesheet"]'), function (l) {
+            return l.sheet || l.disabled ? null : new Promise(function (r) { l.addEventListener('load', r); l.addEventListener('error', r); });
+        });
+        return Promise.race([Promise.all(folhas), new Promise(function (r) { setTimeout(r, 5000); })]);
+    }
+
     OZI.ready(function () {
         (async function () {
+            await cssPronto();
             var todos = true;
             var selRoot = document.querySelector('[data-ozi-select="sel"]');
             var list = selRoot.querySelector('.ozi-select-list');
@@ -123,6 +133,7 @@ select e não tinha regra para <code>is-invalid</code>.</p>
             for (var t = 0; t < TEMAS.length; t++) {
                 var tema = TEMAS[t];
                 ligaTema(tema);
+                await cssPronto();   // religar um <link> baixa a folha de novo
                 await wait(50);
 
                 // ── 1 — layout do controle ──

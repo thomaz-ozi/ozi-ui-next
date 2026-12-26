@@ -79,7 +79,17 @@ trás aparecer); o ícone tem a cor do texto; o contraste do 2.x (branco na cor 
         return { r: razao(txt, fundo), l: lum(fundo), opaca: sup[3] === 1, icone: !!ic && getComputedStyle(ic).color === cs.color };
     }
 
+    // o OZI.ready não espera o CSS dos plugins (o ozi-assets o injeta sem bloquear): quem mede estilo espera aqui.
+    // Limite de 5 s: folha que falhou antes de chegar aqui não avisa mais.
+    function cssPronto() {
+        var folhas = Array.prototype.map.call(document.querySelectorAll('link[rel="stylesheet"]'), function (l) {
+            return l.sheet || l.disabled ? null : new Promise(function (r) { l.addEventListener('load', r); l.addEventListener('error', r); });
+        });
+        return Promise.race([Promise.all(folhas), new Promise(function (r) { setTimeout(r, 5000); })]);
+    }
+
     OZI.ready(async function () {
+        await cssPronto();
         var todos = true;
         var notify = OZI.modules.notify;
         var TIPOS = ['info', 'success', 'warning', 'error'];

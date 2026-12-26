@@ -126,8 +126,18 @@ e <code>position</code> fora de <code>&lt;img&gt;</code>.</p>
         document.title = 'DONE:TIMEOUT ' + ok + '/' + total;
     }, 9000);
 
+    // o OZI.ready não espera o CSS dos plugins (o ozi-assets o injeta sem bloquear): quem mede estilo espera aqui.
+    // Limite de 5 s: folha que falhou antes de chegar aqui não avisa mais.
+    function cssPronto() {
+        var folhas = Array.prototype.map.call(document.querySelectorAll('link[rel="stylesheet"]'), function (l) {
+            return l.sheet || l.disabled ? null : new Promise(function (r) { l.addEventListener('load', r); l.addEventListener('error', r); });
+        });
+        return Promise.race([Promise.all(folhas), new Promise(function (r) { setTimeout(r, 5000); })]);
+    }
+
     OZI.ready(function () {
         (async function () {
+            await cssPronto();
             var api  = OZI.components.editor;
             var wrap = document.querySelector('#ta-align + .ozi-editor-wrap');
             var inst = api.get('conteudo');
