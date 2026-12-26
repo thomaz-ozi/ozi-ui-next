@@ -1,72 +1,47 @@
 # ozi-conf.js
 
-**Versão:** 1.0.0  
+**Versão:** a do pacote (3.x)  
 **Camada:** `core/`  
 **Dependências:** nenhuma  
-**Consumido por:** `ozi.js`
+**Consumido por:** `ozi.js` e `core/ozi-assets-boot.js` (o do `@oziScripts`)
 
 ---
 
 ## Descrição
 
-Sistema de configuração global do OZI-UI.  
-Ponto único de entrada para todas as preferências do projeto: tema, idioma, integrações e comportamento de cada plugin.
+Configuração global do OZI-UI: tema, idioma, quais plugins carregar e o padrão de cada um.
 
-Internamente expõe `window.OziConf` como contrato entre arquivos do core.  
-Externamente o dev usa apenas `oziConf({...})` — definido em `ozi.js`.
-
----
-
-## Responsabilidades
-
-- Definir os **defaults globais** de todos os plugins
-- Aplicar **presets de tema** (`bootstrap5`, `tailwind`, `default`, `custom`)
-- Realizar **merge profundo** entre defaults → preset → config do dev
-- Expor leitura segura via `OziConf.get(path)`
+O dev usa só o `oziConf({...})`, sempre depois do `ozi.js` (ou do `@oziScripts`).
+O `window.OziConf` é o contrato interno entre os arquivos do core.
 
 ---
 
-## O que NÃO faz
-
-- Não inicializa plugins
-- Não acessa DOM
-- Não depende de nenhum outro arquivo OZI
-
----
-
-## Uso pelo dev
+## Uso
 
 ```js
 oziConf({
-    // — global —
-    theme:        'bootstrap5',  // 'default' | 'bootstrap5' | 'tailwind' | 'custom'
-    themeMode:    'app',         // 'auto' | 'light' | 'dark' | 'app'
-    lang:         'pt-BR',
-    fallbackLang: 'en',
-    integrations: ['livewire'], // auto-detect v3/v4
+    lang:      'pt-BR',
+    theme:     'bootstrap5',
+    themeMode: 'app',
 
-    // — core —
-    core: {
-        urlBase:  '/plugins/ozi-ui/',
-        log:      false,
-        failFast: false
+    // quais plugins carregar (só com o ozi.js; no Laravel a lista é a do @oziScripts)
+    plugins: ['select', 'editor', 'auth', 'load'],
+
+    // o padrão de cada plugin, pelo tipo dele
+    components: {
+        select: { 'image-dimension': '32px' },
+        editor: { uicolor: 'var(--bs-primary)' },
+        auth:   { 'pass-min': 10 }
     },
-
-    // — plugins —
-    plugins: {
-        loadData: { progressBarGlobalClass: 'progress-bar-striped' },
-        select:   { imageDimension: '32px' },
-        editor:   { uicolor: 'var(--bs-primary)' },
-        auth:     { 'pass-min': 12, 'pass-max': 64 }   // 3.x: chave = nome do atributo (passMin avisa)
-    },
-
-    // — classMap — override pontual (opcional)
-    // preset do theme já preenche automaticamente
-    classMap: {
-        invalid: 'is-invalid'
+    modules: {
+        load:   { timeout: 15000, progressBarGlobalClass: 'progress-bar-striped' },
+        notify: { position: 'bottom-end', duration: 4000 }
     }
 });
 ```
+
+> `plugins` é a **lista do que carregar**. A configuração de cada plugin vai em `components`, `modules`,
+> `behaviors` ou `integrations`. Um objeto em `plugins` não carrega nenhum plugin.
 
 ---
 
@@ -74,17 +49,20 @@ oziConf({
 
 | Opção | Tipo | Default | Descrição |
 |---|---|---|---|
-| `theme` | string | `'default'` | Preset de tema UI |
+| `lang` | string | `'en'` | Idioma: `'en'`, `'pt-BR'` ou `'es'`. No Laravel, o padrão é o locale do app |
+| `fallbackLang` | string | `'en'` | Idioma usado quando falta uma tradução |
+| `theme` | string | `'default'` | `'default'`, `'bootstrap5'`, `'tailwind'` ou `'custom'` |
 | `themeMode` | string | `'auto'` | Modo de cor (ver abaixo) |
-| `lang` | string | `'pt-BR'` | Idioma ativo |
-| `fallbackLang` | string | `'en'` | Idioma de fallback |
-| `integrations` | array | `[]` | Adapters a inicializar |
+| `plugins` | string ou array | `'all'` | Plugins a carregar; as dependências vêm junto. Só com o `ozi.js` |
+| `satellites` | array | nenhum | Endereço do `ozi-satellite.js` de cada pacote à parte. Só com o `ozi.js`, antes do boot |
+| `warnUnknown` | boolean | `null` | Aviso de atributo `data-ozi-*` desconhecido. `null` = só em desenvolvimento |
+| `classMap` | object | o do tema | Troca pontual de classes (ver abaixo) |
 
-### Valores de `themeMode` (efetivo desde o pacote 2.8.0, via `core/ozi-theme.js`)
+### `themeMode`
 
 | Valor | Comportamento |
 |---|---|
-| `'auto'` | Padrão. Não toca no `<html>`: os componentes seguem o tema do **sistema operacional** |
+| `'auto'` | Não toca no `<html>`: os componentes seguem o tema do **sistema operacional** |
 | `'light'` / `'dark'` | Força o tema (escreve `data-ozi-theme` no `<html>`) |
 | `'app'` | Segue o tema **do app**: `data-bs-theme` (Bootstrap) → classe `dark` no `<html>` (Tailwind) → brilho do fundo do `<body>`. Reavalia quando o app troca de tema |
 
@@ -92,189 +70,92 @@ Também dá para declarar no markup, sem JS: `<html data-ozi-theme-mode="app">`.
 `oziConf({ themeMode })` vence o atributo. API: `OZI.theme.setMode()`, `.mode()`, `.current()`,
 `.refresh()`.
 
-### Valores de `theme`
-
-| Valor | Comportamento |
-|---|---|
-| `'default'` | Classes `ozi-*` neutras — sem dependência de framework |
-| `'bootstrap5'` | `is-invalid`, `was-validated`, `d-none`, etc. |
-| `'tailwind'` | Classes utilitárias do Tailwind |
-| `'custom'` | Sem preset — dev declara `classMap` completo |
-
----
-
-## Opções de `core`
+### `core`
 
 | Opção | Tipo | Default | Descrição |
 |---|---|---|---|
-| `urlBase` | string | `'/plugins/ozi-ui/'` | Caminho base dos assets |
-| `log` | boolean | `false` | Ativa logs internos no console |
-| `failFast` | boolean | `false` | Para na primeira falha (útil em dev) |
+| `urlBase` | string | o endereço do `ozi.js` | Caminho base dos arquivos; normalmente não precisa informar |
+| `log` | boolean | `false` | Mostra no console cada passo do carregamento |
+| `failFast` | boolean | `false` | Repassa o erro do boot em vez de só registrá-lo no console |
 
 ---
 
-## Opções de `plugins`
+## Padrão de cada plugin
 
-### `plugins.loadData`
+A chave é o nome do atributo sem o prefixo: `data-ozi-auth-pass-min` vira `auth: { 'pass-min': 10 }`.
+O atributo no elemento vence o `oziConf`, que vence o padrão do plugin.
 
-| Opção | Tipo | Default | Descrição |
-|---|---|---|---|
-| `interactiveValidation` | boolean | `true` | Valida em tempo real |
-| `interactiveScope` | string | `'ozi'` | Escopo dos adapters de validação |
-| `progressBarGlobalClass` | string | `''` | Classe extra na progress bar |
-| `fileMaxSize` | number | `10` | Tamanho máximo de arquivo em MB |
-| `log` | boolean | `false` | Log específico do loadData |
+Os padrões de cada atributo moram no manifesto do plugin (`ozi-<nome>.manifest.json`), não aqui. Para ver o
+valor em uso num elemento e de onde ele veio: `await OZI.inspect(el)`.
 
-### `plugins.select`
+Os módulos abaixo têm também opções sem atributo:
 
-| Opção | Tipo | Default | Descrição |
-|---|---|---|---|
-| `imageDimension` | string | `'24px'` | Tamanho das imagens nas opções |
-| `autoObserve` | boolean | `false` | MutationObserver automático |
-
-### `plugins.autocomplete`
-
-| Opção | Tipo | Default | Descrição |
-|---|---|---|---|
-| `autoObserve` | boolean | `false` | MutationObserver automático |
-
-### `plugins.editor`
-
-| Opção | Tipo | Default | Descrição |
-|---|---|---|---|
-| `uicolor` | string | `'var(--ozi-color-primary)'` | Cor de destaque da toolbar |
-| `autoObserve` | boolean | `false` | MutationObserver automático |
-
-### `plugins.auth` (3.x: `components: { auth: {…} }`)
-
-A chave é o nome do atributo sem o prefixo. O padrão vem do manifesto do `ozi-auth` (o `ozi-conf` não traz mais
-o bloco `auth`). Os nomes da 2.x (`passMin`, `passMax`, `userCaracter`) avisam em desenvolvimento e valem.
-
-| Opção | Tipo | Default | Descrição |
-|---|---|---|---|
-| `'pass-min'` | number | `12` | Mínimo de caracteres na senha |
-| `'pass-max'` | number | `64` | Máximo de caracteres na senha |
-| `'user-min'` | number | `4` | Mínimo de caracteres no usuário (só com o campo `data-ozi-auth-user`) |
+| Opção | Default | Descrição |
+|---|---|---|
+| `modules.notify.duration` | `5000` | Tempo do aviso na tela, em ms |
+| `modules.notify.position` | `'top-end'` | Canto da tela |
+| `modules.notify.max` | `5` | Máximo de avisos ao mesmo tempo |
+| `modules.notify.duplicates` | `false` | Aceita avisos repetidos |
+| `modules.load.progressBarGlobalClass` | `''` | Classe extra na barra de progresso global |
+| `modules.load.legacyNames` | `false` | Envia o campo JSON com o nome da 2.x |
 
 ---
 
-## classMap — tokens semânticos
+## classMap
 
-O `classMap` mapeia tokens internos do OZI para classes do framework escolhido.  
-O preset do `theme` preenche automaticamente. Use `classMap` no `oziConf` apenas para **overrides pontuais**.
+Liga os nomes internos às classes do framework. O tema já preenche; use `classMap` só para trocar um ou outro.
 
-| Token | Bootstrap 5 | Tailwind | Default |
+| Token | `default` | `bootstrap5` | `tailwind` |
 |---|---|---|---|
-| `invalid` | `is-invalid` | `border-red-500 text-red-600` | `ozi-invalid` |
-| `valid` | `is-valid` | `border-green-500 text-green-600` | `ozi-valid` |
-| `formValidated` | `was-validated` | `ozi-validated` | `ozi-validated` |
-| `feedback` | `invalid-feedback` | `text-red-500 text-sm mt-1` | `ozi-feedback` |
-| `button` | `btn btn-primary` | `px-4 py-2 bg-blue-600...` | `ozi-btn` |
-| `hidden` | `d-none` | `hidden` | `ozi-hidden` |
-| `disabled` | `disabled` | `opacity-50 cursor-not-allowed` | `ozi-disabled` |
-| `active` | `active` | `ring-2 ring-blue-500` | `ozi-active` |
-| `badge` | `badge` | `inline-flex items-center...` | `ozi-badge` |
-
----
-
-## API interna — `window.OziConf`
-
-> **Uso exclusivo do `ozi.js`.** Não use diretamente no projeto.
-
-| Método | Descrição |
-|---|---|
-| `OziConf.init()` | Inicializa e retorna conf com preset aplicado |
-| `OziConf.apply(userConfig)` | Merge da config do dev + preset |
-| `OziConf.get(path?)` | Leitura segura por caminho de chave |
-| `OziConf.getPresets()` | Lista de presets disponíveis |
-
-### Leitura segura
-
-```js
-// dentro de qualquer plugin:
-var dimension = OZI.conf.plugins.select.imageDimension;  // '24px'
-var invalid   = OZI.conf.classMap.invalid;                // 'is-invalid'
-var urlBase   = OZI.conf.core.urlBase;                    // '/plugins/ozi-ui/'
-```
-
----
-
-## Ordem de precedência no merge
-
-```
-defaults globais (DEFAULTS)
-    ↓ merge
-preset do tema (PRESETS[theme])
-    ↓ merge
-config do dev (oziConf({...}))
-    ↓ merge
-override classMap do dev (classMap: {...})
-```
-
-Cada nível sobrescreve apenas o que declara. O restante herda do nível anterior.
-
----
-
-## Exemplos
-
-### Projeto Bootstrap 5 — configuração mínima
-
-```js
-oziConf({
-    theme: 'bootstrap5',
-    lang:  'pt-BR',
-    core:  { urlBase: '/plugins/ozi-ui/' }
-});
-```
-
-### Projeto Tailwind com override de classMap
+| `invalid` | `ozi-invalid` | `is-invalid` | `border-red-500 text-red-600` |
+| `valid` | `ozi-valid` | `is-valid` | `border-green-500 text-green-600` |
+| `formValidated` | `ozi-validated` | `was-validated` | `ozi-validated` |
+| `feedback` | `ozi-feedback` | `invalid-feedback` | `text-red-600 text-sm mt-1` |
+| `button` | `ozi-btn` | `btn btn-primary` | `px-4 py-2 bg-blue-600…` |
+| `buttonPrimary` | `ozi-btn-primary` | `btn btn-primary` | `px-4 py-2 bg-blue-600…` |
+| `buttonSecondary` | `ozi-btn-secondary` | `btn btn-secondary` | `px-4 py-2 bg-gray-200…` |
+| `buttonDanger` | `ozi-btn-danger` | `btn btn-danger` | `px-4 py-2 bg-red-600…` |
+| `disabled` | `ozi-disabled` | `disabled` | `opacity-50 cursor-not-allowed` |
 
 ```js
 oziConf({
     theme: 'tailwind',
-    lang:  'pt-BR',
-    classMap: {
-        invalid: 'border-red-500 ring-1 ring-red-400'  // personalizado
-    }
+    classMap: { invalid: 'border-red-500 ring-1 ring-red-400' }
 });
 ```
 
-### Projeto com tema custom completo
-
-```js
-oziConf({
-    theme: 'custom',
-    classMap: {
-        invalid:       'field-error',
-        valid:         'field-ok',
-        formValidated: 'form-checked',
-        feedback:      'field-message',
-        button:        'my-btn',
-        hidden:        'is-hidden',
-        disabled:      'is-disabled',
-        active:        'is-active',
-        badge:         'pill'
-    }
-});
-```
-
-### Múltiplas integrações
-
-```js
-oziConf({
-    theme:        'bootstrap5',
-    integrations: ['livewire', 'alpine']
-});
-```
+O tema `'custom'` parte das classes do `default`: declare no `classMap` as que quiser trocar.
 
 ---
 
-## Arquivo relacionados
+## Ordem de precedência
 
-| Arquivo | Relação |
+1. Os padrões do `ozi-conf.js`
+2. As classes do tema escolhido
+3. O `oziConf({...})` do dev, com o `classMap` por último
+
+Cada nível troca só o que declara.
+
+---
+
+## API interna: `window.OziConf`
+
+> Uso do core. No projeto, use `oziConf()` para escrever e `OZI.conf` para ler.
+
+| Método | Descrição |
 |---|---|
-| `ozi.js` | Consome `window.OziConf.init()` e `apply()` |
-| `ozi-en.js` | Lê `OZI.conf.lang` e `fallbackLang` |
-| `ozi-ozi-hooks.js` | Lê `OZI.conf.integrations` |
-| `ozi-integrations.js` | Lê `OZI.conf.integrations` para boot dos adapters |
-| Todos os plugins | Leem `OZI.conf.plugins.X` e `OZI.conf.classMap` |
+| `init()` | Recomeça dos padrões e devolve a configuração |
+| `apply(userConfig)` | Junta a configuração do dev |
+| `get()` | A configuração ativa inteira |
+| `getLoadList()` | Os arquivos a carregar, na ordem, com as dependências |
+| `getPluginMap()` | O mapa de plugins (nome → arquivos) |
+| `getAllPlugins()` | Os nomes de todos os plugins, em ordem |
+| `hasPlugin(nome)` | Se o plugin está na lista de carregamento |
+
+A configuração por plugin fica em `OZI.conf.pluginConf.<nome>`:
+
+```js
+OZI.conf.lang;                 // 'pt-BR'
+OZI.conf.classMap.invalid;     // 'is-invalid'
+OZI.conf.pluginConf.auth;      // { 'pass-min': 10 }
+```
