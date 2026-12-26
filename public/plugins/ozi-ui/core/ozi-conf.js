@@ -45,6 +45,8 @@
  *    - (2026-12-24, K5 camada 1) entradas 'time-engine' (modules/ozi-time-engine, o motor de hora, sem DOM) e 'time'
  *      (components/ozi-time; deps: time-engine, validate; lang próprio), no 'all' depois do editor-sanitize e do
  *      autocomplete.
+ *    - (2026-12-26) `plugins` que não é 'all' nem lista (objeto ou texto) não carrega nada: agora avisa em
+ *      desenvolvimento, com a lista e o lugar certo da configuração de cada plugin.
  *    - (2026-12-16, K1) entradas 'layer' (modules/ozi-layer, o motor), 'modal' e 'sidebar' (deps: layer), no 'all'
  *    - (2026-12-16, K1 camada 2) 'layer' depende do 'load' (conteúdo por URL) e tem lang/{lang}.js
  *      antes do alert.
@@ -530,7 +532,43 @@
 
     var _unknownWarned = {};   // [3.x] o aviso de plugin desconhecido sai uma vez por nome (getLoadList/hasPlugin repetem)
 
+    /**
+     * [3.x] `plugins` é 'all' ou a lista do que carregar. Um objeto (a forma que o README ensinava) ou um texto vira
+     * lista vazia, sem erro nenhum: avisa e mostra a forma certa. Só em desenvolvimento, uma vez.
+     */
+    function _warnPluginsShape(requested) {
+        if (!requested || requested === 'all' || Array.isArray(requested)) return;
+        var h = window.OziHelpers || (window.OZI && window.OZI.helpers);
+        if (!h || typeof h._devWarn !== 'function') return;
+
+        var isObj = typeof requested === 'object';
+        var names = [], kinds = {};
+        (isObj ? Object.keys(requested) : String(requested).split(',')).forEach(function (raw) {
+            var name = String(raw).trim();
+            if (!_pluginMap[name]) name = name.toLowerCase();
+            name = RENAMED_PLUGINS[name] || name;
+            if (!_pluginMap[name] || names.indexOf(name) > -1) return;
+            names.push(name);
+            var kind = String(_pluginMap[name].js || '').split('/')[0];
+            if (KINDS.indexOf(kind) < 0) kind = 'components';   // satélite: a URL é inteira
+            (kinds[kind] = kinds[kind] || []).push(name + ': {…}');
+        });
+        if (!names.length) { names = ['select']; kinds = { components: ['select: {…}'] }; }
+
+        var list = "plugins: ['" + names.join("', '") + "']";
+        var conf = Object.keys(kinds).map(function (k) { return k + ': { ' + kinds[k].join(', ') + ' }'; }).join(', ');
+        h._devWarn('conf:plugins-shape', {
+            'pt-BR': 'oziConf: "plugins" é a lista do que carregar. Use ' + list + '.' +
+                     (isObj ? ' A configuração de cada um vai em ' + conf + '.' : ''),
+            en:      'oziConf: "plugins" is the list of what to load. Use ' + list + '.' +
+                     (isObj ? ' The settings of each one go in ' + conf + '.' : ''),
+            es:      'oziConf: "plugins" es la lista de lo que se carga. Use ' + list + '.' +
+                     (isObj ? ' La configuración de cada uno va en ' + conf + '.' : '')
+        }, 'conf');
+    }
+
     function _resolvePlugins(requested) {
+        _warnPluginsShape(requested);
         var list = requested === 'all' ? _allPlugins.slice() : (Array.isArray(requested) ? requested : []);
 
         // expande dependências
@@ -786,6 +824,10 @@
                 if (key !== 'theme') rest[key] = userConfig[key];
             });
             _deepMerge(_conf, rest);
+
+            // depois do boot (e no @oziScripts, onde ninguém resolve a lista); no boot do ozi.js quem avisa é o
+            // _resolvePlugins, já com o idioma e o warnUnknown do app valendo
+            if (window.OZI && window.OZI.conf === _conf) _warnPluginsShape(userConfig.plugins);
 
             // classMap pontual sobrescreve o preset
             if (userConfig.classMap) {

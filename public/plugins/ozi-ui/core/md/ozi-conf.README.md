@@ -41,7 +41,8 @@ oziConf({
 ```
 
 > `plugins` é a **lista do que carregar**. A configuração de cada plugin vai em `components`, `modules`,
-> `behaviors` ou `integrations`. Um objeto em `plugins` não carrega nenhum plugin.
+> `behaviors` ou `integrations`. Um objeto em `plugins` não carrega nenhum plugin; em
+> desenvolvimento, o console avisa e mostra a forma certa.
 
 ---
 

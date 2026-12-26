@@ -252,6 +252,9 @@ listed where they changed.
   `step` and `exclude`, with `data-ozi-format-message`, `data-ozi-range-message`, `data-ozi-step-message`,
   `data-ozi-exclude-message` and the `common.*` keys in the three languages.
 - Manifest format 2: attribute type `time` (`HH:MM` or `HH:MM:SS`); an invalid value warns and the default applies.
+- **`oziConf()` warns when `plugins` is not a list** (development only, once, in the app's language). `plugins` is the list
+  of what to load: an object (`plugins: { select: {…} }`) or a text loaded nothing, with no message. The warning shows the
+  right list and where each plugin's settings go (`components`, `modules`, `behaviors`, `integrations`).
 
 ### Changed
 - **Required fields are announced as required by screen readers before any error:** `ozi-validate` puts

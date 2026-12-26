@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>OZI-UI 3.x — Aceite: oziConf avisa quando plugins não é uma lista</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    .pass { color: #15803d; } .fail { color: #b91c1c; } #veredito { font-weight: bold; margin-top: 1rem; }
+    iframe { display: none; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>oziConf({ plugins })</code></h1>
+<p>Critério: <code>plugins</code> como objeto ou texto avisa uma vez no console, no idioma do app, com a forma certa; a lista,
+o <code>'all'</code> e a configuração por tipo não avisam; <code>warnUnknown: false</code> cala.</p>
+<ul id="resultados"></ul>
+<div id="veredito">rodando…</div>
+<script>
+    // cada caso é um boot: a página se abre num iframe com ?caso=
+    var CASOS = {
+        objeto:   { lang: 'pt-BR', plugins: { select: {}, loadData: {}, auth: {} } },
+        en:       { lang: 'en', plugins: { select: {} } },
+        es:       { lang: 'es', plugins: { select: {} } },
+        texto:    { lang: 'pt-BR', plugins: 'select' },
+        estranho: { lang: 'pt-BR', plugins: { nada: {} } },
+        calado:   { lang: 'pt-BR', warnUnknown: false, plugins: { select: {} } },
+        lista:    { lang: 'pt-BR', plugins: ['select'], components: { select: { 'image-dimension': '32px' } } },
+        todos:    { lang: 'pt-BR', plugins: 'all' },
+        nenhum:   { lang: 'pt-BR' },
+        depois:   { lang: 'pt-BR', plugins: ['toggle'] }
+    };
+    var caso = new URLSearchParams(location.search).get('caso');
+    if (caso) {
+        var avisos = [], nativo = console.warn;
+        console.warn = function () { avisos.push(Array.prototype.join.call(arguments, ' ')); nativo.apply(console, arguments); };
+        document.write('<script src="../plugins/ozi-ui/ozi.js"><\/script>');
+    }
+</script>
+<script>
+    if (caso) {
+        oziConf(CASOS[caso]);
+        OZI.ready(function () {
+            // o caminho do @oziScripts: o oziConf chega com o boot já feito
+            if (caso === 'depois') { oziConf({ plugins: { select: {} } }); oziConf({ plugins: { select: {} } }); }
+            OziConf.hasPlugin('select'); OziConf.getLoadList();
+            parent.postMessage({ caso: caso, avisos: avisos.filter(function (a) { return /oziConf: "plugins"/.test(a); }), n: OziConf.getLoadList().length }, '*');
+        });
+    } else {
+        var ok = true, r = {};
+        function check(nome, c, extra) {
+            var li = document.createElement('li');
+            li.className = c ? 'pass' : 'fail';
+            li.textContent = (c ? '✓ ' : '✗ ') + nome + (extra !== undefined && !c ? ' — ' + JSON.stringify(extra) : '');
+            document.getElementById('resultados').appendChild(li);
+            ok = !!c && ok;
+        }
+        function fim() {
+            var a = function (k) { return (r[k] && r[k].avisos) || []; };
+            Object.keys(CASOS).forEach(function (k) { if (!r[k]) check('o caso "' + k + '" respondeu', false); });
+            check('1 objeto: avisa uma vez, com a lista certa (loadData vira load)', a('objeto').length === 1 && a('objeto')[0].indexOf("Use plugins: ['select', 'load', 'auth'].") > -1, a('objeto'));
+            check('1 objeto: diz onde vai a configuração, pelo tipo', /components: \{ select: \{…\}, auth: \{…\} \}, modules: \{ load: \{…\} \}/.test(a('objeto')[0] || ''), a('objeto'));
+            check('2 idioma do app: en', a('en').length === 1 && /is the list of what to load/.test(a('en')[0]), a('en'));
+            check('2 idioma do app: es', a('es').length === 1 && /es la lista de lo que se carga/.test(a('es')[0]), a('es'));
+            check("3 texto: avisa com a lista, sem falar de configuração", a('texto').length === 1 && /Use plugins: \['select'\]\.$/.test(a('texto')[0]), a('texto'));
+            check('4 nome desconhecido: avisa com um exemplo', a('estranho').length === 1 && /components: \{ select: \{…\} \}/.test(a('estranho')[0]), a('estranho'));
+            check('5 warnUnknown: false cala', r.calado && a('calado').length === 0, a('calado'));
+            check('6 lista + components: sem aviso, e o select carrega', r.lista && a('lista').length === 0 && r.lista.n > 0, r.lista);
+            check("6 'all' e sem a chave: sem aviso, tudo carrega", r.todos && r.nenhum && !a('todos').length && !a('nenhum').length && r.todos.n > 20 && r.nenhum.n === r.todos.n, [r.todos, r.nenhum]);
+            check('7 oziConf depois do boot: avisa uma vez', a('depois').length === 1, a('depois'));
+            var v = document.getElementById('veredito');
+            v.textContent = ok ? '✓ ACEITE oziConf plugins: PASSOU' : '✗ ACEITE oziConf plugins: FALHOU';
+            v.className = ok ? 'pass' : 'fail';
+        }
+        var limite = setTimeout(fim, 15000);
+        addEventListener('message', function (e) {
+            if (!e.data || !CASOS[e.data.caso] || r[e.data.caso]) return;
+            r[e.data.caso] = e.data;
+            if (Object.keys(r).length === Object.keys(CASOS).length) { clearTimeout(limite); fim(); }
+        });
+        Object.keys(CASOS).forEach(function (k) { var f = document.createElement('iframe'); f.src = '?caso=' + k; document.body.appendChild(f); });
+    }
+</script>
+</body>
+</html>
