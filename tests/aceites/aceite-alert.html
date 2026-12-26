@@ -87,7 +87,15 @@ próximo focável; <code>ozi:alert-close</code> cancelável e <code>ozi:alert-cl
     function px(cor) { _cx.clearRect(0, 0, 1, 1); _cx.fillStyle = '#000'; _cx.fillStyle = cor; _cx.fillRect(0, 0, 1, 1); return Array.prototype.slice.call(_cx.getImageData(0, 0, 1, 1).data); }
     var bg = function (el) { return px(getComputedStyle(el).backgroundColor).join(','); };
 
+    // o OZI.ready não espera o CSS dos plugins (o ozi-assets o injeta sem bloquear): as medidas de estilo esperam aqui
+    function cssPronto() {
+        return Promise.all(Array.prototype.map.call(document.querySelectorAll('link[rel="stylesheet"]'), function (l) {
+            return l.sheet ? null : new Promise(function (r) { l.addEventListener('load', r); l.addEventListener('error', r); });
+        }));
+    }
+
     OZI.ready(async function () {
+        await cssPronto();
         var todos = true;
         var api = OZI.behaviors && OZI.behaviors.alert;
         todos = check('OZI.behaviors.alert exposto (close, inspect)', !!api && typeof api.close === 'function' && typeof api.inspect === 'function') && todos;

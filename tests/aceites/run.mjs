@@ -241,11 +241,12 @@ async function runPageSafe(page) {
 for (const page of pages) {
     const isKnown = page in KNOWN_FAIL;
     let r = await runPageSafe(page);
-    let firstVerdict = null;
+    let firstVerdict = null, firstFails = [];
 
     // uma nova tentativa para falha não conhecida: separa instável de quebrado
     if (!isKnown && !r.verdict.includes('PASSOU')) {
         firstVerdict = r.verdict;
+        firstFails = r.fails;
         r = await runPageSafe(page);
     }
 
@@ -255,7 +256,9 @@ for (const page of pages) {
         if (firstVerdict) {
             flaky++;
             console.log(`  ↳ instável: falhou na 1ª tentativa (${firstVerdict}) e passou na 2ª`);
-            if (GH) console.log(`::warning title=aceite ${page} (instável)::falhou na 1ª tentativa e passou na 2ª: ${firstVerdict}`);
+            // o que falhou na 1ª: sem isto a causa da oscilação se perdia
+            firstFails.forEach((f) => console.log(`    · 1ª tentativa: ${f}`));
+            if (GH) console.log(`::warning title=aceite ${page} (instável)::falhou na 1ª tentativa e passou na 2ª: ${firstVerdict} ${firstFails.join(' · ').slice(0, 400)}`);
         }
         if (isKnown) {
             console.log('  ↳ está em KNOWN_FAIL mas passou: tire da lista');
