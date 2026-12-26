@@ -1893,9 +1893,7 @@
     };
 
     /* ─── emit — contrato v2, sem dual-dispatch ────────────────────── */
-    // Nomes ozi:* preservados; payload posicional jQuery '(event, items)' que
-    // 2 arquivos do Central RH ainda consomem e responsabilidade do shim em
-    // integrations/adapters/ozi-change-v1-compat.shim.js (nunca do componente).
+    // O formato antigo do jQuery (event, items) saiu na 3.x com a ponte da v1 (B2): os dados vêm em event.detail.
 
     OziSelect.prototype.emit = function (eventName, source, extra) {
         var detail = {

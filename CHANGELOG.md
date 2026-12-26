@@ -796,6 +796,11 @@ listed where they changed.
     one for the active theme is added before the plugin's own CSS and swapped when `oziConf({ theme })` changes it.
 
 ### Removed
+- **jQuery and the v1 bridge.** The package no longer ships `core/jquery-3.7.1.min.js` nor the two files that repeated
+  OZI events for v1 jQuery code (`ozi-change-v1-compat.shim.js`, `ozi-check-v1-events.shim.js`). Asking for
+  `shims-v1`, `change-v1-shim` or `check-v1-shim` in `@oziScripts` warns (OZI-W002) that it was removed in 3.0. If your app
+  still has `$(el).on('ozi:change', (event, items) => …)`, listen to the native event and read `event.detail`; an app
+  that uses jQuery loads its own copy.
 - **`ozi-audio` left the core: it is now the satellite `ozi-ui/audio`** (1.0.0). Install it with
   `composer require ozi-ui/audio` and nothing else changes: the `audio` key, the attributes, the events and the
   `livewire` group work as before. The audio parts of the core themes (tokens, dark mode, Bootstrap and Tailwind

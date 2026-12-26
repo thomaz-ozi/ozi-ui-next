@@ -61,7 +61,7 @@
  *     medido na F0) — fora do _pluginMap; substitutos = receitas Alpine.
  *   - MANTIDOS de proposito (rampa de migracao documentada em migration.md):
  *     shims v1 em integrations/adapters/, aliases zld*, core/jquery-3.7.1.min.js.
- *     Remocao desses fica para a 3.0.0, apos janela de depreciacao.
+ *     Remocao desses fica para a 3.0.0, apos janela de depreciacao. [3.x B2] os shims e o jQuery sairam.
  *
  * Changelog v1.0.0:
  *   - [FIX-D] Versao alinhada para 1.0.0 — release oficial.

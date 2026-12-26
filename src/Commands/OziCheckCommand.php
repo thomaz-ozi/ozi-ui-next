@@ -94,7 +94,7 @@ class OziCheckCommand extends Command
 
     /**
      * Prefixos de paths do OziAssets que não vivem no _pluginMap de propósito.
-     * adapters/: shims de transição e adapter Livewire são opt-in do lado PHP.
+     * adapters/: o adapter Livewire é opt-in do lado PHP.
      * shared/: reset/utilities não são plugins.
      */
     protected array $assetsOnlyAllowedPrefixes = [

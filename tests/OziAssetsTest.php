@@ -122,13 +122,21 @@ class OziAssetsTest extends TestCase
         $this->assertContains(self::EDITOR, $paths);
     }
 
-    public function test_shims_are_opt_in(): void
+    /** 3.x (B2): a ponte da v1 e o jQuery saíram; as chaves antigas avisam que saíram e não carregam nada. */
+    public function test_v1_bridge_is_gone_and_its_keys_warn(): void
     {
-        $default = $this->pluginPaths($this->assets()->scripts(['forms', 'livewire']));
-        $shims   = $this->pluginPaths($this->assets()->scripts(['shims-v1']));
+        config(['app.debug' => true]);
+        foreach (['shims-v1', 'change-v1-shim', 'check-v1-shim'] as $key) {
+            $html = $this->assets()->scripts([$key]);
 
-        $this->assertNotContains('integrations/adapters/ozi-change-v1-compat.shim.js', $default);
-        $this->assertContains('integrations/adapters/ozi-change-v1-compat.shim.js', $shims);
+            $this->assertSame([], $this->pluginPaths($html), $key);
+            $this->assertStringContainsString('OZI-W002', $html, $key);
+            $this->assertStringContainsString('3.0', $html, $key);
+        }
+
+        $root = dirname(__DIR__) . '/public/plugins/ozi-ui';
+        $this->assertSame([], glob($root . '/core/jquery*'));
+        $this->assertSame([], glob($root . '/integrations/adapters/*.shim.js'));
     }
 
     public function test_keys_are_trimmed_and_case_insensitive(): void

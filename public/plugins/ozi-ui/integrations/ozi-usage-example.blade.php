@@ -21,7 +21,7 @@
      'validate' e o 'editor-sanitize', que o editor exige em runtime.
      A ordem das tags é sempre a canônica, não a ordem que você digitou.
 
-     Grupos aceitos: auth · forms · livewire · shims-v1 · full
+     Grupos aceitos: auth · forms · livewire · full
      ============================================================ --}}
 
 @oziStyles(['select', 'autocomplete', 'editor', 'loaddata'])

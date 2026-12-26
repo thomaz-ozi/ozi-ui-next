@@ -1278,8 +1278,7 @@
     };
 
     /* ─── EMIT — contrato v2, sem dual-dispatch ─── */
-    // O payload posicional jQuery legado e coberto pelo mesmo shim generico
-    // do ozi-select: integrations/adapters/ozi-change-v1-compat.shim.js.
+    // O formato antigo do jQuery (event, items) saiu na 3.x com a ponte da v1 (B2): os dados vêm em event.detail.
 
     OziAutocomplete.prototype._emit = function (eventName, payload) {
         payload = payload || {};

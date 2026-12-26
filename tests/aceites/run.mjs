@@ -167,11 +167,8 @@ const PROBE = `(() => {
 // (Bootstrap, bootstrap-icons, jQuery, Tailwind) nem terminar com window.jQuery/$ definidos.
 // Os temas bootstrap5/tailwind do ozi-ui são permitidos (a regra olha o arquivo da biblioteca); o
 // dublê window.bootstrap = {…} dos aceites de actions também (é fixture, não biblioteca).
-// Exceções encolhem: os *-shim carregam core/jquery-3.7.1.min.js da rampa v1 até a B2.
-const ANEL_EXCECOES = {
-    'aceite-check-shim.html': 'rampa v1 (shims + core/jquery-3.7.1.min.js) até a B2',
-    'aceite-select-shim.html': 'rampa v1 (shims + core/jquery-3.7.1.min.js) até a B2',
-};
+// Sem exceções: a rampa da v1 (shims + jQuery) saiu com a B2.
+const ANEL_EXCECOES = {};
 const ANEL_PROBE = `(() => {
     const lib = /(bootstrap(\\.bundle)?(\\.min)?\\.(css|js)|bootstrap-icons|jquery[-.0-9]*(\\.min)?\\.js|cdn\\.tailwindcss\\.com|@tailwindcss\\/browser)(\\?|#|$)/i;
     const urls = [
