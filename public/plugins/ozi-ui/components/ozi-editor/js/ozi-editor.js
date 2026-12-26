@@ -1453,6 +1453,8 @@
         this._syncToTextarea();   // o textarea volta com o conteúdo
         (this._listeners || []).forEach(function (l) { l.target.removeEventListener(l.type, l.handler, l.opts); });
         this._listeners = [];
+        clearTimeout(this._scrollResizeTimer);
+        if (this._scrollObserver) { this._scrollObserver.disconnect(); this._scrollObserver = null; }
         _own(this, false);
         if (this.wrap && this.wrap.parentNode) this.wrap.parentNode.removeChild(this.wrap);
         this.textarea.style.display = '';
@@ -1661,14 +1663,17 @@
 
     /* habilita/desabilita as setas conforme a posicao real de scroll de cada
        track — chamada 1x no init (apos o wrap ja estar no DOM real) e depois
-       reage a 'scroll' da propria track e 'resize' da janela (debounced),
-       nunca reconstroi DOM. */
+       reage a 'scroll' da propria track, 'resize' da janela (debounced) e a
+       mudanca de tamanho da track ou dos botoes (CSS, fonte ou icone que chega
+       depois da montagem), nunca reconstroi DOM. Editor desabilitado: as duas
+       ficam desligadas. */
     OziEditor.prototype._updateScrollArrows = function () {
+        var off = this.isDisabled;
         (this._scrollTracks || []).forEach(function (entry) {
             var track = entry.track;
             var max = track.scrollWidth - track.clientWidth;
-            entry.prevBtn.disabled = track.scrollLeft <= 0;
-            entry.nextBtn.disabled = max <= 0 || track.scrollLeft >= max - 1;
+            entry.prevBtn.disabled = off || track.scrollLeft <= 0;
+            entry.nextBtn.disabled = off || max <= 0 || track.scrollLeft >= max - 1;
         });
     };
 
@@ -1680,6 +1685,12 @@
         self._on(window, 'resize', function () {
             clearTimeout(self._scrollResizeTimer);
             self._scrollResizeTimer = setTimeout(function () { self._updateScrollArrows(); }, 150);
+        });
+        if (typeof ResizeObserver !== 'function') return;
+        self._scrollObserver = new ResizeObserver(function () { self._updateScrollArrows(); });
+        self._scrollTracks.forEach(function (entry) {
+            self._scrollObserver.observe(entry.track);
+            Array.prototype.forEach.call(entry.track.children, function (b) { self._scrollObserver.observe(b); });
         });
     };
 
@@ -3602,6 +3613,7 @@
         Array.prototype.forEach.call(this.toolbar.querySelectorAll('.ozi-editor-btn'), function (b) {
             b.disabled = !!state || b.hasAttribute('data-ozi-editor-tool-pending');
         });
+        this._updateScrollArrows();   // as setas da barra que rola seguem a posição, não a varredura acima
         this.wrap.classList.toggle('ozi-editor--disabled', !!state);
         this._rovingSync();   // [3.x E12]
     };

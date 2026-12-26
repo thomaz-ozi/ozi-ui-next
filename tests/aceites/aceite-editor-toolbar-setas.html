@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite ozi-editor: setas da barra que rola</title>
+<link rel="stylesheet" href="../plugins/ozi-ui/themes/default/tokens.css">
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    .estreita { width: 260px; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-editor</code> <small>(setas do <code>-tools-scroll</code>, 26/12)</small></h1>
+<p>Critério: as setas acompanham o que cabe na barra sem depender de rolar nem de mudar a janela (CSS que chega depois da
+montagem, botões que crescem); com o editor desabilitado ficam desligadas também depois do <code>resize</code>; ao
+reabilitar, voltam pela posição da barra; o <code>destroy</code> solta tudo.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+<div class="estreita"><textarea id="ta" data-ozi-editor-html="setas" data-ozi-editor-tools-scroll="bold, italic, underline, strike, ul, ol, left, center, right, justify, quote, hr, clear, codeblock"></textarea></div>
+<div class="estreita"><textarea id="td" data-ozi-editor-html="parado" data-ozi-editor-disabled data-ozi-editor-tools-scroll="bold, italic, underline, strike, ul, ol, left, center, right, justify, quote, hr, clear, codeblock"></textarea></div>
+<div style="width: 700px"><textarea id="tc" data-ozi-editor-html="cresce" data-ozi-editor-tools-scroll="bold, italic, underline"></textarea></div>
+
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['editor'], lang: 'pt-BR' });
+    var erros = [];
+    window.addEventListener('error', function (e) { erros.push(e.message || 'error'); });
+    var $ = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    async function ate(fn) { for (var i = 0; i < 40; i++) { if (fn()) return true; await wait(50); } return false; }
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        $('resultados').appendChild(li);
+        return ok;
+    }
+    function barra(id) {
+        var w = $(id).nextElementSibling;
+        return { track: w.querySelector('.ozi-editor-toolbar-scroll-track'), prev: w.querySelector('.ozi-editor-btn--scroll-prev'), next: w.querySelector('.ozi-editor-btn--scroll-next') };
+    }
+    function estado(id) { var b = barra(id); return (b.prev.disabled ? 'desligada' : 'ligada') + ' / ' + (b.next.disabled ? 'desligada' : 'ligada'); }
+
+    // o OZI.ready não espera o CSS dos plugins (o ozi-assets o injeta sem bloquear): quem mede estilo espera aqui.
+    // Limite de 5 s: folha que falhou antes de chegar aqui não avisa mais.
+    function cssPronto() {
+        var folhas = Array.prototype.map.call(document.querySelectorAll('link[rel="stylesheet"]'), function (l) {
+            return l.sheet || l.disabled ? null : new Promise(function (r) { l.addEventListener('load', r); l.addEventListener('error', r); });
+        });
+        return Promise.race([Promise.all(folhas), new Promise(function (r) { setTimeout(r, 5000); })]);
+    }
+
+    OZI.ready(async function () {
+        await cssPronto();
+        var ok = true, api = OZI.components.editor, folha = document.querySelector('link[href*="ozi-editor.css"]');
+
+        // [1] o CSS chega depois da montagem (rede lenta): monta de novo com a folha do editor desligada e religa
+        api.get('setas').destroy(); api.get('parado').destroy();
+        folha.disabled = true;
+        await wait(50);
+        api.init(document);
+        await wait(300);
+        ok = check('1a fixture: montado sem o CSS, a barra não tem o que rolar', barra('ta').track.scrollWidth <= barra('ta').track.clientWidth && barra('ta').next.disabled, estado('ta')) && ok;
+        folha.disabled = false;
+        await cssPronto();
+        ok = check('1b o CSS chegou: a seta "próximo" liga sozinha, a "anterior" segue desligada (está no início)',
+            await ate(function () { return !barra('ta').next.disabled; }) && barra('ta').prev.disabled, estado('ta')) && ok;
+        ok = check('1c com o editor desabilitado, o CSS que chega não liga as setas', barra('td').track.scrollWidth > barra('td').track.clientWidth && barra('td').prev.disabled && barra('td').next.disabled, estado('td')) && ok;
+
+        // [2] os botões crescem e deixam de caber (fonte ou ícone que chega, zoom do texto)
+        ok = check('2a fixture: cabe tudo, as duas desligadas', barra('tc').prev.disabled && barra('tc').next.disabled, estado('tc')) && ok;
+        Array.prototype.forEach.call(barra('tc').track.children, function (b) { b.style.flexShrink = '0'; b.style.width = '400px'; });
+        ok = check('2b os botões cresceram: "próximo" liga', await ate(function () { return !barra('tc').next.disabled; }), estado('tc')) && ok;
+
+        // [3] desabilitado: o resize da janela não liga nada, e a barra não rola
+        window.dispatchEvent(new Event('resize'));
+        await wait(350);
+        ok = check('3a desabilitado: depois do resize, as duas seguem desligadas', barra('td').prev.disabled && barra('td').next.disabled, estado('td')) && ok;
+        barra('td').next.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+        await wait(50);
+        ok = check('3b desabilitado: apertar a seta não rola', barra('td').track.scrollLeft === 0, String(barra('td').track.scrollLeft)) && ok;
+
+        // [4] reabilitar e desabilitar pela API
+        api.enable('parado');
+        ok = check('4a enable(): as setas seguem a posição (início: só "próximo")', barra('td').prev.disabled && !barra('td').next.disabled, estado('td')) && ok;
+        api.disable('parado');
+        ok = check('4b disable(): as duas desligadas', barra('td').prev.disabled && barra('td').next.disabled, estado('td')) && ok;
+
+        // [5] destroy com mudança de tamanho e resize pendentes: nada muda nem quebra
+        var solta = barra('ta'), pai = solta.track.parentNode;
+        window.dispatchEvent(new Event('resize'));
+        api.get('setas').destroy();
+        document.body.appendChild(pai);
+        solta.next.disabled = true;
+        pai.style.width = '120px';
+        await wait(350);
+        ok = check('5 depois do destroy, a barra solta não é mais atualizada', solta.next.disabled === true) && ok;
+        pai.remove();
+
+        ok = check('zero erros JS', erros.length === 0, erros.join(' | ')) && ok;
+        $('veredito').textContent = ok ? '✓ ACEITE setas da toolbar: PASSOU' : '✗ ACEITE setas da toolbar: FALHOU';
+        $('veredito').className = ok ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

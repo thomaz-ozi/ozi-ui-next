@@ -5,6 +5,14 @@ A partir da 3.x o plugin não tem número próprio: a versão é a do pacote (ta
 
 ---
 
+## [3.x] — 2026-12-26 · correção: setas da barra que rola (`-tools-scroll`)
+
+- As setas acompanham o tamanho da barra e dos botões (`ResizeObserver`): com o CSS, a fonte ou os ícones chegando depois
+  da montagem, a seta "próximo" ficava desligada até rolar a barra ou mudar o tamanho da janela.
+- Editor desabilitado: as setas ficam desligadas também depois do `resize` (antes voltavam a ligar e a barra rolava).
+- `enable()`: as setas voltam pela posição da barra (antes as duas ligavam).
+- Aceite `aceite-editor-toolbar-setas.html` (falha no código anterior).
+
 ## [3.x] — 2026-12-15 · porte, camada 5: demo, bancadas e Livewire sem `wire:ignore` (#52 E9, E15; autor 15/12)
 
 - **Livewire sem `wire:ignore`:** `wire:model` direto no `<textarea>` e nada mais. O redesenho (morph) do Livewire não
