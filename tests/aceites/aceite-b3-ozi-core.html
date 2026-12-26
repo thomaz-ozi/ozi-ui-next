@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>OZI-UI 3.x — Aceite: o ozi-core e os nomes da v0 saíram (B2/B3)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    .pass { color: #15803d; } .fail { color: #b91c1c; } #veredito { font-weight: bold; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<h1>Aceite B2/B3 <small>(#58: saem <code>ozi-core</code>, <code>oziCore</code> e <code>OziFrameworks</code>)</small></h1>
+<p>Critério: um <code>ozi-core.js</code> de outra pasta na página não desvia o endereço base; os dois nomes da v0 não existem;
+os arquivos não vão no pacote; os nomes que ficam até a 4.0 (#45) continuam.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+<!-- não executa (type): só ocupa o lugar de um script antigo antes do ozi.js -->
+<script type="text/plain" src="/outra-pasta/ozi-core.js"></script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['load'], lang: 'pt-BR' });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    function fim(ok) {
+        var v = document.getElementById('veredito');
+        v.textContent = ok ? '✓ ACEITE B2/B3: PASSOU' : '✗ ACEITE B2/B3: FALHOU';
+        v.className = ok ? 'pass' : 'fail';
+    }
+    var subiu = false;
+    setTimeout(function () { if (!subiu) { check('1 o boot sobe com um ozi-core.js antigo na página', false); fim(false); } }, 5000);
+    OZI.ready(async function () {
+        subiu = true;
+        var ok = check('1 o boot sobe com um ozi-core.js antigo na página (o endereço base vem do ozi.js)', !!(OZI.modules.load && OZI.modules.load.send));
+        var base = OZI.assets.detectUrlBase();
+        ok = check('2 OZI.assets.detectUrlBase() também', /\/plugins\/ozi-ui\/$/.test(base), base) && ok;
+        ok = check('3 window.oziCore não existe', !('oziCore' in window)) && ok;
+        ok = check('4 window.OziFrameworks não existe', !('OziFrameworks' in window)) && ok;
+        for (var f of ['core/ozi-core.js', 'core/ozi-core.css', 'integrations/ozi-integrations-core.js']) {
+            var r = await fetch('../plugins/ozi-ui/' + f);
+            ok = check('5 ' + f + ' não vai no pacote', r.status === 404, String(r.status)) && ok;
+        }
+        ok = check('6 ficam até a 4.0 (#45): zldConf e oziLoaddata, pelo ozi-load', 'zldConf' in window && window.oziLoaddata === OZI.modules.load.send) && ok;
+        fim(ok);
+    });
+</script>
+</body>
+</html>

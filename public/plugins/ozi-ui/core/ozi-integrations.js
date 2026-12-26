@@ -15,7 +15,7 @@
  *   - Não contém lógica de binding bidirecional (responsabilidade dos adapters)
  *
  * Dependências: ozi-conf.js, ozi-hooks.js
- * Consumido por: ozi-core.js (window.OziIntegrations)
+ * Consumido por: ozi.js (window.OziIntegrations)
  *
  * Changelog:
  *   - 3.x (2026-12-24, K5 camada 4): `_own(..., { wrap: true, mirror })` — o invólucro posto EM VOLTA do campo (o
@@ -628,11 +628,5 @@
 
         helpers: _helpers
     };
-
-    // [FIX-C] Object.defineProperty(window, 'OziFrameworks') REMOVIDO deste arquivo.
-    // O alias deprecado window.OziFrameworks e definido pelo ozi.js com guard
-    // (if !Object.getOwnPropertyDescriptor). A definicao aqui era sem guard e
-    // sobrescrevia silenciosamente a do ozi.js quando ozi-integrations carregava
-    // depois (via loadPlugins). O alias continua funcionando via ozi.js.
 
 })(window, document);

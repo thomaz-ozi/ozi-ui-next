@@ -62,8 +62,8 @@
         var scripts = document.getElementsByTagName('script');
         for (var i = 0; i < scripts.length; i++) {
             var src = scripts[i].src || '';
-            if (/\/(ozi\.js|ozi-core\.js)(\?|$)/.test(src)) {
-                return src.replace(/\/(ozi\.js|ozi-core\.js)(\?.*)?$/, '/');
+            if (/\/ozi\.js(\?|$)/.test(src)) {
+                return src.replace(/\/ozi\.js(\?.*)?$/, '/');
             }
         }
         return './plugins/ozi-ui/';

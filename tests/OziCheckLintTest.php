@@ -62,6 +62,27 @@ class OziCheckLintTest extends TestCase
         $this->assertStringContainsString("header('X-ZLD')", (string) file_get_contents(app_path('OziLintFixture/Controller.php')));
     }
 
+    /** 3.0 (B2/B3, #58, OZI-W005): o ozi-core e os nomes da v0 saíram do pacote. */
+    public function test_app_code_with_removed_v1_entry_point(): void
+    {
+        $this->writeView('layout', implode("\n", [
+            '<link rel="stylesheet" href="/plugins/ozi-ui/core/ozi-core.css">',       // 1
+            '<script src="/plugins/ozi-ui/core/ozi-core.js?v=1"></script>',           // 2
+            "<script>oziCore('/ozi-ui/'); window.OziFrameworks.rescan();</script>",   // 3: duas
+            '{{-- não são nomes antigos: OziCoreServiceProvider, meu-ozi-core.js, oziCoreX --}}',
+            "@oziScripts(['load'])",
+        ]) . "\n");
+
+        [$exit, $out] = $this->lint();
+
+        $this->assertSame(1, $exit, $out);
+        $this->assertStringContainsString(':1 ozi-core.css mudou para @oziStyles na 3.0 — saiu do pacote', $out);
+        $this->assertStringContainsString(':2 ozi-core.js mudou para ozi.js na 3.0 — saiu do pacote', $out);
+        $this->assertStringContainsString(':3 oziCore mudou para oziConf / OZI na 3.0', $out);
+        $this->assertStringContainsString(':3 OziFrameworks mudou para OZI.integrations na 3.0', $out);
+        $this->assertSame(4, substr_count($out, 'OZI-W005'), $out);
+    }
+
     public function test_app_code_clean_says_ok(): void
     {
         $this->writeView('layout', "@oziScripts(['load'])\n");

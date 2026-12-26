@@ -796,6 +796,10 @@ listed where they changed.
     one for the active theme is added before the plugin's own CSS and swapped when `oziConf({ theme })` changes it.
 
 ### Removed
+- **`core/ozi-core.js` and `core/ozi-core.css`**, the v1 entry point, with the v0 names `window.oziCore` and
+  `window.OziFrameworks` (and `integrations/ozi-integrations-core.js`, which only defined the latter). Load `ozi.js` or
+  `@oziScripts`, and use `oziConf()`, `window.OZI` and `OZI.integrations`. `ozi:check --lint` (and `ozi:upgrade`) points to
+  each line that still uses them (OZI-W005). `window.zldConf` and `window.oziLoaddata` stay, with a warning, until 4.0.
 - **jQuery and the v1 bridge.** The package no longer ships `core/jquery-3.7.1.min.js` nor the two files that repeated
   OZI events for v1 jQuery code (`ozi-change-v1-compat.shim.js`, `ozi-check-v1-events.shim.js`). Asking for
   `shims-v1`, `change-v1-shim` or `check-v1-shim` in `@oziScripts` warns (OZI-W002) that it was removed in 3.0. If your app

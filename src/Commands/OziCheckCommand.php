@@ -383,10 +383,15 @@ class OziCheckCommand extends Command
         // 3.x (#47, autor 09/12): o ozi:search-filtered não traz mais o `query` (é o `value`). Só conta
         // em arquivo que fala do evento (5º item: o arquivo precisa conter o texto)
         ['/(?<![\w$])detail\.query(?!\w)/', 'detail.query', 'detail.value', 'check.w005.query', 'ozi:search-filtered'],
+        // 3.0 (B2/B3, #58): o entry point da v1 e os nomes da v0 saíram do pacote, sem apelido
+        ['/(?<![\w-])ozi-core\.js(?!\w)/',    'ozi-core.js',  'ozi.js',        'check.w005.gone'],
+        ['/(?<![\w-])ozi-core\.css(?!\w)/',   'ozi-core.css', '@oziStyles',    'check.w005.gone'],
+        ['/(?<![\w$])oziCore(?!\w)/',         'oziCore',      'oziConf / OZI', 'check.w005.gone'],
+        ['/(?<![\w$])OziFrameworks(?!\w)/',   'OziFrameworks', 'OZI.integrations', 'check.w005.gone'],
     ];
 
     /** Trechos que um arquivo precisa ter para valer a pena olhar linha a linha. */
-    protected array $appRenameNeedles = ['zld', 'X_ZLD', 'ozi:check-change', 'ozi:search-filtered'];
+    protected array $appRenameNeedles = ['zld', 'X_ZLD', 'ozi:check-change', 'ozi:search-filtered', 'ozi-core', 'oziCore', 'OziFrameworks'];
 
     /**
      * --lint (3.x): nomes da 2.x do ozi-load no código do app (app/, routes/, resources/: .php e .js).

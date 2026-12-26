@@ -91,8 +91,8 @@
         var scripts = document.getElementsByTagName('script');
         for (var i = 0; i < scripts.length; i++) {
             var src = scripts[i].src || '';
-            if (/\/(ozi\.js|ozi-core\.js)(\?|$)/.test(src)) {
-                return src.replace(/\/(ozi\.js|ozi-core\.js)(\?.*)?$/, '/');
+            if (/\/ozi\.js(\?|$)/.test(src)) {
+                return src.replace(/\/ozi\.js(\?.*)?$/, '/');
             }
         }
         return './plugins/ozi-ui/';
@@ -344,33 +344,12 @@
      * ───────────────────────────────────────────── */
 
     /* ─────────────────────────────────────────────
-     * [10] COMPAT RETROATIVA — aliases v0.x
+     * [10] NOMES DA v0 — REMOVIDOS na 3.0 (B2/B3, #58)
+     *
+     * window.oziCore (use window.OZI) e window.OziFrameworks (use OZI.integrations)
+     * saíram junto do core/ozi-core.js. window.zldConf e window.oziLoaddata são
+     * apelidos do próprio ozi-load, com aviso, até a 4.0 (#45).
      * ───────────────────────────────────────────── */
-
-    function _installAliases() {
-
-        if (!Object.getOwnPropertyDescriptor(window, 'oziCore')) {
-            Object.defineProperty(window, 'oziCore', {
-                get: function () {
-                    _log('warn', 'window.oziCore depreciado → use window.OZI');
-                    return OZI;
-                },
-                configurable: true
-            });
-        }
-
-        // 3.x: window.zldConf e window.oziLoaddata são apelidos do próprio ozi-load (com aviso)
-
-        if (!Object.getOwnPropertyDescriptor(window, 'OziFrameworks')) {
-            Object.defineProperty(window, 'OziFrameworks', {
-                get: function () {
-                    _log('warn', 'window.OziFrameworks depreciado → use OZI.integrations');
-                    return OZI.integrations || null;
-                },
-                configurable: true
-            });
-        }
-    }
 
     /* ─────────────────────────────────────────────
      * [11] BOOTSTRAP PRINCIPAL
@@ -449,8 +428,6 @@
                 } else {
                     throw new Error('ozi-assets.js não carregou corretamente.');
                 }
-
-                _installAliases();
 
                 var loadList = window.OziConf.getLoadList();
                 _log('info', 'plugins a carregar:', loadList.map(function (p) { return p.name; }).join(', '));

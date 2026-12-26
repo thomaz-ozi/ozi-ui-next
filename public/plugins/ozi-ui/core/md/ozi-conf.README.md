@@ -3,7 +3,7 @@
 **Versão:** 1.0.0  
 **Camada:** `core/`  
 **Dependências:** nenhuma  
-**Consumido por:** `ozi-core.js`
+**Consumido por:** `ozi.js`
 
 ---
 
@@ -13,7 +13,7 @@ Sistema de configuração global do OZI-UI.
 Ponto único de entrada para todas as preferências do projeto: tema, idioma, integrações e comportamento de cada plugin.
 
 Internamente expõe `window.OziConf` como contrato entre arquivos do core.  
-Externamente o dev usa apenas `oziConf({...})` — definido em `ozi-core.js`.
+Externamente o dev usa apenas `oziConf({...})` — definido em `ozi.js`.
 
 ---
 
@@ -179,7 +179,7 @@ O preset do `theme` preenche automaticamente. Use `classMap` no `oziConf` apenas
 
 ## API interna — `window.OziConf`
 
-> **Uso exclusivo do `ozi-core.js`.** Não use diretamente no projeto.
+> **Uso exclusivo do `ozi.js`.** Não use diretamente no projeto.
 
 | Método | Descrição |
 |---|---|
@@ -273,7 +273,7 @@ oziConf({
 
 | Arquivo | Relação |
 |---|---|
-| `ozi-core.js` | Consome `window.OziConf.init()` e `apply()` |
+| `ozi.js` | Consome `window.OziConf.init()` e `apply()` |
 | `ozi-en.js` | Lê `OZI.conf.lang` e `fallbackLang` |
 | `ozi-ozi-hooks.js` | Lê `OZI.conf.integrations` |
 | `ozi-integrations.js` | Lê `OZI.conf.integrations` para boot dos adapters |

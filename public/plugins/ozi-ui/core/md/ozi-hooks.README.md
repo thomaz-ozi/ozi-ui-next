@@ -3,7 +3,7 @@
 **Versão:** 1.0.0  
 **Camada:** `core/`  
 **Dependências:** `ozi-conf.js` (para log)  
-**Consumido por:** `ozi-core.js`  
+**Consumido por:** `ozi.js`  
 **Usado por:** todos os plugins
 
 ---
@@ -215,7 +215,7 @@ Plugins carregados primeiro executam primeiro.
 
 | Arquivo | Relação |
 |---|---|
-| `ozi-core.js` | Chama `OziHooks._boot()` durante bootstrap |
+| `ozi.js` | Chama `OziHooks._boot()` durante bootstrap |
 | `ozi-conf.js` | Fonte de `core.log` para os logs internos |
 | `ozi-integrations.js` | Registra fontes externas (livewire, alpine, etc.) |
 | Todos os plugins | Registram via `OZI.hooks.afterRender.register()` |
