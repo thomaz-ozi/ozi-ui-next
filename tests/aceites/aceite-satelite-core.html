@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite core mínimo do satélite (B63)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<h1>Aceite core mínimo do satélite <small>(B63)</small></h1>
+<p>Critério: o satélite que pede um core mais novo (<code>core: '3.9'</code>) avisa uma vez, no idioma da página, e
+carrega assim mesmo; o <code>OZI.inspect</code> mostra <code>satellite-core</code>; o que é atendido, o que não declara e
+o que declara errado não avisam. Vale no <code>ozi.js</code> (esta página) e no <code>@oziScripts</code> (nos quadros).</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div id="s1" data-ozi-sonda="um"></div>
+
+<script>
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).map(String).join(' ')); return _warn.apply(console, arguments); };
+
+    // satélite escrito ANTES do ozi.js: fica na fila, e o aviso precisa esperar os helpers e o idioma
+    window.__oziSatellites = [{
+        package: 'ozi-ui/sonda', core: '3.9', base: new URL('_satelite-sonda/public/', location.href).href,
+        plugins: { sonda: { deps: ['load'], js: 'js/ozi-sonda.js', css: 'css/ozi-sonda.css', lang: 'lang/{lang}.js', icons: 'svg/', manifest: 'ozi-sonda.manifest.json' } }
+    }];
+</script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['sonda'], lang: 'en' });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var vered = document.getElementById('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 10s'; vered.className = 'fail'; }, 10000);
+
+    /** Um quadro com o começo do @oziScripts e um satélite que pede `core`; devolve os avisos sobre ele. */
+    function laravel(core, debug) {
+        var base = '../plugins/ozi-ui/';
+        var sats = { sonda: { package: 'ozi-ui/sonda', version: '1.0.0', core: core, base: '/x/', plugins: { sonda: { js: 'js/s.js' } } } };
+        var src = function (f, attrs) { return '<script src="' + base + f + '"' + (attrs || '') + '><\/script>'; };
+        var html = '<!DOCTYPE html><base href="' + location.href + '"><script>window.W=[];console.warn=function(){W.push([].slice.call(arguments).join(" "));};<\/script>' +
+            src('core/helpers/ozi-helpers.js') +
+            '<script>window.OZI={components:{},behaviors:{},modules:{},helpers:window.OziHelpers,conf:null,lang:null};window.__oziConfQueue=[{lang:"es"}];<\/script>' +
+            ['ozi-conf', 'ozi-theme', 'ozi-lang', 'ozi-integrations', 'ozi-hooks', 'ozi-attrs', 'ozi-inspect'].map(function (n) { return src('core/' + n + '.js'); }).join('') +
+            src('core/ozi-assets-boot.js', ' data-ozi-base="' + base + '" data-ozi-locale="pt-BR" data-ozi-debug="' + debug + '" data-ozi-satellites=\'' + JSON.stringify(sats) + '\'');
+        return new Promise(function (r) {
+            var f = document.createElement('iframe');
+            f.style.display = 'none';
+            f.onload = function () {
+                var w = f.contentWindow;
+                r({ entrou: !!(w.OziConf && w.OziConf._satellites().sonda), avisos: w.W.filter(function (a) { return a.indexOf('ozi-ui/sonda') > -1; }) });
+            };
+            f.srcdoc = html;
+            document.body.appendChild(f);
+        });
+    }
+
+    OZI.ready(async function () {
+        var todos = true;
+        try {
+            var meus = function () { return avisos.filter(function (a) { return a.indexOf('ozi-ui/sonda') > -1; }); };
+            todos = check('1a satélite na fila que pede o core 3.9: um aviso, no idioma da página, com os dois números',
+                meus().length === 1 && meus()[0].indexOf('satellite "ozi-ui/sonda" needs core 3.9 or newer, and this page uses ' + OZI.version) > -1, meus().join(' | ')) && todos;
+            todos = check('1b carrega e monta assim mesmo', !!OZI.components.sonda && document.getElementById('s1').hasAttribute('data-ozi-sonda-mounted')) && todos;
+            OziConf._checkSatellites();
+            todos = check('1c conferir de novo (wire:navigate) não repete o aviso', meus().length === 1) && todos;
+
+            var r = await OZI.inspect('#s1', { print: false });
+            var p = r.problems.filter(function (x) { return x.code === 'satellite-core'; });
+            todos = check('2 OZI.inspect: problema satellite-core com o que pede, o que há e a mensagem',
+                p.length === 1 && p[0].needs === '3.9' && p[0].core === OZI.version && p[0].message.indexOf('3.9') > -1, JSON.stringify(r.problems)) && todos;
+
+            // comparação: [versão da página, core pedido, avisa?]
+            var real = OZI.version, falhas = [];
+            [['3.0.0', '3.0', false], ['3.0.0-alpha.1', '3.0', false], ['3.2.5', '3.0', false], ['3.10.0', '3.9', false],
+             ['3.9.0', '3.10', true], ['3.0.9', '3.1', true], ['3.5.0', '4.0', true], ['4.0.0', '3.0', true],
+             ['3.0.0', undefined, false], ['3.0.0', '^3.9', false]].forEach(function (c, i) {
+                var k = 'cmp' + i, map = {}; map[k] = { js: 'x.js' };
+                OziConf._addPlugins(map, { package: 'ozi-ui/' + k, base: '/x/', core: c[1] });
+                OZI.version = c[0];
+                if (!!OziConf._satelliteCore(k) !== c[2]) falhas.push(c.join(' × '));
+            });
+            OZI.version = real;
+            todos = check('3 comparação: mesma linha e igual ou mais novo atende (3.10 > 3.9; pré-versão conta); sem o campo ou mal escrito, cala',
+                falhas.length === 0, falhas.join(' | ')) && todos;
+
+            var velho = await laravel('3.9', 1), ok = await laravel('3.0', 1), prod = await laravel('3.9', 0);
+            todos = check('4a @oziScripts com o core velho: um aviso, no idioma do oziConf (es)',
+                velho.entrou && velho.avisos.length === 1 && velho.avisos[0].indexOf('pide el core 3.9') > -1, JSON.stringify(velho)) && todos;
+            todos = check('4b @oziScripts atendido: nenhum aviso', ok.entrou && ok.avisos.length === 0, JSON.stringify(ok)) && todos;
+            todos = check('4c em produção (APP_DEBUG=false): nenhum aviso', prod.entrou && prod.avisos.length === 0, JSON.stringify(prod)) && todos;
+
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            todos = false;
+        }
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE core mínimo do satélite: PASSOU' : '✗ ACEITE core mínimo do satélite: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

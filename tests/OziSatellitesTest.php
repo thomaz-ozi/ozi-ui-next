@@ -100,6 +100,7 @@ class OziSatellitesTest extends TestCase
         $this->assertSame('ozi-ui/sonda', $data['sonda']['package']);
         $this->assertSame('1.0.0', $data['sonda']['version']);
         $this->assertSame('/p/satellites/sonda/', $data['sonda']['base']);
+        $this->assertSame('3.0', $data['sonda']['core'], 'B63: a versão mínima do core vai para o navegador');
         $this->assertSame(['load'], $data['sonda']['plugins']['sonda']['deps']);
         $this->assertSame('js/ozi-sonda.js', $data['sonda']['plugins']['sonda']['js']);
         $this->assertSame('svg/', $data['sonda']['plugins']['sonda']['icons']);
@@ -343,6 +344,31 @@ class OziSatellitesTest extends TestCase
         Artisan::call('ozi:upgrade', ['--dry-run' => true, '--no-lint' => true]);
 
         $this->assertStringContainsString('Satélite: ozi-ui/sonda 1.0.0', Artisan::output());
+    }
+
+    public function test_invalid_minimum_core_is_reported_and_the_satellite_stays(): void
+    {
+        foreach (['^3.0', '3', '3.0.0', 3.0, ''] as $core) {
+            OziSatellites::reset();
+            $name = OziSatellites::register($this->descriptor([
+                'format' => 1, 'package' => 'ozi-ui/x', 'core' => $core, 'plugins' => ['x' => ['js' => 'js/x.js']],
+            ]));
+            $this->assertSame('x', $name, json_encode($core));
+            $this->assertNull(OziSatellites::all()['x']['core']);
+            $msg = OziSatellites::problemMessages('pt-BR');
+            $this->assertCount(1, $msg, json_encode($core));
+            $this->assertStringContainsString('"core" ' . json_encode($core) . ' inválido', $msg[0]);
+        }
+    }
+
+    public function test_minimum_core_is_optional(): void
+    {
+        OziSatellites::reset();
+        OziSatellites::register($this->descriptor([
+            'format' => 1, 'package' => 'ozi-ui/x', 'plugins' => ['x' => ['js' => 'js/x.js']],
+        ]));
+        $this->assertNull(OziSatellites::all()['x']['core']);
+        $this->assertSame([], OziSatellites::problemMessages('pt-BR'));
     }
 
     /** View de teste em resources/views/ozi-sat-fixture. */

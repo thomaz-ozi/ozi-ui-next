@@ -2,6 +2,7 @@
  "_": "Satélite de mentira (fixture) da porta dos satélites: aceite-satelite-porta.html e tests/OziSatellitesTest.php. Não é pacote de verdade.",
  "format": 1,
  "package": "ozi-ui/sonda",
+ "core": "3.0",
  "assets": "public",
  "plugins": {
   "sonda": {

@@ -32,6 +32,8 @@
  *      A entrada 'audio' saiu: vem do satélite ozi-ui/audio 1.0.0. Plugin desconhecido que virou satélite
  *      (OziAttrs.moved) diz no aviso o que instalar; o aviso sai uma vez por nome. O ?v= do CSS por tema é o
  *      `cache` do data-ozi-satellites (o mesmo dos outros arquivos do satélite) ou a versão da URL no CDN.
+ *    - (2026-12-26, B63) campo `core` do satélite ("3.0" = 3.0 ou mais novo, na mesma linha): `_checkSatellites()` avisa
+ *      em desenvolvimento quando o core da página não atende; `_satelliteCore(chave)` serve o OZI.inspect. Só avisa.
  *    - (2026-12-16, K4) entrada 'alert' (behaviors/ozi-alert), no 'all' antes do toggle.
  *    - (2026-12-17, K2 camada 2) entrada 'confirm' (behaviors/ozi-confirm; deps: modal; lang próprio), no 'all'
  *      depois do sidebar.
@@ -633,7 +635,7 @@
      * core não é trocada (avisa); dependência desconhecida avisa e sai. Repetir o mesmo satélite não faz nada.
      * ───────────────────────────────────────────── */
 
-    var _satellites = {};   // nome → { package, version, base, keys }
+    var _satellites = {};   // nome → { package, version, base, keys, cache, needs }
     var FIRST_INTEGRATION = 'search-plugin';
     var FILE_FIELDS = ['js', 'css', 'lang', 'icons', 'manifest'];
 
@@ -652,7 +654,7 @@
 
     /**
      * @param {object} entries  { chave: { deps, js, css, lang, icons, manifest } } (relativos a info.base)
-     * @param {object} info     { package: 'ozi-ui/audio', base: 'https://…/satellites/audio/', version?: '1.0.0' }
+     * @param {object} info     { package: 'ozi-ui/audio', base: 'https://…/satellites/audio/', version?: '1.0.0', core?: '3.0' }
      * @returns {string[]} chaves que entraram
      */
     function _addPlugins(entries, info) {
@@ -711,8 +713,34 @@
 
         // cache: o valor do ?v= que o @oziScripts usa nos arquivos do satélite (a version é o rótulo, "1.x-dev (abc1234)")
         _satellites[name] = { package: pkg, version: String(info.version || _versionFromUrl(base)), base: base, keys: keys,
-                              cache: info.cache ? String(info.cache) : null };
+                              cache: info.cache ? String(info.cache) : null, needs: info.core ? String(info.core) : null };
         return keys.slice();
+    }
+
+    /**
+     * [B63] O core da página atende o `core` do satélite? "3.2" vale como o ^3.2 do Composer; a pré-versão
+     * (3.2.0-beta.1) conta como 3.2. Devolve null se atende (ou se não dá para saber), senão { package, needs, core }.
+     */
+    function _satCore(name) {
+        var s    = _satellites[name];
+        var core = String((window.OZI && window.OZI.version) || '');
+        var need = s && /^(\d+)\.(\d+)$/.exec(s.needs || '');
+        var have = /^(\d+)\.(\d+)\./.exec(core);
+        if (!need || !have || (have[1] === need[1] && +have[2] >= +need[2])) return null;
+        return { package: s.package, needs: s.needs, core: core };
+    }
+
+    /** [B63] Chamado pelos dois boots depois do idioma. Só avisa: o satélite carrega assim mesmo. */
+    function _checkSatellites() {
+        Object.keys(_satellites).forEach(function (name) {
+            var p = _satCore(name);
+            if (!p) return;
+            _satWarn('core:' + name, {
+                'pt-BR': 'satélite "' + p.package + '" pede o core ' + p.needs + ' ou mais novo, e esta página usa o ' + p.core + '. Atualize o ozi-ui/core (no CDN, o endereço do ozi.js).',
+                en:      'satellite "' + p.package + '" needs core ' + p.needs + ' or newer, and this page uses ' + p.core + '. Update ozi-ui/core (on a CDN, the ozi.js address).',
+                es:      'satélite "' + p.package + '" pide el core ' + p.needs + ' o más nuevo, y esta página usa el ' + p.core + '. Actualice ozi-ui/core (en un CDN, la dirección de ozi.js).'
+            });
+        });
     }
 
     /**
@@ -883,6 +911,12 @@
         // [3.x] porta dos satélites (interno, congelado até a 4.0; ver [7b])
         _addPlugins: _addPlugins,
         _themeCss: _themeCss,
+        _checkSatellites: _checkSatellites,
+        /** [B63] pela chave do plugin: null, ou o que o satélite dele pede e o core não atende */
+        _satelliteCore: function (key) {
+            var e = _pluginMap[key];
+            return e && e.satellite ? _satCore(e.satellite) : null;
+        },
 
         /** [3.x] satélites que entraram: { nome: { package, version, base, keys } } (cópia; o OZI.inspect mostra) */
         _satellites: function () {

@@ -7,6 +7,11 @@ listed where they changed.
 ## [Unreleased]
 
 ### Added
+- **A satellite declares the minimum core it needs** (3.0): `"core": "3.0"` in `ozi-satellite.json` (optional; works like
+  Composer's `^3.0`, pre-releases included). When the page runs an older core, the browser warns in development and
+  loads the satellite anyway; `OZI.inspect()` reports `satellite-core` on its components. Meant for the CDN, where
+  nothing else checks the pair. An invalid value is reported by `@oziScripts` and `ozi:check` (OZI-W002).
+- **`OZI.version` is the package version** (`3.0.0`) in both boot paths; it used to be a generation marker (`2.2.0`).
 - **`ozi-modal`** and **`ozi-sidebar`** (3.0, new, layers 1 to 5): a modal and an offcanvas panel, built on click.
   Keys `modal` and `sidebar` in `@oziScripts` / `@oziStyles` (they bring the internal `ozi-layer` engine).
   - The button carries the attributes: `data-ozi-modal="#template"` (or `data-ozi-sidebar`), `-title`, `-icon`,

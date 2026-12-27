@@ -6,6 +6,7 @@
  * 2026-12-08
  *
  * Changelog:
+ *   - 3.x (2026-12-26, B63) — problema `satellite-core`: o satélite do plugin pede um core mais novo que o da página.
  *   - 3.x (2026-12-15) — porta dos satélites (#63 item 3): o resumo da página traz `versions` ({ core,
  *       satellites: { nome: versão } }); atributo de plugin que virou satélite, sem o satélite, vira o problema
  *       `satellite-missing` (com o pacote a instalar); a chave da instância vem do `instanceKey` do manifesto
@@ -91,6 +92,7 @@
         'pt-BR': { inspect: {
             notLoaded:   "plugin '{plugin}' não carregado: acrescente-o ao @oziScripts (ou ao oziConf({ plugins }))",
             notMounted:  'o componente não montou neste elemento',
+            satelliteCore: 'o satélite "{package}" pede o core {needs} ou mais novo, e esta página usa o {core}',
             unknown:     'atributo desconhecido "{name}"',
             didYouMean:  'você quis dizer {list}?',
             gone:        'ele saiu na {since}',
@@ -115,6 +117,7 @@
         'en': { inspect: {
             notLoaded:   "plugin '{plugin}' not loaded: add it to @oziScripts (or to oziConf({ plugins }))",
             notMounted:  'the component did not mount on this element',
+            satelliteCore: 'satellite "{package}" needs core {needs} or newer, and this page uses {core}',
             unknown:     'unknown attribute "{name}"',
             didYouMean:  'did you mean {list}?',
             gone:        'it was removed in {since}',
@@ -139,6 +142,7 @@
         'es': { inspect: {
             notLoaded:   "plugin '{plugin}' no cargado: agréguelo a @oziScripts (o a oziConf({ plugins }))",
             notMounted:  'el componente no se montó en este elemento',
+            satelliteCore: 'el satélite "{package}" pide el core {needs} o más nuevo, y esta página usa el {core}',
             unknown:     'atributo desconocido "{name}"',
             didYouMean:  '¿quiso decir {list}?',
             gone:        'se eliminó en la {since}',
@@ -677,6 +681,8 @@
 
             if (!manifest) problems.push({ code: 'manifest-unavailable', message: _t('noManifest', { url: res.url || '?' }) });
             if (!api) problems.push({ code: 'not-loaded', message: _t('notLoaded', { plugin: ns }) });
+            var sc = window.OziConf && typeof window.OziConf._satelliteCore === 'function' ? window.OziConf._satelliteCore(ns) : null;
+            if (sc) problems.push({ code: 'satellite-core', package: sc.package, needs: sc.needs, core: sc.core, message: _t('satelliteCore', sc) });
 
             var gen = _genericConfig(root, ns, key, manifest, problems);
             out.config = gen.config; out.parts = gen.parts;

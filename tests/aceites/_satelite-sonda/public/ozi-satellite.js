@@ -8,6 +8,7 @@
     var base = me && me.src ? String(me.src).replace(/[^\/]*(?:[?#].*)?$/, '') : '';
     (window.__oziSatellites = window.__oziSatellites || []).push({
         package: 'ozi-ui/sonda',
+        core:    '3.0',
         base:    base,
         plugins: {
             sonda: {

@@ -8,6 +8,9 @@
  *  3.x (porta dos satélites, #63 item 3): lê `data-ozi-satellites` da própria tag (o OziAssets.php emite as
  *    entradas de cada satélite registrado) e as põe no _pluginMap pelo OziConf._addPlugins (interno).
  *
+ *  3.x (2026-12-26, #57 e B63): VERSION = versão do pacote; no fim, OziConf._checkSatellites() avisa o satélite que
+ *    pede um core mais novo (no Laravel: arquivos publicados de um core antigo).
+ *
  *  v1.2.0 (pacote 2.14.0, B39 da v3 antecipada) — `OZI.version` e `OZI.ready(fn)` também no
  *    caminho @oziScripts, como no ozi.js. `OZI.version` é a versão do ozi.js (o mesmo valor nos
  *    dois caminhos, decisão do autor em 02/12; o aceite-oziscripts-ready confere contra o ozi.js).
@@ -51,7 +54,7 @@
     OZI.helpers = window.OziHelpers || OZI.helpers || {};
 
     // v1.2.0: mesmo contrato do ozi.js. Manter VERSION igual ao `version` do ozi.js (o aceite confere).
-    var VERSION = '2.2.0';
+    var VERSION = '3.0.0';
     if (!OZI.version) OZI.version = VERSION;
     if (!OZI._readyCallbacks) OZI._readyCallbacks = [];
     if (typeof OZI.ready !== 'function') {
@@ -117,5 +120,8 @@
     var queue = window.__oziConfQueue || [];
     window.__oziConfQueue = null;
     queue.forEach(oziConf);
+
+    // 3.x B63: depois da fila, já com o idioma e o warnUnknown da página
+    if (window.OziConf && typeof window.OziConf._checkSatellites === 'function') window.OziConf._checkSatellites();
 
 })(window, document);

@@ -37,6 +37,10 @@
  *   6. Carrega plugins declarados (default: todos)
  *   7. OZI.isReady = true → dispara callbacks OZI.ready()
  *
+ * 3.x (2026-12-26, #57 e B63) — OZI.version = versão do pacote ('3.0.0'; deixa de ser marcador de geração; o "Ver:"
+ *   acima é o histórico da 2.x). Manter igual ao VERSION do core/ozi-assets-boot.js e à tag: o aceite-oziscripts-ready
+ *   e o check-versoes conferem. O boot confere o core mínimo dos satélites (OziConf._checkSatellites).
+ *
  * 3.x (2026-12-16, K1/B8) — OZI.destroy(root): desmonta os plugins montados em `root` ou dentro dele (as instâncias
  *   do registro do core e o destroy(escopo) de cada API). Base do fechar do modal e do sidebar.
  *
@@ -103,7 +107,7 @@
      * ───────────────────────────────────────────── */
 
     var OZI = {
-        version: '2.2.0',
+        version: '3.0.0',
 
         conf:         {},
         theme:        {},
@@ -428,6 +432,9 @@
                 } else {
                     throw new Error('ozi-assets.js não carregou corretamente.');
                 }
+
+                // [3.x B63] satélite que pede um core mais novo: avisa (dev) e carrega assim mesmo
+                window.OziConf._checkSatellites();
 
                 var loadList = window.OziConf.getLoadList();
                 _log('info', 'plugins a carregar:', loadList.map(function (p) { return p.name; }).join(', '));

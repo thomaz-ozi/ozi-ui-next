@@ -14,10 +14,13 @@ namespace OziUI\Core;
  *
  * Descritor (dados, fonte única para o PHP e o JS):
  *
- *     { "format": 1, "package": "ozi-ui/audio", "assets": "public",
+ *     { "format": 1, "package": "ozi-ui/audio", "core": "3.0", "assets": "public",
  *       "plugins": { "audio": { "deps": ["load"], "js": "js/ozi-audio.js", "css": "css/ozi-audio.css",
  *                               "lang": "lang/{lang}.js", "icons": "svg/", "manifest": "ozi-audio.manifest.json" } },
  *       "groups": { "livewire": ["audio"] } }
+ *
+ * "core" (opcional, B63): versão mínima do core, "X.Y" = o ^X.Y do Composer. Aqui só se confere a forma; quem compara
+ * é o navegador (no Composer o `require` já garante), e só avisa.
  *
  * Erro no descritor nunca lança: vira problema (OZI-W002 no `@oziScripts`, como a chave desconhecida) e o
  * satélite, ou só a parte quebrada, fica de fora. A página segue.
@@ -69,6 +72,12 @@ final class OziSatellites
 
         $root = realpath(dirname($real) . '/' . trim((string) ($data['assets'] ?? 'public'), '/'));
         if ($root === false || !is_dir($root)) return self::problem('assets', ['package' => $package]);
+
+        $core = $data['core'] ?? null;
+        if ($core !== null && (!is_string($core) || !preg_match('/^\d+\.\d+$/D', $core))) {
+            self::problem('core', ['package' => $package, 'core' => json_encode($core)]);
+            $core = null;
+        }
 
         $plugins = [];
         foreach ((array) ($data['plugins'] ?? []) as $key => $entry) {
@@ -124,6 +133,7 @@ final class OziSatellites
         self::$satellites[$name] = [
             'name'       => $name,
             'package'    => $package,
+            'core'       => $core,
             'descriptor' => $real,
             'root'       => $root,
             'plugins'    => $plugins,
@@ -182,6 +192,7 @@ final class OziSatellites
             'json'    => 'descritor de satélite com JSON inválido: {file}.',
             'format'  => 'descritor de satélite com "format" {format} em {file} (este core entende o 1).',
             'package' => 'satélite "{package}" em {file}: a porta só aceita pacotes ozi-ui/<nome>.',
+            'core'    => 'satélite "{package}": "core" {core} inválido (use só a versão mínima, como "3.0"); o campo foi ignorado.',
             'twice'   => 'satélite "{package}" registrado duas vezes (descritores diferentes); vale o primeiro.',
             'assets'  => 'satélite "{package}": a pasta de "assets" não existe.',
             'key'     => 'satélite "{package}": chave de plugin "{key}" inválida.',
@@ -196,6 +207,7 @@ final class OziSatellites
             'json'    => 'satellite descriptor with invalid JSON: {file}.',
             'format'  => 'satellite descriptor with "format" {format} in {file} (this core understands 1).',
             'package' => 'satellite "{package}" in {file}: the port only accepts ozi-ui/<name> packages.',
+            'core'    => 'satellite "{package}": invalid "core" {core} (use only the minimum version, like "3.0"); the field was ignored.',
             'twice'   => 'satellite "{package}" registered twice (different descriptors); the first one wins.',
             'assets'  => 'satellite "{package}": the "assets" folder does not exist.',
             'key'     => 'satellite "{package}": invalid plugin key "{key}".',
@@ -210,6 +222,7 @@ final class OziSatellites
             'json'    => 'descriptor de satélite con JSON no válido: {file}.',
             'format'  => 'descriptor de satélite con "format" {format} en {file} (este core entiende el 1).',
             'package' => 'satélite "{package}" en {file}: la puerta solo acepta paquetes ozi-ui/<nombre>.',
+            'core'    => 'satélite "{package}": "core" {core} no válido (use solo la versión mínima, como "3.0"); el campo se ignoró.',
             'twice'   => 'satélite "{package}" registrado dos veces (descriptores distintos); vale el primero.',
             'assets'  => 'satélite "{package}": la carpeta de "assets" no existe.',
             'key'     => 'satélite "{package}": clave de plugin "{key}" no válida.',

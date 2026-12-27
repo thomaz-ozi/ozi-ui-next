@@ -275,6 +275,7 @@ class OziAssets
             $this->satellites[$name] = [
                 'package' => $sat['package'],
                 'version' => OziVersion::labelOf($sat['package']),
+                'core'    => $sat['core'],
                 'plugins' => $kept,
             ];
             $this->satelliteVersions[$name] = OziVersion::cacheKeyOf($sat['package']);
@@ -610,6 +611,8 @@ class OziAssets
             $out[$name] = [
                 'package' => $s['package'],
                 'version' => $s['version'],
+                // versão mínima do core (B63): o navegador compara com o OZI.version e avisa
+                'core'    => $s['core'],
                 // o ?v= dos arquivos do satélite: o _themeCss usa o mesmo no CSS por tema
                 'cache'   => $this->satelliteVersions[$name] ?? null,
                 'base'    => $this->base . 'satellites/' . $name . '/',
@@ -620,7 +623,7 @@ class OziAssets
         return ' data-ozi-satellites="' . htmlspecialchars((string) $json, ENT_QUOTES) . '"';
     }
 
-    /** Satélites que entraram nas listas: nome => { package, version, plugins }. Para o ozi:check e testes. */
+    /** Satélites que entraram nas listas: nome => { package, version, core, plugins }. Para o ozi:check e testes. */
     public function getSatellites(): array
     {
         return $this->satellites;
