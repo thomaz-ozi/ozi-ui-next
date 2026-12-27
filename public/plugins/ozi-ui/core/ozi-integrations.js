@@ -145,6 +145,8 @@
             el.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: val }));
         });
 
+        _shieldModel(el);
+
         _controls.push({ el: el, ns: ns });
         Object.keys(_adapterRegistry).forEach(function (name) {
             var ad = _adapterRegistry[name];
@@ -153,6 +155,28 @@
             }
         });
         return true;
+    }
+
+    /**
+     * [3.x B13] Só a raiz fala com o modelo. O x-model do Alpine (e o wire:model do Livewire 3, que é ele) ouve
+     * `input` na raiz sem conferir de onde veio: digitar na busca interna do select gravava o texto digitado na
+     * propriedade e apagava a escolha. O Livewire 4 já põe o `.self`. O evento da peça interna para no filho da raiz,
+     * depois de passar pelos ouvintes dela; sem modelo na raiz, nada muda.
+     */
+    function _shieldModel(el) {
+        var shut = new WeakSet();
+        function stop(e) { if (el._x_model) e.stopPropagation(); }
+        ['input', 'change'].forEach(function (type) {
+            el.addEventListener(type, function (e) {
+                var c = e.target;
+                if (c === el) return;
+                while (c.parentNode && c.parentNode !== el) c = c.parentNode;
+                if (c.parentNode !== el || shut.has(c)) return;
+                shut.add(c);   // o plugin refaz os filhos (reload): cada filho novo ganha os seus
+                c.addEventListener('input', stop);
+                c.addEventListener('change', stop);
+            }, true);
+        });
     }
 
     /** Controles ligados que ainda estão na página (os que saíram são descartados). */

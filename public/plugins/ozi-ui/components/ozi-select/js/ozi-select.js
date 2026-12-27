@@ -778,7 +778,9 @@
         for (var sib = root.nextElementSibling; sib; sib = sib.nextElementSibling) {
             if (sib.matches(selector) && free(sib)) return sib;
         }
-        var scopes = root.parentElement ? [root.parentElement, document] : [document];
+        // [3.x B13] a moldura dos componentes Blade: a lista fica nela, fora do wire:ignore do select
+        var frame  = root.closest('[data-ozi-field]');
+        var scopes = [root.parentElement, frame, document].filter(Boolean);
         for (var i = 0; i < scopes.length; i++) {
             var list = scopes[i].querySelectorAll(selector);
             for (var j = 0; j < list.length; j++) if (free(list[j])) return list[j];
@@ -806,6 +808,9 @@
     };
 
     OziSelect.prototype.writeOptionsScript = function (options) {
+        // [3.x B13] a lista na moldura é do servidor (o morph a compara): o select só lê
+        var s = this._optionsScript, holder = s && s.isConnected ? s.parentElement : null;
+        if (holder && holder.hasAttribute('data-ozi-field') && holder !== this.root.parentElement) return;
         this.ensureOptionsScript().textContent = JSON.stringify(Array.isArray(options) ? options : [], null, 2);
     };
 
@@ -890,7 +895,9 @@
         this.feedback = _make('div', { class: feedbackClass + ' ozi-select-feedback', id: this.uid + '-feedback' });
         this.feedback.textContent = _requiredMessageOf(this.root);
         // [3.x D13, #46 V5] a mensagem de erro é a descrição do campo
-        this.control.setAttribute('aria-describedby', this.feedback.id);
+        // [3.x B13] a dica do campo (aria-describedby da raiz) vem antes
+        var hint = String(this.root.getAttribute('aria-describedby') || '').trim();
+        this.control.setAttribute('aria-describedby', (hint ? hint + ' ' : '') + this.feedback.id);
 
         this.dropdown.appendChild(searchWrap);
         this.dropdown.appendChild(this.list);
@@ -1867,12 +1874,13 @@
 
     OziSelect.prototype.focusControl = function () { if (!this.isDisabled()) this.control.focus(); };
 
-    OziSelect.prototype.markInvalid = function (focusControl) {
+    // [3.x B13] `message`: o texto do servidor (data-ozi-error), no lugar do obrigatório
+    OziSelect.prototype.markInvalid = function (focusControl, message) {
         // [FIX-A] fallback neutro OZI em vez de 'is-invalid' (BS5)
         var cls = _classMap('invalid', 'ozi-invalid');
         _classListOp(this.control, cls, 'add');
         this.control.setAttribute('aria-invalid', 'true');
-        this.feedback.textContent = _requiredMessageOf(this.root);
+        this.feedback.textContent = message || _requiredMessageOf(this.root);
         this.feedback.classList.add('is-visible');
         if (focusControl !== false) this.focusControl();
     };
@@ -1883,6 +1891,15 @@
         _classListOp(this.control, cls, 'remove');
         this.control.setAttribute('aria-invalid', 'false');
         this.feedback.classList.remove('is-visible');
+    };
+
+    /**
+     * [3.x B13] Mudança pela API (servidor, cascata): o obrigatório que ficou vazio não é acusado, porque ninguém
+     * mexeu nele ainda; o erro aparece ao mexer ou ao enviar (autor, 27/12).
+     */
+    OziSelect.prototype._validateApi = function () {
+        if (this.isRequired() && !this.isSelectionValid()) this.clearInvalid();
+        else this.validate(false);
     };
 
     OziSelect.prototype.validate = function (focusControl) {
@@ -1930,14 +1947,16 @@
         }
         this.syncHiddenInputs(); this.updateUI();
         this.renderOptions(this.search ? (this.search.value || '') : '');
-        this.validate(false); this.emitChange('api');
+        this._validateApi(); this.emitChange('api');
     };
 
     OziSelect.prototype.setDisabled = function (state) {
         this.isDisabledConfig = !!state;
         if (this.isDisabledConfig) { this.root.setAttribute('data-ozi-select-disabled', 'disabled'); }
         else                       { this.root.removeAttribute('data-ozi-select-disabled'); }
-        this.applyStateStyles(); this.syncHiddenInputs(); this.updateUI(); this.validate(false);
+        this.applyStateStyles(); this.syncHiddenInputs(); this.updateUI();
+        // [3.x B13] habilitar não acusa o obrigatório vazio antes de a pessoa mexer (cascata: a cidade abre limpa)
+        if (this.isDisabledConfig || this.control.getAttribute('aria-invalid') === 'true') this.validate(false);
     };
 
     // [3.x B26] a API escreve o atributo comum (fonte única); o nome antigo sai junto, para não contradizer
@@ -2060,7 +2079,7 @@
         this.selectedItems = kept;
         this.applySelectedDefaultsFromOptions();
         this.syncHiddenInputs(); this.updateUI(); this.renderOptions(this.search ? (this.search.value || '') : '');
-        if (JSON.stringify(this.getValue()) !== before) { this.validate(false); this.emitChange('api'); }
+        if (JSON.stringify(this.getValue()) !== before) { this._validateApi(); this.emitChange('api'); }
     };
 
     OziSelect.prototype.resetRemoteOptionsToInitial = function () {
@@ -2315,7 +2334,7 @@
             isRequired: function (el) { var inst = selectAPI.get(el); return inst ? inst.isRequired() : _requiredOf(el); },
             isValid:    function (el) { var inst = selectAPI.get(el); return inst ? inst.validate(false) : true; },
             getValue:   function (el) { var inst = selectAPI.get(el); return inst ? inst.getValue() : null; },
-            setState:   function (el, state) { var inst = selectAPI.get(el); if (!inst) return; if (state === 'invalid') inst.markInvalid(false); else inst.clearInvalid(); }
+            setState:   function (el, state, message) { var inst = selectAPI.get(el); if (!inst) return; if (state === 'invalid') inst.markInvalid(false, message); else inst.clearInvalid(); }
         });
     }
 

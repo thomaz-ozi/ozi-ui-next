@@ -60,6 +60,12 @@
  *   - adapter com `dependents(el)` → elementos cuja validade depende de `el`: mexeu em `el`, os que já têm valor são
  *     conferidos de novo (como a confirmação do data-ozi-match).
  *
+ * 3.x (2026-12-26) — moldura dos componentes Blade (B13 camada 1), genérico:
+ *   - `data-ozi-field`: a moldura de um campo. O `data-ozi-error` pode ficar nela (fora do wire:ignore, onde o morph
+ *     do Livewire o atualiza): o validate leva a mensagem ao campo de dentro, e ela sai quando a pessoa mexe nele;
+ *   - `setState(el, 'invalid', mensagem)`: o adapter recebe a mensagem do servidor e a mostra no lugar da dele;
+ *   - o servidor tirou o erro e ninguém mexeu no campo: o componente também é limpo (o nativo já era).
+ *
  * Changelog (linha 2.x):
  *
  * Responsabilidade:
@@ -319,7 +325,8 @@
     }
 
     // [3.x] todo adapter recebe o Element (a ponte jQuery da v2 saiu com a rampa, D1)
-    function _call(adapter, method, el, extra) {
+    function _call(adapter, method, el, extra, message) {
+        if (message !== undefined) return adapter[method](el, extra, message);
         return extra === undefined ? adapter[method](el) : adapter[method](el, extra);
     }
 
@@ -843,11 +850,17 @@
     var _interactiveSelector = '[data-ozi-validate] input, [data-ozi-validate] select, [data-ozi-validate] textarea';
 
     /** Valida um campo agora e marca o estado (nativo: obrigatório ou formato; componente: só obrigatório). */
-    function _validateNow(el) {
+    // `api` [3.x B13]: o valor mudou pela API (servidor, cascata). O obrigatório que ficou vazio não é acusado até a
+    // pessoa mexer nele ou enviar (autor, 27/12)
+    function _validateNow(el, api) {
         var adapter  = _getAdapter(el);
         var required = _isRequired(el, adapter);
         if (adapter !== _nativeAdapter && !required && adapter.optionalFormat !== true) return;
         var valid = _call(adapter, 'isValid', el);
+        if (api && !valid) {
+            var v = _call(adapter, 'getValue', el);
+            if (v == null || v === '' || (Array.isArray(v) && !v.length)) { _call(adapter, 'setState', el, 'reset'); return; }
+        }
         _call(adapter, 'setState', el, _stateFor(valid, required));
     }
 
@@ -886,7 +899,7 @@
 
     function _release() {
         _pressEl = null;
-        _held.splice(0).forEach(function (h) { if (h.target.isConnected) _handleInteractive(h.type, h.target); });
+        _held.splice(0).forEach(function (h) { if (h.target.isConnected) _handleInteractive(h.type, h.target, h.api); });
     }
 
     function _onInteractiveEvent(e) {
@@ -894,20 +907,25 @@
         if (!t || t.nodeType !== 1) return;
         // apertado no próprio campo (range, setas do number, opção do componente): marca na hora
         if (_pressEl && !t.contains(_pressEl)) {
-            if (!_held.some(function (h) { return h.type === e.type && h.target === t; })) _held.push({ type: e.type, target: t });
+            if (!_held.some(function (h) { return h.type === e.type && h.target === t; })) _held.push({ type: e.type, target: t, api: _fromApi(e) });
             return;
         }
-        _handleInteractive(e.type, t);
+        _handleInteractive(e.type, t, _fromApi(e));
     }
 
-    function _handleInteractive(type, t) {
+    function _fromApi(e) { return e.type === 'ozi:change' && !!e.detail && e.detail.source === 'api'; }
+
+    function _handleInteractive(type, t, api) {
 
         // [3.x V6] o erro do servidor fica até a pessoa mexer no campo, em QUALQUER campo (não só dentro de
         // um container data-ozi-validate: achado da demo do anel 1); sair do campo sem mexer não o apaga
-        if (t.hasAttribute('data-ozi-error')) {
+        var holder = _errorHolder(t);
+        if (holder) {
             if (type === 'focusout') return;
-            t.removeAttribute('data-ozi-error');
-            _call(_getAdapter(t), 'setState', t, 'reset');
+            holder.removeAttribute('data-ozi-error');
+            var owner0 = holder === t ? t : _fieldOf(holder);
+            _serverShown.delete(owner0);
+            _call(_getAdapter(owner0), 'setState', owner0, 'reset');
         }
 
         // [3.x V7] o ozi:change sai da raiz do componente (select, autocomplete, editor…), que não é input
@@ -916,7 +934,7 @@
             : t.closest(_interactiveSelector);
         if (!el) return;
 
-        _validateNow(el);
+        _validateNow(el, api);
         _revalidateMatches(el);
         _revalidateDependents(el);
 
@@ -955,6 +973,43 @@
      * servidor confere de novo no reenvio. Componente: o adapter marca o estado (a mensagem do servidor
      * no componente vem no porte de cada um).
      */
+    var _serverShown = new WeakMap();   // componente → mensagem do servidor na tela
+
+    // [3.x B13] quem tem o data-ozi-error → o campo pintado como nativo por ele. O componente que registra o adapter
+    // depois (a página já nasceu com o erro) assume: a pintura nativa sai e ele mostra a mensagem no lugar dele.
+    var _nativePaint = new WeakMap();
+
+    function _undoNative(holder, el) {
+        _nativePaint.delete(holder);
+        _applyState(el, 'reset');
+        var fb = _feedbackOf(el, false);
+        if (fb && fb.hasAttribute('data-ozi-validate-feedback')) fb.remove();
+    }
+
+    /** [3.x B13] o campo de uma moldura data-ozi-field: o 1º que o validate coleta dentro dela. */
+    function _fieldOf(frame) { return _collectFields(frame)[0] || null; }
+
+    /**
+     * [3.x B13] quem guarda o data-ozi-error do campo `t`: ele mesmo ou a moldura dele. A busca interna de um
+     * componente (o <input> dentro do select) não é o campo da moldura: digitar nela não tira o erro.
+     */
+    function _errorHolder(t) {
+        if (t.hasAttribute('data-ozi-error')) return t;
+        var frame = t.closest('[data-ozi-field][data-ozi-error]');
+        if (!frame) return null;
+        var field = _fieldOf(frame);
+        if (!field) return null;
+        if (t === field) return frame;
+        // mais de um campo nativo na moldura (os rádios de um grupo): mexer em qualquer um conta
+        return _getAdapter(field) === _nativeAdapter && _isCollectible(t) ? frame : null;
+    }
+
+    function _hasServerError(el) {
+        if (el.hasAttribute('data-ozi-error')) return true;
+        var frame = el.closest('[data-ozi-field][data-ozi-error]');
+        return !!frame && _fieldOf(frame) === el;
+    }
+
     function _applyServerErrors(root) {
         var scope = (root && root.querySelectorAll) ? root : document;
         var list = Array.prototype.slice.call(scope.querySelectorAll('[data-ozi-error]'));
@@ -962,9 +1017,21 @@
         list.forEach(function (el) {
             var msg = String(el.getAttribute('data-ozi-error') || '').trim();
             if (!msg) return;
-            var adapter = _getAdapter(el);
-            if (adapter === _nativeAdapter) _applyState(el, 'invalid', msg);
-            else _call(adapter, 'setState', el, 'invalid');
+            var holder = el;
+            if (el.hasAttribute('data-ozi-field')) el = _fieldOf(el);
+            var adapter = el ? _getAdapter(el) : null;
+            var painted = _nativePaint.get(holder);
+            if (painted && (painted !== el || adapter !== _nativeAdapter)) _undoNative(holder, painted);
+            if (!el) return;
+            if (adapter === _nativeAdapter) {
+                // raiz de um componente que ainda não registrou o adapter: espera por ele (registerAdapter)
+                if (!_nativeAdapter.match(el)) return;
+                _applyState(el, 'invalid', msg);
+                _nativePaint.set(holder, el);
+                return;
+            }
+            _serverShown.set(el, msg);
+            _call(adapter, 'setState', el, 'invalid', msg);
         });
     }
 
@@ -972,8 +1039,14 @@
     function _restoreMarks(root) {
         var scope = (root && root.querySelectorAll) ? root : document;
         _collectFields(scope).forEach(function (el) {
+            // [3.x B13] componente com o erro do servidor na tela, e o servidor não o manda mais
+            if (_serverShown.has(el) && !_hasServerError(el)) {
+                _serverShown.delete(el);
+                _call(_getAdapter(el), 'setState', el, 'reset');
+                return;
+            }
             var was = _shown.get(el);
-            if (!was || el.hasAttribute('data-ozi-error') || el.getAttribute('aria-invalid') === 'true') return;
+            if (!was || _hasServerError(el) || el.getAttribute('aria-invalid') === 'true') return;
             if (!was.server && el.value === was.value) _validateNow(el);
             else _applyState(el, 'reset');
         });
@@ -987,7 +1060,9 @@
         var fields = _collectFields(scope);
         if (scope.nodeType === 1 && _isCollectible(scope) && fields.indexOf(scope) === -1) fields.unshift(scope);
         fields.forEach(function (el) {
-            el.removeAttribute('data-ozi-error');
+            var holder = _errorHolder(el);
+            if (holder) holder.removeAttribute('data-ozi-error');
+            _serverShown.delete(el);
             var adapter = _getAdapter(el);
             _call(adapter, 'setState', el, 'reset');
             if (adapter !== _nativeAdapter) _clearAria(el);
@@ -1116,6 +1191,7 @@
                 }
             }
             _adapters.push(adapter);
+            _applyServerErrors(document);   // [3.x B13] o erro com que a página nasceu, agora no lugar do componente
         },
 
         container: _container,

@@ -181,7 +181,8 @@ input.ozi-invalid    ~ .ozi-feedback,
 select.ozi-invalid   ~ .ozi-feedback,
 textarea.ozi-invalid ~ .ozi-feedback,
 input[type="checkbox"].ozi-invalid ~ .ozi-feedback,
-input[type="radio"].ozi-invalid    ~ .ozi-feedback {
+input[type="radio"].ozi-invalid    ~ .ozi-feedback,
+.ozi-invalid + .ozi-feedback[data-ozi-validate-feedback] {   /* 3.x (B13): container do ozi-check e ozi-audio */
     display: block;
     color:   var(--ozi-feedback-color, color-mix(in srgb, var(--ozi-invalid-color) 80%, var(--ozi-color-gray-900, currentColor)));
 }
@@ -205,6 +206,49 @@ input.ozi-valid    ~ .valid-feedback,
 select.ozi-valid   ~ .valid-feedback,
 textarea.ozi-valid ~ .valid-feedback {
     display: block;
+}
+
+
+/* ─── MOLDURA DOS COMPONENTES BLADE (3.x, B13) ───────────────────────────────── */
+/* Visual básico de <x-ozi-field>/<x-ozi-input> nos temas default e tailwind; o app troca as classes em
+   config('ozi-ui.blade.classes'). :where() = especificidade zero: qualquer regra do app vence. */
+
+:where(.ozi-field) { margin-bottom: 1rem; }
+
+:where(.ozi-label) {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-size: var(--ozi-font-size-sm, 0.875rem);
+    font-weight: 500;
+}
+
+:where(.ozi-input) {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--ozi-border-color, #d1d5db);
+    border-radius: var(--ozi-radius-md, 0.375rem);
+    background: var(--ozi-color-white, #ffffff);
+    color: inherit;
+    font: inherit;
+    font-size: var(--ozi-font-size-sm, 0.875rem);
+}
+
+:where(.ozi-input):focus-visible {
+    outline: 2px solid var(--ozi-color-primary, #3b82f6);
+    outline-offset: 1px;
+}
+
+:where(.ozi-input):disabled { opacity: 0.6; cursor: not-allowed; }
+
+:where(.ozi-input)[aria-invalid="true"] { border-color: var(--ozi-color-danger, #ef4444); }
+
+:where(.ozi-hint) {
+    display: block;
+    margin-top: 0.25rem;
+    font-size: var(--ozi-font-size-xs, 0.75rem);
+    color: var(--ozi-color-gray-600, #4b5563);
 }
 
 

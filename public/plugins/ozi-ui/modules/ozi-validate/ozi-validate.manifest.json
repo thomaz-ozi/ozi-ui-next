@@ -111,6 +111,17 @@
    }
   },
   {
+   "name": "data-ozi-field",
+   "shared": true,
+   "group": "fields",
+   "type": "flag",
+   "desc": {
+    "pt-BR": "Moldura de um campo (`<x-ozi-input>`, `<x-ozi-select>`… já a escrevem). O `data-ozi-error` posto nela vale para o campo de dentro: é o lugar dele quando o componente fica num `wire:ignore`",
+    "en": "Frame around a field (`<x-ozi-input>`, `<x-ozi-select>`… write it for you). A `data-ozi-error` on the frame applies to the field inside: that is its place when the component sits in a `wire:ignore`",
+    "es": "Marco de un campo (`<x-ozi-input>`, `<x-ozi-select>`… ya lo escriben). El `data-ozi-error` puesto en él vale para el campo de dentro: es su lugar cuando el componente está en un `wire:ignore`"
+   }
+  },
+  {
    "name": "data-ozi-email-message",
    "shared": true,
    "group": "messages",

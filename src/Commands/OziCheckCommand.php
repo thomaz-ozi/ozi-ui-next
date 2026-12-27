@@ -304,6 +304,16 @@ class OziCheckCommand extends Command
                 }
             }
 
+            // 3.x (B13): <x-ozi-select> usa o plugin select; a moldura e o campo comum usam o validate
+            foreach (preg_split('/\R/', $src) as $i => $line) {
+                if (!preg_match_all('/<x-ozi-([a-z][a-z0-9-]*)/', $line, $tags)) continue;
+                foreach ($tags[1] as $tag) {
+                    $key = in_array($tag, ['field', 'input'], true) ? 'validate'
+                        : $this->lintPluginKey('data-ozi-' . $tag, $reg['namespaces'] ?? []);
+                    if ($key !== null && !isset($used[$key])) $used[$key] = $rel . ':' . ($i + 1);
+                }
+            }
+
             // atributos: só em posição de atributo HTML (espaço antes; =, espaço ou > depois).
             // Nome montado no Blade (`data-ozi-{{ $x }}`) e string de JS ('[data-ozi-x]') ficam de fora.
             foreach (preg_split('/\R/', $src) as $i => $line) {

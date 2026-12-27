@@ -54,6 +54,9 @@ class OziCoreServiceProvider extends ServiceProvider
 
         // 3.x (K1 camada 5): o hospedeiro das camadas Livewire, só com o Livewire instalado (ele é opcional)
         $this->loadViewsFrom(__DIR__ . '/../resources/views', 'ozi');
+        // 3.x (B13): <x-ozi-select>, <x-ozi-input>... Sem prefixo: o nome do arquivo já leva a marca, e um
+        // resources/views/components/ozi-select.blade.php do app vence o do pacote
+        Blade::anonymousComponentPath(__DIR__ . '/../resources/views/components');
         // (o provider do Livewire registrou os bindings no register(), que roda antes de todo boot())
         if (class_exists(\Livewire\Livewire::class) && $this->app->bound(\Livewire\LivewireManager::class)) {
             \Livewire\Livewire::component('ozi-layer-host', \OziUI\Core\Livewire\OziLayerHost::class);

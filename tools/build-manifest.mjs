@@ -539,6 +539,36 @@ for (const m of manifests) {
         (inW001(d) ? '' : ` (prefixo ${base}: fora do registro do W001)`));
 }
 
+// ─── props dos componentes Blade (3.x, B13): resources/views/components/ozi-{ns}.blade.php ──────
+// O manifesto é a fonte das propriedades de <x-ozi-*>. Dois trechos por arquivo: a lista do @props e o mapa
+// prop → sufixo do atributo. Só mexe em arquivo que já existe; o repositório -vanilla não tem os .blade.php.
+{
+    const viewsDir = join(SAT || resolve(root, '../../..'), 'resources', 'views', 'components');
+    for (const m of manifests) {
+        const d = m.data, base = prefixOf(d), file = join(viewsDir, `${d.plugin}.blade.php`);
+        if (!existsSync(file)) continue;
+        const names = (d.attributes || [])
+            .filter((a) => !a.shared && !a.on && a.name !== base && !/^\*\*Nome antigo/.test(a.desc['pt-BR'] || ''))
+            .flatMap(expandNames).map((n) => n.slice(base.length + 1));
+        const camel = (s) => s.replace(/-([a-z0-9])/g, (x, c) => c.toUpperCase());
+        const raw = readFileSync(file, 'utf8'), eolB = raw.includes('\r\n') ? '\r\n' : '\n';
+        let next = raw.replace(/\r\n/g, '\n');
+        const put = (tag, line) => {
+            const re = new RegExp(`^([ \\t]*)// >>> manifest:${tag}\\b[^\\n]*\\n[\\s\\S]*?^[ \\t]*// <<< manifest:${tag}[^\\n]*$`, 'm');
+            const mm = next.match(re);
+            if (!mm) { fail(`${d.plugin}.blade.php sem os marcadores // >>> manifest:${tag}`); return; }
+            next = next.replace(re, () => [`${mm[1]}// >>> manifest:${tag} gerado por tools/build-manifest.mjs, não editar à mão`,
+                ...names.map((n) => mm[1] + line(n)), `${mm[1]}// <<< manifest:${tag}`].join('\n'));
+        };
+        put('props', (n) => `'${camel(n)}' => null,`);
+        put('attrs', (n) => `'${n}' => $${camel(n)},`);
+        if (next !== raw.replace(/\r\n/g, '\n')) {
+            if (check) fail(`${d.plugin}.blade.php: propriedades desatualizadas: rode node tools/build-manifest.mjs`);
+            else { writeFileSync(file, next.replace(/\n/g, eolB)); console.log(`gerado   ${d.plugin}.blade.php (propriedades)`); }
+        } else console.log(`ok       ${d.plugin}.blade.php: ${names.length} propriedades`);
+    }
+}
+
 // ─── gravação ────────────────────────────────────────────────────────────────────────────────
 
 // ─── dependência circular (B61): no _pluginMap inteiro, ou entre os plugins do satélite ─────────

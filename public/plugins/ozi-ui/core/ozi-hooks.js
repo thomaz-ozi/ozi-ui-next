@@ -289,14 +289,36 @@
         // hook de commit — formato exclusivo Livewire 4
         // (payload unico; Livewire 3 usava dois args separados — tratado pela fonte livewire3)
         if (typeof window.Livewire.hook === 'function') {
+            // [3.x B13] No Livewire 3 (conferido na 3.8.15) o succeed roda ANTES do morph, que fica para duas
+            // microtarefas depois: o afterRender via o HTML velho, e o conteudo novo so montava na ida seguinte.
+            // Com HTML novo na resposta e sem morph desde o commit, a rodada espera o 'morphed'. No 4 o morph ja foi.
+            var esperando = [];   // { component, morphed, run }
             try {
+                window.Livewire.hook('morphed', function (p) {
+                    esperando.slice().forEach(function (c) {
+                        if (!p || c.component !== p.component) return;
+                        c.morphed = true;
+                        if (c.run) c.run();
+                    });
+                });
                 window.Livewire.hook('commit', function (payload) {
                     var succeed   = payload && payload.succeed;
                     var component = payload && payload.component;
                     if (typeof succeed !== 'function') return;
-                    succeed(function () {
-                        var el = component && component.el ? component.el : null;
-                        channel.run(el, { source: 'livewire4', event: 'commit', component: component });
+                    var c = { component: component, morphed: false, run: null };
+                    esperando.push(c);
+                    function sai() { var i = esperando.indexOf(c); if (i !== -1) esperando.splice(i, 1); }
+                    if (typeof payload.fail === 'function') payload.fail(sai);
+                    succeed(function (res) {
+                        function rodar() {
+                            if (esperando.indexOf(c) === -1) return;
+                            sai();
+                            var el = component && component.el ? component.el : null;
+                            channel.run(el, { source: 'livewire4', event: 'commit', component: component });
+                        }
+                        if (c.morphed || !(res && res.effects && res.effects.html)) { rodar(); return; }
+                        c.run = rodar;
+                        setTimeout(rodar, 100);   // o morph nao veio (erro no redesenho): nao fica preso
                     });
                 });
             } catch (e) {

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>OZI-UI 3.x — Aceite: afterRender depois do morph (Livewire 3)</title>
+<style>body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; } .pass { color: #15803d; } .fail { color: #b91c1c; } #veredito { font-weight: bold; }</style>
+</head>
+<body>
+<h1>afterRender depois do morph, no Livewire 3 e no 4</h1>
+<p>Critério: no Livewire 3 o <code>succeed</code> do commit roda antes do morph (duas microtarefas depois); o
+<code>OZI.hooks.afterRender</code> espera o <code>morphed</code> e roda uma vez, já com o HTML novo. No 4 (morph antes do
+<code>succeed</code>) e em resposta sem HTML, roda na hora. Se o morph não vier, roda assim mesmo.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+<div id="c1">velho</div><div id="c2">velho</div>
+<script>
+    var ganchos = {};
+    window.Livewire = { hook: function (n, fn) { (ganchos[n] = ganchos[n] || []).push(fn); }, on: function () {}, find: function () { return null; } };
+    function dispara(n, p) { (ganchos[n] || []).forEach(function (fn) { fn(p); }); }
+</script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['validate'], lang: 'pt-BR' });
+    var $ = function (id) { return document.getElementById(id); };
+    function check(nome, ok, extra) {
+        var li = document.createElement('li'); li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (ok ? '' : ' — ' + extra); $('resultados').appendChild(li);
+    }
+    function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+    var vered = $('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — não terminou em 9s'; vered.className = 'fail'; }, 9000);
+    /** Um commit: `ordem` diz quando o morph acontece. */
+    function commit(id, ordem, html) {
+        var comp = { id: id, el: $(id) }, ok = [];
+        dispara('commit', { component: comp, succeed: function (f) { ok.push(f); }, fail: function () {}, respond: function () {} });
+        function morph() { comp.el.textContent = 'novo'; dispara('morphed', { el: comp.el, component: comp }); }
+        if (ordem === 'antes') morph();
+        ok.forEach(function (f) { f({ effects: html ? { html: '<div>novo</div>' } : {} }); });
+        if (ordem === 'depois') queueMicrotask(function () { queueMicrotask(morph); });
+    }
+    OZI.ready(async function () {
+        var vistos = [];
+        OZI.hooks.afterRender.register('teste:lw', function (root) { if (root.id) vistos.push(root.id + ':' + root.textContent); });
+        vistos = [];
+        commit('c1', 'depois', true); await wait(150);
+        check('Livewire 3: uma rodada, com o HTML novo', vistos.join() === 'c1:novo', vistos.join());
+        $('c1').textContent = 'velho'; vistos = [];
+        commit('c1', 'antes', true);
+        check('Livewire 4: na hora, uma rodada', vistos.join() === 'c1:novo', vistos.join());
+        await wait(150); check('Livewire 4: nenhuma rodada a mais', vistos.length === 1, vistos.join());
+        vistos = []; commit('c2', 'nunca', false);
+        check('resposta sem HTML: na hora', vistos.join() === 'c2:velho', vistos.join());
+        vistos = []; commit('c2', 'nunca', true); await wait(200);
+        check('o morph não veio: roda assim mesmo, uma vez', vistos.join() === 'c2:velho', vistos.join());
+        $('c1').textContent = $('c2').textContent = 'velho'; vistos = [];
+        commit('c1', 'depois', true); commit('c2', 'depois', true); await wait(150);
+        check('dois componentes juntos: um para cada', vistos.sort().join() === 'c1:novo,c2:novo', vistos.join());
+        clearTimeout(watchdog);
+        var n = document.querySelectorAll('.fail').length - (vered.className === 'fail' ? 1 : 0);
+        vered.textContent = n ? '✗ FALHOU — ' + n + ' checagem(ns)' : '✓ PASSOU — ' + document.querySelectorAll('li.pass').length + ' checagens';
+        vered.className = n ? 'fail' : 'pass';
+    });
+</script>
+</body>
+</html>

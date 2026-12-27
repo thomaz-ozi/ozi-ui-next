@@ -518,6 +518,8 @@
             if (el.hasAttribute(ATTR.call)) _callMethod(el, e.detail.value);
         });
 
+        _watchField(el, ns);
+
         var prop = String(el.getAttribute(ATTR_OPTIONS) || '').trim();
         if (!prop) return;
         var attached = false;
@@ -530,11 +532,7 @@
                 var api = window.OZI && window.OZI.integrations && window.OZI.integrations.pluginApi(ns);
                 if (!api || typeof api.setOptions !== 'function' || !document.documentElement.contains(el)) return;
                 api.setOptions(el, Array.isArray(lista) ? lista : []);
-                // §3.4: o modelo é a verdade; o valor pode ter chegado antes da lista nova (Livewire 3)
-                if (el._x_model && typeof el._x_model.get === 'function') {
-                    var m = el._x_model.get();
-                    el.value = (m === undefined ? null : m);
-                }
+                _fromModel(el);
             });
             return true;
         }
@@ -548,6 +546,83 @@
                 });
             }, { once: true });
         }
+    }
+
+
+    // ─────────────────────────────────────────────
+    // [6c-2] MOLDURA DOS COMPONENTES BLADE (3.x, B13) — o componente fica num wire:ignore, e o que o servidor muda
+    // chega pela moldura (data-ozi-field): a lista, no <script> que fica fora do wire:ignore. O desabilitado e o
+    // obrigatório saem do HTML novo do próprio campo, que o morph pula. Compara sempre com o que o SERVIDOR mandou
+    // por último, não com a página (a API do plugin pode ter mudado o campo).
+    // ─────────────────────────────────────────────
+
+    var _fields = [];   // { el, ns, list, state }
+    var FIELD_STATE = ['data-ozi-required', 'data-ozi-required-message'];
+
+    /** §3.4: o modelo é a verdade; o valor pode ter chegado antes da lista nova (Livewire 3). */
+    function _fromModel(el) {
+        if (!el._x_model || typeof el._x_model.get !== 'function') return;
+        var m = el._x_model.get();
+        el.value = (m === undefined ? null : m);
+    }
+
+    /** Texto da lista na moldura, ou null (o componente sem lista: busca remota). */
+    function _fieldList(el, ns) {
+        var frame = el.closest('[data-ozi-field]');
+        if (!frame) return null;
+        for (var c = frame.firstElementChild; c; c = c.nextElementSibling) {
+            if (c.tagName === 'SCRIPT' && c.hasAttribute('data-ozi-' + ns + '-options')) return c.textContent;
+        }
+        return null;
+    }
+
+    function _fieldState(el, ns) {
+        return FIELD_STATE.concat('data-ozi-' + ns + '-disabled').map(function (a) { return el.getAttribute(a); });
+    }
+
+    function _watchField(el, ns) {
+        if (!el.closest('[data-ozi-field]') || !el.closest('[wire\\:ignore]')) return;
+        _fields.push({ el: el, ns: ns, list: _fieldList(el, ns), state: _fieldState(el, ns) });
+    }
+
+    /** Os campos deste componente Livewire (um filho tem o próprio morph). */
+    function _fieldsOf(root) {
+        _fields = _fields.filter(function (f) { return document.documentElement.contains(f.el); });
+        return _fields.filter(function (f) { return f.el.closest('[wire\\:id]') === root; });
+    }
+
+    /** Antes do morph: o HTML novo do campo diz se o servidor mudou o desabilitado ou o obrigatório. */
+    function _readFields(root, toEl) {
+        _fieldsOf(root).forEach(function (f) {
+            if (!f.el.id) return;
+            var twin = Array.prototype.filter.call(toEl.querySelectorAll('[data-ozi-field] [id]'), function (n) { return n.id === f.el.id; })[0];
+            if (!twin) return;
+            var next = _fieldState(twin, f.ns), was = f.state;
+            f.state = next;
+            FIELD_STATE.forEach(function (a, i) {
+                if (next[i] === was[i]) return;
+                if (next[i] === null) f.el.removeAttribute(a); else f.el.setAttribute(a, next[i]);
+            });
+            var last = FIELD_STATE.length;
+            if (next[last] === was[last]) return;
+            var api = window.OZI.integrations.pluginApi(f.ns);
+            var off = next[last] !== null && !/^(false|0|no|off)$/i.test(next[last]);
+            if (api && typeof api.disable === 'function' && typeof api.enable === 'function') api[off ? 'disable' : 'enable'](f.el);
+        });
+    }
+
+    /** Depois do morph: a lista mudou no servidor → o componente troca as opções e relê o valor do modelo. */
+    function _applyFields(root) {
+        _fieldsOf(root).forEach(function (f) {
+            var list = _fieldList(f.el, f.ns);
+            if (list === null || list === f.list) return;
+            f.list = list;
+            var api = window.OZI.integrations.pluginApi(f.ns);
+            if (!api || typeof api.setOptions !== 'function') return;
+            var parsed = _parseJsonSafe(list, []);
+            api.setOptions(f.el, Array.isArray(parsed) ? parsed : []);
+            _fromModel(f.el);
+        });
     }
 
 
@@ -580,12 +655,14 @@
                 return !c || c === root;
             });
             if (st.placed.length || st.parked.length) _mirrors.set(root, st);
+            _readFields(root, p.toEl);
         });
         window.Livewire.hook('morph.updating', function (p) {
             if (p && p.el && typeof p.skip === 'function' && I._isOwned(p.el)) p.skip();
         });
         window.Livewire.hook('morphed', function (p) {
             if (!p || !p.el) return;
+            _applyFields(p.el);
             var st = _mirrors.get(p.el);
             if (!st) return;
             _mirrors.delete(p.el);

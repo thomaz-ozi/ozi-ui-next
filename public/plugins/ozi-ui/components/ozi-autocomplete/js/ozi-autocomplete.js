@@ -1271,9 +1271,10 @@
         return valid;
     };
 
-    OziAutocomplete.prototype.setState = function (state) {
+    // [3.x B13] `message`: o texto do servidor (data-ozi-error), no lugar do obrigatório
+    OziAutocomplete.prototype.setState = function (state, message) {
         this._clearInvalid();
-        if (state === 'invalid') this._markInvalid();
+        if (state === 'invalid') this._markInvalid(message);
         if (state === 'valid')   _classListOp(this.input, this._classMap('valid', 'ozi-valid'), 'add');
     };
 
@@ -1505,7 +1506,7 @@
             isRequired: function (el) { var i = _resolve(el); return i ? (i.isRequired() || i._uniqueViolated()) : (!el.disabled && _requiredOf(el)); },
             isValid:    function (el) { var i = _resolve(el); return i ? i.isValid() : true; },
             getValue:   function (el) { var i = _resolve(el); return i ? i.getValue() : null; },
-            setState:   function (el, state) { var i = _resolve(el); if (i) i.setState(state); }
+            setState:   function (el, state, message) { var i = _resolve(el); if (i) i.setState(state, message); }
         });
     }
 

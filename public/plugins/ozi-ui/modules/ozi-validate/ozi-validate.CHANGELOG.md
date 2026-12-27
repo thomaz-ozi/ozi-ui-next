@@ -2,6 +2,13 @@
 
 ---
 
+## [3.x] — 2026-12-26 · moldura dos componentes Blade (B13)
+- `data-ozi-field`: a moldura de um campo. O `data-ozi-error` posto nela vale para o campo de dentro.
+- O componente mostra o **texto do servidor** (select, autocomplete, editor, check e audio); antes o select e o
+  autocomplete mostravam o do obrigatório. O adapter recebe a mensagem em `setState(el, 'invalid', mensagem)`.
+- Página que já nasce com erro: a raiz do componente era pintada como campo nativo antes de ele registrar o adapter.
+- A mensagem do `ozi-check` (`-min`) e a do audio não apareciam no tema `default` (`display: none`).
+
 ## [3.x] — 2026-12-24 · o erro sobrevive ao redesenho do Livewire
 - O HTML do servidor não traz as marcas do navegador: com `wire:model.live`, o erro sumia na resposta logo depois de
   aparecer. Agora, com o mesmo valor, o campo é conferido de novo; com outro valor, ou quando o erro era do servidor e

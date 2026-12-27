@@ -3567,11 +3567,12 @@
         return (tmp.textContent || '').trim().length > 0;
     };
 
-    OziEditor.prototype._markInvalid = function () {
+    OziEditor.prototype._markInvalid = function (message) {
         _classListOp(this.wrap, _classMap('invalid', 'ozi-invalid'), 'add');
         // [3.x V6, camada 5] erro do servidor no textarea (data-ozi-error="{{ $message }}"): a mensagem dele vence;
         // sai quando a pessoa mexe (o ozi-validate tira o atributo no input do campo)
-        var server = String(this.textarea.getAttribute('data-ozi-error') || '').trim();
+        // [3.x B13] `message`: o mesmo erro, vindo da moldura (data-ozi-field)
+        var server = message || String(this.textarea.getAttribute('data-ozi-error') || '').trim();
         this.feedback.textContent = server || (this._tooLong() ? this._maxMessage() : this.requiredMessage);
         this.feedback.style.display = 'block';
         this.content.setAttribute('aria-invalid', 'true');   // [3.x E12]
@@ -3596,9 +3597,9 @@
         return valid;
     };
 
-    OziEditor.prototype.setState = function (state) {
+    OziEditor.prototype.setState = function (state, message) {
         this._clearInvalid();
-        if (state === 'invalid') this._markInvalid();
+        if (state === 'invalid') this._markInvalid(message);
         if (state === 'valid')   _classListOp(this.wrap, _classMap('valid', 'ozi-valid'), 'add');
     };
 
@@ -4025,7 +4026,7 @@
             },
             isValid:  function (el) { var i = _resolve(el); return i ? i.isValid()  : true; },
             getValue: function (el) { var i = _resolve(el); return i ? i.getValue() : _getRaw(el); },
-            setState: function (el, state) { var i = _resolve(el); if (i) i.setState(state); },
+            setState: function (el, state, message) { var i = _resolve(el); if (i) i.setState(state, message); },
             // [3.x K5] quem recebe o foco: o validate põe o aria-required aqui, e não no textarea escondido
             control:  function (el) { var i = _resolve(el); return i ? i.content : null; }
         });

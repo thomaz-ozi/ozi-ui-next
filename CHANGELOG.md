@@ -7,6 +7,18 @@ listed where they changed.
 ## [Unreleased]
 
 ### Added
+- **Blade components** (3.0, new, layer 1): `<x-ozi-select>`, `<x-ozi-input>` and `<x-ozi-field>`. The attributes stay the
+  contract; the tags write them, with label, hint, ids and ARIA linked, the `wire:ignore` around the select and the
+  Laravel error (`$errors`, also `form.city`, `rows[0][uf]` and `tags.*`) shown by the component itself.
+  - `<x-ozi-select>` has one prop per attribute of the plugin (generated from the manifest). `:options` takes a plain list,
+    `pluck()`/associative array, `Enum::cases()` (its `label()`, if any), arrays with `value`/`label`, and models with
+    `option-label` (`option-value`, `option-sub-label`, `option-image`, `option-group`); only the named fields of a model
+    reach the HTML. In Livewire a new `:options` after a render updates the list, and so do `:disabled` and `:required`.
+  - `<x-ozi-input>` is a native `<input>`; `<x-ozi-field>` frames any control of yours (`textarea`, file, radios).
+  - Outside Livewire, `:value` and `old()` fill the field; a password is never written back.
+  - `config('ozi-ui.blade')`: `theme` (`default`, `bootstrap5`, `tailwind`) and `classes` (`field`, `label`, `input`, `hint`).
+    A `components/ozi-select.blade.php` in the app wins over the package's. `ozi:check --lint` counts the tags as plugin use.
+- **`data-ozi-field`** (3.0): the frame of a field. A `data-ozi-error` on it applies to the field inside.
 - **A satellite declares the minimum core it needs** (3.0): `"core": "3.0"` in `ozi-satellite.json` (optional; works like
   Composer's `^3.0`, pre-releases included). When the page runs an older core, the browser warns in development and
   loads the satellite anyway; `OZI.inspect()` reports `satellite-core` on its components. Meant for the CDN, where

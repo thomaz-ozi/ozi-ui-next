@@ -2,6 +2,10 @@
 
 ---
 
+## [3.x] — 2026-12-26 · Livewire 3
+- O `afterRender` rodava **antes** do morph no Livewire 3 (o `succeed` do commit vem primeiro): o conteúdo novo só
+  montava na ida seguinte. Agora espera o `morphed`. No Livewire 4 nada muda.
+
 ## [1.0.0] — 2025 (v1.0.0 release)
 
 ### Adicionado

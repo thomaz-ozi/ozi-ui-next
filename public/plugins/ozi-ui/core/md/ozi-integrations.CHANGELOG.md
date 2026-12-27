@@ -2,6 +2,10 @@
 
 ---
 
+## [3.x] — 2026-12-26 · só a raiz fala com o modelo
+- Com `x-model` (Alpine) ou `wire:model` no Livewire 3, digitar na busca interna do select gravava o texto na propriedade
+  e apagava a escolha. O `input`/`change` das peças internas não chega mais à raiz que tem modelo.
+
 ## [1.0.0] — 2025 (v1.0.0 release)
 
 ### Adicionado

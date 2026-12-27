@@ -4,6 +4,12 @@ A partir da 3.x o plugin não tem número próprio: a versão é a do pacote (ta
 
 ---
 
+## [3.x] — 2026-12-26 · dentro da moldura (B13)
+- O `data-ozi-error` mostra o texto do servidor, no lugar do obrigatório.
+- A lista na moldura (`data-ozi-field`) é só lida; cada select procura a da sua moldura antes da página.
+- O `aria-describedby` da raiz (a dica) vai para o controle.
+- Obrigatório que fica vazio pela API (servidor, cascata, `enable()`) não é acusado: o erro aparece ao mexer ou enviar.
+
 ## [3.x] — 2026-12-11 · rodada transversal da B9: instância por elemento
 
 - **A chave pode repetir na página:** cada elemento tem a sua instância, no registro do core

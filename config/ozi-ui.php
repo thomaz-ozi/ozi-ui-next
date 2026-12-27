@@ -37,4 +37,13 @@ return [
     |
     */
     'debug' => env('OZI_DEBUG', false),
+
+    // Componentes Blade (<x-ozi-*>). O tema do navegador é o do oziConf({ theme }); aqui, o das classes
+    // que o PHP escreve: 'default', 'bootstrap5' ou 'tailwind'.
+    'blade' => [
+        'theme' => 'default',
+
+        // troca só o que quiser: 'field' (moldura), 'label', 'input', 'hint'
+        'classes' => [],
+    ],
 ];

@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite: moldura dos componentes Blade (B13)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .35rem 0; } #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<h1>OZI-UI 3.x — moldura dos componentes Blade (B13, camada 1)</h1>
+<p>Critério: o <code>data-ozi-error</code> na moldura (<code>data-ozi-field</code>) aparece no campo de dentro, com a mensagem
+do servidor, em cada componente; sai quando a pessoa mexe (e não quando digita na busca interna do select) ou quando o
+servidor não o manda mais. A lista do select na moldura é só lida. Habilitar um obrigatório vazio não o acusa.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<form id="f" novalidate>
+    <div data-ozi-field data-ozi-error="Do servidor: select" id="m-sel">
+        <label for="sel">Estado</label>
+        <div wire:ignore><div id="sel" data-ozi-select="uf" data-ozi-required aria-describedby="sel-hint"></div></div>
+        <script type="application/json" data-ozi-select-options="uf">[{"value":"a","label":"A","selected":true},{"value":"b","label":"B"}]</script>
+        <small id="sel-hint">Dica</small>
+    </div>
+    <div data-ozi-field data-ozi-error="Do servidor: auto" id="m-auto"><input id="auto" name="auto" data-ozi-autocomplete="auto" value="x"></div>
+    <div data-ozi-field data-ozi-error="Do servidor: editor" id="m-ed"><textarea id="ed" name="ed" data-ozi-editor-html="ed" data-ozi-editor-tools="bold"></textarea></div>
+    <div data-ozi-field data-ozi-error="Do servidor: check" id="m-chk"><div id="chk" data-ozi-check-min="1"><label><input type="checkbox" data-ozi-check-item="g" name="g[]" value="1"> 1</label></div></div>
+    <div data-ozi-field data-ozi-error="Do servidor: input" id="m-inp"><input id="inp" name="inp" value="x"></div>
+    <div data-ozi-field data-ozi-error="Do servidor: radio" id="m-rad"><input type="radio" name="r" value="1"><input type="radio" name="r" value="2" id="r2"></div>
+</form>
+<!-- a mesma chave em outra moldura: cada select lê a lista da sua -->
+<div data-ozi-field><div wire:ignore><div id="sel2" data-ozi-select="uf" data-ozi-required data-ozi-select-disabled></div></div>
+    <script type="application/json" data-ozi-select-options="uf">[{"value":"z","label":"Z"}]</script></div>
+<!-- validação ao vivo (data-ozi-validate no container) e obrigatório -->
+<div data-ozi-validate><div id="cid" data-ozi-select="cid" data-ozi-required></div>
+    <script type="application/json" data-ozi-select-options="cid">[{"value":"a","label":"A","selected":true},{"value":"b","label":"B"}]</script></div>
+<!-- sem moldura: o data-ozi-error na própria raiz também mostra o texto do servidor -->
+<div id="solto" data-ozi-select="solto" data-ozi-error="Do servidor: solto"></div>
+<script type="application/json" data-ozi-select-options="solto">[{"value":"a","label":"A"}]</script>
+
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['select', 'autocomplete', 'editor', 'check', 'validate'], lang: 'pt-BR' });
+    var erros = [], avisos = [], warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.join.call(arguments, ' ')); warn.apply(console, arguments); };
+    window.addEventListener('error', function (ev) { erros.push(ev.message); });
+    var $ = function (id) { return document.getElementById(id); };
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra !== undefined && !ok ? ' — ' + extra : '');
+        $('resultados').appendChild(li);
+    }
+    function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+    var vered = $('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 9s'; vered.className = 'fail'; }, 9000);
+    /** Mensagens visíveis dentro de um elemento. */
+    function msgs(el) {
+        return Array.prototype.filter.call(el.querySelectorAll('.ozi-feedback'), function (f) {
+            return f.textContent.trim() && getComputedStyle(f).display !== 'none';
+        }).map(function (f) { return f.textContent.trim(); }).join('|');
+    }
+    var inv = function (id) { return $(id).querySelector('[aria-invalid="true"]') !== null; };
+    // o servidor redesenhou: o atributo da moldura muda e o core avisa (como depois do morph do Livewire)
+    async function servidor(id, msg) {
+        if (msg) $(id).setAttribute('data-ozi-error', msg); else $(id).removeAttribute('data-ozi-error');
+        OZI.hooks.afterRender.run(document, { source: 'teste' });
+        await wait(30);
+    }
+
+    async function testes() {
+        for (var t = 0; t < 60 && !($('solto').querySelector('.ozi-feedback') && document.querySelector('.ozi-editor-feedback')); t++) await wait(50);
+        await Promise.race([Promise.all(Array.prototype.map.call(document.querySelectorAll('link[rel=stylesheet]'), function (l) {
+            return l.sheet ? null : new Promise(function (r) { l.addEventListener('load', r); l.addEventListener('error', r); }); })), wait(4000)]);
+        await wait(100);
+
+        [['m-sel', 'select'], ['m-auto', 'auto'], ['m-ed', 'editor'], ['m-chk', 'check'], ['m-inp', 'input'], ['m-rad', 'radio']].forEach(function (c) {
+            check(c[1] + ': a mensagem do servidor, uma só', msgs($(c[0])) === 'Do servidor: ' + c[1], msgs($(c[0])));
+            check(c[1] + ': aria-invalid', inv(c[0]));
+        });
+        check('sem moldura, o select também mostra o texto do servidor', msgs($('solto')) === 'Do servidor: solto', msgs($('solto')));
+
+        var ctl = $('sel').querySelector('[role=combobox]');
+        check('select: a dica entra no aria-describedby, antes do erro', /^sel-hint \S+-feedback$/.test(ctl.getAttribute('aria-describedby')), ctl.getAttribute('aria-describedby'));
+        check('cada select lê a lista da sua moldura', OZI.components.select.get($('sel2')).options.map(function (o) { return o.value; }).join() === 'z');
+        var s1 = $('m-sel').querySelector('script[data-ozi-select-options]');
+        check('a lista da moldura fica como o servidor escreveu', s1.textContent.indexOf('\n') === -1 && document.querySelectorAll('script[data-ozi-select-options="uf"]').length === 2, s1.textContent);
+
+        ctl.click();
+        var busca = $('sel').querySelector('.ozi-select-search');
+        busca.value = 'b'; busca.dispatchEvent(new Event('input', { bubbles: true }));
+        check('digitar na busca do select não tira o erro', $('m-sel').hasAttribute('data-ozi-error') && inv('m-sel'));
+        // x-model do Alpine e wire:model do Livewire 3: a raiz não pode ouvir o input da busca interna
+        var ouviu = 0, noDoc = 0, conta = function (e) { if (e.target !== $('sel')) ouviu++; }, contaDoc = function () { noDoc++; };
+        $('sel').addEventListener('input', conta); document.addEventListener('input', contaDoc);
+        busca.dispatchEvent(new Event('input', { bubbles: true }));
+        check('sem modelo na raiz: o evento da busca sobe como sempre', ouviu === 1 && noDoc === 1, ouviu + '/' + noDoc);
+        $('sel')._x_model = {};
+        busca.dispatchEvent(new Event('input', { bubbles: true }));
+        check('com modelo na raiz: o texto da busca não chega a ele', ouviu === 1, ouviu);
+        delete $('sel')._x_model;
+        $('sel').removeEventListener('input', conta); document.removeEventListener('input', contaDoc);
+        $('sel').querySelector('.ozi-select-option[data-value="b"]').click();
+        await wait(20);
+        check('select: escolher tira o erro', !$('m-sel').hasAttribute('data-ozi-error') && !inv('m-sel') && msgs($('m-sel')) === '', msgs($('m-sel')));
+
+        $('inp').value = 'y'; $('inp').dispatchEvent(new Event('input', { bubbles: true }));
+        check('input: digitar tira o erro', !$('m-inp').hasAttribute('data-ozi-error') && !inv('m-inp'));
+        $('r2').click();
+        check('rádio: marcar qualquer um do grupo tira o erro', !$('m-rad').hasAttribute('data-ozi-error') && !inv('m-rad') && msgs($('m-rad')) === '', msgs($('m-rad')));
+
+        await servidor('m-sel', 'Outro erro');
+        check('o servidor recusa de novo: a mensagem nova', msgs($('m-sel')) === 'Outro erro', msgs($('m-sel')));
+        await servidor('m-sel', '');
+        check('o servidor aceitou sem ninguém mexer: o componente limpa', !inv('m-sel') && msgs($('m-sel')) === '', msgs($('m-sel')));
+
+        await servidor('m-sel', 'Mais um');
+        OZI.modules.validate.reset($('f'));
+        check('reset(): limpa o componente e a moldura', !$('m-sel').hasAttribute('data-ozi-error') && !inv('m-sel') && !$('m-auto').hasAttribute('data-ozi-error') && msgs($('f')) === '', msgs($('f')));
+
+        OZI.components.select.enable($('sel2'));
+        check('habilitar um obrigatório vazio não o acusa', !$('sel2').querySelector('[aria-invalid="true"]'));
+        [['cid', 'com validação ao vivo'], ['sel', 'sem']].forEach(function (c) {
+            var api = OZI.components.select, r = $(c[0]), nome = 'obrigatório zerado pelo servidor (' + c[1] + '): ';
+            var acusa = function () { return !!r.querySelector('[aria-invalid="true"]'); };
+            api.value(r, 'a'); r.value = null;
+            check(nome + 'não acusa', api.value(r) === null && !acusa());
+            api.value(r, 'a'); api.setOptions(r, [{ value: 'z', label: 'Z' }]);
+            check(nome + 'lista nova sem o escolhido também não', api.value(r) === null && !acusa());
+            OZI.modules.validate.container({ container: r.parentElement });
+            check(nome + 'ao enviar, acusa', acusa());
+            r.querySelector('.ozi-select-control').click(); r.querySelector('.ozi-select-option').click();
+            check(nome + 'escolheu: limpo', !acusa());
+            r.querySelector('.ozi-select-clear').click();
+            check(nome + (c[0] === 'cid' ? 'a pessoa limpou: acusa' : 'a pessoa limpou: só ao enviar'), acusa() === (c[0] === 'cid'));
+        });
+        check('nenhum OZI-W001 para data-ozi-field', !avisos.some(function (a) { return a.indexOf('data-ozi-field') > -1; }), avisos.join(' / '));
+        check('nenhum erro de JS', !erros.length, erros.join(' / '));
+
+        clearTimeout(watchdog);
+        var falhas = document.querySelectorAll('#resultados .fail').length;
+        vered.textContent = falhas ? '✗ FALHOU — ' + falhas + ' checagem(ns)' : '✓ PASSOU — ' + document.querySelectorAll('#resultados .pass').length + ' checagens';
+        vered.className = falhas ? 'fail' : 'pass';
+    }
+    OZI.ready(function () { testes().catch(function (e) { vered.textContent = '✗ FALHOU — ' + e.message; vered.className = 'fail'; }); });
+</script>
+</body>
+</html>

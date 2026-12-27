@@ -258,7 +258,7 @@
     var SHARED_AUTHOR   = ['data-ozi-required', 'data-ozi-required-message', 'data-ozi-theme',
         'data-ozi-theme-mode', 'data-ozi-skin',
         // [3.x] ozi-validate camada 2 (V6, V9, V10): o build-manifest reprova se um "shared" faltar aqui
-        'data-ozi-error', 'data-ozi-match', 'data-ozi-email-message', 'data-ozi-url-message',
+        'data-ozi-error', 'data-ozi-field', 'data-ozi-match', 'data-ozi-email-message', 'data-ozi-url-message',
         'data-ozi-number-message', 'data-ozi-minlength-message', 'data-ozi-maxlength-message',
         'data-ozi-min-message', 'data-ozi-max-message', 'data-ozi-pattern-message', 'data-ozi-match-message',
         // [3.x K5 camada 1, ponto 6] regras novas do validate (formato, faixa noturna, passo)

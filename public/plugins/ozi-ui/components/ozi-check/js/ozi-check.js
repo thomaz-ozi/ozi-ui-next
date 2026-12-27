@@ -687,11 +687,12 @@
         isRequired: _requiredOf,
         isValid:  function (c) { return _ruleOf(c) === null; },
         getValue: function () { return null; },
-        setState: function (c, state) {
+        setState: function (c, state, message) {
             var v = window.OZI && window.OZI.modules && window.OZI.modules.validate;
             if (!v || typeof v._paint !== 'function') return;
             // [3.x V6] erro do servidor no container (data-ozi-error="{{ $message }}"): a mensagem dele vence
-            var server = String(c.getAttribute('data-ozi-error') || '').trim();
+            // [3.x B13] ou vinda da moldura (data-ozi-field)
+            var server = message || String(c.getAttribute('data-ozi-error') || '').trim();
             var r = state === 'invalid' && !server ? (_ruleOf(c) || { rule: 'checkMin', params: { min: 1 } }) : null;
             v._paint(c, state, state === 'invalid' ? (server || _messageOf(c, r)) : null);
         }
