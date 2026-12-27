@@ -361,6 +361,20 @@ class OziSatellitesTest extends TestCase
         }
     }
 
+    public function test_circular_dependency_between_satellite_plugins_is_reported(): void
+    {
+        OziSatellites::reset();
+        OziSatellites::register($this->descriptor([
+            'format' => 1, 'package' => 'ozi-ui/x',
+            'plugins' => ['x' => ['deps' => ['load', 'y'], 'js' => 'js/x.js'], 'y' => ['deps' => ['x'], 'js' => 'js/x.js']],
+        ]));
+        $msg = OziSatellites::problemMessages('pt-BR');
+        $this->assertCount(1, $msg);
+        $this->assertStringContainsString('dependência circular entre os plugins dele: x → y → x', $msg[0]);
+        Artisan::call('ozi:check');
+        $this->assertStringContainsString('x → y → x', Artisan::output(), 'o ozi:check mostra (e reprova com --lint, como todo W002)');
+    }
+
     public function test_minimum_core_is_optional(): void
     {
         OziSatellites::reset();

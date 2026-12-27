@@ -763,6 +763,30 @@ class OziAssets
         return $this->core['styles'];
     }
 
+    /**
+     * Primeira dependência circular do mapa chave => deps, como caminho (['a', 'b', 'a']), ou null (B61).
+     *
+     * @internal ozi:check e OziSatellites
+     */
+    public static function depsCycle(array $map): ?array
+    {
+        $done = [];
+        $walk = function (string $key, array $path) use (&$walk, &$done, $map): ?array {
+            $at = array_search($key, $path, true);
+            if ($at !== false) return [...array_slice($path, $at), $key];
+            if (isset($done[$key])) return null;
+            foreach ($map[$key] ?? [] as $dep) {
+                if ($cycle = $walk((string) $dep, [...$path, $key])) return $cycle;
+            }
+            $done[$key] = true;
+            return null;
+        };
+        foreach (array_keys($map) as $key) {
+            if ($cycle = $walk((string) $key, [])) return $cycle;
+        }
+        return null;
+    }
+
     /** Exposto para verificação cruzada com o `deps:` do _pluginMap (php artisan ozi:check). Só o core. */
     public function getScriptDeps(): array
     {

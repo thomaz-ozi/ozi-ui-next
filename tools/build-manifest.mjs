@@ -14,7 +14,7 @@
 //      - eventos `emit('ozi:...')` do JS do plugin = `events` do manifesto;
 //      - chaves de lang/{pt-BR,en,es}.js do plugin = `lang` do manifesto, e toda chave é lida
 //        (literal 'ns.chave') pelo JS do plugin;
-//      - `deps` = deps do plugin no _pluginMap do core/ozi-conf.js.
+//      - `deps` = deps do plugin no _pluginMap do core/ozi-conf.js, e nenhuma dependência circular no mapa (B61).
 //
 // Prefixo próprio (2.11.4, ozi-loaddata): `"prefix": "data-zld"` troca o `data-ozi-{ns}` dos nomes
 // (e o `dataset.zld*`); `"langNamespace": "loadData"` troca o bloco de lang/*.js. Plugin com prefixo
@@ -540,6 +540,27 @@ for (const m of manifests) {
 }
 
 // ─── gravação ────────────────────────────────────────────────────────────────────────────────
+
+// ─── dependência circular (B61): no _pluginMap inteiro, ou entre os plugins do satélite ─────────
+{
+    const deps = {};
+    if (SAT) for (const [k, e] of Object.entries(satDesc.plugins || {})) deps[k] = e.deps || [];
+    else {
+        const block = (conf.match(/var\s+_pluginMap\s*=\s*\{([\s\S]*?)\n    \};/) || [])[1] || '';
+        for (const [, k, list] of block.matchAll(/'([a-z0-9-]+)'\s*:\s*\{\s*deps\s*:\s*\[([^\]]*)\]/g)) {
+            deps[k] = [...list.matchAll(/'([a-z0-9-]+)'/g)].map((x) => x[1]);
+        }
+        if (!Object.keys(deps).length) fail('core/ozi-conf.js: não consegui ler o _pluginMap (dependência circular não conferida)');
+    }
+    const done = new Set();
+    const walk = (k, path) => {
+        if (path.includes(k)) { fail(`dependência circular: ${[...path.slice(path.indexOf(k)), k].join(' → ')}`); return; }
+        if (done.has(k)) return;
+        for (const d of deps[k] || []) walk(d, [...path, k]);
+        done.add(k);
+    };
+    Object.keys(deps).forEach((k) => walk(k, []));
+}
 
 if (SAT) {
     if (problems) { console.log(`\n${problems} problema(s).`); process.exit(1); }

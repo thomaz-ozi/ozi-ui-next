@@ -3,6 +3,7 @@
 namespace OziUI\Core\Tests;
 
 use Illuminate\Support\Facades\File;
+use OziUI\Core\OziAssets;
 
 class OziCheckCommandTest extends TestCase
 {
@@ -43,6 +44,27 @@ class OziCheckCommandTest extends TestCase
         $this->artisan('ozi:check')
             ->expectsOutputToContain('deriva de deps: editor')
             ->assertFailed();
+    }
+
+    public function test_fails_on_a_circular_dependency_and_shows_the_path(): void
+    {
+        $conf  = file_get_contents(__DIR__ . '/../public/plugins/ozi-ui/core/ozi-conf.js');
+        $cycle = preg_replace("/('notify'\s*:\s*\{\s*deps:\s*)\[[^\]]*\]/", "$1['actions']", $conf, 1, $count);
+        $this->assertSame(1, $count, 'fixture: entrada do notify não encontrada no _pluginMap');
+
+        File::ensureDirectoryExists($this->published . '/core');
+        file_put_contents($this->published . '/core/ozi-conf.js', $cycle);
+
+        $this->artisan('ozi:check')
+            ->expectsOutputToContain('dependência circular: ')
+            ->assertFailed();
+    }
+
+    public function test_deps_cycle_finds_the_path_and_ignores_shared_deps(): void
+    {
+        $this->assertSame(['b', 'c', 'b'], OziAssets::depsCycle(['a' => ['b'], 'b' => ['c'], 'c' => ['b']]));
+        $this->assertSame(['a', 'a'], OziAssets::depsCycle(['a' => ['a']]));
+        $this->assertNull(OziAssets::depsCycle(['a' => ['b', 'c'], 'b' => ['d'], 'c' => ['d'], 'd' => []]), 'losango não é ciclo');
     }
 
     public function test_fails_when_the_plugin_map_declares_a_missing_file(): void

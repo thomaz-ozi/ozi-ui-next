@@ -25,7 +25,7 @@ use OziUI\Core\OziSatellites;
  *   2. Todo js/css do _pluginMap existe em disco
  *   3. Todo path do OziAssets existe em disco
  *   4. Deriva OziAssets ↔ _pluginMap (dois sentidos, com exceções documentadas)
- *   4c. Deriva do `deps:` — o $scriptDeps do OziAssets espelha o _pluginMap
+ *   4c. Dependência circular no _pluginMap (B61) e deriva do `deps:` — o $scriptDeps do OziAssets espelha o _pluginMap
  *   5. config/ozi-ui.php disponível (publicado OU merge do pacote)
  *   5b. 3.x (#63): uma linha por satélite instalado (pacote, versão, chaves) e os problemas dos descritores
  *       (OZI-W002, contam como o 6). O --lint usa os manifestos dos satélites e a tabela movedPrefixes.
@@ -711,6 +711,12 @@ class OziCheckCommand extends Command
         $phpDeps = $assets->getScriptDeps();
         $scripts = $assets->getAvailableScripts();
         $ok      = true;
+
+        // B61: dependência circular (o navegador avisa e segue; aqui reprova)
+        if ($cycle = OziAssets::depsCycle($mapDeps)) {
+            $this->line('  <fg=red>✘</> ' . $this->t('check.deps_cycle', ['path' => implode(' → ', $cycle)]));
+            $ok = false;
+        }
 
         foreach ($mapDeps as $mapKey => $deps) {
             $key = $this->mapKeyAliases[$mapKey] ?? $mapKey;

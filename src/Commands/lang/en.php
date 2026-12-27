@@ -33,6 +33,7 @@ return [
     'check.src.published'  => 'published',
     'check.src.package'    => 'package',
     'check.deps_unreadable'=> 'could not read the <fg=white>deps:</> of the _pluginMap — deps drift not checked',
+    'check.deps_cycle'     => 'circular dependency: <fg=white>{path}</>',
     'check.deps_drift'     => 'deps drift: <fg=white>{key}</> — the _pluginMap says [{map}], OziAssets says [{php}]',
     'check.w002'           => 'OZI-W002 <fg=white>{where}</> @{directive}: unknown key <fg=white>\'{key}\'</>',
     'check.keys_ok'        => '@oziScripts/@oziStyles keys in the views',

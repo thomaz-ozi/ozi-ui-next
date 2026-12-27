@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite dependência circular (B61)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<h1>Aceite dependência circular <small>(B61)</small></h1>
+<p>Critério: com <code>sonda → par → sonda</code> no mapa, o boot termina, os plugins carregam e sai um aviso só, com o
+caminho. Antes, a pilha estourava e a página ficava sem o OZI. Dependência em losango não é ciclo.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div id="s1" data-ozi-sonda="um"></div>
+
+<script>
+    var avisos = [];
+    var _warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.slice.call(arguments).map(String).join(' ')); return _warn.apply(console, arguments); };
+    window.__oziSatellites = [{
+        package: 'ozi-ui/sonda', base: new URL('_satelite-sonda/public/', location.href).href,
+        plugins: {
+            sonda: { deps: ['load', 'par'], js: 'js/ozi-sonda.js', css: 'css/ozi-sonda.css', lang: 'lang/{lang}.js', icons: 'svg/', manifest: 'ozi-sonda.manifest.json' },
+            par:   { deps: ['sonda'], js: 'lang/en.js' }
+        }
+    }];
+</script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['sonda'], lang: 'pt-BR' });
+
+    var erros = [];
+    window.addEventListener('error', function (ev) {
+        if (ev.message === 'Script error.' && !ev.filename && !ev.lineno) return;
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var vered = document.getElementById('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — o boot não terminou em 10s'; vered.className = 'fail'; }, 10000);
+
+    OZI.ready(function () {
+        var todos = true;
+        try {
+            var ciclo = function () { return avisos.filter(function (a) { return a.indexOf('dependência circular') > -1; }); };
+            todos = check('1 o boot termina e o plugin do ciclo monta', !!OZI.components.sonda && document.getElementById('s1').hasAttribute('data-ozi-sonda-mounted')) && todos;
+            todos = check('2 um aviso, com o caminho', ciclo().length === 1 && ciclo()[0].indexOf('sonda → par → sonda') > -1, ciclo().join(' | ')) && todos;
+            var nomes = OziConf.getLoadList().map(function (p) { return p.name; });
+            todos = check('3 cada plugin entra uma vez, e a dependência fora do ciclo (load) vem antes',
+                nomes.filter(function (n) { return n === 'sonda'; }).length === 1 && nomes.filter(function (n) { return n === 'par'; }).length === 1 &&
+                nomes.indexOf('load') < nomes.indexOf('sonda'), nomes.join(',')) && todos;
+            todos = check('4 pedir a lista de novo não repete o aviso', ciclo().length === 1) && todos;
+
+            // o core inteiro (losangos de verdade: select e autocomplete dependem do suggest e do load) não tem ciclo
+            var antes = avisos.length;
+            OziConf.apply({ plugins: OziConf.getAllPlugins().filter(function (n) { return n !== 'sonda' && n !== 'par'; }) });
+            var todosNomes = OziConf.getLoadList();
+            todos = check('5 os plugins do core: nenhum aviso (losango não é ciclo)',
+                todosNomes.length > 10 && avisos.length === antes, avisos.slice(antes).join(' | ')) && todos;
+            todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
+        } catch (err) {
+            check('exceção não tratada no teste', false, String(err));
+            todos = false;
+        }
+        clearTimeout(watchdog);
+        vered.textContent = todos ? '✓ ACEITE dependência circular: PASSOU' : '✗ ACEITE dependência circular: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

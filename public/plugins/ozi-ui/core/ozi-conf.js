@@ -32,6 +32,8 @@
  *      A entrada 'audio' saiu: vem do satélite ozi-ui/audio 1.0.0. Plugin desconhecido que virou satélite
  *      (OziAttrs.moved) diz no aviso o que instalar; o aviso sai uma vez por nome. O ?v= do CSS por tema é o
  *      `cache` do data-ozi-satellites (o mesmo dos outros arquivos do satélite) ou a versão da URL no CDN.
+ *    - (2026-12-26, B61) dependência circular não estoura mais a pilha no _resolvePlugins: avisa em desenvolvimento com o
+ *      caminho (a → b → a), ignora a volta e a página carrega. O ozi:check e o build-manifest reprovam.
  *    - (2026-12-26, B63) campo `core` do satélite ("3.0" = 3.0 ou mais novo, na mesma linha): `_checkSatellites()` avisa
  *      em desenvolvimento quando o core da página não atende; `_satelliteCore(chave)` serve o OZI.inspect. Só avisa.
  *    - (2026-12-16, K4) entrada 'alert' (behaviors/ozi-alert), no 'all' antes do toggle.
@@ -569,6 +571,18 @@
         }, 'conf');
     }
 
+    /** [B61] ['a', 'b', 'a'] → aviso com o caminho, uma vez por ciclo (desenvolvimento). */
+    function _warnCycle(cycle) {
+        var h = window.OziHelpers || (window.OZI && window.OZI.helpers);
+        if (!h || typeof h._devWarn !== 'function') return;
+        var way = cycle.join(' → ');
+        h._devWarn('deps-cycle:' + cycle.slice(1).sort().join(), {
+            'pt-BR': 'dependência circular: ' + way + '. A volta foi ignorada; a ordem desses plugins não é garantida.',
+            en:      'circular dependency: ' + way + '. The way back was ignored; the order of these plugins is not guaranteed.',
+            es:      'dependencia circular: ' + way + '. La vuelta se ignoró; el orden de estos plugins no está garantizado.'
+        }, 'conf');
+    }
+
     function _resolvePlugins(requested) {
         _warnPluginsShape(requested);
         var list = requested === 'all' ? _allPlugins.slice() : (Array.isArray(requested) ? requested : []);
@@ -577,8 +591,11 @@
         var resolved = [];
         var seen     = {};
 
-        function add(name) {
+        // [B61] path: o caminho aberto até aqui; voltar a um nome dele é ciclo (a volta é ignorada)
+        function add(name, path) {
             if (seen[name]) return;
+            var at = path.indexOf(name);
+            if (at > -1) { _warnCycle(path.slice(at).concat(name)); return; }
             if (!_pluginMap[name]) {
                 // [3.x] plugin que virou satélite: a mensagem diz o que instalar (a do ozi-attrs, no idioma ativo)
                 if (_unknownWarned[name]) return;
@@ -588,12 +605,12 @@
                 return;
             }
             // deps primeiro
-            (_pluginMap[name].deps || []).forEach(function (dep) { add(dep); });
+            (_pluginMap[name].deps || []).forEach(function (dep) { add(dep, path.concat(name)); });
             seen[name] = true;
             resolved.push(name);
         }
 
-        list.forEach(function (name) { add(_renamedPlugin(String(name).trim())); });
+        list.forEach(function (name) { add(_renamedPlugin(String(name).trim()), []); });
         return resolved;
     }
 

@@ -121,6 +121,10 @@ final class OziSatellites
             $plugins[$key] = $clean;
         }
         if ($plugins === []) return self::problem('empty', ['package' => $package]);
+        // B61: o @oziScripts e o navegador toleram (a volta é ignorada), mas a ordem deixa de valer
+        if ($cycle = OziAssets::depsCycle(array_column(array_map(fn ($k, $p) => [$k, $p['deps']], array_keys($plugins), $plugins), 1, 0))) {
+            self::problem('cycle', ['package' => $package, 'path' => implode(' → ', $cycle)]);
+        }
 
         $groups = [];
         foreach ((array) ($data['groups'] ?? []) as $group => $keys) {
@@ -193,6 +197,7 @@ final class OziSatellites
             'format'  => 'descritor de satélite com "format" {format} em {file} (este core entende o 1).',
             'package' => 'satélite "{package}" em {file}: a porta só aceita pacotes ozi-ui/<nome>.',
             'core'    => 'satélite "{package}": "core" {core} inválido (use só a versão mínima, como "3.0"); o campo foi ignorado.',
+            'cycle'   => 'satélite "{package}": dependência circular entre os plugins dele: {path}.',
             'twice'   => 'satélite "{package}" registrado duas vezes (descritores diferentes); vale o primeiro.',
             'assets'  => 'satélite "{package}": a pasta de "assets" não existe.',
             'key'     => 'satélite "{package}": chave de plugin "{key}" inválida.',
@@ -208,6 +213,7 @@ final class OziSatellites
             'format'  => 'satellite descriptor with "format" {format} in {file} (this core understands 1).',
             'package' => 'satellite "{package}" in {file}: the port only accepts ozi-ui/<name> packages.',
             'core'    => 'satellite "{package}": invalid "core" {core} (use only the minimum version, like "3.0"); the field was ignored.',
+            'cycle'   => 'satellite "{package}": circular dependency between its plugins: {path}.',
             'twice'   => 'satellite "{package}" registered twice (different descriptors); the first one wins.',
             'assets'  => 'satellite "{package}": the "assets" folder does not exist.',
             'key'     => 'satellite "{package}": invalid plugin key "{key}".',
@@ -223,6 +229,7 @@ final class OziSatellites
             'format'  => 'descriptor de satélite con "format" {format} en {file} (este core entiende el 1).',
             'package' => 'satélite "{package}" en {file}: la puerta solo acepta paquetes ozi-ui/<nombre>.',
             'core'    => 'satélite "{package}": "core" {core} no válido (use solo la versión mínima, como "3.0"); el campo se ignoró.',
+            'cycle'   => 'satélite "{package}": dependencia circular entre sus plugins: {path}.',
             'twice'   => 'satélite "{package}" registrado dos veces (descriptores distintos); vale el primero.',
             'assets'  => 'satélite "{package}": la carpeta de "assets" no existe.',
             'key'     => 'satélite "{package}": clave de plugin "{key}" no válida.',

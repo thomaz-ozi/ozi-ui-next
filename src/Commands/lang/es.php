@@ -33,6 +33,7 @@ return [
     'check.src.published'  => 'publicado',
     'check.src.package'    => 'paquete',
     'check.deps_unreadable'=> 'no se pudo leer el <fg=white>deps:</> del _pluginMap — deriva de deps no verificada',
+    'check.deps_cycle'     => 'dependencia circular: <fg=white>{path}</>',
     'check.deps_drift'     => 'deriva de deps: <fg=white>{key}</> — el _pluginMap dice [{map}], OziAssets dice [{php}]',
     'check.w002'           => 'OZI-W002 <fg=white>{where}</> @{directive}: clave desconocida <fg=white>\'{key}\'</>',
     'check.keys_ok'        => 'claves de @oziScripts/@oziStyles en las vistas',
