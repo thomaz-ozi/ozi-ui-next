@@ -4,6 +4,12 @@
  * ------------------------------------------
  * Pacote ozi-ui/core 3.x — sem número próprio: a versão é a do pacote (tag, #56/#57).
  *
+ * 3.x (2026-12-27) — B13 camada 2 (<x-ozi-autocomplete>; autor 27/12):
+ *   - valor inicial (ou do wire:model) que não está nas opções avisa em desenvolvimento.
+ *   - a lista também é procurada na moldura (`data-ozi-field`), antes da página; duas opções com o mesmo texto: no
+ *     início, vale a que veio com `selected`.
+ *   - a mensagem de erro aparece também no tema tailwind (ficava escondida pelo próprio CSS).
+ *
  * 3.x (2026-12-24) — K5 camada 2, ponto 5e (autor 24/12): o posicionamento da lista (popover, abrir para cima, fechar
  *   quando o campo sai da vista) passa a ser o `OZI.helpers.popover` do core, o mesmo do select e do ozi-time. Era
  *   código copiado. Resize e rolagem só são ouvidos com a lista aberta (antes, sempre), um por quadro, como no select.
@@ -604,6 +610,9 @@
             sib = sib.nextElementSibling;
         }
         if (!script && this.input.parentElement) script = this.input.parentElement.querySelector(sel);
+        // [3.x B13] a moldura dos componentes Blade: a lista fica nela, fora do wire:ignore
+        var frame = this.input.closest('[data-ozi-field]');
+        if (!script && frame) script = frame.querySelector(sel);
         if (!script) script = document.querySelector(sel);
         if (!script) return [];
 
@@ -1196,13 +1205,36 @@
         var pick = null;
         if (hVal) pick = this.options.filter(function (o) { return String(o.value) === hVal; })[0] || null;
         if (!pick && iVal) {
-            pick = this.options.filter(function (o) { return self._normalize(o.label || '') === self._normalize(iVal); })[0] ||
+            var same = this.options.filter(function (o) { return self._normalize(o.label || '') === self._normalize(iVal); });
+            pick = same.filter(function (o) { return o.selected === true; })[0] || same[0] ||
                    this.options.filter(function (o) { return String(o.value) === iVal; })[0] || null;
         }
         this.selectedItem = pick;
         if (pick) this._setText(pick.label || '');
+        else if (!this.free) this._warnMissing([iVal]);
         this._syncHidden();
         this._lastValue = this.getValue();
+    };
+
+    /**
+     * [3.x B13, camada 2] Valor que não está nas opções: o campo fica vazio e o envio também. Avisa em desenvolvimento,
+     * um instante depois (a lista pode chegar na sequência). `values` vazio cancela o aviso pendente.
+     */
+    OziAutocomplete.prototype._warnMissing = function (values) {
+        var self = this;
+        clearTimeout(this._missingTimer);
+        values = (values || []).filter(function (v) { return v != null && String(v).trim() !== ''; });
+        if (!values.length) return;
+        this._missingTimer = setTimeout(function () {
+            if (self._destroyed) return;
+            var gone = values.filter(function (v) { return !self.options.some(function (o) { return o && String(o.value) === String(v); }); }).join(', ');
+            if (!gone) return;
+            _devWarn('missing:' + self.key + ':' + gone, {
+                'pt-BR': self.key + ': o valor ' + gone + ' não está nas opções: o campo fica sem escolha e é enviado vazio. Passe o registro atual em :options (ou no <script data-ozi-autocomplete-options>).',
+                en:      self.key + ': value ' + gone + ' is not in the options: nothing is selected and the field is sent empty. Pass the current record in :options (or in <script data-ozi-autocomplete-options>).',
+                es:      self.key + ': el valor ' + gone + ' no está en las opciones: el campo queda sin elección y se envía vacío. Pase el registro actual en :options (o en <script data-ozi-autocomplete-options>).'
+            });
+        }, 300);
     };
 
     /** Limpa o campo. `source` ('user' | 'api') é o do ozi:change, que só sai se havia valor. */
@@ -1235,7 +1267,7 @@
         if (!msg) msg = this._uniqueViolated() ? this.uniqueMessage : _requiredMessageOf(this.input);
         if (this.feedback) {
             this.feedback.textContent = msg;
-            this.feedback.style.display = '';
+            this.feedback.style.display = 'block';   // o CSS a esconde; no tema tailwind nada a mostrava de volta
             // [3.x A4 + V5] o leitor de tela ouve o erro: aria-invalid e aria-describedby apontando o feedback
             this.input.setAttribute('aria-invalid', 'true');
             var ids = String(this.input.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
@@ -1328,8 +1360,10 @@
                 return String(value);
             }
             this._clearSelection('api');
+            this._warnMissing([value]);
             return null;
         }
+        this._warnMissing([]);
         this.selectedItem = found;
         this._setText(found.label || '');
         this._syncHidden();
@@ -1369,6 +1403,7 @@
     OziAutocomplete.prototype.destroy = function () {
         this._log('autocomplete:destroy', { key: this.key }, true);
         this._destroyed = true;
+        clearTimeout(this._missingTimer);
         this._abortRemote();
         // [4.2.1] todos os listeners (input, dropdown, document), não só o do document
         (this._listeners || []).forEach(function (l) { l[0].removeEventListener(l[1], l[2], !!l[3]); });

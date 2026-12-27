@@ -542,16 +542,23 @@ for (const m of manifests) {
 // ─── props dos componentes Blade (3.x, B13): resources/views/components/ozi-{ns}.blade.php ──────
 // O manifesto é a fonte das propriedades de <x-ozi-*>. Dois trechos por arquivo: a lista do @props e o mapa
 // prop → sufixo do atributo. Só mexe em arquivo que já existe; o repositório -vanilla não tem os .blade.php.
+// Um comentário no arquivo ajusta a lista: {{-- manifest: skip=html,md rename=class:classes --}} (skip = o componente
+// cuida desse atributo à mão; rename = nome da propriedade quando o do atributo não serve numa tag).
 {
     const viewsDir = join(SAT || resolve(root, '../../..'), 'resources', 'views', 'components');
     for (const m of manifests) {
         const d = m.data, base = prefixOf(d), file = join(viewsDir, `${d.plugin}.blade.php`);
         if (!existsSync(file)) continue;
-        const names = (d.attributes || [])
+        const raw = readFileSync(file, 'utf8'), eolB = raw.includes('\r\n') ? '\r\n' : '\n';
+        const tune = (raw.match(/\{\{-- manifest:([^\n]*?)--\}\}/) || [])[1] || '';
+        const listOf = (k) => ((tune.match(new RegExp(`\\b${k}=(\\S+)`)) || [])[1] || '').split(',').filter(Boolean);
+        const skip = listOf('skip'), rename = Object.fromEntries(listOf('rename').map((p) => p.split(':')));
+        const all = (d.attributes || [])
             .filter((a) => !a.shared && !a.on && a.name !== base && !/^\*\*Nome antigo/.test(a.desc['pt-BR'] || ''))
             .flatMap(expandNames).map((n) => n.slice(base.length + 1));
-        const camel = (s) => s.replace(/-([a-z0-9])/g, (x, c) => c.toUpperCase());
-        const raw = readFileSync(file, 'utf8'), eolB = raw.includes('\r\n') ? '\r\n' : '\n';
+        for (const n of [...skip, ...Object.keys(rename)]) if (!all.includes(n)) fail(`${d.plugin}.blade.php: "${n}" no comentário manifest: não é atributo do manifesto`);
+        const names = all.filter((n) => !skip.includes(n));
+        const camel = (s) => rename[s] || s.replace(/-([a-z0-9])/g, (x, c) => c.toUpperCase());
         let next = raw.replace(/\r\n/g, '\n');
         const put = (tag, line) => {
             const re = new RegExp(`^([ \\t]*)// >>> manifest:${tag}\\b[^\\n]*\\n[\\s\\S]*?^[ \\t]*// <<< manifest:${tag}[^\\n]*$`, 'm');

@@ -3,6 +3,9 @@
 namespace OziUI\Core;
 
 use BackedEnum;
+use Carbon\CarbonInterval;
+use DateInterval;
+use DateTimeInterface;
 use Illuminate\Contracts\Support\MessageBag;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
@@ -117,6 +120,24 @@ final class OziField
     }
 
     /**
+     * Hora de um DateTime/Carbon (`08:00`) ou duração de um CarbonInterval/DateInterval (`01:30`, `-00:15`); segundos só
+     * quando existem. O resto passa como veio: um número já quer dizer horas, como ao digitar.
+     */
+    public static function clock(mixed $value): mixed
+    {
+        if ($value instanceof DateTimeInterface) return $value->format((int) $value->format('s') === 0 ? 'H:i' : 'H:i:s');
+        if (!$value instanceof DateInterval) return $value;
+
+        // diferença entre duas datas: os dias são contados (um mês não tem tamanho fixo)
+        $total = is_int($value->days) && $value->days > 0
+            ? ($value->days * 86400 + $value->h * 3600 + $value->i * 60 + $value->s) * ($value->invert ? -1 : 1)
+            : (int) round(CarbonInterval::instance($value)->totalSeconds);
+        $s = abs($total);
+
+        return ($total < 0 ? '-' : '') . sprintf('%02d:%02d', intdiv($s, 3600), intdiv($s, 60) % 60) . ($s % 60 ? sprintf(':%02d', $s % 60) : '');
+    }
+
+    /**
      * Propriedades do manifesto → atributos `data-ozi-{plugin}-*`. null não sai; true é a presença; false sai como
      * "false" (vence o oziConf do site); lista vira texto com vírgulas e mapa vira `a=b, c=d`.
      *
@@ -152,7 +173,8 @@ final class OziField
     // ─── :options ────────────────────────────────────────────────────────────────────────────────
 
     /**
-     * A lista do `:options` como o componente lê: `[['value' => …, 'label' => …], …]`, na ordem recebida.
+     * A lista do `:options` como o componente lê: `[['value' => …, 'label' => …], …]`, na ordem recebida. Um registro só
+     * (Model) é a lista de um item: a opção atual de um campo com busca remota.
      *
      * @param array{value?:?string,label?:?string,subLabel?:?string,image?:?string,group?:?string} $fields  nomes dos campos
      * @return array<int,array<string,mixed>>
@@ -160,6 +182,7 @@ final class OziField
     public static function options(string $tag, mixed $options, array $fields = []): array
     {
         if ($options === null) return [];
+        if ($options instanceof Model) $options = [$options];
         if ($options instanceof Traversable) $options = iterator_to_array($options);
         if (!is_array($options)) {
             throw new InvalidArgumentException("<x-ozi-{$tag}>: :options must be an array or a Collection, got " . get_debug_type($options));
@@ -239,6 +262,7 @@ final class OziField
     public static function aliased(string $tag, mixed $options, string|array $as, mixed $value): array
     {
         if ($options === null) return [];
+        if ($options instanceof Model) $options = [$options];
         $options = array_values($options instanceof Traversable ? iterator_to_array($options) : (array) $options);
         foreach ($options as $item) {
             if (!is_array($item)) {
@@ -246,9 +270,25 @@ final class OziField
                     . '; for records use option-value / option-label');
             }
         }
-        $key = is_array($as) ? ($as['value'] ?? 'value') : (preg_match('/(?:^|,)\s*value\s*=\s*([^,\s]+)/', $as, $m) ? $m[1] : 'value');
+        return self::select($options, $value, self::alias($as, 'value'));
+    }
 
-        return self::select($options, $value, $key);
+    /** Nome do app para um campo da opção (`as="value=id, label=nome"`); sem `as`, o próprio. */
+    public static function alias(string|array|null $as, string $part): string
+    {
+        if (is_array($as)) return (string) ($as[$part] ?? $part);
+
+        return preg_match('/(?:^|,)\s*' . $part . '\s*=\s*([^,\s]+)/', (string) $as, $m) ? $m[1] : $part;
+    }
+
+    /** Valores pedidos que não estão na lista, separados por vírgula (o JS avisa em desenvolvimento), ou null. */
+    public static function missing(array $options, mixed $value, string $key = 'value'): ?string
+    {
+        if ($value instanceof Traversable) $value = iterator_to_array($value);
+        $wanted = array_map(static fn ($v) => (string) self::plain($v), is_array($value) ? $value : [$value]);
+        $gone   = array_diff(array_filter($wanted, static fn ($v) => $v !== ''), array_map(static fn ($o) => (string) ($o[$key] ?? ''), $options));
+
+        return $gone ? implode(', ', $gone) : null;
     }
 
     /** JSON que pode ficar dentro de um <script> (sem `</script>` nem `<!--`). */

@@ -576,8 +576,9 @@
         return null;
     }
 
+    // o autocomplete é um <input>: o desabilitado dele é o nativo; nos outros, o atributo do plugin
     function _fieldState(el, ns) {
-        return FIELD_STATE.concat('data-ozi-' + ns + '-disabled').map(function (a) { return el.getAttribute(a); });
+        return FIELD_STATE.concat('disabled' in el ? 'disabled' : 'data-ozi-' + ns + '-disabled').map(function (a) { return el.getAttribute(a); });
     }
 
     function _watchField(el, ns) {
@@ -605,6 +606,7 @@
             });
             var last = FIELD_STATE.length;
             if (next[last] === was[last]) return;
+            if ('disabled' in f.el) { f.el.disabled = next[last] !== null; return; }
             var api = window.OZI.integrations.pluginApi(f.ns);
             var off = next[last] !== null && !/^(false|0|no|off)$/i.test(next[last]);
             if (api && typeof api.disable === 'function' && typeof api.enable === 'function') api[off ? 'disable' : 'enable'](f.el);

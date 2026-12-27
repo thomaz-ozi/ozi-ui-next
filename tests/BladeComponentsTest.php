@@ -30,7 +30,7 @@ class ClienteStub extends Model
     public $exists = true;
 }
 
-/** <x-ozi-field>, <x-ozi-input> e <x-ozi-select> (B13, camada 1). */
+/** <x-ozi-*> (B13): camada 1 (field, input, select) e camada 2 (autocomplete, time, editor). */
 class BladeComponentsTest extends TestCase
 {
     private function dom(string $blade, array $data = []): \DOMXPath
@@ -257,6 +257,150 @@ class BladeComponentsTest extends TestCase
         } finally {
             unlink($dir . '/ozi-input.blade.php');
             @rmdir($dir);
+        }
+    }
+
+    // ─── camada 2: autocomplete, time e editor ───
+
+    public function test_one_record_is_the_current_option(): void
+    {
+        $ana = new ClienteStub(['id' => 57, 'nome' => 'Ana Souza', 'cpf' => '123']);
+        foreach (['autocomplete', 'select'] as $tag) {
+            $t = "<x-ozi-{$tag} name=\"cliente_id\" load-url=\"/b\" :options=\"\$c\" option-label=\"nome\" :value=\"\$v\" />";
+            $x = $this->dom($t, ['c' => $ana, 'v' => 57]);
+            $this->assertSame([['value' => 57, 'label' => 'Ana Souza', 'selected' => true]], json_decode($this->el($x, '//script')->textContent, true));
+            $this->assertStringNotContainsString('123', $x->document->saveHTML());
+            $this->assertFalse($this->el($x, '//div[@data-ozi-field]')->hasAttribute('data-ozi-missing'));
+            // registro novo: sem opção e sem valor
+            $this->assertSame(0, $this->dom($t, ['c' => null, 'v' => null])->query('//script')->length);
+        }
+        try {
+            Blade::render('<x-ozi-select name="c" as="value=id" :options="$c" />', ['c' => $ana]);
+            $this->fail('um Model com "as" tem que ser recusado');
+        } catch (ViewException $e) {
+            $this->assertStringContainsString('takes arrays only, got ' . ClienteStub::class, $e->getMessage());
+        }
+    }
+
+    public function test_select_says_which_value_is_not_in_the_list(): void
+    {
+        $missing = fn (string $attrs, array $d = []) => $this->el($this->dom('<x-ozi-select name="uf" :options="[\'SP\', \'RJ\']" ' . $attrs . ' />', $d), '//div[@data-ozi-field]')->getAttribute('data-ozi-missing');
+        $this->assertSame('PR', $missing('value="PR"'));
+        $this->assertSame('PR, MG', $missing('multiple :value="[\'PR\', \'SP\', \'MG\']"'));
+        $this->assertSame('', $missing('value="SP"') . $missing('') . $missing('value=""') . $missing('value="PR" wire:model="uf"'));
+        $as = fn ($v) => $this->el($this->dom('<x-ozi-select name="x" :options="[[\'id\' => 1, \'n\' => \'a\']]" as="value=id, label=n" :value="$v" />', ['v' => $v]), '//div[@data-ozi-field]')->getAttribute('data-ozi-missing');
+        $this->assertSame(['', '2'], [$as(1), $as(2)]);
+    }
+
+    public function test_autocomplete_frame_and_attributes(): void
+    {
+        $x = $this->dom('<x-ozi-autocomplete name="cargo" label="Cargo" hint="Como no contrato" :options="[\'a\' => \'Analista\']" free :load-cache="false" required class="w-50" wire:model.live="cargo" wire:key="k" disabled />');
+        $i = $this->el($x, '//div[@data-ozi-field][@*[name()="wire:key"]="k"]/div[@*[name()="wire:ignore"]]/input');
+        foreach (['id' => 'ozi-cargo', 'data-ozi-autocomplete' => 'cargo', 'data-ozi-autocomplete-free' => '', 'data-ozi-autocomplete-load-cache' => 'false',
+            'data-ozi-required' => '', 'wire:model.live' => 'cargo', 'aria-describedby' => 'ozi-cargo-hint', 'class' => 'ozi-input w-50'] as $k => $v) {
+            $this->assertSame([true, $v], [$i->hasAttribute($k), $i->getAttribute($k)], $k);
+        }
+        $this->assertSame([false, false, false, true], [$i->hasAttribute('name'), $i->hasAttribute('value'), $i->hasAttribute('wire:key'), $i->hasAttribute('disabled')]);
+        $this->el($x, '//div[@data-ozi-field]/script[@data-ozi-autocomplete-options="cargo"]');
+        $this->assertSame('ozi-cargo', $this->el($x, '//label')->getAttribute('for'));
+        $this->assertSame('itens[]', $this->el($this->dom('<x-ozi-autocomplete name="itens[]" />'), '//input')->getAttribute('data-ozi-autocomplete-hidden-name'));
+    }
+
+    public function test_autocomplete_opens_with_the_text_of_the_option(): void
+    {
+        $valor = fn (string $attrs) => $this->el($this->dom('<x-ozi-autocomplete name="uf" ' . $attrs . ' />'), '//input')->getAttribute('value');
+        $ops = ':options="[\'SP\' => \'São Paulo\', \'PR\' => \'Paraná\']"';
+        $this->assertSame('São Paulo', $valor($ops . ' value="SP"'));
+        $this->assertSame('XX', $valor($ops . ' value="XX"'));
+        $this->assertSame('Livre', $valor('free value="Livre"'));
+        $this->assertSame('b', $valor('as="value=id, label=nome" :options="[[\'id\' => 2, \'nome\' => \'b\']]" value="2"'));
+        $this->antigo(['uf' => 'PR']);
+        $this->assertSame('Paraná', $valor($ops . ' value="SP"'));
+    }
+
+    /** @dataProvider horas */
+    #[\PHPUnit\Framework\Attributes\DataProvider('horas')]
+    public function test_time_converts_dates_and_intervals(mixed $value, string $shown): void
+    {
+        $this->assertSame($shown, $this->el($this->dom('<x-ozi-time name="h" :value="$v" />', ['v' => $value]), '//input')->getAttribute('value'));
+    }
+
+    public static function horas(): array
+    {
+        $a = new \DateTimeImmutable('2026-12-01 08:00');
+        return [
+            'Carbon' => [\Illuminate\Support\Carbon::parse('2026-12-27 08:00:00'), '08:00'],
+            'Carbon com segundos' => [\Illuminate\Support\Carbon::parse('2026-12-27 08:00:30'), '08:00:30'],
+            'DateTime' => [$a, '08:00'],
+            'CarbonInterval' => [\Carbon\CarbonInterval::minutes(90), '01:30'],
+            'CarbonInterval de 30 h' => [\Carbon\CarbonInterval::hours(30), '30:00'],
+            'negativo' => [\Carbon\CarbonInterval::minutes(15)->invert(), '-00:15'],
+            'DateInterval' => [new \DateInterval('PT1H30M5S'), '01:30:05'],
+            'diferença de 40 dias' => [$a->diff($a->modify('+40 days +1 hour')), '961:00'],
+            'diferença negativa' => [$a->diff($a->modify('-90 minutes')), '-01:30'],
+            'texto do banco' => ['08:00:00', '08:00:00'],
+            'número' => [8, '8'],
+            'null' => [null, ''],
+        ];
+    }
+
+    public function test_time_frame_limits_and_total(): void
+    {
+        $x = $this->dom('<x-ozi-time wire:model="saida" label="Saída" hint="Pode virar o dia" start="entrada" overnight :min="$m" max="18:00" :exclude="[\'12:00-13:00\', \'15:00-15:30\']" list="button" required />',
+            ['m' => \Illuminate\Support\Carbon::parse('2026-12-27 06:30')]);
+        $i = $this->el($x, '//div[@data-ozi-field]/input');
+        foreach (['type' => 'text', 'name' => 'saida', 'data-ozi-time' => 'saida', 'data-ozi-time-start' => 'entrada', 'data-ozi-time-overnight' => '', 'data-ozi-time-min' => '06:30',
+            'data-ozi-time-max' => '18:00', 'data-ozi-time-exclude' => '12:00-13:00, 15:00-15:30', 'data-ozi-time-list' => 'button', 'data-ozi-required' => '',
+            'aria-describedby' => 'ozi-saida-hint', 'wire:model' => 'saida'] as $k => $v) {
+            $this->assertSame([true, $v], [$i->hasAttribute($k), $i->getAttribute($k)], $k);
+        }
+        $this->assertSame(0, $x->query('//*[@*[name()="wire:ignore"]]')->length);
+        $this->expectException(ViewException::class);
+        $this->expectExceptionMessage('data-ozi-time-total');
+        Blade::render('<x-ozi-time name="saida" total="x" />');
+    }
+
+    public function test_editor_frame_value_and_options(): void
+    {
+        $html = '<p>Oi <b>Ana</b> &amp; Zé</p></textarea><script>x</script>';
+        $x = $this->dom('<x-ozi-editor name="corpo" label="Corpo" :value="$v" :classes="[\'lead\' => \'Destaque\', \'mudo\']" class="mb-4" tools="[bold,italic], link" tools-md="bold" maxlength="500" required disabled />', ['v' => $html]);
+        $t = $this->el($x, '//div[@data-ozi-field][contains(@class, "mb-4")]/textarea');
+        $this->assertSame($html, $t->textContent);
+        $this->assertSame(0, $x->query('//script')->length);
+        foreach (['id' => 'ozi-corpo', 'name' => 'corpo', 'data-ozi-editor-html' => 'corpo', 'data-ozi-editor-class' => 'lead:Destaque, mudo', 'data-ozi-editor-tools' => '[bold,italic], link',
+            'data-ozi-editor-tools-md' => 'bold', 'data-ozi-editor-maxlength' => '500', 'data-ozi-required' => '', 'class' => 'ozi-input'] as $k => $v) {
+            $this->assertSame([true, $v], [$t->hasAttribute($k), $t->getAttribute($k)], $k);
+        }
+        $this->assertTrue($t->hasAttribute('disabled'));
+        $md = $this->el($this->dom('<x-ozi-editor name="n" markdown wire:model="n" value="x" />'), '//textarea');
+        $this->assertSame([true, false, ''], [$md->hasAttribute('data-ozi-editor-md'), $md->hasAttribute('data-ozi-editor-html'), $md->textContent]);
+        $this->antigo(['corpo' => '<i>velho</i>']);
+        $this->assertSame('<i>velho</i>', $this->el($this->dom('<x-ozi-editor name="corpo" value="novo" />'), '//textarea')->textContent);
+    }
+
+    public function test_layer_2_error_goes_to_the_frame(): void
+    {
+        $this->erros(['h' => ['Recusado']]);
+        foreach (['autocomplete', 'time', 'editor'] as $tag) {
+            $this->assertSame('Recusado', $this->el($this->dom("<x-ozi-{$tag} name=\"h\" />"), '//div[@data-ozi-field]')->getAttribute('data-ozi-error'));
+        }
+    }
+
+    public function test_lint_markdown_needs_the_editor_md_plugin(): void
+    {
+        $file = resource_path('views/tags-md.blade.php');
+        @mkdir(dirname($file), 0777, true);
+        $lint = function (string $tag) use ($file) {
+            file_put_contents($file, "@oziScripts(['editor'])\n" . $tag . "\n");
+            \Illuminate\Support\Facades\Artisan::call('ozi:check', ['--lint' => true]);
+            return str_contains(\Illuminate\Support\Facades\Artisan::output(), "'editor-md'");
+        };
+        try {
+            $this->assertTrue($lint("<x-ozi-editor name=\"a\"\n    label=\"x > y\" markdown />"));
+            $this->assertTrue($lint('<x-ozi-editor name="a" :markdown="$m" />'));
+            $this->assertFalse($lint('<x-ozi-editor name="a" label="o markdown aqui" />'));
+        } finally {
+            unlink($file);
         }
     }
 

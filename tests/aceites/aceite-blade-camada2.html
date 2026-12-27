@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite: componentes Blade, camada 2 (B13)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .35rem 0; } #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<h1>OZI-UI 3.x — autocomplete, time e editor na moldura (B13, camada 2)</h1>
+<p>Critério: o autocomplete abre com a opção atual e avisa quando o valor não está na lista (o select também); o label e a
+dica valem para a área de edição do editor; o <code>disabled</code> nativo o bloqueia; o par de horas se acha pelo
+<code>name</code>. O HTML abaixo é o que as tags <code>&lt;x-ozi-*&gt;</code> escrevem.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<form id="f" novalidate>
+    <!-- edição com busca remota: só a opção atual na lista -->
+    <div data-ozi-field><label for="cli">Cliente</label>
+        <div wire:ignore><input type="text" id="cli" value="Ana Souza" data-ozi-autocomplete="cliente_id" data-ozi-autocomplete-load-url="/x"></div>
+        <script type="application/json" data-ozi-autocomplete-options="cliente_id">[{"value":57,"label":"Ana Souza","selected":true}]</script></div>
+    <!-- o valor não veio na lista -->
+    <div data-ozi-field><div wire:ignore><input type="text" id="falta" value="58" data-ozi-autocomplete="falta" data-ozi-autocomplete-load-url="/x"></div></div>
+    <!-- texto livre: não é valor perdido -->
+    <div data-ozi-field><div wire:ignore><input type="text" id="livre" value="Outro cargo" data-ozi-autocomplete="livre" data-ozi-autocomplete-free></div></div>
+    <!-- duas opções com o mesmo texto -->
+    <div data-ozi-field><div wire:ignore><input type="text" id="dup" value="Ana" data-ozi-autocomplete="dup"></div>
+        <script type="application/json" data-ozi-autocomplete-options="dup">[{"value":1,"label":"Ana","selected":false},{"value":2,"label":"Ana","selected":true}]</script></div>
+    <!-- a mesma chave em outra moldura: cada um lê a lista da sua -->
+    <div data-ozi-field><div wire:ignore><input type="text" id="dup2" data-ozi-autocomplete="dup" data-ozi-autocomplete-hidden-name="dup2"></div>
+        <script type="application/json" data-ozi-autocomplete-options="dup">[{"value":9,"label":"Zeca"}]</script></div>
+    <div data-ozi-field data-ozi-missing="PR"><div wire:ignore><div id="sel" data-ozi-select="uf"></div></div>
+        <script type="application/json" data-ozi-select-options="uf">[{"value":"SP","label":"São Paulo"}]</script></div>
+
+    <div data-ozi-field><input type="text" id="ent" name="entrada" value="22:00" data-ozi-time="entrada"></div>
+    <div data-ozi-field><input type="text" id="sai" name="saida" value="06:00" data-ozi-time="saida" data-ozi-time-start="entrada" data-ozi-time-overnight></div>
+    <strong id="tot" data-ozi-time-total="saida"></strong>
+
+    <div data-ozi-field data-ozi-error="Recusado"><label for="ed" id="l-ed">Descrição <b>do chamado</b></label>
+        <textarea id="ed" name="ed" data-ozi-editor-html="ed" data-ozi-editor-tools="bold, source" aria-describedby="ed-hint">&lt;p&gt;Oi&lt;/p&gt;</textarea>
+        <small id="ed-hint">Até 500 letras</small></div>
+    <div data-ozi-field><label for="ed2" id="l-ed2">Notas
+        internas</label><textarea id="ed2" name="ed2" data-ozi-editor-html="ed2" data-ozi-editor-tools="bold"></textarea></div>
+    <label id="l-ed3">Em volta <textarea id="ed3" name="ed3" data-ozi-editor-html="ed3" data-ozi-editor-tools="bold">&lt;p&gt;Conteúdo&lt;/p&gt;</textarea></label>
+    <textarea id="ed4" name="ed4" data-ozi-editor-html="ed4" data-ozi-editor-tools="bold" data-ozi-required disabled></textarea>
+    <fieldset disabled><textarea id="ed5" name="ed5" data-ozi-editor-html="ed5" data-ozi-editor-tools="bold" data-ozi-editor-maxlength="2">&lt;p&gt;passou&lt;/p&gt;</textarea></fieldset>
+</form>
+
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    var erros = [], avisos = [], warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.join.call(arguments, ' ')); warn.apply(console, arguments); };
+    window.addEventListener('error', function (ev) { erros.push(ev.message); });
+    document.getElementById('l-ed').removeAttribute('id');
+    oziConf({ plugins: ['select', 'autocomplete', 'time', 'editor', 'validate'], lang: 'pt-BR' });
+    var $ = function (id) { return document.getElementById(id); };
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra !== undefined && !ok ? ' — ' + extra : '');
+        $('resultados').appendChild(li);
+    }
+    function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+    async function ate(fn, ms) { for (var t = 0; t < (ms || 3000); t += 50) { if (fn()) return true; await wait(50); } return !!fn(); }
+    var vered = $('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 12s'; vered.className = 'fail'; }, 12000);
+    var texto = function (el) { return Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').get.call(el); };
+    var envia = function (n) { return new FormData($('f')).get(n); };
+    var avisou = function (t) { return avisos.filter(function (a) { return a.indexOf(t) > -1; }).length; };
+
+    async function testes() {
+        await ate(function () { return document.querySelectorAll('.ozi-editor-content').length === 5 && $('sel').querySelector('[role=combobox]') && $('tot').textContent; }, 6000);
+        var ed = function (id) { return OZI.components.editor.get($(id)); }, C = function (id) { return ed(id).content; };
+
+        // ── autocomplete e select ──
+        check('edição com busca remota: abre com o nome e envia o id', texto($('cli')) === 'Ana Souza' && envia('cliente_id') === '57', texto($('cli')) + '/' + envia('cliente_id'));
+        check('mesmo texto em duas opções: vale a marcada', envia('dup') === '2', envia('dup'));
+        check('mesma chave, cada um com a lista da sua moldura', OZI.components.autocomplete.get($('dup2')).options.map(function (o) { return o.value; }).join() === '9');
+        check('texto livre continua sendo o valor', envia('livre') === 'Outro cargo', envia('livre'));
+        await ate(function () { return avisou('falta: o valor 58') && avisou('uf: o valor PR'); }, 2000);
+        check('valor fora da lista avisa (autocomplete)', avisou('falta: o valor 58 não está nas opções') === 1, avisos.join(' / '));
+        check('valor fora da lista avisa (select)', avisou('uf: o valor PR não está nas opções') === 1, avisos.join(' / '));
+        check('quem está certo não avisa', avisou('não está nas opções') === 2, avisos.join(' / '));
+        $('cli').value = 99; $('sel').value = 'RJ';
+        await ate(function () { return avisou('o valor 99') && avisou('o valor RJ'); }, 1500);
+        check('valor escrito pela propriedade e fora da lista também avisa', avisou('cliente_id: o valor 99') === 1 && avisou('uf: o valor RJ') === 1, avisos.join(' / '));
+        var n = avisou('não está nas opções');
+        $('cli').value = 70; $('sel').value = 'MG';
+        OZI.components.autocomplete.setOptions($('cli'), [{ value: 70, label: 'Bia' }]); $('cli').value = 70;
+        OZI.components.select.setOptions($('sel'), [{ value: 'MG', label: 'Minas' }]); $('sel').value = 'MG';
+        await wait(450);
+        check('a lista chegou logo depois do valor: sem aviso', avisou('não está nas opções') === n && envia('cliente_id') === '70' && $('sel').value === 'MG', avisos.slice(-2).join(' / '));
+
+        OZI.components.autocomplete.get($('cli')).setState('invalid', 'Recusado');
+        var msg = $('cli').parentElement.querySelector('.ozi-autocomplete-feedback'), cls = msg.className;
+        msg.className = 'text-red-600 ozi-autocomplete-feedback';   // as classes do tema tailwind
+        check('a mensagem do autocomplete aparece sem depender do tema', getComputedStyle(msg).display !== 'none' && msg.textContent === 'Recusado', getComputedStyle(msg).display);
+        msg.className = cls;
+        OZI.components.autocomplete.get($('cli')).setState('reset');
+        check('e some depois', getComputedStyle(msg).display === 'none');
+
+        $('dup').value = 71; OZI.components.autocomplete.setOptions($('dup'), [{ value: 71, label: 'Rui' }]);
+        await wait(450);
+        check('o aviso confere a lista de novo antes de sair', !avisou('o valor 71'), avisos.slice(-1).join());
+
+        // ── time ──
+        check('o par se acha pelo name e o total aparece', $('tot').textContent === '08:00', $('tot').textContent);
+
+        // ── editor: label, nome e dica ──
+        var fb = $('ed').parentElement.querySelector('.ozi-editor-feedback');
+        check('nome sem id no label: o texto dele', C('ed').getAttribute('aria-label') === 'Descrição do chamado', C('ed').getAttribute('aria-label'));
+        check('label com id: aria-labelledby', C('ed2').getAttribute('aria-labelledby') === 'l-ed2' && !C('ed2').hasAttribute('aria-label'));
+        check('label em volta: só o texto do label', C('ed3').getAttribute('aria-label') === 'Em volta', C('ed3').getAttribute('aria-label'));
+        check('o modo código tem o mesmo nome', ed('ed').source.getAttribute('aria-label') === 'Descrição do chamado');
+        check('a dica e o erro do servidor na descrição', C('ed').getAttribute('aria-describedby') === 'ed-hint ' + fb.id && fb.textContent === 'Recusado', C('ed').getAttribute('aria-describedby'));
+        document.querySelector('label[for=ed]').click();
+        check('clicar no label põe o cursor no editor', document.activeElement === C('ed'), document.activeElement.className);
+        C('ed').innerHTML = '<p>Mudei</p>'; C('ed').dispatchEvent(new Event('input', { bubbles: true }));
+        await wait(30);
+        check('mexeu: sai o erro da descrição, fica a dica', C('ed').getAttribute('aria-describedby') === 'ed-hint', C('ed').getAttribute('aria-describedby'));
+        ed('ed').wrap.querySelector('[data-ozi-editor-tool="source"]').click();
+        document.activeElement.blur(); document.querySelector('label[for=ed]').click();
+        check('no modo código, o label foca o código', document.activeElement === ed('ed').source);
+
+        // ── editor: disabled ──
+        var preso = function (id) { return C(id).getAttribute('contenteditable') === 'false' && ed(id).wrap.classList.contains('ozi-editor--disabled') && ed(id).wrap.querySelector('.ozi-editor-btn').disabled; };
+        check('disabled nativo bloqueia', preso('ed4'));
+        check('fieldset desabilitado bloqueia', preso('ed5'));
+        OZI.modules.validate.container({ container: $('f') });
+        check('obrigatório bloqueado não é acusado, nem pintado de válido', !C('ed4').hasAttribute('aria-invalid') && !ed('ed4').wrap.classList.contains('ozi-valid'), ed('ed4').wrap.className);
+        check('bloqueado acima do limite também não', !C('ed5').hasAttribute('aria-invalid'));
+        $('ed4').disabled = false; await wait(20);
+        check('tirar o disabled libera na hora', !preso('ed4') && C('ed4').getAttribute('contenteditable') === 'true');
+        OZI.modules.validate.container({ container: $('f') });
+        check('liberado e vazio, aí sim é acusado', C('ed4').hasAttribute('aria-invalid'));
+        $('ed4').setAttribute('data-ozi-editor-disabled', ''); await wait(20);
+        check('data-ozi-editor-disabled posto depois bloqueia', preso('ed4'));
+        $('ed4').removeAttribute('data-ozi-editor-disabled'); await wait(20);
+        OZI.components.editor.disable($('ed2')); $('ed2').setAttribute('data-ozi-editor-disabled', 'false'); await wait(20);
+        check('o disable() da API não é desfeito por um redesenho sem mudança', preso('ed2'));
+        var ta = $('ed4'); OZI.components.editor.destroy(ta); ta.disabled = false; await wait(20); ta.click();
+        check('depois do destroy, nada responde', !ta.parentElement.querySelector('#ed4 + .ozi-editor-wrap'));
+
+        check('nenhum OZI-W001', !avisou('OZI-W001'), avisos.join(' / '));
+        check('nenhum erro de JS', !erros.length, erros.join(' / '));
+        clearTimeout(watchdog);
+        var falhas = document.querySelectorAll('#resultados .fail').length;
+        vered.textContent = falhas ? '✗ FALHOU — ' + falhas + ' checagem(ns)' : '✓ PASSOU — ' + document.querySelectorAll('#resultados .pass').length + ' checagens';
+        vered.className = falhas ? 'fail' : 'pass';
+    }
+    OZI.ready(function () { testes().catch(function (e) { vered.textContent = '✗ FALHOU — ' + e.message; vered.className = 'fail'; }); });
+</script>
+</body>
+</html>

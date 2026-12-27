@@ -313,6 +313,10 @@ class OziCheckCommand extends Command
                     if ($key !== null && !isset($used[$key])) $used[$key] = $rel . ':' . ($i + 1);
                 }
             }
+            // <x-ozi-editor markdown> (a tag pode ter várias linhas): o Markdown é um plugin à parte
+            if (preg_match('/<x-ozi-editor\b(?:[^"\'>]|"[^"]*"|\'[^\']*\')*?\s:?markdown(?=[\s=\/>])/', $src, $md, PREG_OFFSET_CAPTURE)) {
+                $used['editor-md'] ??= $rel . ':' . (substr_count($src, "\n", 0, $md[0][1]) + 1);
+            }
 
             // atributos: só em posição de atributo HTML (espaço antes; =, espaço ou > depois).
             // Nome montado no Blade (`data-ozi-{{ $x }}`) e string de JS ('[data-ozi-x]') ficam de fora.

@@ -4,6 +4,9 @@
  * ------------------------------------------
  * Pacote ozi-ui/core 3.x — sem número próprio: a versão é a do pacote (tag, #56/#57).
  *
+ * 3.x (2026-12-27) — B13 camada 2 (autor 27/12): valor (do wire:model, da API ou do <x-ozi-select>) que não está nas
+ *   opções avisa em desenvolvimento.
+ *
  * 3.x (2026-12-24) — K5 camada 2, ponto 5e (autor 24/12): o posicionamento da lista (popover, abrir para cima, fechar
  *   quando o campo sai da vista, acompanhar resize/rolagem) passa a ser o `OZI.helpers.popover` do core, o mesmo do
  *   autocomplete e do ozi-time. Era código copiado; o comportamento não muda.
@@ -728,6 +731,9 @@
         this.renderOptions('');
         this.bindEvents();
         this.bindFormEvents();
+        // [3.x B13] fora do Livewire, é o <x-ozi-select> que sabe que o valor não veio na lista
+        var frame = this.root.closest('[data-ozi-field]');
+        if (frame && frame.hasAttribute('data-ozi-missing')) this._warnMissing([frame.getAttribute('data-ozi-missing')]);
     };
 
     // [3.x S2/B5] a raiz vira controle de formulário (el.value + input/change) pelo core, genérico (#29, #41
@@ -1945,9 +1951,30 @@
             var values = Array.isArray(value) ? value : [value];
             this.selectedItems = values.map(function (v) { return self.findOptionByValue(v); }).filter(Boolean);
         }
+        this._warnMissing([].concat(value));
         this.syncHiddenInputs(); this.updateUI();
         this.renderOptions(this.search ? (this.search.value || '') : '');
         this._validateApi(); this.emitChange('api');
+    };
+
+    /**
+     * [3.x B13, camada 2] Valor que não está nas opções: o campo fica vazio e o envio também. Avisa em desenvolvimento,
+     * um instante depois (a lista pode chegar na sequência). `values` vazio cancela o aviso pendente.
+     */
+    OziSelect.prototype._warnMissing = function (values) {
+        var self = this;
+        clearTimeout(this._missingTimer);
+        values = (values || []).filter(function (v) { return v != null && String(v).trim() !== ''; });
+        if (!values.length) return;
+        this._missingTimer = setTimeout(function () {
+            var gone = values.filter(function (v) { return !self.options.some(function (o) { return o && String(o.value) === String(v); }); }).join(', ');
+            if (!gone) return;
+            _devWarn('missing:' + self.key + ':' + gone, {
+                'pt-BR': self.key + ': o valor ' + gone + ' não está nas opções: o campo fica sem escolha e é enviado vazio. Passe o registro atual em :options (ou no <script data-ozi-select-options>).',
+                en:      self.key + ': value ' + gone + ' is not in the options: nothing is selected and the field is sent empty. Pass the current record in :options (or in <script data-ozi-select-options>).',
+                es:      self.key + ': el valor ' + gone + ' no está en las opciones: el campo queda sin elección y se envía vacío. Pase el registro actual en :options (o en <script data-ozi-select-options>).'
+            });
+        }, 300);
     };
 
     OziSelect.prototype.setDisabled = function (state) {
@@ -2184,6 +2211,7 @@
     OziSelect.prototype.destroy = function () {
         this._log('select:destroy', { key: this.key }, true);
         this.abortRemoteRequest();
+        clearTimeout(this._missingTimer);
         if (this._pop) this._pop.destroy();   // [3.x S7/S8] para de acompanhar e solta o `toggle`
         if (this._label && this._onLabelClick) this._label.removeEventListener('click', this._onLabelClick);
         // capture faz parte da identidade do listener: sem o `true` o remove não casa (v6.5.2)

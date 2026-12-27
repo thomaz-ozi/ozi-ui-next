@@ -4,6 +4,13 @@
  * ------------------------------------------
  * Pacote ozi-ui/core 3.x — sem número próprio: a versão é a do pacote (tag, #56/#57).
  *
+ * 3.x (2026-12-27) — B13 camada 2 (<x-ozi-editor>; autor 27/12), para todo editor:
+ *   - o <label for> do textarea vale para a área de edição: clicar nele põe o cursor nela, e o leitor de tela ouve o
+ *     nome, a dica (`aria-describedby` do textarea) e a mensagem de erro.
+ *   - o `disabled` nativo (e o do <fieldset>) bloqueia o editor; mudar `disabled` ou `data-ozi-editor-disabled` com a
+ *     página aberta (servidor, Alpine, JS) bloqueia e libera na hora. Bloqueado, não é cobrado no envio (obrigatório,
+ *     limite), como no select.
+ *
  * Editor WYSIWYG (contenteditable) com toolbar declarativa, modos html/md,
  * dropdowns de heading/classes, source view, sanitizacao e validacao.
  * Instância por elemento (registro do core). Conversores MD via ozi-editor-md.js.
@@ -1269,7 +1276,9 @@
            no branco. Medido num probe headless antes de corrigir. */
         this.uicolor     = cv.uicolor || 'var(--ozi-color-primary, #3b82f6)';
 
-        this.isDisabled      = !!cv.disabled;
+        // [3.x B13] também o `disabled` nativo: sem isto a pessoa digitava num campo que o navegador não envia
+        this.isDisabled      = !!cv.disabled || this.textarea.matches(':disabled');
+        this._offSeen        = this.isDisabled;
         /* [3.x B26] obrigatório: o próprio atributo ou o genérico `data-ozi-required` (vazio liga, "false"
            desliga). O adapter do validate pergunta por `isRequired`; nada é espelhado no textarea. */
         this.required        = !!cv.required;
@@ -1390,7 +1399,9 @@
         return _engineCall('state', cmd, undefined, { editor: this, content: this.content });
     };
 
+    // [3.x B13] bloqueado não é cobrado (como no select): a pessoa não teria como corrigir
     OziEditor.prototype.isRequired = function () {
+        if (this.isDisabled) return false;
         if (this.required) return true;
         var g = this.textarea.getAttribute('data-ozi-required');
         return g !== null && !FALSE_WORDS[String(g).trim().toLowerCase()];
@@ -1406,6 +1417,7 @@
         this._loadIcons();
         this._syncFromTextarea();
         this._bindEvents();
+        this._bindField();
         // [3.x E8] ferramentas em módulo que esta toolbar usa e que já chegaram
         var self = this;
         Object.keys(_tools).forEach(function (tool) {
@@ -1445,8 +1457,49 @@
         _emitEvent(this.textarea, 'ozi:init', this._detail('api'));
     };
 
+    /**
+     * [3.x B13] O que é do <textarea> e a área de edição tem que seguir: o clique no <label> (o navegador o repassa como
+     * `click` no campo, que está escondido e não recebe foco), o nome e a dica, e o desabilitado.
+     */
+    OziEditor.prototype._bindField = function () {
+        var self = this, ta = this.textarea;
+        this._syncName();
+        this._on(ta, 'click', function () {
+            if (!self.isDisabled) (self.isSourceMode ? self.source : self.content).focus();
+        });
+        this._fieldObserver = new MutationObserver(function () {
+            var off = !!_config(ta).values.disabled || ta.matches(':disabled');
+            if (off === self._offSeen) return;   // só o que mudou no campo: o disable() da API continua valendo
+            self._offSeen = off;
+            self._setDisabled(off);
+        });
+        this._fieldObserver.observe(ta, { attributes: true, attributeFilter: ['disabled', 'data-ozi-editor-disabled'] });
+    };
+
+    /** [3.x B13] Nome e descrição do <textarea> na área de edição e no modo código. */
+    OziEditor.prototype._syncName = function () {
+        var ta = this.textarea, wrap = this.wrap, labels = Array.prototype.slice.call(ta.labels || []);
+        var by = ta.getAttribute('aria-labelledby'), name = ta.getAttribute('aria-label');
+        if (!by && !name && labels.length) {
+            // label com id: referência viva; sem id (ou em volta do editor), o texto dele
+            if (labels.every(function (l) { return l.id && !l.contains(wrap); })) by = labels.map(function (l) { return l.id; }).join(' ');
+            else name = labels.map(function (l) {
+                var c = l.cloneNode(true);
+                Array.prototype.forEach.call(c.querySelectorAll('.ozi-editor-wrap, textarea, script'), function (n) { n.remove(); });
+                return c.textContent.replace(/\s+/g, ' ').trim();
+            }).filter(Boolean).join(' ');
+        }
+        var desc = [ta.getAttribute('aria-describedby'), this.content.hasAttribute('aria-invalid') ? this.feedback.id : null].filter(Boolean).join(' ');
+        [this.content, this.source].forEach(function (el) {
+            [['aria-labelledby', by], ['aria-label', by ? null : name], ['aria-describedby', desc]].forEach(function (a) {
+                if (a[1]) el.setAttribute(a[0], a[1]); else el.removeAttribute(a[0]);
+            });
+        });
+    };
+
     OziEditor.prototype.destroy = function () {
         if (!this._mounted) return;
+        if (this._fieldObserver) { this._fieldObserver.disconnect(); this._fieldObserver = null; }
         if (this.isExpanded) this._toggleExpand(false, 'api');   // [3.x E14] destrava a rolagem da página
         this._mounted = false;
         this._log('editor:destroy', null, true);
@@ -1497,7 +1550,7 @@
         self.source.style.display = 'none';
 
         var feedbackClass = _classMap('feedback', 'ozi-feedback');
-        self.feedback = _el('div', feedbackClass + ' ozi-editor-feedback');
+        self.feedback = _el('div', feedbackClass + ' ozi-editor-feedback', { id: self.uid + '-feedback' });
         self.feedback.style.display = 'none';
 
         self.wrap.appendChild(self.toolbar);
@@ -3560,6 +3613,7 @@
      * ───────────────────────────────────────────── */
 
     OziEditor.prototype.isValid = function () {
+        if (this.isDisabled) return true;
         if (this._tooLong()) return false;   // [3.x E11] o limite vale também no opcional
         if (!this.isRequired()) return true;
         var tmp = document.createElement('div');
@@ -3576,6 +3630,7 @@
         this.feedback.textContent = server || (this._tooLong() ? this._maxMessage() : this.requiredMessage);
         this.feedback.style.display = 'block';
         this.content.setAttribute('aria-invalid', 'true');   // [3.x E12]
+        this._syncName();   // [3.x B13] a mensagem entra na descrição
     };
 
     OziEditor.prototype._clearInvalid = function () {
@@ -3583,6 +3638,7 @@
         _classListOp(this.wrap, _classMap('valid',   'ozi-valid'),   'remove');
         this.feedback.style.display = 'none';
         this.content.removeAttribute('aria-invalid');
+        this._syncName();
     };
 
     OziEditor.prototype.validate = function (focusOnError) {
@@ -4001,6 +4057,7 @@
             },
             restore: function (host) {
                 host.style.display = 'none';
+                editor._syncName();   // o servidor pode ter trocado o label ou a dica
                 if (pos && typeof integ._posRange === 'function') editor._savedRange = integ._posRange(pos) || editor._savedRange;
                 pos = null;
             }

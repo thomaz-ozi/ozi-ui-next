@@ -52,10 +52,11 @@
 @php
     $field = \OziUI\Core\OziField::make('select', $name, $id, $hint, $attributes, $errors ?? null);
     // com "as", os nomes dos campos são os do app: a lista vai como veio e o componente traduz
-    $items = $as !== null ? \OziUI\Core\OziField::aliased('select', $options, $as, $field->value($value)) : \OziUI\Core\OziField::select(
+    $current = $field->value($value);
+    $items = $as !== null ? \OziUI\Core\OziField::aliased('select', $options, $as, $current) : \OziUI\Core\OziField::select(
         \OziUI\Core\OziField::options('select', $options, ['value' => $optionValue, 'label' => $optionLabel,
             'subLabel' => $optionSubLabel, 'image' => $optionImage, 'group' => $optionGroup]),
-        $field->value($value));
+        $current);
     $root = ['id' => $field->id, 'data-ozi-select' => $field->name] + \OziUI\Core\OziField::data('select', [
         // >>> manifest:attrs gerado por tools/build-manifest.mjs, não editar à mão
         'as' => $as,
@@ -93,7 +94,8 @@
         // <<< manifest:attrs
     ]) + \OziUI\Core\OziField::required($required, $requiredMessage);
     if ($field->hintId) $root['aria-describedby'] = $field->hintId;
-    $frame = ['data-ozi-field' => ''] + array_filter(['data-ozi-error' => $field->error]);
+    $frame = ['data-ozi-field' => ''] + array_filter(['data-ozi-error' => $field->error,
+        'data-ozi-missing' => \OziUI\Core\OziField::missing($items, $current, \OziUI\Core\OziField::alias($as, 'value'))]);
 @endphp
 <div {{ $attributes->only('wire:key')->class(\OziUI\Core\OziField::css('field'))->merge($frame) }}>
     @if (\OziUI\Core\OziField::filled($label))

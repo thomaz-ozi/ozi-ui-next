@@ -274,7 +274,9 @@
         'data-ozi-mark',
         // [3.x #63] o <link> do CSS de um plugin por tema (OziConf._themeCss). Achado do anel 2 do audio: a varredura
         // depois do wire:navigate via o link no <head> e acusava OZI-W001
-        'data-ozi-theme-css'];
+        'data-ozi-theme-css',
+        // [3.x B13] escrito pelo <x-ozi-select>: valor inicial que não está nas opções (o select avisa)
+        'data-ozi-missing'];
 
     // nomes que existiram ou que parecem certos, com a resposta pronta
     var SPECIAL = {
