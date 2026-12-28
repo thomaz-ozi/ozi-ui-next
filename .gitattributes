@@ -9,3 +9,5 @@
 /CONTRIBUTING.md  export-ignore
 /SECURITY.md      export-ignore
 /tools           export-ignore
+# os exemplos vão (o assistente de IA lê os da versão instalada); o que só os faz rodar nas bancadas e nos testes, não
+/examples/_support export-ignore
