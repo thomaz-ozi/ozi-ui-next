@@ -2,6 +2,14 @@
 
 ---
 
+## [3.x] — 2026-12-28 · o `data-ozi-validate` no botão basta
+- O botão segura o balão do navegador e a mensagem sai no campo; antes pedia também `novalidate` no `<form>`. Vale só para esse
+  botão (os outros do form seguem com o balão) e só com o JS no ar. Com `data-ozi-validate-group`, continua como era.
+- O campo barrado é conferido enquanto a pessoa corrige, e a mensagem some quando ele fica certo. Os outros não são acusados.
+- `setCustomValidity` do app barra o envio e mostra o texto dele no campo; antes, com `novalidate`, era ignorado.
+- Campo que o validate não alcança (fora do form, ligado por `form="id"`) continua barrado, com o balão.
+- Rádio: marcar outra opção do grupo tira o erro da primeira também com `data-ozi-validate` no form.
+
 ## [3.x] — 2026-12-28 · mensagem de rádio e caixa
 - Rádio e caixa dentro de `<label>`: a mensagem entrava entre a bolinha e o texto da primeira opção. Agora fica depois do
   grupo de rádios, ou do `<label>` da caixa. Quem escreve o próprio elemento de mensagem não muda nada.

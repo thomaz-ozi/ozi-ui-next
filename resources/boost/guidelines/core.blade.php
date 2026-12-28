@@ -102,7 +102,8 @@ These are only attributes, on your own HTML. Read the manifest of the plugin bef
 - `data-ozi-search=".item"` on a text `<input>`: filters the elements of that CSS selector while the person types.
 - `data-ozi-toggle-trigger="id"` on the button and `data-ozi-toggle-content="id"` on the element: shows and hides it.
 - `data-ozi-load-url="/route"` and the other `data-ozi-load-*`: sends fields and puts the answer in the page.
-- `data-ozi-validate` on the submit button: blocks the form (and `wire:submit`) while a field is invalid.
+- `data-ozi-validate` on the submit button: blocks the form (and `wire:submit`) while a field is invalid and shows the message in
+  the field, not the browser bubble (no `novalidate` needed).
 
 In JavaScript, listen to changes with `addEventListener('ozi:change', e => e.detail)` (`component`, `name`, `value`,
 `source`). For a message that goes away by itself: `OZI.modules.notify.success('Saved.')`.

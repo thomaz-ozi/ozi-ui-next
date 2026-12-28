@@ -4,6 +4,9 @@
  * ------------------------------------------
  * Pacote ozi-ui/core 3.x — sem número próprio: a versão é a do pacote (tag, #56/#57).
  *
+ * 3.x (2026-12-28) — o data-ozi-validate no botão basta (autor): segura o balão do navegador só nesse botão, mostra a
+ *   mensagem no campo e a acompanha enquanto a pessoa corrige. O que o navegador ainda recusar continua barrado.
+ *
  * 3.x (2026-12-28) — rádio e caixa: a mensagem criada pelo validate vai depois do grupo (ou do <label>); antes entrava
  *   entre a bolinha e o texto da primeira opção.
  *
@@ -382,6 +385,8 @@
 
         // letras num type="number": o navegador deixa o value vazio e marca badInput
         if (vs && vs.badInput) return { valid: false, rule: 'number' };
+        // setCustomValidity do app: a regra e o texto são dele
+        if (vs && vs.customError) return { valid: false, rule: 'custom', text: el.validationMessage };
 
         if (!_isFilled(el)) return required ? { valid: false, rule: 'required' } : { valid: true, rule: null };
         if (type === 'checkbox' || type === 'radio' || type === 'file') return { valid: true, rule: null };
@@ -575,7 +580,7 @@
         if (state === 'invalid') {
             _classListOp(el, clsInvalid, 'add');
             var r   = message ? null : _check(el);
-            var msg = message || _ruleMessage(el, r && !r.valid ? r.rule : 'required', r && r.params, r && !r.valid ? r.lang : null);
+            var msg = message || (r && r.text) || _ruleMessage(el, r && !r.valid ? r.rule : 'required', r && r.params, r && !r.valid ? r.lang : null);
             var fb  = _feedbackOf(el, true);
             if (fb) { fb.textContent = msg; fb.style.display = ''; }
             _setAria(el, fb);
@@ -888,7 +893,6 @@
     // ---------------------------------------------
 
     var _interactiveBound = false;
-    var _interactiveSelector = '[data-ozi-validate] input, [data-ozi-validate] select, [data-ozi-validate] textarea';
 
     /** Valida um campo agora e marca o estado (nativo: obrigatório ou formato; componente: só obrigatório). */
     // `api` [3.x B13]: o valor mudou pela API (servidor, cascata). O obrigatório que ficou vazio não é acusado até a
@@ -905,24 +909,38 @@
         _call(adapter, 'setState', el, _stateFor(valid, required));
     }
 
+    // [3.x] campos que o botão data-ozi-validate barrou: conferidos enquanto a pessoa corrige, até o envio passar
+    var _gated = new WeakSet();
+
+    function _isLive(el) { return !!el.closest('[data-ozi-validate]') || _gated.has(el); }
+
+    /** Rádio: quem mostra o erro do grupo é um deles, e marcar qualquer outro vale para ele. */
+    function _radioOwner(el) {
+        if (el.type !== 'radio' || !el.name) return el;
+        var list = Array.prototype.filter.call((el.form || document).querySelectorAll('input[type="radio"]'), function (r) {
+            return r.name === el.name && r.form === el.form && (_shown.has(r) || _gated.has(r));
+        });
+        return list[0] || el;
+    }
+
     /** [V10] mexeu no campo de origem: a confirmação (data-ozi-match) que já tem valor é conferida de novo. */
-    function _revalidateMatches(el) {
+    function _revalidateMatches(el, onlyGated) {
         if (!el.name && !el.id) return;
         var scope = el.form || document;
         Array.prototype.forEach.call(scope.querySelectorAll('[data-ozi-match]'), function (d) {
-            if (d === el || !_isFilled(d) || _matchTarget(d) !== el) return;
+            if (d === el || !_isFilled(d) || _matchTarget(d) !== el || (onlyGated && !_gated.has(d))) return;
             _validateNow(d);
         });
     }
 
     /** [K5 camada 3] mexeu em `el`: os campos que dependem dele (adapter com `dependents`) são conferidos de novo. */
-    function _revalidateDependents(el) {
+    function _revalidateDependents(el, onlyGated) {
         _adapters.forEach(function (a) {
             if (typeof a.dependents !== 'function') return;
             var list = [];
             try { list = a.dependents(el) || []; } catch (e) { list = []; }
             list.forEach(function (d) {
-                if (d !== el && _isFilled(d) && d.closest('[data-ozi-validate]')) _validateNow(d);
+                if (d !== el && _isFilled(d) && (onlyGated ? _gated.has(d) : _isLive(d))) _validateNow(d);
             });
         });
     }
@@ -970,20 +988,19 @@
         }
 
         // [3.x V7] o ozi:change sai da raiz do componente (select, autocomplete, editor…), que não é input
-        var el = type === 'ozi:change'
-            ? (t.closest('[data-ozi-validate]') ? t : null)
-            : t.closest(_interactiveSelector);
+        var el = type === 'ozi:change' || _nativeAdapter.match(t) ? _radioOwner(t) : null;
         if (!el) return;
 
-        _validateNow(el, api);
-        _revalidateMatches(el);
-        _revalidateDependents(el);
+        var live = _isLive(el);
+        if (live) _validateNow(el, api);
+        _revalidateMatches(el, !live);
+        _revalidateDependents(el, !live);
 
         // [3.x #47 C5] o campo pode ter um dono de adapter acima dele (o item dentro do container do
         // ozi-check): o dono também é revalidado
         var sel   = _adapterSelector();
         var owner = sel && el.parentElement ? el.parentElement.closest(sel) : null;
-        if (owner && owner.closest('[data-ozi-validate]')) _validateNow(owner);
+        if (owner && _isLive(owner)) _validateNow(owner);
     }
 
     function _initInteractive() {
@@ -1104,6 +1121,7 @@
             var holder = _errorHolder(el);
             if (holder) holder.removeAttribute('data-ozi-error');
             _serverShown.delete(el);
+            _gated.delete(el);
             var adapter = _getAdapter(el);
             _call(adapter, 'setState', el, 'reset');
             if (adapter !== _nativeAdapter) _clearAria(el);
@@ -1124,6 +1142,22 @@
     var _gateBound   = false;
     var GATE_SELECTOR = 'button[type="submit"][data-ozi-validate], input[type="submit"][data-ozi-validate]';
 
+    // [3.x] O botão com data-ozi-validate segura o balão do navegador (formnovalidate), e só ele: outro botão do mesmo form
+    // continua com o balão. É na hora do clique (o Enter também clica no botão), porque o redesenho do Livewire tiraria o
+    // atributo; e sem JS o balão segue valendo. Com -group, o validate não confere o form inteiro: fica como está.
+    var _silenced = new WeakSet();   // botões em que o formnovalidate é nosso
+
+    function _onGateClick(e) {
+        var btn = e.target && e.target.closest ? e.target.closest('button, input[type="submit"]') : null;
+        if (!btn || btn.type !== 'submit') return;
+        if (btn.matches(GATE_SELECTOR) && !btn.hasAttribute('data-ozi-validate-group')) {
+            if (!btn.formNoValidate) { btn.formNoValidate = true; _silenced.add(btn); }
+        } else if (_silenced.has(btn)) {
+            btn.formNoValidate = false;
+            _silenced.delete(btn);
+        }
+    }
+
     function _resolveGateTargets(trigger) {
         var groupAttr = trigger.getAttribute('data-ozi-validate-group');
         if (groupAttr) {
@@ -1140,13 +1174,14 @@
     // valida N containers e agrega o resultado num unico veredito —
     // silent:false (default de _container) mantem o feedback visual por campo.
     function _gateValidate(targets) {
-        var data = {}, invalidFields = [];
+        var data = {}, invalidFields = [], fields = [];
         targets.forEach(function (target) {
+            fields = fields.concat(_collectFields(target));
             var partial = _container({ $container: target, focusOnError: false });
             Object.keys(partial.data).forEach(function (key) { data[key] = partial.data[key]; });
             invalidFields = invalidFields.concat(partial.invalidFields);
         });
-        return { data: data, invalidFields: invalidFields, isValid: invalidFields.length === 0 };
+        return { data: data, fields: fields, invalidFields: invalidFields, isValid: invalidFields.length === 0 };
     }
 
     function _emitGateEvent(trigger, name, result) {
@@ -1183,6 +1218,16 @@
         }
 
         var result = _gateValidate(targets);
+        result.fields.forEach(function (el) { _gated.delete(el); });
+        result.invalidFields.forEach(function (f) { _gated.add(f.el); });
+        // o balão que seguramos barraria mais alguma coisa (ex.: campo fora do form, ligado por form="id")? Então ele aparece
+        if (result.isValid && e.submitter && _silenced.has(e.submitter) && !form.noValidate && !form.checkValidity()) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            form.reportValidity();
+            _emitGateEvent(trigger, 'ozi:validate-broken', { invalidFields: [], isValid: false });
+            return;
+        }
         if (!result.isValid) {
             e.preventDefault();
             e.stopImmediatePropagation();
@@ -1211,6 +1256,7 @@
         if (_gateBound) return;
         _gateBound = true;
         document.addEventListener('submit', _onGateSubmit, true); // true = fase de captura
+        document.addEventListener('click', _onGateClick, true);
     }
 
 

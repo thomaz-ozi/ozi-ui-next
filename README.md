@@ -104,7 +104,7 @@ button to block the submission (click or Enter) while the form is invalid.
     @oziScripts(['select', 'validate'])
 </head>
 
-<form novalidate>
+<form>
     <input name="email" type="email" data-ozi-required="true">
     <span class="ozi-feedback"></span>
 

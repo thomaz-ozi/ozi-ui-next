@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite: data-ozi-validate no botão basta</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .35rem 0; } #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<h1>OZI-UI 3.x — <code>data-ozi-validate</code> no botão basta</h1>
+<p>Critério: sem <code>novalidate</code>, o botão segura o balão do navegador (nenhum evento <code>invalid</code>), a mensagem sai
+no campo, some quando a pessoa corrige e os outros campos não são acusados. Outro botão, outro form e o
+<code>-group</code> seguem com o balão. O que o validate não alcança continua barrado.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<form id="f"><input id="nome" name="nome" required minlength="3" data-ozi-required-message="Diga o nome" data-ozi-minlength-message="Três letras">
+    <p><input id="fone" name="fone" data-ozi-minlength-message="Curto" minlength="4"></p>
+    <p><label><input type="radio" id="ra" name="r" value="a" required> A</label><label><input type="radio" id="rb" name="r" value="b"> B</label></p>
+    <div id="sel" data-ozi-select="uf" data-ozi-required data-ozi-required-message="Escolha"></div>
+    <script type="application/json" data-ozi-select-options="uf">[{"value":"a","label":"A"},{"value":"b","label":"B"}]</script>
+    <button type="submit" id="ok" data-ozi-validate>Salvar</button><button type="submit" id="outro">Outro</button></form>
+<form id="fsenha"><p><input id="s1" name="s1" value="abc"></p><p><input id="s2" name="s2" value="abd" data-ozi-match="s1" data-ozi-match-message="Diferente"></p><button type="submit" id="bs" data-ozi-validate>Salvar</button></form>
+<form id="fapp"><input id="app" name="app" value="x"><button type="submit" id="bapp" data-ozi-validate>Salvar</button></form>
+<form id="ffora"><button type="submit" id="bfora" data-ozi-validate>Salvar</button></form><input id="fora" name="fora" form="ffora" required>
+<form id="fgrupo"><div id="g1"><input id="gi" name="gi" value="x" required></div><input id="gf" name="gf" required><button type="submit" id="bg" data-ozi-validate data-ozi-validate-group="g1">Salvar</button></form>
+<form id="fnat"><input id="nat" name="nat" required><button type="submit" id="bnat">Salvar</button></form>
+<form id="fvivo" data-ozi-validate><p><label><input type="radio" id="v1" name="v" value="1" required> 1</label><label><input type="radio" id="v2" name="v" value="2"> 2</label></p><button type="submit" id="bv" data-ozi-validate>Salvar</button></form>
+
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['validate', 'select'], lang: 'pt-BR' });
+    var erros = [], baloes = [], enviados = [], quebrou = 0;
+    window.addEventListener('error', function (e) { erros.push(e.message); });
+    document.addEventListener('invalid', function (e) { baloes.push(e.target.id); }, true);
+    document.addEventListener('submit', function (e) { e.preventDefault(); enviados.push(e.target.id); });
+    document.addEventListener('ozi:validate-broken', function () { quebrou++; });
+    var $ = function (id) { return document.getElementById(id); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    function check(nome, ok, extra) {
+        var li = document.createElement('li'); li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra !== undefined && !ok ? ' — ' + JSON.stringify(extra) : ''); $('resultados').appendChild(li);
+    }
+    var vered = $('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 9s'; }, 9000);
+    function msgs(el) {
+        return Array.prototype.filter.call(el.querySelectorAll('.ozi-feedback'), function (f) { return f.textContent.trim() && getComputedStyle(f).display !== 'none'; })
+            .map(function (f) { return f.textContent.trim(); });
+    }
+    var inv = function (id) { return $(id).getAttribute('aria-invalid') === 'true'; };
+    function digita(id, v) { $(id).value = v; $(id).dispatchEvent(new Event('input', { bubbles: true })); }
+    function clica(id) { baloes = []; enviados = []; $(id).click(); }
+
+    async function testes() {
+        for (var t = 0; t < 100 && !(window.OZI && OZI.modules && OZI.modules.validate && $('sel').querySelector('.ozi-select-control')); t++) await wait(50);
+        await wait(100);
+        clica('ok');
+        check('vazio: nada de balão, nada enviado', !baloes.length && !enviados.length, [baloes, enviados]);
+        check('vazio: a mensagem no campo, com o foco nele', inv('nome') && msgs($('f')).indexOf('Diga o nome') > -1 && document.activeElement === $('nome'), msgs($('f')));
+        check('vazio: rádio e select também', inv('ra') && msgs($('f')).indexOf('Escolha') > -1);
+        digita('nome', 'an'); check('corrigindo: a mensagem acompanha a regra', msgs($('f')).indexOf('Três letras') > -1 && msgs($('f')).indexOf('Diga o nome') === -1, msgs($('f')));
+        digita('nome', 'ana'); check('certo: a mensagem some', !inv('nome') && msgs($('f')).indexOf('Três letras') === -1);
+        digita('fone', '12'); check('campo que não foi barrado não é acusado ao digitar', !inv('fone') && msgs($('f')).indexOf('Curto') === -1);
+        $('rb').click(); check('rádio: marcar outro do grupo tira o erro', !inv('ra') && !inv('rb'));
+        $('sel').querySelector('.ozi-select-control').click(); $('sel').querySelector('.ozi-select-option').click();
+        check('select: escolher tira o erro', msgs($('f')).indexOf('Escolha') === -1, msgs($('f')));
+        clica('ok'); check('o opcional errado é barrado no envio', !enviados.length && msgs($('f')).join() === 'Curto', msgs($('f')));
+        digita('fone', '1234'); clica('ok'); check('tudo certo: envia', enviados.join() === 'f' && !baloes.length, [enviados, baloes]);
+        digita('nome', 'a'); check('depois de enviar, digitar de novo não acusa', !msgs($('f')).length, msgs($('f')));
+
+        $('nome').value = ''; clica('outro'); check('outro botão do mesmo form: o balão', baloes.join() === 'nome' && !enviados.length, [baloes, enviados]);
+        $('ok').removeAttribute('formnovalidate'); clica('ok'); check('o redesenho tirou o formnovalidate: o clique repõe', !baloes.length && inv('nome'));
+        $('ok').removeAttribute('data-ozi-validate'); clica('ok'); check('sem o data-ozi-validate, o balão volta', baloes.join() === 'nome', baloes);
+        OZI.modules.validate.reset($('f')); digita('nome', 'x'); check('reset(): deixa de acompanhar', !inv('nome'));
+
+        clica('bs'); check('confirmação diferente: barrada', inv('s2') && !enviados.length);
+        digita('s1', 'abd'); check('corrigir o outro campo tira o erro da confirmação', !inv('s2'));
+
+        $('app').setCustomValidity('Já existe'); clica('bapp');
+        check('setCustomValidity: barra, com o texto do app no campo', !enviados.length && !baloes.length && msgs($('fapp')).join() === 'Já existe', [enviados, msgs($('fapp'))]);
+        $('app').setCustomValidity(''); digita('app', 'y'); clica('bapp'); check('setCustomValidity limpo: envia', enviados.join() === 'fapp');
+
+        quebrou = 0; clica('bfora'); check('campo fora do form: continua barrado, com o balão', !enviados.length && baloes.indexOf('fora') > -1 && quebrou === 1, [enviados, baloes, quebrou]);
+        clica('bg'); check('com -group: o balão continua', baloes.join() === 'gf' && !enviados.length, [baloes, enviados]);
+        clica('bnat'); check('form sem data-ozi-validate: o balão continua', baloes.join() === 'nat');
+        clica('bv'); $('v2').click(); check('rádio com data-ozi-validate no form: marcar outro limpa o primeiro', !inv('v1') && !msgs($('fvivo')).length, msgs($('fvivo')));
+        check('sem erros de JS', !erros.length, erros);
+
+        clearTimeout(watchdog);
+        var falhas = document.querySelectorAll('#resultados .fail').length;
+        vered.textContent = falhas ? '✗ FALHOU — ' + falhas + ' checagem(ns)' : '✓ PASSOU — ' + document.querySelectorAll('#resultados .pass').length + ' checagens';
+        vered.className = falhas ? 'fail' : 'pass';
+    }
+    testes().catch(function (e) { vered.textContent = '✗ FALHOU — ' + e.message; });
+</script>
+</body>
+</html>
