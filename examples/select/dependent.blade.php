@@ -5,7 +5,8 @@
                   :options="$this->states" wire:model.live="state" required />
 
     <x-ozi-select name="city_id" label="City" value-placeholder="Choose a city"
-                  :options="$this->cities" option-label="name" wire:model="city_id" :disabled="!$state" required />
+                  :options="$this->cities" option-label="name"
+                  wire:model="city_id" :disabled="!$state" required />
 
     <button type="submit">Save</button>
 </form>
