@@ -80,10 +80,15 @@
             var existing = document.querySelector('link[href="' + url + '"]');
             if (existing) { _markLoaded(url); resolve(); return; }
 
-            var link    = document.createElement('link');
-            link.rel    = 'stylesheet';
-            link.type   = 'text/css';
-            link.href   = url;
+            // [3.x B47] no Tailwind 4 a folha nasce na camada do OZI (OziConf, [7c]); fora dele, o <link> de sempre
+            var conf    = window.OziConf;
+            var link    = conf && typeof conf._layeredCss === 'function' ? conf._layeredCss(url) : null;
+            if (!link) {
+                link      = document.createElement('link');
+                link.rel  = 'stylesheet';
+                link.type = 'text/css';
+                link.href = url;
+            }
 
             link.onload = link.onerror = function () {
                 _markLoaded(url);

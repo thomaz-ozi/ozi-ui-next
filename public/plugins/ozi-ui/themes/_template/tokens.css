@@ -140,6 +140,13 @@
 
     /* ─── MODAL E SIDEBAR (K1) ───────────────────────────── */
     /* fundo e texto do painel vêm de --ozi-color-white / -gray-900; troque aqui só o que o tema muda */
+    /* badge e card (só CSS): sem estes, valem as cores do alert e as medidas do modal */
+    /* --ozi-badge-radius:                ; */
+    /* --ozi-card-bg:                     ; */
+    /* --ozi-card-border-color:           ; */
+    /* --ozi-card-radius:                 ; */
+    /* --ozi-card-shadow:                 ; */
+
     /* --ozi-modal-bg:                    ; */
     /* --ozi-modal-color:                 ; */
     /* --ozi-modal-border-color:          ; */

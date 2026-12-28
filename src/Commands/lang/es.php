@@ -42,6 +42,7 @@ return [
     'check.renamed'        => "OZI-W001 <fg=white>{where}</> <fg=white>'{old}'</> se renombró a <fg=white>'{new}'</> en la 3.0 (todavía funciona; se elimina en la 4.0)",
     'check.w001'           => 'OZI-W001 <fg=white>{where}</> atributo desconocido <fg=white>\'{name}\'</>',
     'check.w003'           => 'OZI-W003 <fg=white>{where}</> el plugin <fg=white>\'{key}\'</> se usa y ningún @oziScripts de las vistas lo carga — agregue {tip}',
+    'check.w003_css'       => 'OZI-W003 <fg=white>{where}</> <fg=white>\'{key}\'</> se usa y ningún @oziStyles de las vistas lo carga — agregue \'{key}\' al @oziStyles',
     'check.w003_group'     => "el grupo 'livewire'",
     'check.w005'           => "OZI-W005 <fg=white>{where}</> <fg=white>{old}</> cambió a <fg=white>{new}</> en la 3.0",
     'check.w005.action'    => ' (el nombre antiguo todavía funciona, con aviso en el navegador; se elimina en la 4.0)',

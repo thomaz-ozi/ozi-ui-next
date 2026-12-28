@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite: componentes Blade, camada 4 (B13)</title>
+<style>
+    @layer theme, base, components, utilities;
+    @layer theme { :root { --spacing: .25rem; } }
+    @layer base { *, ::before, ::after { border: 0 solid; box-sizing: border-box; padding: 0; margin: 0; } button { background: transparent; } }
+    @layer components { .form-control { font-size: 14px; } }
+    @layer utilities {
+        .py-6 { padding-block: 24px; } .px-3 { padding-inline: 12px; } .rounded-none { border-radius: 0; } .text-lg { font-size: 18px; } .bg-amber { background-color: rgb(255, 200, 0); }
+        .border-red-500 { border-color: rgb(4, 5, 6); } .border-slate-300 { border-color: rgb(1, 2, 3); } .text-red-600 { color: rgb(200, 0, 0); }
+        .ring-1 { box-shadow: 0 0 0 1px; } .z-parte { outline: 3px solid rgb(9, 9, 9); }
+        .aria-selected\:bg-amber[aria-selected="true"] { background-color: rgb(255, 200, 0); }
+    }
+</style>
+<link rel="stylesheet" href="../plugins/ozi-ui/themes/tailwind/tokens.css">
+<link rel="stylesheet" href="../plugins/ozi-ui/themes/tailwind/overrides.css">
+<link rel="stylesheet" href="../plugins/ozi-ui/themes/tailwind/dark.css">
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    #resultados li { margin: .35rem 0; } #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    * { transition: none !important; }
+</style>
+</head>
+<body>
+<h1>OZI-UI 3.x — a classe do app, badge e card (B13, camada 4)</h1>
+<p>Critério: com camadas como as do Tailwind 4, o CSS do OZI vai para <code>utilities.ozi</code> e a utilitária do app vence; o
+<code>@layer components</code> do app perde; o inválido e o espaço do relógio vencem; <code>data-ozi-*-class-{parte}</code> chega à parte;
+badge e card são só CSS.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div data-ozi-field><div id="sel" class="w" data-ozi-select="uf" data-ozi-select-multiple data-ozi-select-footer-label="Novo" data-ozi-required
+    data-ozi-select-class-control="py-6 rounded-none border-slate-300 z-control" data-ozi-select-class-dropdown="z-dropdown" data-ozi-select-class-search="z-search"
+    data-ozi-select-class-option="py-6 aria-selected:bg-amber z-option" data-ozi-select-class-tag="z-tag" data-ozi-select-class-footer="z-footer" data-ozi-select-class-feedback="z-feedback"></div></div>
+<script type="application/json" data-ozi-select-options="uf">[{"value":"SP","label":"São Paulo","selected":true},{"value":"RJ","label":"Rio"}]</script>
+<div id="sel2" data-ozi-select="uf2" data-ozi-select-creatable data-ozi-select-class-option="z-option"></div>
+<script type="application/json" data-ozi-select-options="uf2">[{"value":"SP","label":"São Paulo"}]</script>
+
+<input id="ac" class="form-control py-6" data-ozi-autocomplete="cidade" data-ozi-autocomplete-class-dropdown="z-dropdown" data-ozi-autocomplete-class-option="py-6 z-option"
+    data-ozi-autocomplete-class-empty="z-empty" data-ozi-autocomplete-class-mark="z-mark" data-ozi-autocomplete-class-feedback="z-feedback">
+<script type="application/json" data-ozi-autocomplete-options="cidade">[{"value":"1","label":"Santos"},{"value":"2","label":"Campinas"}]</script>
+
+<form id="fv" data-ozi-validate="native"><div data-ozi-field><input id="comum" name="comum" required class="border-slate-300"></div></form>
+<input id="ini" name="ini" data-ozi-time="ini" value="08:00">
+<input id="hora" name="fim" class="px-3 py-6" data-ozi-time="fim" data-ozi-time-list="button" data-ozi-time-start="ini" value="09:00" data-ozi-time-class-toggle="z-toggle"
+    data-ozi-time-class-dropdown="z-dropdown" data-ozi-time-class-option="py-6 z-option" data-ozi-time-class-option-duration="z-dur">
+
+<textarea id="ed" data-ozi-editor-html="ed" data-ozi-editor-tools="[bold, italic], link, table, source" data-ozi-editor-counter="true" data-ozi-editor-class-toolbar="z-toolbar"
+    data-ozi-editor-class-group="z-group" data-ozi-editor-class-button="bg-amber rounded-none z-button" data-ozi-editor-class-content="py-6 z-content" data-ozi-editor-class-source="z-source"
+    data-ozi-editor-class-popover="z-popover" data-ozi-editor-class-footer="z-footer" data-ozi-editor-class-counter="z-counter" data-ozi-editor-class-feedback="z-feedback"></textarea>
+
+<div id="al" data-ozi-alert="info" data-ozi-alert-dismissible data-ozi-alert-class-close="z-close" class="py-6">Aviso</div>
+
+<form><input type="password" id="pw" data-ozi-auth-pass data-ozi-auth-generate data-ozi-auth-meter data-ozi-auth-dropdown data-ozi-auth-class-toggle="z-toggle" data-ozi-auth-class-generate="z-generate"
+    data-ozi-auth-class-meter="z-meter" data-ozi-auth-class-caps="z-caps" data-ozi-auth-class-dropdown="z-dropdown" data-ozi-auth-class-dropdown-item="z-item">
+    <button data-ozi-auth-submit data-ozi-auth-dropdown>Ok</button></form>
+
+<button type="button" id="bm" data-ozi-modal="#tm" data-ozi-modal-class-title="z-title-do-botao">Abrir</button>
+<template id="tm" data-ozi-modal-title="T" data-ozi-modal-class-panel="rounded-none z-panel" data-ozi-modal-class-header="z-header" data-ozi-modal-class-title="z-title"
+    data-ozi-modal-class-body="py-6 z-body" data-ozi-modal-class-footer="z-footer" data-ozi-modal-class-close="z-close"><p>x</p><footer>f</footer></template>
+<template id="ts" data-ozi-sidebar-title="S" data-ozi-sidebar-class-panel="z-panel" data-ozi-sidebar-class-body="z-body"><p>y</p></template>
+
+<span id="b0" data-ozi-badge>Novo</span> <span id="b1" data-ozi-badge="success">Pago</span> <span id="b2" data-ozi-badge="danger" class="rounded-none">3</span>
+<div id="c1" data-ozi-card class="rounded-none"><div class="ozi-card-header"><h3 class="ozi-card-title">Pedido</h3><div class="ozi-card-actions"><a href="#">Editar</a></div></div>
+    <div class="ozi-card-body py-6">Corpo</div><div class="ozi-card-footer">Rodapé</div></div>
+<div id="c2" data-ozi-card><div class="ozi-card-header"><h3 class="ozi-card-title">Só título</h3></div></div>
+<div id="errado" data-ozi-select-class-opcao="x"></div>
+
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    var erros = [], avisos = [], warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.join.call(arguments, ' ')); warn.apply(console, arguments); };
+    window.addEventListener('error', function (ev) { erros.push(ev.message); });
+    oziConf({ theme: 'tailwind', plugins: ['select', 'autocomplete', 'time', 'editor', 'alert', 'auth', 'modal', 'sidebar', 'validate', 'badge', 'card'], lang: 'pt-BR' });
+    var $ = function (id) { return document.getElementById(id); }, q = function (s, r) { return (r || document).querySelector(s); };
+    var cs = function (el, p) { return el ? getComputedStyle(el)[p] : 'sem elemento'; };
+    var espera = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var ate = async function (f) { for (var i = 0; i < 80; i++) { try { if (f()) return true; } catch (e) { } await espera(50); } return false; };
+    var ruins = 0, n = 0;
+    function check(nome, ok, extra) {
+        n++; if (!ok) ruins++;
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✅ ' : '❌ ') + nome + (extra !== undefined ? ' — ' + extra : '');
+        $('resultados').appendChild(li);
+    }
+    var NATIVO = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    var digitar = function (el, t) { NATIVO.set.call(el, t); el.dispatchEvent(new Event('input', { bubbles: true })); };
+    var tem = function (sel, cls, raiz) { var l = [].slice.call((raiz || document).querySelectorAll(sel)); return l.length > 0 && l.every(function (e) { return e.classList.contains(cls); }); };
+    var tw = function (nome) { return [].slice.call(document.querySelectorAll('style[data-ozi-css]')).filter(function (s) { return s.getAttribute('data-ozi-css').indexOf(nome) > -1; }); };
+    var folha = function (nome) { return [].slice.call(document.querySelectorAll('link')).filter(function (l) { return l.href.indexOf(nome) > -1; })[0]; };
+
+    OZI.ready(async function () {
+        try {
+            await ate(function () { return folha('tailwind/overrides.css').sheet.disabled && tw('ozi-card.css').length && cs($('c1'), 'display') === 'flex' && q('.ozi-editor-btn'); });
+            await espera(200);
+
+            // A. a camada
+            check('A1 as folhas do OZI entram na camada utilities.ozi, uma vez cada', ['ozi-reset.css', 'ozi-select.css', 'ozi-editor.css', 'tailwind/overrides.css', 'ozi-badge.css'].every(function (f) { return tw(f).length === 1 && /layer\(utilities\.ozi\)/.test(tw(f)[0].textContent); }));
+            check('A2 tokens.css e dark.css ficam fora dela e ligados', ['tokens.css', 'dark.css'].every(function (f) { return !tw('tailwind/' + f).length && !folha('tailwind/' + f).sheet.disabled; }));
+            var ctl = q('.ozi-select-control', $('sel'));
+            check('A3 a utilitária do app vence no select', cs(ctl, 'paddingTop') === '24px' && cs(ctl, 'borderTopLeftRadius') === '0px' && cs(ctl, 'borderTopColor') === 'rgb(1, 2, 3)', [cs(ctl, 'paddingTop'), cs(ctl, 'borderTopLeftRadius'), cs(ctl, 'borderTopColor')].join(' '));
+            check('A4 o @layer components do app perde, como antes', cs($('ac'), 'fontSize') === '16px' && cs($('ac'), 'paddingTop') === '24px', cs($('ac'), 'fontSize'));
+            check('A5 o relógio mantém o espaço dele com px-3', cs($('hora'), 'paddingRight') === '36px' && cs($('hora'), 'paddingLeft') === '12px' && cs($('hora'), 'paddingTop') === '24px', cs($('hora'), 'paddingRight'));
+            ctl.classList.add('border-red-500', 'text-red-600', 'ring-1');
+            check('A6 inválido: a borda vermelha vence a border-slate-300 e o texto não fica vermelho', cs(ctl, 'borderTopColor') === 'rgb(239, 68, 68)' && cs(ctl, 'color') === 'rgb(17, 24, 39)', cs(ctl, 'borderTopColor') + ' ' + cs(ctl, 'color'));
+            ctl.classList.remove('border-red-500', 'text-red-600', 'ring-1');
+            var livre = cs($('comum'), 'borderTopColor');
+            $('comum').focus(); $('comum').value = 'a'; $('comum').dispatchEvent(new Event('input', { bubbles: true })); $('comum').value = ''; $('comum').dispatchEvent(new Event('input', { bubbles: true })); $('comum').blur();
+            $('fv').requestSubmit(); await ate(function () { return $('comum').getAttribute('aria-invalid') === 'true'; });
+            check('A6b campo comum inválido: vermelho sobre a border-slate-300', livre === 'rgb(1, 2, 3)' && cs($('comum'), 'borderTopColor') === 'rgb(239, 68, 68)', livre + ' ' + cs($('comum'), 'borderTopColor') + ' ' + $('comum').className);
+            check('A7 o alert também', cs($('al'), 'paddingTop') === '24px', cs($('al'), 'paddingTop'));
+
+            // B. class:parte
+            check('B1 select: controle, lista, busca, rodapé, mensagem e etiqueta', tem('.ozi-select-control', 'z-control', $('sel')) && tem('.ozi-select-dropdown', 'z-dropdown', $('sel')) && tem('.ozi-select-search', 'z-search', $('sel')) && tem('.ozi-select-footer', 'z-footer', $('sel')) && tem('.ozi-select-feedback', 'z-feedback', $('sel')) && tem('.ozi-select-tag', 'z-tag', $('sel')));
+            q('.ozi-select-control', $('sel')).click(); await espera(100);
+            var o1 = q('.ozi-select-option[data-value="SP"]', $('sel')), o2 = q('.ozi-select-option[data-value="RJ"]', $('sel'));
+            check('B2 select: cada opção, com py-6 e a variante aria-selected', tem('.ozi-select-option', 'z-option', $('sel')) && cs(o2, 'paddingTop') === '24px' && cs(o1, 'backgroundColor') === 'rgb(255, 200, 0)' && cs(o2, 'backgroundColor') !== 'rgb(255, 200, 0)', cs(o2, 'paddingTop') + ' ' + cs(o1, 'backgroundColor'));
+            document.body.click();
+            q('.ozi-select-control', $('sel2')).click(); await espera(60);
+            var b = q('.ozi-select-search', $('sel2')); b.value = 'Acre'; b.dispatchEvent(new Event('input', { bubbles: true }));
+            await ate(function () { return q('.ozi-select-option-creatable', $('sel2')); });
+            check('B3 select: a opção "Adicionar" também', tem('.ozi-select-option-creatable', 'z-option', $('sel2')));
+            document.body.click();
+
+            var ac = $('ac'), aw = ac.parentElement;
+            ac.focus(); digitar(ac, 'san');
+            await ate(function () { return q('.ozi-autocomplete-mark', aw); });
+            check('B4 autocomplete: lista, opção (py-6), destaque e mensagem', tem('.ozi-autocomplete-dropdown', 'z-dropdown') && tem('.ozi-autocomplete-option', 'z-option') && tem('.ozi-autocomplete-mark', 'z-mark') && tem('.ozi-autocomplete-feedback', 'z-feedback', aw) && cs(q('.ozi-autocomplete-option'), 'paddingTop') === '24px', cs(q('.ozi-autocomplete-option'), 'paddingTop'));
+            digitar(ac, 'zzz');
+            await ate(function () { return q('.ozi-autocomplete-empty'); });
+            check('B5 autocomplete: "Nenhuma opção"', tem('.ozi-autocomplete-empty', 'z-empty'));
+            digitar(ac, ''); ac.blur();
+
+            q('.ozi-time-toggle').click(); await espera(100);
+            check('B6 hora: relógio, lista, horário e duração', tem('.ozi-time-toggle', 'z-toggle') && tem('.ozi-time-dropdown', 'z-dropdown') && tem('.ozi-time-option', 'z-option') && tem('.ozi-time-option-duration', 'z-dur') && cs(q('.ozi-time-option'), 'paddingTop') === '24px');
+            document.body.click();
+
+            var w = q('.ozi-editor-wrap');
+            await ate(function () { return !q('[data-ozi-editor-tool-pending]', w); });
+            check('B7 editor: todas as partes, também a ferramenta que chega depois (tabela)', [['toolbar', 'toolbar'], ['toolbar-group', 'group'], ['btn', 'button'], ['content', 'content'], ['source', 'source'], ['popover', 'popover'], ['footer', 'footer'], ['counter', 'counter'], ['feedback', 'feedback']].every(function (p) { return tem('.ozi-editor-' + p[0], 'z-' + p[1], w); }));
+            var bt = q('.ozi-editor-toolbar > .ozi-editor-toolbar-row > .ozi-editor-btn, .ozi-editor-toolbar .ozi-editor-popover-wrap > .ozi-editor-btn', w);
+            check('B8 editor: o fundo e o canto do botão são os do app', cs(bt, 'backgroundColor') === 'rgb(255, 200, 0)' && cs(bt, 'borderTopLeftRadius') === '0px' && cs(q('.ozi-editor-content', w), 'paddingTop') === '24px', cs(bt, 'backgroundColor') + ' ' + cs(bt, 'borderTopLeftRadius'));
+
+            check('B9 alert: o fechar', tem('.ozi-alert-close', 'z-close', $('al')));
+            check('B10 senha: mostrar, gerar, medidor, Caps Lock, lista e regra', [['btn-toggle', 'toggle'], ['btn-generate', 'generate'], ['meter', 'meter'], ['caps', 'caps'], ['dropdown-menu', 'dropdown'], ['dropdown-item', 'item']].every(function (p) { return tem('.ozi-auth-' + p[0], 'z-' + p[1]); }), [].map.call(document.querySelectorAll('form [class*="ozi-auth"]'), function (e) { return e.className; }).slice(0, 3).join(' | '));
+
+            $('bm').click(); await ate(function () { return q('dialog[open] .ozi-modal-footer'); });
+            var m = q('dialog[open]');
+            check('B11 modal: painel, cabeçalho, corpo, rodapé e fechar do <template>; o título é o do botão', ['panel', 'header', 'body', 'footer', 'close'].every(function (p) { return tem('.ozi-modal-' + p, 'z-' + p, m); }) && tem('.ozi-modal-title', 'z-title-do-botao', m) && !q('.z-title', m) && cs(q('.ozi-modal-panel', m), 'borderTopLeftRadius') === '0px');
+            q('.ozi-modal-close', m).dispatchEvent(new MouseEvent('click', { bubbles: true })); await espera(300);
+            OZI.components.sidebar.open({ template: '#ts' }); await espera(100);
+            check('B12 sidebar pela API: as classes do <template>', tem('.ozi-sidebar-panel', 'z-panel') && tem('.ozi-sidebar-body', 'z-body'));
+            q('.ozi-sidebar-close').click(); await espera(400);
+            var send = OZI.modules.load.send;
+            OZI.modules.load.send = function () { return Promise.resolve({ ok: true, html: '<p id="veio">veio</p><footer>rodapé</footer>' }); };
+            document.body.insertAdjacentHTML('beforeend', '<button id="bu" data-ozi-modal="/x" data-ozi-modal-title="U" data-ozi-modal-class-footer="z-url" data-ozi-modal-class-body="z-body">u</button>');
+            $('bu').click();
+            await ate(function () { return q('#veio'); }); OZI.modules.load.send = send;
+            check('B12b conteúdo por URL: o rodapé que chega recebe a classe', tem('dialog[open] .ozi-modal-footer', 'z-url') && tem('dialog[open] .ozi-modal-body', 'z-body'), (q('dialog[open]') || {}).textContent);
+            check('B13 parte que não existe avisa no console; as certas, não', avisos.some(function (a) { return a.indexOf('data-ozi-select-class-opcao') > -1; }) && !avisos.some(function (a) { return /class-(option|control|panel|toggle|mark)"/.test(a); }), avisos.length + ' aviso(s)');
+
+            // C. badge e card
+            check('C1 badge: cores do alert; sem valor = secondary', cs($('b1'), 'backgroundColor') === 'rgb(240, 253, 244)' && cs($('b1'), 'color') === 'rgb(22, 101, 52)' && cs($('b0'), 'backgroundColor') === 'rgb(248, 250, 252)', cs($('b1'), 'backgroundColor') + ' ' + cs($('b0'), 'backgroundColor'));
+            check('C2 badge: redondo, e a classe do app troca', parseFloat(cs($('b1'), 'borderTopLeftRadius')) > 100 && cs($('b2'), 'borderTopLeftRadius') === '0px');
+            check('C3 card: cabeçalho com ações à direita, corpo e rodapé com linha entre eles', cs(q('.ozi-card-body', $('c1')), 'borderTopWidth') === '1px' && cs(q('.ozi-card-footer', $('c1')), 'borderTopWidth') === '1px' && q('.ozi-card-actions').getBoundingClientRect().right > $('c1').getBoundingClientRect().right - 20);
+            check('C4 card: a classe do app vence, e só o título não deixa risco', cs($('c1'), 'borderTopLeftRadius') === '0px' && cs(q('.ozi-card-body', $('c1')), 'paddingTop') === '24px' && cs(q('.ozi-card-header', $('c2')), 'borderBottomWidth') === '0px');
+            var todos = window.OziConf.getAllPlugins();
+            check('C4b plugins: "all" também traz badge e card', todos.indexOf('badge') > -1 && todos.indexOf('card') > -1);
+            check('C5 badge e card não acusam atributo desconhecido', !avisos.some(function (a) { return /data-ozi-(badge|card|css)/.test(a); }));
+
+            // D. ligar e desligar
+            oziConf({ cssLayer: false });
+            await ate(function () { return !document.querySelector('style[data-ozi-css]'); });
+            check('D1 cssLayer: false devolve os <link>, e o OZI vence de novo', !document.querySelector('style[data-ozi-css]') && !folha('tailwind/overrides.css').sheet.disabled && !!folha('ozi-select.css') && cs(ctl, 'paddingTop') === '8px', cs(ctl, 'paddingTop'));
+            oziConf({ cssLayer: true });
+            await ate(function () { return folha('tailwind/overrides.css').sheet.disabled && folha('ozi-select.css').sheet.disabled; });
+            check('D2 cssLayer: true põe de volta', cs(ctl, 'paddingTop') === '24px', cs(ctl, 'paddingTop'));
+            oziConf({ cssLayer: null, theme: 'default' });
+            await ate(function () { return !document.querySelector('style[data-ozi-css]'); });
+            check('D3 sozinho (null), o tema default não usa a camada', !document.querySelector('style[data-ozi-css]'));
+            check('E1 nenhum erro de JS', !erros.length, erros.join(' | '));
+        } catch (e) { check('o aceite rodou até o fim', false, e && e.stack); }
+        $('veredito').textContent = ruins ? '❌ FALHOU: ' + ruins + ' de ' + n : '✅ PASSOU: ' + n + ' checagens';
+    });
+</script>
+</body>
+</html>

@@ -216,6 +216,21 @@ highlighted, and runs `ozi:check --lint`. It never runs composer or touches `con
 
 For a custom theme, copy `vendor/ozi-ui/core/public/plugins/ozi-ui/themes/_template/`.
 
+**Tailwind 4.** With the `tailwind` theme, the CSS of ozi-ui goes into the cascade layer `utilities.ozi`, so your
+utility classes win: `<x-ozi-select class:control="py-6 rounded-none" ... />`. Set `'theme' => 'tailwind'` under `blade` in
+`config/ozi-ui.php` and `@oziStyles` already writes it that way. The theme files you link yourself are moved into the
+layer by the JavaScript; to have them there from the first paint, import them in your page instead of linking:
+
+```blade
+@oziStyles
+<link rel="stylesheet" href="/plugins/ozi-ui/themes/tailwind/tokens.css">
+<style>@import url("/plugins/ozi-ui/themes/tailwind/overrides.css") layer(utilities.ozi);</style>
+<link rel="stylesheet" href="/plugins/ozi-ui/themes/tailwind/dark.css">
+```
+
+`oziConf({ cssLayer: false })` together with `'css_layer' => false` turns it off. Tailwind 3 has no layers in the browser, so
+nothing changes there.
+
 **Languages.** `en`, `pt-BR` and `es`. The language follows your Laravel locale by default;
 `oziConf({ lang: 'es' })` overrides it.
 

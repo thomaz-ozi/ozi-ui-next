@@ -206,7 +206,8 @@
             {"name": "data-ozi-autocomplete-zld-min", "type": "int", "min": 0},
             {"name": "data-ozi-autocomplete-zld-delay", "type": "int", "min": 0},
             {"name": "data-ozi-autocomplete-zld-log", "type": "bool"},
-            {"name": "data-ozi-autocomplete-log", "type": "bool", "default": false}
+            {"name": "data-ozi-autocomplete-log", "type": "bool", "default": false},
+            {"name": "data-ozi-autocomplete-class-{part}", "type": "string"}
         ],
         "events": [
             {"name": "ozi:change", "detail": {"component": "'ozi-autocomplete'", "name": "string", "value": "string | null", "items": "object[]", "source": "'user' | 'api'"}}
@@ -371,6 +372,12 @@
             });
         }
         return el;
+    }
+
+    // [3.x B13] class:parte: classes do app numa parte (data-ozi-autocomplete-class-{parte})
+    function _part(node, owner, part) {
+        var h = window.OziHelpers || (window.OZI && window.OZI.helpers);
+        return h && h._partClass ? h._partClass(node, owner, 'data-ozi-autocomplete-class-' + part) : node;
     }
 
     // [4.2.1] valor de atributo num seletor (CSS.escape; fallback para aspas e barra), como o check 3.0.1
@@ -640,7 +647,7 @@
         }
         this.wrap = this.input.parentElement;
 
-        this.dropdown = _make('div', { class: 'ozi-autocomplete-dropdown' });
+        this.dropdown = _part(_make('div', { class: 'ozi-autocomplete-dropdown' }), this.input, 'dropdown');
         this.dropdown.style.display = 'none';
         var self = this, h = window.OziHelpers || (window.OZI && window.OZI.helpers);
         this._pop = h.popover(this.dropdown, {   // [3.x S8; K5 camada 2: pelo OZI.helpers.popover]
@@ -662,7 +669,7 @@
 
         // [FIX-P1] fallback neutro OZI em vez de 'invalid-feedback' (BS5)
         var fbClass = this._classMap('feedback', 'ozi-feedback');
-        this.feedback = _make('div', { class: fbClass + ' ozi-autocomplete-feedback', id: this.uid + '-feedback' });
+        this.feedback = _part(_make('div', { class: fbClass + ' ozi-autocomplete-feedback', id: this.uid + '-feedback' }), this.input, 'feedback');
         this.feedback.style.display = 'none';
         this.wrap.appendChild(this.feedback);
     };
@@ -1045,13 +1052,13 @@
         this.input.removeAttribute('aria-activedescendant');
         if (this.isLoading) {
             // [3.x D13] o leitor anuncia "Buscando..." e "Nenhuma opção" (role="status", como no select)
-            var loadingEl = _make('div', { class: 'ozi-autocomplete-empty ozi-autocomplete-loading-msg', role: 'status' });
+            var loadingEl = _part(_make('div', { class: 'ozi-autocomplete-empty ozi-autocomplete-loading-msg', role: 'status' }), this.input, 'empty');
             loadingEl.textContent = this.msgSearch;
             this.list.appendChild(loadingEl);
             return;
         }
         if (!this.filteredOptions.length) {
-            var emptyEl = _make('div', { class: 'ozi-autocomplete-empty', role: 'status' });
+            var emptyEl = _part(_make('div', { class: 'ozi-autocomplete-empty', role: 'status' }), this.input, 'empty');
             emptyEl.textContent = this.msgEmpty;
             this.list.appendChild(emptyEl);
             return;
@@ -1069,10 +1076,11 @@
                 'aria-selected': isSel ? 'true' : 'false',
                 'data-index':    idx
             });
+            _part(opt, self.input, 'option');
             var label = _make('span', { class: 'ozi-autocomplete-label' });
             label.textContent = item.label || item.value || '';
             opt.appendChild(label);
-            if (term && hl && typeof hl.highlight === 'function') hl.highlight(label, term, { className: 'ozi-autocomplete-mark' });
+            if (term && hl && typeof hl.highlight === 'function') hl.highlight(label, term, { className: ('ozi-autocomplete-mark ' + (self.input.getAttribute('data-ozi-autocomplete-class-mark') || '')).trim() });
             if (item.subLabel) {
                 var sub = _make('span', { class: 'ozi-autocomplete-sublabel' });
                 sub.textContent = item.subLabel;

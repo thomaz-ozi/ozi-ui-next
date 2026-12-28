@@ -548,7 +548,8 @@
             {"name": "data-ozi-editor-required-message", "type": "string", "default": "lang:common.required"},
             {"name": "data-ozi-editor-ctrl-enter", "type": "bool", "default": false},
             {"name": "data-ozi-editor-sanitize", "type": "enum", "default": "default", "values": ["default", "email"]},
-            {"name": "data-ozi-editor-log", "type": "bool", "default": false}
+            {"name": "data-ozi-editor-log", "type": "bool", "default": false},
+            {"name": "data-ozi-editor-class-{part}", "type": "string"}
         ],
         "events": [
             {"name": "ozi:init", "detail": {"component": "'ozi-editor'", "name": "string", "value": "string", "type": "'html' | 'md'", "source": "'user' | 'api'"}},
@@ -765,6 +766,12 @@
     function _classListOp(el, classString, method) {
         if (!el || !classString) return;
         String(classString).trim().split(/\s+/).forEach(function (c) { if (c) el.classList[method](c); });
+    }
+
+    // [3.x B13] class:parte: classes do app numa parte (data-ozi-editor-class-{parte})
+    function _part(node, owner, part) {
+        var h = window.OziHelpers || (window.OZI && window.OZI.helpers);
+        return h && h._partClass ? h._partClass(node, owner, 'data-ozi-editor-class-' + part) : node;
     }
 
     /* equivalente a $('<tag class>').attr({...}) */
@@ -1566,8 +1573,21 @@
 
         self.wrap.appendChild(self.feedback);
 
+        self._applyParts();
+
         self.textarea.style.display = 'none';
         self.textarea.insertAdjacentElement('afterend', self.wrap);
+    };
+
+    /* [3.x B13] class:parte. Depois de montar, e de novo quando uma ferramenta em módulo chega (os botões e o painel
+       dela são criados lá); classList não repete classe */
+    OziEditor.prototype._applyParts = function () {
+        var self = this;
+        [['toolbar', '.ozi-editor-toolbar'], ['group', '.ozi-editor-toolbar-group'], ['button', '.ozi-editor-btn'],
+         ['content', '.ozi-editor-content'], ['source', '.ozi-editor-source'], ['popover', '.ozi-editor-popover'],
+         ['footer', '.ozi-editor-footer'], ['counter', '.ozi-editor-counter'], ['feedback', '.ozi-editor-feedback']].forEach(function (p) {
+            Array.prototype.forEach.call(self.wrap.querySelectorAll(p[1]), function (n) { _part(n, self.textarea, p[0]); });
+        });
     };
 
     /* ─────────────────────────────────────────────
@@ -1819,6 +1839,7 @@
             old.parentNode.replaceChild(fresh, old);
             self._loadIcons(fresh);
         });
+        self._applyParts();
         self._bindTool(tool);
         if (self.isDisabled) self._setDisabled(true);
         self._updateToolbarState();

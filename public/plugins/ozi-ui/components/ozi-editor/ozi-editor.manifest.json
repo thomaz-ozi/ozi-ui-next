@@ -63,7 +63,8 @@
     "en": "Debug",
     "es": "Debug"
    }
-  }
+  },
+  {"id":"classes","title":{"pt-BR":"Classes nas partes","en":"Classes on the parts","es":"Clases en las partes"}}
  ],
  "attributes": [
   {
@@ -304,7 +305,8 @@
     "es": "Graba en el historial de `OZI.inspect()` el ciclo de este editor (`init()`, el informe del sanitizador y el `destroy()` con quién lo llamó). Solo en desarrollo"
    },
    "default": false
-  }
+  },
+  {"name":"data-ozi-editor-class-{part}","variants":["toolbar","group","button","content","source","popover","footer","counter","feedback"],"group":"classes","type":"string","example":"rounded-lg shadow-xl","desc":{"pt-BR":"Classes suas numa parte que o OZI monta, no elemento do componente. Somam às do OZI. No Blade: `class:toolbar=\"…\"`","en":"Your classes on a part that OZI builds, on the component element. They add to the OZI ones. In Blade: `class:toolbar=\"…\"`","es":"Sus clases en una parte que OZI monta, en el elemento del componente. Se suman a las de OZI. En Blade: `class:toolbar=\"…\"`"}}
  ],
  "shared": [
   "data-ozi-required",

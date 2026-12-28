@@ -50,6 +50,7 @@
     'footer' => null,
 ])
 @php
+    [$attributes, $css, $partData] = \OziUI\Core\OziField::parts('select', $attributes);
     $field = \OziUI\Core\OziField::make('select', $name, $id, $hint, $attributes, $errors ?? null);
     // com "as", os nomes dos campos são os do app: a lista vai como veio e o componente traduz
     $current = $field->value($value);
@@ -92,14 +93,14 @@
         'footer-call' => $footerCall,
         'log' => $log,
         // <<< manifest:attrs
-    ]) + \OziUI\Core\OziField::required($required, $requiredMessage);
+    ]) + \OziUI\Core\OziField::required($required, $requiredMessage) + $partData;
     if ($field->hintId) $root['aria-describedby'] = $field->hintId;
     $frame = ['data-ozi-field' => ''] + array_filter(['data-ozi-error' => $field->error,
         'data-ozi-missing' => \OziUI\Core\OziField::missing($items, $current, \OziUI\Core\OziField::alias($as, 'value'))]);
 @endphp
-<div {{ $attributes->only('wire:key')->class(\OziUI\Core\OziField::css('field'))->merge($frame) }}>
+<div {{ $attributes->only('wire:key')->class(\OziUI\Core\OziField::css('field', $css['field']))->merge($frame) }}>
     @if (\OziUI\Core\OziField::filled($label))
-        <label class="{{ \OziUI\Core\OziField::css('label') }}" for="{{ $field->id }}">{{ $label }}</label>
+        <label class="{{ \OziUI\Core\OziField::css('label', $css['label']) }}" for="{{ $field->id }}">{{ $label }}</label>
     @endif
     <div wire:ignore>
         <div {{ $attributes->except('wire:key')->merge($root) }}></div>
@@ -111,6 +112,6 @@
         <script type="application/json" data-ozi-select-options="{{ $field->name }}">{{ \OziUI\Core\OziField::json($items) }}</script>
     @endif
     @if ($field->hintId)
-        <small class="{{ \OziUI\Core\OziField::css('hint') }}" id="{{ $field->hintId }}">{{ $hint }}</small>
+        <small class="{{ \OziUI\Core\OziField::css('hint', $css['hint']) }}" id="{{ $field->hintId }}">{{ $hint }}</small>
     @endif
 </div>

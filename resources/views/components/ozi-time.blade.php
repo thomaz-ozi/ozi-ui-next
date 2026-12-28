@@ -23,6 +23,7 @@
     'total' => null,
 ])
 @php
+    [$attributes, $css, $partData] = \OziUI\Core\OziField::parts('time', $attributes);
     if ($total !== null) {
         throw new InvalidArgumentException('<x-ozi-time>: "total" goes on the element that shows it, not on the field:'
             . ' <strong data-ozi-time-total="end-field-name"></strong>');
@@ -44,17 +45,17 @@
         'overnight' => $overnight === false ? null : $overnight,
         'hint-message' => $hintMessage,
         // <<< manifest:attrs
-    ]) + \OziUI\Core\OziField::required($required, $requiredMessage);
+    ]) + \OziUI\Core\OziField::required($required, $requiredMessage) + $partData;
     if ($current !== null) $input['value'] = $current;
     if ($field->hintId) $input['aria-describedby'] = trim($field->hintId . ' ' . html_entity_decode((string) $attributes->get('aria-describedby'), ENT_QUOTES));
     $frame = ['data-ozi-field' => ''] + array_filter(['data-ozi-error' => $field->error]);
 @endphp
-<div {{ $attributes->only('wire:key')->class(\OziUI\Core\OziField::css('field'))->merge($frame) }}>
+<div {{ $attributes->only('wire:key')->class(\OziUI\Core\OziField::css('field', $css['field']))->merge($frame) }}>
     @if (\OziUI\Core\OziField::filled($label))
-        <label class="{{ \OziUI\Core\OziField::css('label') }}" for="{{ $field->id }}">{{ $label }}</label>
+        <label class="{{ \OziUI\Core\OziField::css('label', $css['label']) }}" for="{{ $field->id }}">{{ $label }}</label>
     @endif
-    <input {{ $attributes->except(array_merge(['wire:key'], $field->hintId ? ['aria-describedby'] : []))->class(\OziUI\Core\OziField::css('input'))->merge($input) }}>
+    <input {{ \OziUI\Core\OziField::main($attributes->except(array_merge(['wire:key'], $field->hintId ? ['aria-describedby'] : [])), \OziUI\Core\OziField::css('input'))->merge($input) }}>
     @if ($field->hintId)
-        <small class="{{ \OziUI\Core\OziField::css('hint') }}" id="{{ $field->hintId }}">{{ $hint }}</small>
+        <small class="{{ \OziUI\Core\OziField::css('hint', $css['hint']) }}" id="{{ $field->hintId }}">{{ $hint }}</small>
     @endif
 </div>

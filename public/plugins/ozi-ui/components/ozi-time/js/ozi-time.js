@@ -80,7 +80,8 @@
             {"name": "data-ozi-time-start", "type": "string"},
             {"name": "data-ozi-time-overnight", "type": "flag"},
             {"name": "data-ozi-time-total", "type": "string"},
-            {"name": "data-ozi-time-hint-message", "type": "string", "default": "lang:time.hint"}
+            {"name": "data-ozi-time-hint-message", "type": "string", "default": "lang:time.hint"},
+            {"name": "data-ozi-time-class-{part}", "type": "string"}
         ],
         "events": [
             {"name": "ozi:change", "detail": {"component": "'ozi-time'", "name": "string", "value": "string", "minutes": "number | null", "source": "'user' | 'api'"}},
@@ -779,6 +780,12 @@
         return n;
     }
 
+    // [3.x B13] class:parte: classes do app numa parte (data-ozi-time-class-{parte})
+    function _part(node, owner, part) {
+        var h = window.OziHelpers || (window.OZI && window.OZI.helpers);
+        return h && h._partClass ? h._partClass(node, owner, 'data-ozi-time-class-' + part) : node;
+    }
+
     function _locale() {
         var l = window.OZI && window.OZI.lang && window.OZI.lang.current;
         return l || (document.documentElement && document.documentElement.lang) || '';
@@ -823,7 +830,7 @@
         var h = window.OziHelpers || (window.OZI && window.OZI.helpers);
         this.listId = 'ozi-time-list-' + (++_seq);
 
-        this.dropdown = _make('div', 'ozi-time-dropdown');
+        this.dropdown = _part(_make('div', 'ozi-time-dropdown'), el, 'dropdown');
         this.dropdown.style.display = 'none';
         this.listEl = _make('div', 'ozi-time-list', {
             id: this.listId, role: 'listbox',
@@ -847,6 +854,7 @@
             path.setAttribute('fill', 'currentColor');
             svg.appendChild(path);
             this.toggle.appendChild(svg);
+            _part(this.toggle, el, 'toggle');
             el.insertAdjacentElement('afterend', this.toggle);
             this.wrap.classList.add('has-toggle');
             this._on(this.toggle, 'mousedown', function (e) { e.preventDefault(); });   // o foco fica no campo
@@ -895,11 +903,12 @@
                 id: self.listId + '-' + i, role: 'option', 'data-index': String(i), 'data-value': value,
                 'aria-selected': sel ? 'true' : 'false'
             });
+            _part(opt, self.input, 'option');
             if (off) opt.setAttribute('aria-disabled', 'true');
             opt.textContent = self.duration ? E.formatSeconds(s, { duration: true }) : _label(s);
             if (start !== null) {
                 opt.appendChild(document.createTextNode(' '));
-                var gap = _make('span', 'ozi-time-option-duration');
+                var gap = _part(_make('span', 'ozi-time-option-duration'), self.input, 'option-duration');
                 gap.textContent = '(' + _gap((s - start + DAY) % DAY) + ')';
                 opt.appendChild(gap);
             }

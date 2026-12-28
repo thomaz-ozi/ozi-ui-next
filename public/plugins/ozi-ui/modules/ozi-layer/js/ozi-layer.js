@@ -240,9 +240,21 @@
             panel.appendChild(f);
         }
         el.appendChild(panel);
+        partClasses(p, o.parts, el);
         return { el: el, panel: panel, body: body };
     }
 
+
+    // [3.x B13] class:parte: classes do app nas partes da camada (data-ozi-modal-class-{parte}, no botão ou no <template>)
+    var PARTS = ['panel', 'header', 'title', 'body', 'footer', 'close'];
+    function partClasses(p, parts, el) {
+        if (!parts) return;
+        PARTS.forEach(function (part) {
+            // só a parte da própria camada (o conteúdo pode ter outra)
+            var node = parts[part] ? el.querySelector('.' + p + '-' + part) : null;
+            if (node) node.classList.add.apply(node.classList, parts[part].split(/\s+/));
+        });
+    }
 
     /**
      * [K1 camada 5] adoptShell(o): a camada que o servidor desenhou (o.adopt), assumida sem mover nem criar nó.
@@ -334,6 +346,7 @@
             backdrop: !!o.backdrop, keep: !!o.keep, isStatic: !!o.static, escStatic: !!o.escStatic, source: o.source || 'element',
             closeAttr: o.closeAttr || null,
             trigger: o.trigger || document.activeElement, frames: o.frames, emit: o.emit, openSource: o.openSource,
+            parts: o.parts || null,
             url: o.url || null, state: o.url ? 'loading' : 'ready', abort: null, adopted: !!o.adopt
         };
         b.el.setAttribute('id', layer.id);
@@ -459,6 +472,7 @@
         f.className = layer.prefix + '-footer';
         f.appendChild(footer);
         layer.panel.appendChild(f);
+        if (layer.parts && layer.parts.footer) f.classList.add.apply(f.classList, layer.parts.footer.split(/\s+/));
     }
 
     /** O foco só muda se ainda estiver no painel (o usuário não foi para outro lugar enquanto carregava). */
@@ -691,6 +705,17 @@
             return (a && typeof a.config === 'function' && a.config(trigger, ns, true)) || { values: {}, origin: {} };
         }
 
+        /** [B13] { parte: classes } escritas num elemento (o botão ou o <template>), por cima de `base`; null sem nenhuma. */
+        function partsOf(el, base) {
+            var out = null;
+            PARTS.forEach(function (part) {
+                var v = spec.partAttr ? String(el.getAttribute(spec.partAttr(part)) || '').trim() : '';
+                v = v || (base && base[part]) || '';
+                if (v) (out = out || {})[part] = v;
+            });
+            return out;
+        }
+
         /** [B13] As opções escritas no <template>: só as que ele tem de verdade. */
         function templateConf(ref) {
             var tpl = document.getElementById(String(ref || '').replace(/^#/, '')), out = {};
@@ -698,6 +723,8 @@
             if (!tpl || tpl.tagName !== 'TEMPLATE' || !a || typeof a.config !== 'function') return out;
             var c = a.config(tpl, ns, true);
             if (c) Object.keys(c.values).forEach(function (k) { if (c.origin[k] === 'attribute') out[k] = c.values[k]; });
+            var parts = partsOf(tpl);
+            if (parts) out.parts = parts;
             // nasceu aberta sem gatilho: com um id fixo, o botão do mesmo <template> acha a camada (não abre outra)
             if (tpl.hasAttribute(ATTR + '-open') && !out.id) out.id = tpl.id + '-' + ns;
             return out;
@@ -770,7 +797,7 @@
             return open({
                 prefix: prefix, id: o.id || null, title: o.title, icon: o.icon, keep: !!o.keep, 'static': !!o['static'],
                 backdrop: opt.backdrop, classes: opt.classes, style: opt.style, frames: opt.frames,
-                content: c.content, footer: c.footer, closeAttr: CLOSE, emit: spec.emit, adopt: o.adopt || null,
+                content: c.content, footer: c.footer, parts: o.parts || null, closeAttr: CLOSE, emit: spec.emit, adopt: o.adopt || null,
                 role: o.role || null, labelledBy: o.labelledBy || null, describedBy: o.describedBy || null, escStatic: !!o.escStatic,
                 source: o.kind || (o.adopt ? 'server' : (o.element ? 'element' : (o.url && !o.template ? 'url' : 'template'))),
                 url: o.adopt || o.element || o.template ? null : (o.url ? String(o.url) : null),
@@ -789,6 +816,7 @@
                 var base = templateConf(ref);
                 Object.keys(base).forEach(function (k) { if (conf.origin[k] !== 'attribute') o[k] = base[k]; });
             } else if (ref) o.url = ref;
+            o.parts = partsOf(trigger, o.parts);
             o.trigger = trigger;
             return o;
         }

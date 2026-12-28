@@ -258,8 +258,8 @@
  * Botões dentro do group: unidos estilo btn-group do Bootstrap.
  * Margem negativa colapsa a borda duplicada entre botões adjacentes.
  */
-.ozi-editor-toolbar-group > .ozi-editor-btn {
-    border-radius: 0 !important;
+.ozi-editor-toolbar-group > .ozi-editor-btn.ozi-editor-btn {
+    border-radius: 0;
     margin-left:   -1px;
     position:      relative;
     z-index:       1;
@@ -273,16 +273,16 @@
 }
 
 /* primeiro botão: arredonda apenas à esquerda */
-.ozi-editor-toolbar-group > .ozi-editor-btn:first-child {
-    border-top-left-radius:    var(--ozi-radius-md, calc(0.375 * var(--ozi-rem, 1rem))) !important;
-    border-bottom-left-radius: var(--ozi-radius-md, calc(0.375 * var(--ozi-rem, 1rem))) !important;
+.ozi-editor-toolbar-group > .ozi-editor-btn.ozi-editor-btn:first-child {
+    border-top-left-radius:    var(--ozi-radius-md, calc(0.375 * var(--ozi-rem, 1rem)));
+    border-bottom-left-radius: var(--ozi-radius-md, calc(0.375 * var(--ozi-rem, 1rem)));
     margin-left: 0;
 }
 
 /* último botão: arredonda apenas à direita */
-.ozi-editor-toolbar-group > .ozi-editor-btn:last-child {
-    border-top-right-radius:    var(--ozi-radius-md, calc(0.375 * var(--ozi-rem, 1rem))) !important;
-    border-bottom-right-radius: var(--ozi-radius-md, calc(0.375 * var(--ozi-rem, 1rem))) !important;
+.ozi-editor-toolbar-group > .ozi-editor-btn.ozi-editor-btn:last-child {
+    border-top-right-radius:    var(--ozi-radius-md, calc(0.375 * var(--ozi-rem, 1rem)));
+    border-bottom-right-radius: var(--ozi-radius-md, calc(0.375 * var(--ozi-rem, 1rem)));
 }
 
 
@@ -398,10 +398,6 @@
     min-width:       38px;
     height:          34px;
     padding:         0 10px;
-    border:          1px solid var(--ozi-editor-btn-border) !important;
-    border-radius:   var(--ozi-radius-md, calc(0.375 * var(--ozi-rem, 1rem))) !important;
-    background:      var(--ozi-editor-btn-bg) !important;
-    color:           var(--ozi-editor-text) !important;
     cursor:          pointer;
     transition:      background var(--ozi-transition-fast, 150ms ease),
     color var(--ozi-transition-fast, 150ms ease),
@@ -416,16 +412,25 @@
     user-select:     none;
 }
 
-.ozi-editor-btn:hover {
-    background:   var(--ozi-editor-btn-hover-bg, var(--ozi-editor-default-btn-hover-bg)) !important;
-    color:        var(--ozi-editor-btn-hover-color) !important;
+/* classe repetida: vence o overrides.css do tema sem !important, que dentro da camada do Tailwind (B47) venceria
+   também a classe do app (class:button="…") */
+.ozi-editor-btn.ozi-editor-btn {
+    border:          1px solid var(--ozi-editor-btn-border);
+    border-radius:   var(--ozi-radius-md, calc(0.375 * var(--ozi-rem, 1rem)));
+    background:      var(--ozi-editor-btn-bg);
+    color:           var(--ozi-editor-text);
 }
 
-.ozi-editor-btn.ozi-editor-btn--active,
-.ozi-editor-btn.is-active {
-    background:   var(--ozi-editor-active-bg) !important;
-    color:        var(--ozi-editor-active-color) !important;
-    border-color: var(--ozi-editor-uicolor) !important;
+.ozi-editor-btn.ozi-editor-btn:hover {
+    background:   var(--ozi-editor-btn-hover-bg, var(--ozi-editor-default-btn-hover-bg));
+    color:        var(--ozi-editor-btn-hover-color);
+}
+
+.ozi-editor-btn.ozi-editor-btn.ozi-editor-btn--active,
+.ozi-editor-btn.ozi-editor-btn.is-active {
+    background:   var(--ozi-editor-active-bg);
+    color:        var(--ozi-editor-active-color);
+    border-color: var(--ozi-editor-uicolor);
 }
 
 .ozi-editor-btn:disabled {

@@ -74,7 +74,8 @@
         "attributes": [
             {"name": "data-ozi-alert", "type": "enum", "empty": "info", "values": ["primary", "secondary", "success", "danger", "warning", "info", "light", "dark"]},
             {"name": "data-ozi-alert-dismissible", "type": "flag"},
-            {"name": "data-ozi-alert-close", "type": "flag"}
+            {"name": "data-ozi-alert-close", "type": "flag"},
+            {"name": "data-ozi-alert-class-{part}", "type": "string"}
         ],
         "events": [
             {"name": "ozi:alert-close", "detail": {"component": "'ozi-alert'", "name": "string | null", "value": "null", "source": "'user' | 'api'", "variant": "string"}},
@@ -174,8 +175,14 @@
             btn.setAttribute(ATTRS.close, '');
             btn.setAttribute('aria-label', t('common.close', 'Fechar'));
             btn.innerHTML = CLOSE_SVG;
-            el.appendChild(btn);
+            el.appendChild(_part(btn, el, 'close'));
         }
+    }
+
+    // [3.x B13] class:parte: classes do app numa parte (data-ozi-alert-class-{parte})
+    function _part(node, owner, part) {
+        var h = window.OziHelpers || (window.OZI && window.OZI.helpers);
+        return h && h._partClass ? h._partClass(node, owner, 'data-ozi-alert-class-' + part) : node;
     }
 
     function ownClose(el) {

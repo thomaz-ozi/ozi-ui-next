@@ -115,21 +115,23 @@
     var REGISTRY = {
         // >>> manifest:select — gerado de components/ozi-select/ozi-select.manifest.json por tools/build-manifest.mjs; não editar à mão
         select: {
-            author: ['', 'as', 'check', 'creatable', 'creatable-label', 'creatable-sublabel',
-                'disabled', 'footer', 'footer-call', 'footer-icon', 'footer-label',
-                'image-dimension', 'list', 'load-cache', 'load-delay', 'load-item-name',
-                'load-method', 'load-min', 'load-page-param', 'load-param', 'load-url', 'log',
-                'multiple', 'multiple-count', 'multiple-group', 'multiple-label', 'options',
-                'required', 'required-message', 'search-icon', 'search-placeholder', 'submit-extra',
-                'submit-mode', 'submit-name', 'template', 'value-icon', 'value-placeholder',
-                'zld-delay', 'zld-item-name', 'zld-log', 'zld-method', 'zld-min', 'zld-param',
-                'zld-url'],
+            author: ['', 'as', 'check', 'class-control', 'class-dropdown', 'class-feedback',
+                'class-footer', 'class-option', 'class-search', 'class-tag', 'creatable',
+                'creatable-label', 'creatable-sublabel', 'disabled', 'footer', 'footer-call',
+                'footer-icon', 'footer-label', 'image-dimension', 'list', 'load-cache',
+                'load-delay', 'load-item-name', 'load-method', 'load-min', 'load-page-param',
+                'load-param', 'load-url', 'log', 'multiple', 'multiple-count', 'multiple-group',
+                'multiple-label', 'options', 'required', 'required-message', 'search-icon',
+                'search-placeholder', 'submit-extra', 'submit-mode', 'submit-name', 'template',
+                'value-icon', 'value-placeholder', 'zld-delay', 'zld-item-name', 'zld-log',
+                'zld-method', 'zld-min', 'zld-param', 'zld-url'],
             internal: ['action', 'creatable-option', 'generated-hidden']
         },
         // <<< manifest:select
         // >>> manifest:autocomplete — gerado de components/ozi-autocomplete/ozi-autocomplete.manifest.json por tools/build-manifest.mjs; não editar à mão
         autocomplete: {
-            author: ['', 'as', 'free', 'hidden-name', 'load-cache', 'load-delay', 'load-item-name',
+            author: ['', 'as', 'class-dropdown', 'class-empty', 'class-feedback', 'class-mark',
+                'class-option', 'free', 'hidden-name', 'load-cache', 'load-delay', 'load-item-name',
                 'load-method', 'load-min', 'load-page-param', 'load-param', 'load-url', 'log',
                 'msg-empty', 'msg-search', 'options', 'required', 'required-message', 'unique',
                 'unique-message', 'zld-delay', 'zld-log', 'zld-method', 'zld-min', 'zld-param',
@@ -139,18 +141,21 @@
         // <<< manifest:autocomplete
         // >>> manifest:time — gerado de components/ozi-time/ozi-time.manifest.json por tools/build-manifest.mjs; não editar à mão
         time: {
-            author: ['', 'duration', 'exclude', 'hint-message', 'list', 'max', 'min', 'overnight',
-                'seconds', 'start', 'step', 'total'],
+            author: ['', 'class-dropdown', 'class-option', 'class-option-duration', 'class-toggle',
+                'duration', 'exclude', 'hint-message', 'list', 'max', 'min', 'overnight', 'seconds',
+                'start', 'step', 'total'],
             internal: ['hint', 'live']
         },
         // <<< manifest:time
         // >>> manifest:editor — gerado de components/ozi-editor/ozi-editor.manifest.json por tools/build-manifest.mjs; não editar à mão
         editor: {
-            author: ['class', 'counter', 'ctrl-enter', 'disabled', 'height', 'html', 'log',
-                'maxlength', 'md', 'placeholder', 'required', 'required-message', 'sanitize',
-                'theme', 'tools', 'tools-lg', 'tools-md', 'tools-scroll', 'tools-scroll-lg',
-                'tools-scroll-md', 'tools-scroll-sm', 'tools-scroll-xl', 'tools-scroll-xxl',
-                'tools-sm', 'tools-xl', 'tools-xxl', 'uicolor', 'upload-url'],
+            author: ['class', 'class-button', 'class-content', 'class-counter', 'class-feedback',
+                'class-footer', 'class-group', 'class-popover', 'class-source', 'class-toolbar',
+                'counter', 'ctrl-enter', 'disabled', 'height', 'html', 'log', 'maxlength', 'md',
+                'placeholder', 'required', 'required-message', 'sanitize', 'theme', 'tools',
+                'tools-lg', 'tools-md', 'tools-scroll', 'tools-scroll-lg', 'tools-scroll-md',
+                'tools-scroll-sm', 'tools-scroll-xl', 'tools-scroll-xxl', 'tools-sm', 'tools-xl',
+                'tools-xxl', 'uicolor', 'upload-url'],
             internal: ['collapse-id', 'collapse-panel', 'image-align', 'image-align-icon',
                 'image-align-pending', 'image-alt-input', 'image-apply', 'image-file-input',
                 'image-filename', 'image-height-input', 'image-remove', 'image-url-input',
@@ -163,9 +168,10 @@
         // <<< manifest:editor
         // >>> manifest:auth — gerado de components/ozi-auth/ozi-auth.manifest.json por tools/build-manifest.mjs; não editar à mão
         auth: {
-            author: ['check', 'class', 'confirm', 'disable', 'dropdown', 'generate', 'list-id',
-                'mail', 'meter', 'optional', 'pass', 'pass-max', 'pass-min', 'submit', 'toggle',
-                'user', 'user-caracter', 'user-min'],
+            author: ['check', 'class', 'class-caps', 'class-dropdown', 'class-dropdown-item',
+                'class-generate', 'class-meter', 'class-toggle', 'confirm', 'disable', 'dropdown',
+                'generate', 'list-id', 'mail', 'meter', 'optional', 'pass', 'pass-max', 'pass-min',
+                'submit', 'toggle', 'user', 'user-caracter', 'user-min'],
             internal: []
         },
         // <<< manifest:auth
@@ -184,7 +190,7 @@
         // <<< manifest:search
         // >>> manifest:alert — gerado de behaviors/ozi-alert/ozi-alert.manifest.json por tools/build-manifest.mjs; não editar à mão
         alert: {
-            author: ['', 'close', 'dismissible'],
+            author: ['', 'class-close', 'close', 'dismissible'],
             internal: []
         },
         // <<< manifest:alert
@@ -241,14 +247,17 @@
         // <<< manifest:notify
         // >>> manifest:modal — gerado de components/ozi-modal/ozi-modal.manifest.json por tools/build-manifest.mjs; não editar à mão
         modal: {
-            author: ['', 'close', 'icon', 'id', 'keep', 'open', 'scroll', 'size', 'static', 'title'],
+            author: ['', 'class-body', 'class-close', 'class-footer', 'class-header', 'class-panel',
+                'class-title', 'close', 'icon', 'id', 'keep', 'open', 'scroll', 'size', 'static',
+                'title'],
             internal: []
         },
         // <<< manifest:modal
         // >>> manifest:sidebar — gerado de components/ozi-sidebar/ozi-sidebar.manifest.json por tools/build-manifest.mjs; não editar à mão
         sidebar: {
-            author: ['', 'close', 'height', 'icon', 'id', 'keep', 'no-backdrop', 'open', 'position',
-                'static', 'title', 'width'],
+            author: ['', 'class-body', 'class-close', 'class-footer', 'class-header', 'class-panel',
+                'class-title', 'close', 'height', 'icon', 'id', 'keep', 'no-backdrop', 'open',
+                'position', 'static', 'title', 'width'],
             internal: []
         },
         // <<< manifest:sidebar
@@ -257,6 +266,8 @@
     // atributos sem namespace de plugin (lidos por mais de um, ou pelo core)
     var SHARED_AUTHOR   = ['data-ozi-required', 'data-ozi-required-message', 'data-ozi-theme',
         'data-ozi-theme-mode', 'data-ozi-skin',
+        // [3.x B13] só CSS, sem plugin: o badge e o card (components/ozi-badge, ozi-card)
+        'data-ozi-badge', 'data-ozi-card',
         // [3.x] ozi-validate camada 2 (V6, V9, V10): o build-manifest reprova se um "shared" faltar aqui
         'data-ozi-error', 'data-ozi-field', 'data-ozi-match', 'data-ozi-email-message', 'data-ozi-url-message',
         'data-ozi-number-message', 'data-ozi-minlength-message', 'data-ozi-maxlength-message',
@@ -275,6 +286,8 @@
         // [3.x #63] o <link> do CSS de um plugin por tema (OziConf._themeCss). Achado do anel 2 do audio: a varredura
         // depois do wire:navigate via o link no <head> e acusava OZI-W001
         'data-ozi-theme-css',
+        // [3.x B47] a folha do OZI posta na camada do Tailwind (OziConf [7c]; @oziStyles) e o valor do servidor no boot
+        'data-ozi-css', 'data-ozi-css-js', 'data-ozi-css-layer',
         // [3.x B13] escrito pelo <x-ozi-select>: valor inicial que não está nas opções (o select avisa)
         'data-ozi-missing'];
 

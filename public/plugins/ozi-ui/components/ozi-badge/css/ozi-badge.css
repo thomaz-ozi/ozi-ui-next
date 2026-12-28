@@ -1,0 +1,76 @@
+/**
+ * ozi-badge.css
+ * Pacote ozi-ui/core 3.x (B13, camada 4): a etiqueta de estado. Só CSS, sem JS: <span data-ozi-badge="success">Pago</span>.
+ *
+ * As 8 cores são as do ozi-alert (--ozi-alert-{cor}-*, definidas pelos temas): quem muda o tema muda os dois. Sem valor
+ * (ou cor desconhecida) = secondary. Uma só: style="--ozi-badge-bg: …". Forma: --ozi-badge-padding, -font-size,
+ * -font-weight, -radius, -border-width, -gap. Não é o .ozi-badge do ozi-utilities.css, que segue como estava.
+ */
+
+[data-ozi-badge] {
+    --ozi-badge-bg:           var(--ozi-alert-secondary-bg,     color-mix(in srgb, var(--ozi-color-secondary, #6b7280) 10%, #ffffff));
+    --ozi-badge-color:        var(--ozi-alert-secondary-color,  color-mix(in srgb, var(--ozi-color-secondary, #6b7280) 40%, #000000));
+    --ozi-badge-border-color: var(--ozi-alert-secondary-border, color-mix(in srgb, var(--ozi-color-secondary, #6b7280) 30%, #ffffff));
+
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ozi-badge-gap, 0.35em);
+    padding: var(--ozi-badge-padding, 0.2em 0.65em);
+    font-size: var(--ozi-badge-font-size, 0.75rem);
+    font-weight: var(--ozi-badge-font-weight, 600);
+    line-height: 1.5;
+    white-space: nowrap;
+    vertical-align: middle;
+    color: var(--ozi-badge-color);
+    background-color: var(--ozi-badge-bg);
+    border: var(--ozi-badge-border-width, 1px) solid var(--ozi-badge-border-color);
+    border-radius: var(--ozi-badge-radius, 9999px);
+}
+
+/* o display acima não pode mostrar um badge com hidden */
+[data-ozi-badge][hidden] { display: none; }
+
+[data-ozi-badge="primary"] {
+    --ozi-badge-bg:           var(--ozi-alert-primary-bg,     color-mix(in srgb, var(--ozi-color-primary, #3b82f6) 10%, #ffffff));
+    --ozi-badge-color:        var(--ozi-alert-primary-color,  color-mix(in srgb, var(--ozi-color-primary, #3b82f6) 40%, #000000));
+    --ozi-badge-border-color: var(--ozi-alert-primary-border, color-mix(in srgb, var(--ozi-color-primary, #3b82f6) 30%, #ffffff));
+}
+
+[data-ozi-badge="success"] {
+    --ozi-badge-bg:           var(--ozi-alert-success-bg,     color-mix(in srgb, var(--ozi-color-success, #22c55e) 10%, #ffffff));
+    --ozi-badge-color:        var(--ozi-alert-success-color,  color-mix(in srgb, var(--ozi-color-success, #22c55e) 40%, #000000));
+    --ozi-badge-border-color: var(--ozi-alert-success-border, color-mix(in srgb, var(--ozi-color-success, #22c55e) 30%, #ffffff));
+}
+
+[data-ozi-badge="danger"] {
+    --ozi-badge-bg:           var(--ozi-alert-danger-bg,     color-mix(in srgb, var(--ozi-color-danger, #ef4444) 10%, #ffffff));
+    --ozi-badge-color:        var(--ozi-alert-danger-color,  color-mix(in srgb, var(--ozi-color-danger, #ef4444) 40%, #000000));
+    --ozi-badge-border-color: var(--ozi-alert-danger-border, color-mix(in srgb, var(--ozi-color-danger, #ef4444) 30%, #ffffff));
+}
+
+[data-ozi-badge="warning"] {
+    --ozi-badge-bg:           var(--ozi-alert-warning-bg,     color-mix(in srgb, var(--ozi-color-warning, #f59e0b) 10%, #ffffff));
+    --ozi-badge-color:        var(--ozi-alert-warning-color,  color-mix(in srgb, var(--ozi-color-warning, #f59e0b) 40%, #000000));
+    --ozi-badge-border-color: var(--ozi-alert-warning-border, color-mix(in srgb, var(--ozi-color-warning, #f59e0b) 30%, #ffffff));
+}
+
+[data-ozi-badge="info"] {
+    --ozi-badge-bg:           var(--ozi-alert-info-bg,     color-mix(in srgb, var(--ozi-color-info, #06b6d4) 10%, #ffffff));
+    --ozi-badge-color:        var(--ozi-alert-info-color,  color-mix(in srgb, var(--ozi-color-info, #06b6d4) 40%, #000000));
+    --ozi-badge-border-color: var(--ozi-alert-info-border, color-mix(in srgb, var(--ozi-color-info, #06b6d4) 30%, #ffffff));
+}
+
+[data-ozi-badge="light"] {
+    --ozi-badge-bg:           var(--ozi-alert-light-bg,     var(--ozi-color-gray-50,  #f9fafb));
+    --ozi-badge-color:        var(--ozi-alert-light-color,  var(--ozi-color-gray-700, #374151));
+    --ozi-badge-border-color: var(--ozi-alert-light-border, var(--ozi-color-gray-200, #e5e7eb));
+}
+
+[data-ozi-badge="dark"] {
+    --ozi-badge-bg:           var(--ozi-alert-dark-bg,     var(--ozi-color-gray-300, #d1d5db));
+    --ozi-badge-color:        var(--ozi-alert-dark-color,  var(--ozi-color-gray-800, #1f2937));
+    --ozi-badge-border-color: var(--ozi-alert-dark-border, var(--ozi-color-gray-400, #9ca3af));
+}
+
+.ozi-badge-icon { flex: none; line-height: 1; }

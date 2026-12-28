@@ -75,6 +75,9 @@
     if (window.OziConf) {
         window.OziConf.init();
         window.OziConf.apply({ core: { urlBase: base }, lang: locale });
+        // [3.x B47] config('ozi-ui.css_layer') do servidor; o oziConf({ cssLayer }) da página ainda vence
+        var layer = me ? me.getAttribute('data-ozi-css-layer') : null;
+        if (layer !== null) window.OziConf.apply({ cssLayer: layer === '1' });
         OZI.conf = window.OziConf.get();
     }
 

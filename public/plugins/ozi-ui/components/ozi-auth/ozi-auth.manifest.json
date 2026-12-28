@@ -33,7 +33,8 @@
     "en": "They go on the submit button. It stays disabled until every rule passes, and submission is blocked if something fails (`ozi:auth-broken` event). Button only: dropdown on the password fields. With `-list-id`: list in the container. With both: list and dropdown.",
     "es": "Van en el botón de envío. Queda deshabilitado hasta que pasen todas las reglas, y el envío se bloquea si algo falla (evento `ozi:auth-broken`). Solo el botón: dropdown en las contraseñas. Con `-list-id`: lista en el contenedor. Con los dos: lista y dropdown."
    }
-  }
+  },
+  {"id":"classes","title":{"pt-BR":"Classes nas partes","en":"Classes on the parts","es":"Clases en las partes"}}
  ],
  "attributes": [
   {
@@ -242,7 +243,8 @@
     "es": "Desactiva reglas: `lowercase`, `uppercase`, `number`, `special`, `no-space`, `no-email-parts`, `confirm`, `user`, `length`. La regla sale de la lista y del dropdown y deja de bloquear el envío. `mail` no se puede desactivar (la consola avisa)"
    },
    "since": "2.4"
-  }
+  },
+  {"name":"data-ozi-auth-class-{part}","variants":["toggle","generate","meter","caps","dropdown","dropdown-item"],"group":"classes","type":"string","example":"rounded-lg shadow-xl","desc":{"pt-BR":"Classes suas numa parte que o OZI monta, no elemento do componente. Somam às do OZI. No Blade: `class:toggle=\"…\"`","en":"Your classes on a part that OZI builds, on the component element. They add to the OZI ones. In Blade: `class:toggle=\"…\"`","es":"Sus clases en una parte que OZI monta, en el elemento del componente. Se suman a las de OZI. En Blade: `class:toggle=\"…\"`"}}
  ],
  "shared": [],
  "internal": [],

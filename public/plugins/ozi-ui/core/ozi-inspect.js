@@ -623,7 +623,9 @@
             css = false;
             var sheets = document.styleSheets || [];
             for (var i = 0; i < sheets.length; i++) {
-                var href = sheets[i].href || (sheets[i].ownerNode && sheets[i].ownerNode.getAttribute && sheets[i].ownerNode.getAttribute('href')) || '';
+                var node = sheets[i].ownerNode;
+                // data-ozi-css: a folha posta em camada (Tailwind 4, core/ozi-conf.js [7c])
+                var href = sheets[i].href || (node && node.getAttribute && (node.getAttribute('href') || node.getAttribute('data-ozi-css'))) || '';
                 if (href.split('?')[0].split('/').pop() === file) { css = true; break; }
             }
             if (!css) problems.push({ code: 'css-missing', message: _t('cssMissing', { plugin: ns }) });

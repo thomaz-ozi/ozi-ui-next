@@ -36,6 +36,7 @@
     'markdown' => false,
 ])
 @php
+    [$attributes, $css, $partData] = \OziUI\Core\OziField::parts('editor', $attributes);
     $field = \OziUI\Core\OziField::make('editor', $name, $id, $hint, $attributes, $errors ?? null);
     // ['lead' => 'Destaque'] → "lead:Destaque", como o atributo lê; o class="…" da tag é o da moldura
     if (is_array($classes)) {
@@ -67,16 +68,16 @@
         'sanitize' => $sanitize,
         'log' => $log,
         // <<< manifest:attrs
-    ]) + \OziUI\Core\OziField::required($required, $requiredMessage);
+    ]) + \OziUI\Core\OziField::required($required, $requiredMessage) + $partData;
     if ($field->hintId) $area['aria-describedby'] = trim($field->hintId . ' ' . html_entity_decode((string) $attributes->get('aria-describedby'), ENT_QUOTES));
     $frame = ['data-ozi-field' => ''] + array_filter(['data-ozi-error' => $field->error]);
 @endphp
-<div {{ $attributes->only(['wire:key', 'class'])->class(\OziUI\Core\OziField::css('field'))->merge($frame) }}>
+<div {{ \OziUI\Core\OziField::main($attributes->only(['wire:key', 'class']), \OziUI\Core\OziField::css('field', $css['field']))->merge($frame) }}>
     @if (\OziUI\Core\OziField::filled($label))
-        <label class="{{ \OziUI\Core\OziField::css('label') }}" for="{{ $field->id }}">{{ $label }}</label>
+        <label class="{{ \OziUI\Core\OziField::css('label', $css['label']) }}" for="{{ $field->id }}">{{ $label }}</label>
     @endif
     <textarea {{ $attributes->except(array_merge(['wire:key', 'class'], $field->hintId ? ['aria-describedby'] : []))->class(\OziUI\Core\OziField::css('input'))->merge($area) }}>{{ $field->inputValue('text', $value) }}</textarea>
     @if ($field->hintId)
-        <small class="{{ \OziUI\Core\OziField::css('hint') }}" id="{{ $field->hintId }}">{{ $hint }}</small>
+        <small class="{{ \OziUI\Core\OziField::css('hint', $css['hint']) }}" id="{{ $field->hintId }}">{{ $hint }}</small>
     @endif
 </div>

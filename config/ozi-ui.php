@@ -38,6 +38,10 @@ return [
     */
     'debug' => env('OZI_DEBUG', false),
 
+    // Tailwind 4: o CSS do OZI numa camada, para a classe que você escreve (class="py-6") vencer a dele.
+    // null = ligado com blade.theme 'tailwind'; true ou false decide. No navegador: oziConf({ cssLayer: false }).
+    'css_layer' => null,
+
     // Componentes Blade (<x-ozi-*>). O tema do navegador é o do oziConf({ theme }); aqui, o das classes
     // que o PHP escreve: 'default', 'bootstrap5' ou 'tailwind'.
     'blade' => [

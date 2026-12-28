@@ -277,6 +277,8 @@ class OziCheckCommand extends Command
         $loaded    = [];   // chaves carregadas (união de todos os @oziScripts)
         $loadsAll  = false;
         $hasScript = false;
+        // 3.x (B13): badge e card são só CSS; quem os carrega é o @oziStyles
+        [$usedCss, $loadedCss, $allCss, $hasStyles] = [[], [], false, false];
 
         $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS));
         $list  = [];
@@ -302,6 +304,20 @@ class OziCheckCommand extends Command
                     if ($keys === null) $loadsAll = true;
                     else foreach ($keys as $key) $loaded[$key] = true;
                 }
+            }
+
+            if (preg_match_all('/@oziStyles\b(\s*\(\s*(\[(.*?)\])?\s*\))?/s', $src, $calls, PREG_SET_ORDER)) {
+                $hasStyles = true;
+                foreach ($calls as $call) {
+                    preg_match_all('/[\'"]([^\'"]+)[\'"]/', $call[3] ?? '', $k);
+                    $keys = $assets->styleKeysFor($k[1]);
+                    if ($keys === null) $allCss = true;
+                    else $loadedCss += array_flip($keys);
+                }
+            }
+            foreach (preg_split('/\R/', $src) as $i => $line) {
+                if (!preg_match_all('/(?:<x-ozi-|\sdata-ozi-)(badge|card)(?=[\s=\/>]|$)/', $line, $tags)) continue;
+                foreach ($tags[1] as $key) $usedCss[$key] ??= $rel . ':' . ($i + 1);
             }
 
             // 3.x (B13): <x-ozi-select> usa o plugin select; a moldura e o campo comum usam o validate
@@ -372,6 +388,13 @@ class OziCheckCommand extends Command
                 $found++;
                 $tip = $key === 'livewire-adapter' ? $this->t('check.w003_group') : "'{$key}'";
                 $this->line('  <fg=yellow>⚠</> ' . $this->t('check.w003', ['where' => $where, 'key' => $key, 'tip' => $tip]));
+            }
+        }
+
+        if ($hasStyles && !$allCss) {
+            foreach (array_diff_key($usedCss, $loadedCss) as $key => $where) {
+                $found++;
+                $this->line('  <fg=yellow>⚠</> ' . $this->t('check.w003_css', ['where' => $where, 'key' => $key]));
             }
         }
 

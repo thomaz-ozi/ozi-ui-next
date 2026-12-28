@@ -35,6 +35,8 @@ class OziAssets
         'layer'        => 'modules/ozi-layer/css/ozi-layer.css',     // 3.x (K1): o motor do modal e do sidebar
         'modal'        => 'components/ozi-modal/css/ozi-modal.css',  // 3.x (K1)
         'sidebar'      => 'components/ozi-sidebar/css/ozi-sidebar.css',   // 3.x (K1)
+        'badge'        => 'components/ozi-badge/css/ozi-badge.css',  // 3.x (B13): só CSS, sem JS
+        'card'         => 'components/ozi-card/css/ozi-card.css',    // 3.x (B13): só CSS, sem JS
         'alert'        => 'behaviors/ozi-alert/css/ozi-alert.css',   // 3.x (K4)
         'toggle'       => 'behaviors/ozi-toggle/css/ozi-toggle.css',
     ];
@@ -349,10 +351,33 @@ class OziAssets
             array_unshift($map, $reset);
         }
 
+        $layer = $this->cssLayer();
+
         return $this->unknownKeysWarning('@oziStyles') . implode("\n", array_map(
-            fn($file) => '<link rel="stylesheet" href="' . $this->url($file) . '">',
+            fn($file) => $layer ? $this->layeredStyle($this->url($file)) : '<link rel="stylesheet" href="' . $this->url($file) . '">',
             $map
         ));
+    }
+
+    /**
+     * 3.x (B47): no Tailwind 4 o CSS sai na camada `utilities.ozi`, e a classe do app (class="py-6") vence a do OZI.
+     * `css_layer` null = segue `blade.theme`. Só o navegador sabe se a página tem o Tailwind 4: sem ele, o
+     * core/ozi-conf.js [7c] troca de volta por <link>.
+     */
+    protected function cssLayer(): bool
+    {
+        $own = config('ozi-ui.css_layer');
+
+        return $own === null ? config('ozi-ui.blade.theme') === 'tailwind' : (bool) $own;
+    }
+
+    /** Um <link> não aceita camada; o <style> com @import, sim. A ordem repete a do Tailwind, para valer se ele vier depois. */
+    protected function layeredStyle(string $url): string
+    {
+        $css = str_replace(['"', '\\', '<', "\n"], ['%22', '%5C', '%3C', ''], $url);
+
+        return '<style data-ozi-css="' . e($url) . '">@layer properties, theme, base, components, utilities;'
+             . '@import url("' . $css . '") layer(utilities.ozi);</style>';
     }
 
     public function scripts(array $only = []): string
@@ -393,6 +418,8 @@ class OziAssets
                  . ' data-ozi-locale="' . htmlspecialchars($this->locale, ENT_QUOTES) . '"'
                  // 2.10.0: o aviso OZI-W001 (core/ozi-attrs.js) segue o APP_DEBUG (decisão #25)
                  . ' data-ozi-debug="' . ($this->isDebug() ? '1' : '0') . '"'
+                 // 3.x (B47): só quando o config decide; sem ele, o navegador segue o tema do oziConf()
+                 . (config('ozi-ui.css_layer') === null ? '' : ' data-ozi-css-layer="' . ($this->cssLayer() ? '1' : '0') . '"')
                  // 3.x (porta dos satélites): as entradas de cada satélite, para o _pluginMap do JS
                  . $this->satellitesAttr() . '></script>';
 
@@ -803,6 +830,18 @@ class OziAssets
      */
     public function scriptKeysFor(array $only): ?array
     {
+        return $this->keysFor($only, $this->availableScripts);
+    }
+
+    /** O mesmo para o @oziStyles: quem é só CSS (badge, card) não passa pelo @oziScripts. */
+    public function styleKeysFor(array $only): ?array
+    {
+        return $this->keysFor($only, $this->availableStyles);
+    }
+
+    /** @return array<int,string>|null */
+    private function keysFor(array $only, array $available): ?array
+    {
         if (empty($only)) {
             return null;
         }
@@ -820,7 +859,7 @@ class OziAssets
                 continue;
             }
             // alias ('markdown', 'password-rules') NÃO carrega nada no @oziScripts: aqui também não
-            if (isset($this->availableScripts[$key])) {
+            if (isset($available[$key])) {
                 $keys[] = $key;
             }
         }

@@ -149,7 +149,7 @@
 
 .ozi-autocomplete-option {
     display:     block;
-    padding:     var(--ozi-autocomplete-option-padding) !important;
+    padding:     var(--ozi-autocomplete-option-padding);
     font-size:   var(--ozi-autocomplete-option-font-size);
     line-height: var(--ozi-autocomplete-option-line-height);
     color:       var(--ozi-autocomplete-option-color);

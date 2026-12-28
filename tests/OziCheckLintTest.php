@@ -62,6 +62,23 @@ class OziCheckLintTest extends TestCase
         $this->assertStringContainsString("header('X-ZLD')", (string) file_get_contents(app_path('OziLintFixture/Controller.php')));
     }
 
+    /** 3.x (B13): badge e card são só CSS: quem os carrega é o @oziStyles. */
+    public function test_badge_and_card_need_the_styles(): void
+    {
+        $this->writeView('layout', "@oziStyles(['select'])\n<x-ozi-badge>1</x-ozi-badge>\n<div data-ozi-card class=\"x\"></div>\n@oziScripts(['select'])\n");
+        [$exit, $out] = $this->lint();
+        $this->assertSame(1, $exit, $out);
+        $this->assertStringContainsString("layout.blade.php:2 'badge' usado e nenhum @oziStyles das views o carrega", $out);
+        $this->assertStringContainsString("layout.blade.php:3 'card' usado e nenhum @oziStyles", $out);
+        $this->assertStringNotContainsString("plugin 'badge'", $out);
+
+        foreach (["@oziStyles(['select', 'badge', 'card'])", '@oziStyles'] as $ok) {
+            $this->writeView('layout', $ok . "\n<x-ozi-badge>1</x-ozi-badge>\n<x-ozi-card />\n@oziScripts(['select'])\n");
+            [, $out] = $this->lint();
+            $this->assertStringNotContainsString('OZI-W003', $out, $ok);
+        }
+    }
+
     /** 3.0 (B2/B3, #58, OZI-W005): o ozi-core e os nomes da v0 saíram do pacote. */
     public function test_app_code_with_removed_v1_entry_point(): void
     {

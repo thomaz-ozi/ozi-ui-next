@@ -26,6 +26,7 @@
     "livewire/livewire": "^3.0|^4.0"
   },
   "suggest": {
+    "gehrisandro/tailwind-merge-laravel": "In the Blade components, your Tailwind class replaces the default one it contradicts (^1.0).",
     "ozi-ui/audio": "The ozi-audio player and recorder (left the core in 3.0).",
     "livewire/livewire": "Livewire components inside ozi-modal and ozi-sidebar (<livewire:ozi-layer-host />, ^3.0|^4.0)."
   },

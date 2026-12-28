@@ -116,6 +116,7 @@
         themeMode:   'auto',      // 'auto' (segue o sistema) | 'light' | 'dark' | 'app' (segue o app) — ver core/ozi-theme.js
         lang:        'en',        // 'en' | 'pt-BR' | qualquer locale registrado
         fallbackLang:'en',
+        cssLayer:    null,        // camada do CSS (B47): null = só no Tailwind 4 | true | false — ver [7c]
         warnUnknown: null,        // null = só em dev (APP_DEBUG / localhost) | true | false — ver core/ozi-attrs.js
 
         plugins: 'all',           // 'all' | ['load', 'select', ...]
@@ -375,6 +376,10 @@
         // (uso zero medido na F0). Substitutos: receitas Alpine em
         // ozi-ui-docs/v2/referencia/_meta/receitas-alpine.md. Codigo na tag v1-final.
 
+        // 3.x (B13 camada 4): só CSS, sem JS (o @oziStyles e o ozi.js carregam; o @oziScripts não)
+        'badge': { deps: [], js: null, css: 'components/ozi-badge/css/ozi-badge.css', lang: null },
+        'card':  { deps: [], js: null, css: 'components/ozi-card/css/ozi-card.css', lang: null },
+
         // 3.x (K4, 16/12): novo. Sem lang próprio (o botão de fechar usa o common.close do core)
         'alert': {
             deps: [],
@@ -455,6 +460,8 @@
         'layer',     // 3.x (K1): antes do modal e do sidebar (deps)
         'modal',
         'sidebar',
+        'badge',     // 3.x (B13): só CSS
+        'card',      // 3.x (B13): só CSS
         'confirm',   // 3.x (K2): depois do modal (deps)
         'alert',
         'toggle',
@@ -792,8 +799,8 @@
                 var a = document.createElement('a');
                 a.href = String(e.css);
                 var file = a.href.split('?')[0];   // URL resolvida, como o l.href
-                Array.prototype.forEach.call(document.querySelectorAll('link[rel="stylesheet"]'), function (l) {
-                    if (!own && String(l.href || '').split('?')[0] === file) own = l;
+                Array.prototype.forEach.call(document.querySelectorAll('link[rel="stylesheet"], style[data-ozi-css]'), function (l) {
+                    if (!own && _cssUrl(l).split('?')[0] === file) own = l;
                 });
             }
             if (own && own.parentNode) own.parentNode.insertBefore(link, own);
@@ -801,7 +808,130 @@
             _themeLinks[key] = link;
         }
         if (link.getAttribute('href') !== url) link.setAttribute('href', url);
+        _syncLayer();
         return url;
+    }
+
+    /* ─────────────────────────────────────────────
+     * [7c] CAMADA DO CSS (3.x, B13/B47): no Tailwind 4, a classe do app vence o CSS do OZI
+     *
+     * CSS sem camada vence qualquer camada, e as utilitárias do Tailwind 4 moram em `@layer utilities`: sem isto,
+     * class="py-6" num componente não muda nada. O CSS do OZI entra em `utilities.ozi`: perde para as utilitárias e
+     * continua vencendo o `@layer components` do app, como sempre venceu. Um <link> não aceita camada: a folha entra
+     * por <style data-ozi-css="URL">@import … layer()</style>, e o <link> que o app escreveu fica na página com a
+     * folha desligada (o HTML não muda, então o wire:navigate não o repete).
+     * tokens.css e dark.css ficam de fora: só têm variáveis, e as do app têm de continuar vencendo.
+     * ───────────────────────────────────────────── */
+
+    // a ordem do Tailwind, para valer também quando o OZI chega antes dele
+    var LAYER_ORDER = '@layer properties, theme, base, components, utilities;';
+    var LAYER_NAME  = 'utilities.ozi';
+
+    /** URL absoluta de um <link> ou da folha em camada. */
+    function _cssUrl(node) {
+        if (node.tagName !== 'STYLE') return String(node.href || '');
+        var a = document.createElement('a');
+        a.href = node.getAttribute('data-ozi-css');
+        return a.href;
+    }
+
+    /** O Tailwind 4 está na página? No 3 não há camadas: o reset dele venceria o CSS do OZI. */
+    function _hasTailwindLayers() {
+        try {
+            var cs = window.getComputedStyle(document.documentElement);
+            if (cs.getPropertyValue('--default-font-family').trim() || cs.getPropertyValue('--spacing').trim()) return true;
+        } catch (e) { /* sem layout */ }
+        return Array.prototype.some.call(document.styleSheets || [], function (sheet) {
+            var node = sheet.ownerNode, rules = null;
+            if (node && node.hasAttribute && node.hasAttribute('data-ozi-css')) return false;   // a nossa ordem não conta
+            try { rules = sheet.cssRules; } catch (e) { return false; }                          // outra origem
+            return Array.prototype.some.call(rules || [], function (r) {
+                return r.name === 'utilities' || !!(r.nameList && Array.prototype.indexOf.call(r.nameList, 'utilities') > -1);
+            });
+        });
+    }
+
+    /** true / false, ou null = ainda não dá para saber (o Tailwind pode estar chegando). */
+    function _layerOn() {
+        var conf = _conf || _defaults;
+        if (conf.cssLayer === true || conf.cssLayer === false) return conf.cssLayer;
+        // folha em camada escrita pelo servidor (config blade.theme) vale como tema tailwind
+        if (conf.theme !== 'tailwind' && !document.querySelector('style[data-ozi-css]:not([data-ozi-css-js])')) return false;
+        if (_hasTailwindLayers()) return true;
+        return document.readyState === 'complete' ? false : null;
+    }
+
+    function _isOziCss(url) {
+        var file = url.split(/[?#]/)[0];
+        if (!/\.css$/.test(file) || /\/(tokens|dark)\.css$/.test(file)) return false;
+        var bases = Object.keys(_satellites).map(function (n) { return _satellites[n].base; });
+        bases.push(((_conf || _defaults).core || {}).urlBase);
+        return bases.some(function (b) {
+            if (!b) return false;
+            var a = document.createElement('a');
+            a.href = String(b);
+            return file.indexOf(a.href) === 0;
+        });
+    }
+
+    function _layerStyle(url) {
+        var st = document.createElement('style');
+        st.setAttribute('data-ozi-css', url);
+        st.setAttribute('data-ozi-css-js', '');
+        st.textContent = LAYER_ORDER + '@import url("' + url.replace(/["\\\n<]/g, encodeURIComponent) + '") layer(' + LAYER_NAME + ');';
+        return st;
+    }
+
+    function _toggleSheet(link, off) { if (link.sheet) link.sheet.disabled = off; }
+
+    /** Põe as folhas do OZI na camada, ou de volta fora dela. Pode rodar quantas vezes for. */
+    function _syncLayer() {
+        if (typeof document === 'undefined') return;
+        var on = _layerOn();
+        if (on === null) return;
+        if (on) {
+            Array.prototype.forEach.call(document.querySelectorAll('link[rel="stylesheet"]'), function (link) {
+                var url = String(link.href || ''), twin = link._oziLayer;
+                if (twin && twin.isConnected && twin.getAttribute('data-ozi-css') === url) { if (twin._ozi) _toggleSheet(link, true); return; }
+                if (!_isOziCss(url)) return;
+                var old = twin;
+                twin = link._oziLayer = _layerStyle(url);
+                // o <link> só é desligado com a folha em camada já carregada: a página nunca fica sem o CSS
+                twin.onload = function () {
+                    twin._ozi = true;
+                    if (link._oziLayer === twin) _toggleSheet(link, true);
+                    if (old) old.remove();
+                };
+                link.addEventListener('load', function () { if (link._oziLayer === twin && twin._ozi) _toggleSheet(link, true); });
+                link.after(twin);
+            });
+            return;
+        }
+        Array.prototype.forEach.call(document.querySelectorAll('link[rel="stylesheet"]'), function (link) {
+            if (!link._oziLayer) return;
+            _toggleSheet(link, false);
+            link._oziLayer.remove();
+            link._oziLayer = null;
+        });
+        Array.prototype.forEach.call(document.querySelectorAll('style[data-ozi-css]'), function (st) {
+            if (st._oziBack) return;
+            st._oziBack = true;
+            var link = document.createElement('link');
+            link.rel = 'stylesheet';
+            link.onload = link.onerror = function () { st.remove(); };
+            link.href = st.getAttribute('data-ozi-css');
+            st.before(link);
+        });
+    }
+
+    /** Para o ozi-assets.js: a folha nova já nasce na camada (<style>), ou null = use <link>. */
+    function _layeredCss(url) { return _layerOn() === true && _isOziCss(url) ? _layerStyle(url) : null; }
+
+    if (typeof document !== 'undefined') {
+        // o Tailwind pode chegar depois (o build de navegador compila em seguida); o wire:navigate traz <link> novo
+        document.addEventListener('DOMContentLoaded', _syncLayer);
+        window.addEventListener('load', function () { setTimeout(_syncLayer, 0); });
+        document.addEventListener('livewire:navigated', _syncLayer);
     }
 
     // o ozi-satellite.js faz `(window.__oziSatellites = window.__oziSatellites || []).push({…})`: antes do core
@@ -879,6 +1009,8 @@
                 _deepMerge(_conf.classMap, userConfig.classMap);
             }
 
+            if (userConfig.theme || userConfig.cssLayer !== undefined || (userConfig.core && userConfig.core.urlBase)) _syncLayer();
+
             // v3.1.0: themeMode deixa de ser config morta. Só quando o host PASSA o campo —
             // o default 'auto' não é aplicado, para não apagar um <html data-ozi-theme-mode>.
             if (userConfig.themeMode && window.OziTheme) {
@@ -928,6 +1060,7 @@
         // [3.x] porta dos satélites (interno, congelado até a 4.0; ver [7b])
         _addPlugins: _addPlugins,
         _themeCss: _themeCss,
+        _layeredCss: _layeredCss,   // [7c]
         _checkSatellites: _checkSatellites,
         /** [B63] pela chave do plugin: null, ou o que o satélite dele pede e o core não atende */
         _satelliteCore: function (key) {

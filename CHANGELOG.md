@@ -18,6 +18,16 @@ listed where they changed.
   - Outside Livewire, `:value` and `old()` fill the field; a password is never written back.
   - `config('ozi-ui.blade')`: `theme` (`default`, `bootstrap5`, `tailwind`) and `classes` (`field`, `label`, `input`, `hint`).
     A `components/ozi-select.blade.php` in the app wins over the package's. `ozi:check --lint` counts the tags as plugin use.
+- **More Blade components** (3.0, layers 2 and 3): `<x-ozi-autocomplete>`, `<x-ozi-time>`, `<x-ozi-editor>`, `<x-ozi-modal>`,
+  `<x-ozi-sidebar>`, `<x-ozi-alert>`, `<x-ozi-alerts />`, `<x-ozi-check>`, `<x-ozi-auth-pass>` and `<x-ozi-auth-confirm>`.
+- **Your classes on the Blade components** (3.0, layer 4): `class` goes to the main element and `class:part` to an inner one
+  (`class:control`, `class:option`, `class:toolbar`, `class:body`...). An unknown part is an error that lists the valid ones.
+  - Without Blade, the parts a plugin builds are attributes: `data-ozi-select-class-option="py-3"`. They are read when the
+    component mounts.
+  - With `gehrisandro/tailwind-merge-laravel` installed, your class replaces the default one it contradicts (Tailwind only).
+- **`<x-ozi-badge>` and `<x-ozi-card>`** (3.0): CSS only, the same look in the three themes. In plain HTML,
+  `data-ozi-badge="success"` and `data-ozi-card`. Load them with `@oziStyles` (keys `badge` and `card`);
+  `ozi:check --lint` tells you when a view uses one and no `@oziStyles` loads it.
 - **`data-ozi-field`** (3.0): the frame of a field. A `data-ozi-error` on it applies to the field inside.
 - **A satellite declares the minimum core it needs** (3.0): `"core": "3.0"` in `ozi-satellite.json` (optional; works like
   Composer's `^3.0`, pre-releases included). When the page runs an older core, the browser warns in development and
@@ -276,6 +286,12 @@ listed where they changed.
   right list and where each plugin's settings go (`components`, `modules`, `behaviors`, `integrations`).
 
 ### Changed
+- **Tailwind 4: your utility classes now win over the CSS of ozi-ui** (3.0). With the `tailwind` theme and Tailwind 4 on the
+  page, the package CSS goes into the cascade layer `utilities.ozi`, so `class="py-6 rounded-none"` on a component works without
+  `!important`. A class that had no effect before may start to have one. What you write in `@layer components` still loses.
+  Three things always win: the red border of an invalid field, the color of its message and the room for the clock in
+  `ozi-time`. `oziConf({ cssLayer: false })` and `config('ozi-ui.css_layer')` = `false` go back to the old behavior; the
+  other themes and Tailwind 3 do not change.
 - **Required fields are announced as required by screen readers before any error:** `ozi-validate` puts
   `aria-required="true"` on every field with `data-ozi-required` (for radios, on the `role="radiogroup"` around them; in
   `ozi-editor`, on the editing area) and keeps it after a Livewire update. An `aria-required` written by the app is not

@@ -14,6 +14,7 @@
     'footer' => null,
 ])
 @php
+    [$attributes, , $partData] = \OziUI\Core\OziField::parts('modal', $attributes);
     if (!\OziUI\Core\OziField::filled($id)) {
         throw new InvalidArgumentException('<x-ozi-modal> needs an id: the button opens it with data-ozi-modal="#id"');
     }
@@ -28,9 +29,11 @@
         'static' => $static === false ? null : $static,
         'keep' => $keep === false ? null : $keep,
         // <<< manifest:attrs
-    ]);
+    ]) + $partData;
+    // a classe da tag é a do painel: o <template> não aparece
+    if (\OziUI\Core\OziField::filled($attributes->get('class'))) $root['data-ozi-modal-class-panel'] = html_entity_decode(trim((string) $attributes->get('class')), ENT_QUOTES);
 @endphp
-<template {{ $attributes->merge($root) }}>
+<template {{ $attributes->except('class')->merge($root) }}>
     {{ $slot }}
     @if ($footer !== null)
         <footer>{{ $footer }}</footer>

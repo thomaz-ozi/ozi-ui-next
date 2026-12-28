@@ -38,7 +38,8 @@
             {"name": "data-ozi-sidebar-static", "type": "flag"},
             {"name": "data-ozi-sidebar-keep", "type": "flag"},
             {"name": "data-ozi-sidebar-id", "type": "string"},
-            {"name": "data-ozi-sidebar-close", "type": "flag"}
+            {"name": "data-ozi-sidebar-close", "type": "flag"},
+            {"name": "data-ozi-sidebar-class-{part}", "type": "string"}
         ],
         "events": [
             {"name": "ozi:sidebar-open", "detail": {"component": "'ozi-sidebar'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'template' | 'url' | 'element'", "kept": "boolean"}},
@@ -107,6 +108,7 @@
 
     var spec = {
         ns: 'sidebar',
+        partAttr: function (part) { return 'data-ozi-sidebar-class-' + part; },   // class:parte (B13)
         toggle: true,   // camada 3: o mesmo botão abre e fecha, com aria-expanded
         options: function (o) {
             var pos = POSITIONS[o.position] ? o.position : 'end';

@@ -158,7 +158,8 @@
             {"name": "data-ozi-auth-list-id", "type": "string"},
             {"name": "data-ozi-auth-dropdown", "type": "flag"},
             {"name": "data-ozi-auth-check", "type": "list"},
-            {"name": "data-ozi-auth-disable", "type": "list"}
+            {"name": "data-ozi-auth-disable", "type": "list"},
+            {"name": "data-ozi-auth-class-{part}", "type": "string"}
         ],
         "events": [
             {"name": "ozi:init", "detail": {"component": "'ozi-auth'", "name": "string | null", "value": "boolean | null", "source": "'user' | 'api'"}},
@@ -443,6 +444,7 @@
         var toggle = document.createElement('button');
         toggle.type = 'button';
         _classListOp(toggle, btnClass, 'add');
+        _part(toggle, input, 'toggle');
         toggle.setAttribute('aria-label', _t('auth.showPassword', 'Mostrar senha'));
         _addAttr(input, 'id', _newId('ozi-auth-campo'));
         toggle.setAttribute('aria-controls', input.id);
@@ -541,6 +543,12 @@
         return null;
     }
 
+    // [3.x B13] class:parte: classes do app numa parte (data-ozi-auth-class-{parte})
+    function _part(node, owner, part) {
+        var h = window.OziHelpers || (window.OZI && window.OZI.helpers);
+        return h && h._partClass ? h._partClass(node, owner, 'data-ozi-auth-class-' + part) : node;
+    }
+
     // wrap: <div class="ozi-auth-input-group"> input </div> (o mostrar/ocultar e o gerar moram nele)
     function _ensureGroup(input) {
         var parent = input.parentElement;
@@ -585,6 +593,7 @@
         var btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'ozi-auth-btn-generate';
+        _part(btn, pass, 'generate');
         // [3.x camada 3] só o ícone (dado, MDI); o nome vai no aria-label e no title
         var label = _t('auth.generate', 'Gerar senha');
         btn.setAttribute('aria-label', label);
@@ -793,8 +802,9 @@
 
             var dropdown = document.createElement('div');
             dropdown.className = 'ozi-auth-dropdown-menu ' + (extraClass || '');
+            _part(dropdown, input, 'dropdown');
             dropdown.id = _newId('ozi-auth-regras');   // alvo do aria-describedby do campo (AT-i)
-            rules.forEach(function (rule) { dropdown.appendChild(_buildDropdownItemEl(rule)); });
+            rules.forEach(function (rule) { dropdown.appendChild(_part(_buildDropdownItemEl(rule), input, 'dropdown-item')); });
             dropdown.addEventListener('mousedown', function () { clearTimeout(_ddBlur.get(input)); });
 
             input.insertAdjacentElement('afterend', dropdown);
@@ -919,6 +929,7 @@
         var outer = _outerOf(pass, form);
         var meter = document.createElement('div');
         meter.className = 'ozi-auth-meter';
+        _part(meter, pass, 'meter');
         meter.setAttribute('data-strength', '');
         var bar = document.createElement('div');
         bar.className = 'ozi-auth-meter-bar';
@@ -952,6 +963,7 @@
         if (!field || _caps.has(field)) return;
         var caps = document.createElement('div');
         caps.className = 'ozi-auth-caps';
+        _part(caps, field, 'caps');
         caps.setAttribute('aria-live', 'polite');
         _outerOf(field, form).insertAdjacentElement('afterend', caps);
         _keep(form, caps);

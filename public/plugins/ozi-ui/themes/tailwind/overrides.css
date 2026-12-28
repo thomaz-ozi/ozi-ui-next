@@ -167,14 +167,19 @@
 [data-ozi-validate-feedback].text-red-600,
 .ozi-autocomplete-feedback.text-red-600,
 .ozi-editor-feedback.text-red-600 {
-    color: var(--ozi-feedback-color);
+    color: var(--ozi-feedback-color) !important;   /* ver a nota sobre !important no bloco do inválido */
 }
 
 /* [FIX v1.0.3] O classMap.invalid deste tema é `border-red-500 text-red-600 ring-1 ring-red-500`,
  * aplicado no controle do select, no input do autocomplete e na raiz `.ozi-editor-wrap`.
  * A utility sozinha perde para a borda declarada acima e no CSS do componente (mesma
  * especificidade, carregados depois do Tailwind), então a cor de erro é reafirmada aqui.
- * Também cobrimos o marcador semântico `.ozi-invalid` (quem troca o classMap). */
+ * Também cobrimos o marcador semântico `.ozi-invalid` (quem troca o classMap).
+ *
+ * [3.x B47] No Tailwind 4 o CSS do OZI fica na camada `utilities.ozi` e as utilitárias o vencem. O `!important` daqui
+ * até o fim do arquivo é o que NÃO pode perder: a marca de inválido vence um `border-slate-300` do app, o texto de
+ * dentro do select e do editor não fica vermelho junto com a borda, e o relógio do campo de hora mantém o espaço
+ * dele. As cores se trocam pelos tokens. */
 .ozi-select-control.border-red-500,
 .ozi-select-control.ozi-invalid,
 .ozi-autocomplete-input.border-red-500,
@@ -187,7 +192,23 @@
 .ozi-editor-wrap.ozi-invalid .ozi-editor-content,
 .ozi-editor-wrap.ozi-invalid .ozi-editor-source,
 .ozi-editor-wrap.ozi-invalid .ozi-editor-toolbar {
-    border-color: var(--ozi-color-danger);
+    border-color: var(--ozi-color-danger) !important;
+}
+/* o campo comum: as duas são utilitárias, e o Tailwind põe slate, stone e zinc depois do red (a do app ganharia) */
+.border-red-500[aria-invalid="true"] { border-color: var(--ozi-color-danger) !important; }
+.ozi-select-control.border-red-500,
+.ozi-select-control.border-green-500.text-green-600,
+.ozi-autocomplete-input.border-red-500,
+.ozi-autocomplete-input.border-green-500.text-green-600 { color: var(--ozi-color-gray-900, #111827) !important; }
+.ozi-editor-wrap.border-red-500,
+.ozi-editor-wrap.border-green-500.text-green-600 { color: var(--ozi-editor-text) !important; }
+.ozi-editor-wrap.border-red-500 { box-shadow: var(--ozi-editor-shadow) !important; }
+/* válido: o select, o autocomplete e o editor não mudam a borda (só o inválido se destaca) */
+.ozi-select-control.border-green-500.text-green-600:not(:focus):not(:focus-within),
+.ozi-autocomplete-input.border-green-500.text-green-600:not(:focus) { border-color: var(--ozi-border-color) !important; }
+.ozi-editor-wrap.border-green-500.text-green-600 { border-color: var(--ozi-editor-border) !important; }
+.ozi-select-control.border-red-500:not(:focus):not(:focus-within) {
+    box-shadow: 0 calc(0.125 * var(--ozi-rem, 1rem)) calc(0.25 * var(--ozi-rem, 1rem)) rgba(0,0,0,0.075) !important;
 }
 
 /* ring vermelho no foco de um controle inválido (focus:ring-red-500) */
@@ -197,6 +218,13 @@
 .ozi-select-control.ozi-invalid:focus-within,
 .ozi-autocomplete-input.border-red-500:focus,
 .ozi-autocomplete-input.ozi-invalid:focus {
-    border-color: var(--ozi-color-danger);
-    box-shadow:   0 0 0 3px color-mix(in srgb, var(--ozi-color-danger) 35%, transparent);   /* ring red-500 */
+    border-color: var(--ozi-color-danger) !important;
+    box-shadow:   0 0 0 3px color-mix(in srgb, var(--ozi-color-danger) 35%, transparent) !important;   /* ring red-500 */
+}
+
+/* ─── CAMPO DE HORA — o espaço do relógio (class="px-3" não pode pôr o texto embaixo dele) ─── */
+
+.ozi-time-wrap.has-toggle > .ozi-time-input { padding-right: calc(2.25 * var(--ozi-rem, 1rem)) !important; }
+.ozi-time-wrap.has-toggle > .ozi-time-input:is(.ozi-invalid, .ozi-valid, .is-invalid, .is-valid) {
+    padding-right: calc(2.25 * var(--ozi-rem, 1rem) + 1.25em) !important;
 }

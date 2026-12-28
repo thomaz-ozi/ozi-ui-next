@@ -340,7 +340,8 @@
             {"name": "data-ozi-select-footer-label", "type": "string"},
             {"name": "data-ozi-select-footer-icon", "type": "string"},
             {"name": "data-ozi-select-footer-call", "type": "string"},
-            {"name": "data-ozi-select-log", "type": "bool", "default": false}
+            {"name": "data-ozi-select-log", "type": "bool", "default": false},
+            {"name": "data-ozi-select-class-{part}", "type": "string"}
         ],
         "events": [
             {"name": "ozi:change", "detail": {"component": "'ozi-select'", "name": "string", "value": "string | null | string[]", "items": "object[]", "source": "'user' | 'api'"}},
@@ -516,6 +517,12 @@
             });
         }
         return el;
+    }
+
+    // [3.x B13] class:parte: classes do app numa parte (data-ozi-select-class-{parte})
+    function _part(node, owner, part) {
+        var h = window.OziHelpers || (window.OZI && window.OZI.helpers);
+        return h && h._partClass ? h._partClass(node, owner, 'data-ozi-select-class-' + part) : node;
     }
 
     function _classListOp(el, classString, method) {
@@ -853,6 +860,8 @@
             'aria-invalid':  'false'
         });
 
+        _part(this.control, this.root, 'control');
+
         this.valueEl = _make('div', { class: 'ozi-select-value' });
         var actions  = _make('div', { class: 'ozi-select-actions' });
         this.clearBtn  = _make('button', { type: 'button', class: 'ozi-select-clear',  'aria-label': _t('select.clearSelection', 'Limpar seleção') });
@@ -870,7 +879,7 @@
         this.control.appendChild(this.valueEl);
         this.control.appendChild(actions);
 
-        this.dropdown = _make('div', { class: 'ozi-select-dropdown' });
+        this.dropdown = _part(_make('div', { class: 'ozi-select-dropdown' }), this.root, 'dropdown');
         this._makePopover();   // [3.x S8; K5 camada 2: pelo OZI.helpers.popover]
         var searchWrap = _make('div', { class: 'ozi-select-search-wrap' });
         // [3.x S1] sem `name`: o texto da busca não vai no envio do formulário (na 2.x ia como <chave>_select_search)
@@ -883,6 +892,8 @@
             'aria-controls':     listId,
             'aria-autocomplete': 'list'
         });
+
+        _part(this.search, this.root, 'search');
 
         if (this.searchIcon) {
             var searchIconWrap = _make('span', { class: 'ozi-select-search-icon', 'aria-hidden': 'true' });
@@ -898,7 +909,7 @@
 
         // [FIX-A] fallback neutro OZI em vez de 'invalid-feedback' (BS5)
         var feedbackClass = _classMap('feedback', 'ozi-feedback');
-        this.feedback = _make('div', { class: feedbackClass + ' ozi-select-feedback', id: this.uid + '-feedback' });
+        this.feedback = _part(_make('div', { class: feedbackClass + ' ozi-select-feedback', id: this.uid + '-feedback' }), this.root, 'feedback');
         this.feedback.textContent = _requiredMessageOf(this.root);
         // [3.x D13, #46 V5] a mensagem de erro é a descrição do campo
         // [3.x B13] a dica do campo (aria-describedby da raiz) vem antes
@@ -1040,7 +1051,7 @@
         this.footerSlot = document.querySelector('template[data-ozi-select-footer="' + this.key + '"]');
         if (!this.footerSlot && !this.footerLabel) return;   // sem rodapé configurado
 
-        this.footer = _make('div', { class: 'ozi-select-footer' });
+        this.footer = _part(_make('div', { class: 'ozi-select-footer' }), this.root, 'footer');
 
         if (this.footerSlot) {
             // modo SLOT: move o conteúdo (nós reais) do <template> p/ o rodapé. Conteúdo de
@@ -1567,6 +1578,7 @@
             role:         'option',
             'aria-selected': 'false'
         });
+        _part(option, this.root, 'option');
         var content = _make('div', { class: 'ozi-select-option-content' });
         var ph = _make('div', { class: 'ozi-select-option-image is-no-image' });
         ph.style.width = this.imageWidth; ph.style.height = this.imageHeight;
@@ -1631,6 +1643,7 @@
             role:          'option',
             'aria-selected': selected ? 'true' : 'false'
         });
+        _part(option, this.root, 'option');
         if (item.optionClass && String(item.optionClass).trim()) {
             _classListOp(option, String(item.optionClass).trim(), 'add');
         }
@@ -1707,7 +1720,7 @@
         } else {
             var tagsWrap = _make('div', { class: 'ozi-select-tags' }); var self = this;
             this.selectedItems.forEach(function (item) {
-                var tag = _make('span', { class: 'ozi-select-tag' });
+                var tag = _part(_make('span', { class: 'ozi-select-tag' }), self.root, 'tag');
                 if (item.image) {
                     var img = _make('img', { class: 'ozi-select-tag-image', src: item.image, alt: item.label || '' });
                     img.style.width = self.imageWidth; img.style.height = self.imageHeight;

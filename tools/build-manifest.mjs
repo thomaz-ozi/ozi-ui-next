@@ -554,7 +554,8 @@ for (const m of manifests) {
         const listOf = (k) => ((tune.match(new RegExp(`\\b${k}=(\\S+)`)) || [])[1] || '').split(',').filter(Boolean);
         const skip = listOf('skip'), rename = Object.fromEntries(listOf('rename').map((p) => p.split(':')));
         const all = (d.attributes || [])
-            .filter((a) => !a.shared && !a.on && a.name !== base && !/^\*\*Nome antigo/.test(a.desc['pt-BR'] || ''))
+            // a família -class-{part} não é propriedade: na tag ela é class:parte (OziField::parts)
+            .filter((a) => !a.shared && !a.on && a.name !== base && !a.name.endsWith('-class-{part}') && !/^\*\*Nome antigo/.test(a.desc['pt-BR'] || ''))
             .flatMap(expandNames).map((n) => n.slice(base.length + 1));
         for (const n of [...skip, ...Object.keys(rename)]) if (!all.includes(n)) fail(`${d.plugin}.blade.php: "${n}" no comentário manifest: não é atributo do manifesto`);
         const names = all.filter((n) => !skip.includes(n));

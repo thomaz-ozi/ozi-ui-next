@@ -16,7 +16,8 @@
     "note": { "pt-BR": "Obrigatório e mensagem pelos atributos comuns do `ozi-validate`: `data-ozi-required` (sem valor liga, `=\"false\"` desliga) e `data-ozi-required-message`. Sem mensagem, vale a chave `select.requiredMessage`.", "en": "Required and its message use the common `ozi-validate` attributes: `data-ozi-required` (no value turns it on, `=\"false\"` turns it off) and `data-ozi-required-message`. Without a message, the `select.requiredMessage` key is used.", "es": "Obligatorio y mensaje por los atributos comunes de `ozi-validate`: `data-ozi-required` (sin valor activa, `=\"false\"` desactiva) y `data-ozi-required-message`. Sin mensaje, vale la clave `select.requiredMessage`." } },
   { "id": "remote", "title": { "pt-BR": "Busca remota", "en": "Remote search", "es": "Búsqueda remota" },
     "note": { "pt-BR": "Na 2.x estes atributos se chamavam `data-ozi-select-zld-*`. Os nomes antigos ainda funcionam e avisam no console em desenvolvimento; saem na 4.0.", "en": "In 2.x these attributes were called `data-ozi-select-zld-*`. The old names still work and warn in the console in development; removed in 4.0.", "es": "En la 2.x estos atributos se llamaban `data-ozi-select-zld-*`. Los nombres antiguos todavía funcionan y avisan en la consola en desarrollo; se eliminan en la 4.0." } },
-  { "id": "extras", "title": { "pt-BR": "Creatable, rodapé e histórico", "en": "Creatable, footer and history", "es": "Creatable, pie e historial" } }
+  { "id": "extras", "title": { "pt-BR": "Creatable, rodapé e histórico", "en": "Creatable, footer and history", "es": "Creatable, pie e historial" } },
+  {"id":"classes","title":{"pt-BR":"Classes nas partes","en":"Classes on the parts","es":"Clases en las partes"}}
  ],
  "attributes": [
   { "name": "data-ozi-select", "group": "identity", "type": "string", "required": true,
@@ -113,7 +114,8 @@
   { "name": "data-ozi-select-footer-call", "group": "extras", "type": "string", "readBy": "livewire",
     "desc": { "pt-BR": "Método Livewire chamado no clique do botão de rodapé", "en": "Livewire method called when the footer button is clicked", "es": "Método de Livewire llamado al hacer clic en el botón de pie" } },
   { "name": "data-ozi-select-log", "group": "extras", "type": "bool", "default": false,
-    "desc": { "pt-BR": "Grava no histórico do `OZI.inspect()` o `init()`, o `destroy()` (com quem chamou) e cada busca remota deste select. Só em desenvolvimento", "en": "Records in the `OZI.inspect()` history this select's `init()`, `destroy()` (with the caller) and each remote search. Development only", "es": "Graba en el historial de `OZI.inspect()` el `init()`, el `destroy()` (con quién lo llamó) y cada búsqueda remota de este select. Solo en desarrollo" } }
+    "desc": { "pt-BR": "Grava no histórico do `OZI.inspect()` o `init()`, o `destroy()` (com quem chamou) e cada busca remota deste select. Só em desenvolvimento", "en": "Records in the `OZI.inspect()` history this select's `init()`, `destroy()` (with the caller) and each remote search. Development only", "es": "Graba en el historial de `OZI.inspect()` el `init()`, el `destroy()` (con quién lo llamó) y cada búsqueda remota de este select. Solo en desarrollo" } },
+  {"name":"data-ozi-select-class-{part}","variants":["control","dropdown","search","option","tag","footer","feedback"],"group":"classes","type":"string","example":"rounded-lg shadow-xl","desc":{"pt-BR":"Classes suas numa parte que o OZI monta, no elemento do componente. Somam às do OZI. No Blade: `class:control=\"…\"`","en":"Your classes on a part that OZI builds, on the component element. They add to the OZI ones. In Blade: `class:control=\"…\"`","es":"Sus clases en una parte que OZI monta, en el elemento del componente. Se suman a las de OZI. En Blade: `class:control=\"…\"`"}}
  ],
  "shared": ["data-ozi-required", "data-ozi-required-message"],
  "internal": ["data-ozi-select-action", "data-ozi-select-creatable-option", "data-ozi-select-generated-hidden"],

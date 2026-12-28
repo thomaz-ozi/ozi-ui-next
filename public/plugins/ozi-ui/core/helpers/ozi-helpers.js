@@ -1113,6 +1113,13 @@
         classNames:     classNames,
 
         // [5b] destaque do termo (3.x, #49 A9)
+        // [3.x B13] classes do app para uma parte que o plugin monta: `attr` = o atributo (data-ozi-select-class-option)
+        // no elemento do componente. Soma às classes do OZI; devolve o nó.
+        _partClass: function (node, owner, attr) {
+            var v = owner && owner.getAttribute ? String(owner.getAttribute(attr) || '').trim() : '';
+            if (node && v) node.classList.add.apply(node.classList, v.split(/\s+/));
+            return node;
+        },
         highlight:      highlight,
         unhighlight:    unhighlight,
 

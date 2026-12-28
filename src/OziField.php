@@ -8,6 +8,7 @@ use DateInterval;
 use DateTimeInterface;
 use Illuminate\Contracts\Support\MessageBag;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use Illuminate\Support\ViewErrorBag;
@@ -93,14 +94,89 @@ final class OziField
         return $text !== null && $text !== false && trim((string) $text) !== '';
     }
 
-    /** Classe de uma parte (`field`, `label`, `input`, `hint`, `check`, `checkInput`, `checkLabel`): config → tema. */
-    public static function css(string $part): string
+    /**
+     * Classe de uma parte (`field`, `label`, `input`, `hint`, `check`, `checkInput`, `checkLabel`): config → tema, mais a
+     * do app (`class:parte`).
+     */
+    public static function css(string $part, string $app = ''): string
     {
-        $own = config('ozi-ui.blade.classes.' . $part);
-        if ($own !== null) return (string) $own;
+        $own   = config('ozi-ui.blade.classes.' . $part);
         $theme = (string) config('ozi-ui.blade.theme', 'default');
+        $base  = $own !== null ? (string) $own : (self::CLASSES[$theme] ?? self::CLASSES['default'])[$part];
 
-        return (self::CLASSES[$theme] ?? self::CLASSES['default'])[$part];
+        return self::join($base, $app);
+    }
+
+    /**
+     * Padrão + classes do app. No Tailwind, com gehrisandro/tailwind-merge-laravel instalado, a do app tira do padrão a
+     * que diz o contrário (`px-3` + `px-6` = `px-6`); sem ele, e nos outros temas, as duas ficam.
+     */
+    private static function join(string $base, string $app): string
+    {
+        if ($base === '' || $app === '') return $base . $app;
+        if (config('ozi-ui.blade.theme') !== 'bootstrap5' && ComponentAttributeBag::hasMacro('twMerge')) {
+            return trim((string) (new ComponentAttributeBag(['class' => $app]))->twMerge($base)->get('class'));
+        }
+        return $base . ' ' . $app;
+    }
+
+    /** O `class` da tag junto do padrão (ver join), pronto para o elemento principal. */
+    public static function main(ComponentAttributeBag $attributes, string $base): ComponentAttributeBag
+    {
+        $class = self::join($base, trim((string) $attributes->get('class', '')));
+
+        return $class === '' ? $attributes : new ComponentAttributeBag(['class' => $class] + $attributes->getAttributes());
+    }
+
+    // ─── class:parte ─────────────────────────────────────────────────────────────────────────────
+
+    private const FRAME = ['field', 'label', 'hint'];
+
+    /** Partes por componente: `own` o Blade escreve; `js` o plugin monta e lê de data-ozi-{ns}-class-{parte} (manifesto). */
+    private const PARTS = [
+        'field'        => ['own' => ['label', 'hint']],
+        'input'        => ['own' => self::FRAME],
+        'select'       => ['own' => self::FRAME, 'js' => ['control', 'dropdown', 'search', 'option', 'tag', 'footer', 'feedback']],
+        'autocomplete' => ['own' => self::FRAME, 'js' => ['dropdown', 'option', 'empty', 'mark', 'feedback']],
+        'time'         => ['own' => self::FRAME, 'js' => ['toggle', 'dropdown', 'option', 'option-duration']],
+        'editor'       => ['own' => self::FRAME, 'js' => ['toolbar', 'group', 'button', 'content', 'source', 'popover', 'footer', 'counter', 'feedback']],
+        'modal'        => ['js' => ['header', 'title', 'body', 'footer', 'close']],
+        'sidebar'      => ['js' => ['header', 'title', 'body', 'footer', 'close']],
+        'alert'        => ['own' => ['title', 'icon'], 'js' => ['close']],
+        'check'        => ['own' => ['field', 'label', 'hint', 'item', 'input', 'item-label']],
+        'badge'        => ['own' => ['icon']],
+        'card'         => ['own' => ['header', 'title', 'icon', 'actions', 'body', 'footer']],
+        'auth-pass'    => ['own' => self::FRAME, 'js' => ['toggle', 'generate', 'meter', 'caps', 'dropdown', 'dropdown-item'], 'ns' => 'auth'],
+        'auth-confirm' => ['own' => self::FRAME, 'js' => ['toggle', 'caps', 'dropdown', 'dropdown-item'], 'ns' => 'auth'],
+    ];
+
+    /**
+     * Separa os `class:parte` da tag.
+     *
+     * @return array{0:ComponentAttributeBag,1:array<string,string>,2:array<string,string>}
+     *         os atributos sem eles; { parte: classes } das que o Blade escreve; os data-ozi-{ns}-class-{parte} das outras
+     */
+    public static function parts(string $tag, ComponentAttributeBag $attributes): array
+    {
+        $def  = self::PARTS[$tag] + ['own' => [], 'js' => [], 'ns' => $tag];
+        $own  = array_fill_keys($def['own'], '');
+        $data = $rest = [];
+        foreach ($attributes->getAttributes() as $key => $value) {
+            if (!str_starts_with((string) $key, 'class:')) {
+                $rest[$key] = $value;
+                continue;
+            }
+            $part = substr($key, 6);
+            if (!isset($own[$part]) && !in_array($part, $def['js'], true)) {
+                throw new InvalidArgumentException("<x-ozi-{$tag}>: unknown part \"{$key}\"; use class:"
+                    . implode(', class:', array_merge($def['own'], $def['js'])));
+            }
+            // `:class:option="…"` chega já escapado pelo Blade, e quem escreve escapa de novo ([&_svg]:size-4)
+            $class = html_entity_decode(trim(is_array($value) ? Arr::toCssClasses($value) : (is_bool($value) ? '' : (string) $value)), ENT_QUOTES);
+            if (isset($own[$part])) $own[$part] = $class;
+            elseif ($class !== '') $data["data-ozi-{$def['ns']}-class-{$part}"] = $class;
+        }
+        return [new ComponentAttributeBag($rest), $own, $data];
     }
 
     /** Valor do campo: null com wire:model (o Livewire põe); senão o old(), depois o `:value`. */
@@ -305,12 +381,20 @@ final class OziField
 
     private const ALERT_TYPES = ['primary', 'secondary', 'success', 'danger', 'warning', 'info', 'light', 'dark'];
 
-    /** Tipo do alert; `error` = `danger`, como no oziNotify(). */
-    public static function alertType(string $type): string
+    /** Cor do alert e do badge; `error` = `danger`, como no oziNotify(). */
+    public static function alertType(string $type, string $tag = 'alert'): string
     {
         if ($type === 'error') return 'danger';
         if (in_array($type, self::ALERT_TYPES, true)) return $type;
-        throw new InvalidArgumentException("<x-ozi-alert>: unknown type \"{$type}\"; use " . implode(', ', self::ALERT_TYPES) . ' or error');
+        throw new InvalidArgumentException("<x-ozi-{$tag}>: unknown type \"{$type}\"; use " . implode(', ', self::ALERT_TYPES) . ' or error');
+    }
+
+    /** Texto de um valor solto (badge): o enum mostra o `label()` dele, ou o nome; vazio = ''. Zero é valor. */
+    public static function text(mixed $value): string
+    {
+        if ($value instanceof UnitEnum) return method_exists($value, 'label') ? (string) $value->label() : $value->name;
+
+        return self::filled($value) ? trim((string) $value) : '';
     }
 
     /** Texto do alert (string) ou itens da lista (array); vazio = ''. */

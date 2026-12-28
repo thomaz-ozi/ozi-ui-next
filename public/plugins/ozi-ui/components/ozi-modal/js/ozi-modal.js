@@ -42,7 +42,8 @@
             {"name": "data-ozi-modal-static", "type": "flag"},
             {"name": "data-ozi-modal-keep", "type": "flag"},
             {"name": "data-ozi-modal-id", "type": "string"},
-            {"name": "data-ozi-modal-close", "type": "flag"}
+            {"name": "data-ozi-modal-close", "type": "flag"},
+            {"name": "data-ozi-modal-class-{part}", "type": "string"}
         ],
         "events": [
             {"name": "ozi:modal-open", "detail": {"component": "'ozi-modal'", "name": "string", "value": "null | boolean", "source": "'user' | 'api'", "content": "'template' | 'url' | 'element' | 'confirm' | 'alert'", "kept": "boolean"}},
@@ -88,6 +89,7 @@
 
     var spec = {
         ns: 'modal',
+        partAttr: function (part) { return 'data-ozi-modal-class-' + part; },   // class:parte (B13)
         options: function (o) {
             var size = SIZES[o.size] ? o.size : 'md';
             var classes = ['ozi-modal--' + size];

@@ -20,6 +20,7 @@
     'disabled' => null,
 ])
 @php
+    [$attributes, $css] = \OziUI\Core\OziField::parts('check', $attributes);
     $field = \OziUI\Core\OziField::make('check', $name, $id, $hint, $attributes, $errors ?? null);
     $items = \OziUI\Core\OziField::select(\OziUI\Core\OziField::options('check', $options, ['value' => $optionValue, 'label' => $optionLabel]), $field->value($value));
     $rule = \OziUI\Core\OziField::required($required, $requiredMessage);
@@ -31,7 +32,7 @@
     $isModel = fn ($v, $k) => (bool) preg_match('/^(wire:model|x-model)(\.|$)/', $k);
     $off = $disabled !== null && $disabled !== false;
     $group = $field->id;
-    $box = fn (array $own) => $attributes->filter($isModel)->class(\OziUI\Core\OziField::css('checkInput'))
+    $box = fn (array $own) => $attributes->filter($isModel)->class(\OziUI\Core\OziField::css('checkInput', $css['input']))
         ->merge(['type' => 'checkbox', 'disabled' => $off] + $own);
     $root = ['id' => $field->id, 'role' => 'group'] + \OziUI\Core\OziField::data('check', [
         // >>> manifest:attrs gerado por tools/build-manifest.mjs, não editar à mão
@@ -45,9 +46,9 @@
     $frame = ['data-ozi-field' => ''] + array_filter(['data-ozi-error' => $field->error]);
     $plainName = preg_replace('/\[\]$/', '', $name ?? $field->name);
 @endphp
-<div {{ $attributes->only('wire:key')->class(\OziUI\Core\OziField::css('field'))->merge($frame) }}>
+<div {{ $attributes->only('wire:key')->class(\OziUI\Core\OziField::css('field', $css['field']))->merge($frame) }}>
     @if (\OziUI\Core\OziField::filled($label))
-        <div class="{{ \OziUI\Core\OziField::css('label') }}" id="{{ $field->id }}-label">{{ $label }}</div>
+        <div class="{{ \OziUI\Core\OziField::css('label', $css['label']) }}" id="{{ $field->id }}-label">{{ $label }}</div>
     @endif
     @if (!$field->bound)
         {{-- nenhuma marcada: o navegador não manda nada; com este campo o servidor recebe vazio --}}
@@ -55,19 +56,19 @@
     @endif
     <div {{ $attributes->except('wire:key')->filter(fn ($v, $k) => !$isModel($v, $k))->merge($root) }}>
         @if (\OziUI\Core\OziField::filled($all))
-            <div class="{{ \OziUI\Core\OziField::css('check') }}">
-                <input {{ (new \Illuminate\View\ComponentAttributeBag())->class(\OziUI\Core\OziField::css('checkInput'))->merge(['type' => 'checkbox', 'id' => $field->id . '-all', 'data-ozi-check-group' => $group, 'disabled' => $off]) }}>
-                <label class="{{ \OziUI\Core\OziField::css('checkLabel') }}" for="{{ $field->id }}-all">{{ $all }}</label>
+            <div class="{{ \OziUI\Core\OziField::css('check', $css['item']) }}">
+                <input {{ (new \Illuminate\View\ComponentAttributeBag())->class(\OziUI\Core\OziField::css('checkInput', $css['input']))->merge(['type' => 'checkbox', 'id' => $field->id . '-all', 'data-ozi-check-group' => $group, 'disabled' => $off]) }}>
+                <label class="{{ \OziUI\Core\OziField::css('checkLabel', $css['item-label']) }}" for="{{ $field->id }}-all">{{ $all }}</label>
             </div>
         @endif
         @foreach ($items as $i => $item)
-            <div class="{{ \OziUI\Core\OziField::css('check') }}" wire:key="{{ $field->id }}-{{ $item['value'] }}">
+            <div class="{{ \OziUI\Core\OziField::css('check', $css['item']) }}" wire:key="{{ $field->id }}-{{ $item['value'] }}">
                 <input {{ $box(['id' => $field->id . '-' . $i, 'name' => $plainName . '[]', 'value' => (string) $item['value'], 'data-ozi-check-item' => $group, 'checked' => !empty($item['selected'])]) }}>
-                <label class="{{ \OziUI\Core\OziField::css('checkLabel') }}" for="{{ $field->id }}-{{ $i }}">{{ $item['label'] }}</label>
+                <label class="{{ \OziUI\Core\OziField::css('checkLabel', $css['item-label']) }}" for="{{ $field->id }}-{{ $i }}">{{ $item['label'] }}</label>
             </div>
         @endforeach
     </div>
     @if ($field->hintId)
-        <small class="{{ \OziUI\Core\OziField::css('hint') }}" id="{{ $field->hintId }}">{{ $hint }}</small>
+        <small class="{{ \OziUI\Core\OziField::css('hint', $css['hint']) }}" id="{{ $field->hintId }}">{{ $hint }}</small>
     @endif
 </div>
