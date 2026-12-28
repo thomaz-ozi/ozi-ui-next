@@ -509,9 +509,10 @@ class BladeComponentsTest extends TestCase
         $caixas = $x->query('//input[@name="tags[]"]');
         $this->assertSame(2, $caixas->length);
         $this->assertSame([false, true], [$caixas->item(0)->hasAttribute('checked'), $caixas->item(1)->hasAttribute('checked')]);
-        $this->assertSame('ozi-tags', $caixas->item(1)->getAttribute('data-ozi-check-item'));
+        $this->assertSame('tags', $caixas->item(1)->getAttribute('data-ozi-check-item'));   // o `name` do ozi:change
+        $this->assertNotNull($this->el($x, '//div[@id="ozi-tags" and @data-ozi-check-scope]//input[@data-ozi-check-group]'));
         $this->el($x, '//label[@for="ozi-tags-1" and text()="Dois"]');
-        $todas = $this->el($x, '//input[@data-ozi-check-group="ozi-tags"]');
+        $todas = $this->el($x, '//input[@data-ozi-check-group="tags"]');
         $this->assertFalse($todas->hasAttribute('name'));
         // o vazio vem antes das caixas: a última vale
         $this->el($x, '//input[@type="hidden" and @name="tags" and @value=""]/following::input[@name="tags[]"][1]');

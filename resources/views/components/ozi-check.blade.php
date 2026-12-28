@@ -31,10 +31,11 @@
     // o modelo é de cada caixa; o resto dos atributos, do elemento que contém a lista
     $isModel = fn ($v, $k) => (bool) preg_match('/^(wire:model|x-model)(\.|$)/', $k);
     $off = $disabled !== null && $disabled !== false;
-    $group = $field->id;
+    // o nome do grupo é o do campo (o `name` do ozi:change, como no select); o escopo separa duas listas de mesmo nome
+    $group = $field->name;
     $box = fn (array $own) => $attributes->filter($isModel)->class(\OziUI\Core\OziField::css('checkInput', $css['input']))
         ->merge(['type' => 'checkbox', 'disabled' => $off] + $own);
-    $root = ['id' => $field->id, 'role' => 'group'] + \OziUI\Core\OziField::data('check', [
+    $root = ['id' => $field->id, 'role' => 'group', 'data-ozi-check-scope' => ''] + \OziUI\Core\OziField::data('check', [
         // >>> manifest:attrs gerado por tools/build-manifest.mjs, não editar à mão
         'min' => $min,
         'max' => $max,
