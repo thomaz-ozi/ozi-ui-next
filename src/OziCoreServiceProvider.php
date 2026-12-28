@@ -6,6 +6,7 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Route;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use OziUI\Core\Commands\OziAgentsCommand;
 use OziUI\Core\Commands\OziCheckCommand;
 use OziUI\Core\Commands\OziUpgradeCommand;
 
@@ -49,7 +50,7 @@ class OziCoreServiceProvider extends ServiceProvider
         $this->registerAssetRoute();
 
         if ($this->app->runningInConsole()) {
-            $this->commands([OziCheckCommand::class, OziUpgradeCommand::class]);
+            $this->commands([OziCheckCommand::class, OziUpgradeCommand::class, OziAgentsCommand::class]);
         }
 
         // 3.x (K1 camada 5): o hospedeiro das camadas Livewire, só com o Livewire instalado (ele é opcional)

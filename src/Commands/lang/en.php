@@ -92,4 +92,15 @@ return [
     'upgrade.row_fixed'    => 'fixes ({n})',
     'upgrade.row_added'    => 'new ({n})',
     'upgrade.details'      => 'Details: vendor/ozi-ui/core/CHANGELOG.md',
+
+    // ── ozi:agents ──
+    'agents.description'   => 'Shows the ozi-ui rules for AI assistants (--write saves them in AGENTS.md)',
+    'agents.opt.write'     => 'Saves the text in the AGENTS.md of the app, only between the ozi-ui marks',
+    'agents.created'       => 'AGENTS.md created with the ozi-ui rules.',
+    'agents.updated'       => 'AGENTS.md: ozi-ui rules updated; the rest of the file was not changed.',
+    'agents.same'          => 'AGENTS.md already has the rules of the installed version.',
+    'agents.boost'         => 'AGENTS.md already has the ozi-ui rules without the marks (Laravel Boost puts them there): nothing was written.',
+    'agents.marks'         => 'AGENTS.md: the marks {start} and {end} must appear once each, in this order. Nothing was written.',
+    'agents.unreadable'    => 'AGENTS.md could not be read as UTF-8. Nothing was written.',
+    'agents.not_written'   => 'AGENTS.md could not be written: check the permissions.',
 ];

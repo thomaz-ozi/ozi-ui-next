@@ -28,6 +28,11 @@ listed where they changed.
 - **`<x-ozi-badge>` and `<x-ozi-card>`** (3.0): CSS only, the same look in the three themes. In plain HTML,
   `data-ozi-badge="success"` and `data-ozi-card`. Load them with `@oziStyles` (keys `badge` and `card`);
   `ozi:check --lint` tells you when a view uses one and no `@oziStyles` loads it.
+- **`examples/`** (3.0): complete, tested files for each Blade component (view and Livewire class: simple, remote, edit...), and a
+  plain form with controller. They come with the package, in `vendor/ozi-ui/core/examples/`; the app does not load them.
+- **`php artisan ozi:agents`** (3.0): shows the ozi-ui rules for AI assistants, the same text Laravel Boost reads. `--write` saves
+  it in the app's `AGENTS.md`, only between `<!-- ozi-ui:start -->` and `<!-- ozi-ui:end -->`. The text was rewritten for 3.0: the
+  tags first, what not to do, and the examples of the installed version.
 - **`data-ozi-field`** (3.0): the frame of a field. A `data-ozi-error` on it applies to the field inside.
 - **A satellite declares the minimum core it needs** (3.0): `"core": "3.0"` in `ozi-satellite.json` (optional; works like
   Composer's `^3.0`, pre-releases included). When the page runs an older core, the browser warns in development and

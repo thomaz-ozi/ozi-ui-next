@@ -272,6 +272,8 @@ Full documentation: **[oziui.com/en/docs](https://oziui.com/en/docs/introduction
 - [llms.txt](https://oziui.com/llms.txt): a short summary of the package for AI coding agents
 - Laravel Boost: the package ships Boost guidelines (`resources/boost/guidelines/core.blade.php`); run
   `php artisan boost:install` (or `boost:update`) and pick `ozi-ui/core`
+- Without Boost: `php artisan ozi:agents` shows the same text, and `--write` saves it in your `AGENTS.md`, between two marks
+- [`examples/`](examples): complete Blade and Livewire files of each component, also in `vendor/ozi-ui/core/examples/`
 
 ## Background
 

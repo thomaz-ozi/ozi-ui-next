@@ -1,107 +1,121 @@
 @verbatim
 ## ozi-ui (`ozi-ui/core`)
 
-Declarative UI plugins for Blade and Livewire 3/4: select, rich-text/Markdown editor, validation,
-autocomplete, search, hierarchical checkboxes, toggle, alerts and data loading (audio is the satellite package
-`ozi-ui/audio`). Plain JavaScript, no
-npm, no build step, no jQuery. Configuration is by `data-ozi-*` attributes.
+Form fields and UI for Laravel Blade and Livewire 3/4, written as Blade tags: `<x-ozi-select>`, `<x-ozi-input>`...
+Plain JavaScript: no npm, no build step, no jQuery. The layout loads it with `@oziStyles` and `@oziScripts`.
 
-### Rules
+### Before you write
 
-- Use the ozi-ui component instead of writing your own: `ozi-select` (custom select), `ozi-autocomplete`
-  (input with suggestions), `ozi-editor` (rich text or Markdown), `ozi-validate`, `ozi-search` (live
-  filter), `ozi-check` (switch → group → items checkboxes; it has NO radio buttons), `ozi-toggle`
-  (show/hide), `ozi-alert` (`data-ozi-alert="danger"`: an alert box, closable), `ozi-modal` / `ozi-sidebar`
-  (`data-ozi-modal="#template"` or `data-ozi-modal="/route"` on a button: a dialog or an offcanvas panel; a route returns an HTML fragment, its `<script>` does not run), `ozi-loaddata` (`data-zld-*`: send fields, put the answer in the page); `ozi-audio` only when
-  `ozi-ui/audio` is installed (its manifest is `vendor/ozi-ui/audio/public/ozi-audio.manifest.json`).
-- Never invent attribute names. Every attribute is listed in the plugin manifest, e.g.
-  `vendor/ozi-ui/core/public/plugins/ozi-ui/components/ozi-select/ozi-select.manifest.json`
-  (also `modules/ozi-validate/`, `modules/ozi-loaddata/`, `behaviors/ozi-toggle/`, `behaviors/ozi-alert/`, `components/ozi-modal/`, `components/ozi-sidebar/`,
-  `integrations/adapters/ozi-livewire.manifest.json`). An attribute that is not there does not exist.
-- On/off attributes need a value: `data-ozi-required="true"`, not a bare `data-ozi-required`.
-- Load only what the page uses, with the keys of the directives (dependencies come along):
-  `@oziStyles(['select', 'editor'])` in the `<head>` and `@oziScripts(['select', 'editor', 'livewire'])`.
-- Listen to changes with `addEventListener('ozi:change', e => e.detail)`;
-  `detail = { component, name, value, source }` (`source` is `'user'` or `'api'`).
-- `ozi-copy` and `ozi-paste` were removed in 2.0: write the small Alpine snippet instead
-  (`navigator.clipboard.writeText(...)`; to paste, set the value and dispatch `input` + `change`).
-- No component authorizes anything: validate and authorize every value again on the server.
-- HTML from `data-ozi-editor-html` is sanitized in the browser; sanitize again on the server before
-  `{!! !!}`. Markdown (`data-ozi-editor-md`): render with
-  `Str::markdown($text, ['html_input' => 'strip', 'allow_unsafe_links' => false])`.
+1. **Open the example** of the installed version in `vendor/ozi-ui/core/examples/` and start from it. Each scenario is a
+   complete file pair: `select/edit.blade.php` (view) and `select/Edit.php` (Livewire class).
+2. **Never invent an option.** The options of a tag are the `@props` at the top of its file, e.g.
+   `vendor/ozi-ui/core/resources/views/components/ozi-select.blade.php` (`valuePlaceholder` is written `value-placeholder`). What
+   each one does is in the manifest of the plugin, as `data-ozi-select-value-placeholder`:
+   `vendor/ozi-ui/core/public/plugins/ozi-ui/components/ozi-select/ozi-select.manifest.json`. An invented option does nothing and
+   gives no error.
+3. **Run `php artisan ozi:check --lint`** after editing views and fix what it reports.
 
-### Livewire
+| Tag | Use it for | Examples |
+|---|---|---|
+| `<x-ozi-select>` | one or many from a list, remote search | `select/` |
+| `<x-ozi-autocomplete>` | typing with suggestions | `autocomplete/` |
+| `<x-ozi-input>` | any native `<input>` with label, hint and error | `input/` |
+| `<x-ozi-field>` | the same frame around your own `<textarea>`, radios or file | `input/field.blade.php` |
+| `<x-ozi-time>` | time of day, duration, start and end | `time/` |
+| `<x-ozi-editor>` | rich text, or Markdown with `markdown` | `editor/` |
+| `<x-ozi-check>` | a list of checkboxes, with "all" | `check/` |
+| `<x-ozi-auth-pass>`, `<x-ozi-auth-confirm>` | passwords | `auth/` |
+| `<x-ozi-modal>`, `<x-ozi-sidebar>` | dialog and side panel | `modal/`, `sidebar/` |
+| `<x-ozi-alert>`, `<x-ozi-alerts />` | a notice on the page; the session messages, once in the layout | `alert/` |
+| `<x-ozi-badge>`, `<x-ozi-card>` | a status label; a box with title, actions and footer | `badge/`, `card/` |
 
-Add `'livewire'` to `@oziScripts` and wrap the component in `wire:ignore`. Preferred binding:
-`data-ozi-livewire-native="#input-id"` pointing to a hidden `<input wire:model...>`, so `.live`,
-`.debounce` and `.lazy` apply. `data-ozi-livewire-model="property"` (sets the property directly) also
-works. Multiple selects bind to an `array` property. Dependent selects (State → City): put the
-child's `wire:ignore` inside a `wire:key` that includes the parent value and clear the child in
-`updated...()`; do not use `data-ozi-livewire-options-event` for that.
+A plain form (controller, `old()`, `$errors`) is in `form/`. Fields take `name`, `label`,
+`hint` and `required` (in `<x-ozi-field>`, `required` goes on your control). Outside Livewire, `:value` is the current value; never
+for a password.
 
-<code-snippet name="ozi-select bound to a Livewire property" lang="blade">
-@oziScripts(['select', 'livewire'])
+```blade
+<x-ozi-select name="state" label="State" :options="['CA' => 'California', 'NY' => 'New York']" wire:model="state" required />
+<x-ozi-input name="email" label="E-mail" type="email" hint="We send the invoice here" wire:model="email" required />
+```
 
-<input id="state-input" type="hidden" wire:model.live="state">
-<div wire:ignore>
-    <div data-ozi-select="state"
-         data-ozi-livewire-native="#state-input"
-         data-ozi-select-value-placeholder="Pick a state"
-         data-ozi-select-required="true"></div>
-    <script type="application/json" data-ozi-select-options="state">@json($states)</script>
-</div>
-</code-snippet>
+`:options` takes a list, an associative array or `pluck()`, `Enum::cases()`, or models with `option-label="name"` (required
+for models; only the named fields reach the HTML).
 
-A Livewire component inside a modal or sidebar: put `<livewire:ozi-layer-host />` once in the layout,
-`use OziUI\Core\Livewire\WithOziLayers;` in the component and call
-`$this->oziModal('clients.form', ['clientId' => $id], title: 'Edit client')` (or `oziSidebar(...)`, options
-named like the attributes without the prefix: `noBackdrop`, `keep`, `size`). Inside the layer, `$this->oziClose()`
-closes it; send results with `$this->dispatch(...)`. Do not dispatch `ozi-layer-open` by hand: the request is
-signed, so use the trait or `OziUI\Core\OziLayer::modal()`. The layer component renders its own buttons; mark the
-one that should get the focus with `autofocus`.
+Your classes: `class` goes to the main element and `class:part` to an inner one (`class:label`, `class:control`). A wrong part
+is an error that lists the valid ones.
 
-For a yes/no question in JS, use the ready-made dialog instead of the browser's `confirm()`:
-`if (await OZI.behaviors.confirm.ask('Delete this client?', { variant: 'danger', okText: 'Delete' })) { ... }`
-(keys `confirm`, which brings `modal`). It resolves `true` only on OK; Esc, the X and a click outside give `false`.
-`await OZI.behaviors.alert.open(message)` (keys `alert` and `modal`) shows a dialog with one OK button; without the
-`modal` key it rejects. The message is plain text (HTML is not rendered; `\n` is a line break). There is no
-`OZI.components.modal.confirm()`/`.alert()`: each name belongs to the plugin that owns it.
-Without JS, put `data-ozi-confirm="Delete this client?"` on the button, link or `<form>` (add the `confirm` key
-to `@oziScripts`); `data-ozi-confirm-variant="danger"` and `data-ozi-confirm-ok="Delete"` are optional. It works with
-`wire:click`, `wire:submit` and `ozi-load`, and on a form it asks only after `ozi-validate` passes.
-Livewire's own `wire:confirm="..."` also shows this dialog when the `livewire` group is loaded.
+### Do not
 
-From a Livewire component, with the `WithOziLayers` trait: `$this->oziAlert('Client deleted.', variant: 'success')`
-and `$this->oziConfirm('Delete this client?', then: 'delete', params: [$id], variant: 'danger', okText: 'Delete')`
-(on OK the browser calls `delete($id)` on the same component). The confirmed method must check authorization
-again: anyone can call a public Livewire method. From a JSON response handled by `ozi-load`, return the actions
-`{ "type": "alert", "message": "Saved." }` or `{ "type": "confirm", "message": "Overwrite?", "then": [...] }`;
-the actions after a dialog wait for it to close.
+- **Do not write `@error` under a tag.** It already shows the server error; the message would appear twice.
+- **Do not wrap a tag in `wire:ignore`** or add `data-ozi-livewire-*` to it: use `wire:model` and `:options`, also for dependent
+  lists (state and city). The wrapper would keep the server error and the new options out.
+- **Do not forget the current record in a remote field.** With `load-url`, pass it: `:options="$customer"`. Without it the
+  field cannot show the name, and saving a plain form sends it empty.
+- **Do not put `wire:model` or `wire:click` inside `<x-ozi-modal>` or `<x-ozi-sidebar>`.** The content moves to the end of
+  `<body>`, outside the component. Open a Livewire component instead (next section).
+- **Do not use `<x-ozi-auth-pass>` on a login form without `login`**: it would show the rules for creating a password.
+- **Do not bind `<x-ozi-time>` to a `datetime` with `wire:model`:** the property is text (`'08:00'`). In a duration, `90` is 90
+  hours; for minutes use `CarbonInterval::minutes(90)`.
+- **Do not validate `<x-ozi-check>` of a plain form with only `array`:** nothing checked arrives as `null`, so use
+  `nullable|array`.
+- **Do not trust the browser.** Validate and authorize everything again on the server. Sanitize the editor's HTML there before
+  `{!! !!}`; for Markdown, `Str::markdown($text, ['html_input' => 'strip', 'allow_unsafe_links' => false])`.
 
-For a notice that appears and goes away by itself (never `alert()` for "saved"), use `OZI.modules.notify`:
-`OZI.modules.notify.success('Client saved.')` (also `.error`, `.warning`, `.info`; options `title`, `duration` in ms
-with `0` to stay, `position`, `closable`). From Livewire: `$this->oziNotify('Client saved.', type: 'success')`. From a
-JSON response: `{ "type": "notify", "message": "Saved.", "variant": "success" }` (it does not wait). The old action
-name `toast` still works with a warning until 4.0: write `notify`.
+### Livewire: modals, messages and confirmation
+
+Put `<livewire:ozi-layer-host />` once in the layout, before `@oziScripts`, and use the trait:
+
+```php
+use Livewire\Component;
+use OziUI\Core\Livewire\WithOziLayers;
+
+class Customers extends Component
+{
+    use WithOziLayers;
+
+    public function edit(int $id): void
+    {
+        $this->oziModal('customer-form', ['id' => $id], title: 'Edit customer');
+    }
+
+    public function askToDelete(int $id): void
+    {
+        $this->oziConfirm('Delete this customer?', then: 'delete', params: [$id], variant: 'danger', okText: 'Delete');
+    }
+
+    public function delete(int $id): void
+    {
+        // Authorize again here: anyone can call a public Livewire method.
+        $this->oziNotify('Customer deleted.', type: 'success');
+    }
+}
+```
+
+`$this->oziSidebar(...)` works like `oziModal()`. The component inside sends its result with `$this->dispatch(...)` and closes
+itself with `$this->oziClose()`. `$this->oziAlert('...')` shows a dialog with one OK button.
+
+### Without a tag
+
+These are only attributes, on your own HTML. Read the manifest of the plugin before using one:
+
+- `data-ozi-confirm="Delete this customer?"` on a button, link or form: asks before going on. Not the browser's `confirm()`.
+- `data-ozi-search=".item"` on a text `<input>`: filters the elements of that CSS selector while the person types.
+- `data-ozi-toggle-trigger="id"` on the button and `data-ozi-toggle-content="id"` on the element: shows and hides it.
+- `data-ozi-load-url="/route"` and the other `data-ozi-load-*`: sends fields and puts the answer in the page.
+- `data-ozi-validate` on the submit button: blocks the form (and `wire:submit`) while a field is invalid.
+
+In JavaScript, listen to changes with `addEventListener('ozi:change', e => e.detail)` (`component`, `name`, `value`,
+`source`). For a message that goes away by itself: `OZI.modules.notify.success('Saved.')`.
 
 ### Check your work
 
-- `php artisan ozi:check --lint` checks every `data-ozi-*` attribute in the Blade views against the
-  manifests (`OZI-W001`, with the correct name for a typo) and that each plugin used is loaded by an
-  `@oziScripts` (`OZI-W003`), and flags an empty `data-ozi-required` (`OZI-W004`: write `="true"` or
-  `="false"`, the empty value means opposite things on different plugins). It exits with code 1 on any
-  finding: run it after editing views and fix what it reports.
-- In the browser (development), the same mistakes log `OZI-W001`/`OZI-W002` in the console with the
-  suggested name: use the suggestion.
-- In the browser, `await OZI.inspect()` lists every component on the page (plugin, key, mounted,
-  problems) and `await OZI.inspect(el)` returns one as JSON: each attribute with its effective value and
-  where it came from (`attribute`, `i18n`, `default`, `pluginConf`), the problems on that element (wrong
-  name, empty boolean that switches the option off, plugin not loaded, duplicate key, CSS missing) and its
-  state. Use it to confirm a change did what you meant, instead of guessing from the markup.
-- After `composer update ozi-ui/core`, run `php artisan ozi:upgrade`: it updates the published copy in
-  `public/plugins/ozi-ui` (if there is one), lists what changed with security fixes first, and runs
-  the lint.
+- `php artisan ozi:check --lint` finds unknown `data-ozi-*` attributes and plugins that the page uses and does not load. It does
+  not check the options of the tags: compare those with the `@props`.
+- With keys, `@oziScripts(['select', 'livewire'])` loads only those plugins (`livewire` is needed with Livewire); without keys it
+  loads all.
+- In the browser, during development, mistakes appear in the console with the right name. `await OZI.inspect()` lists every
+  component on the page and its problems.
+- After `composer update ozi-ui/core`, run `php artisan ozi:upgrade`.
 
-Docs: https://oziui.com/en/docs/introduction · every page as Markdown with `.md` · full text for
-assistants: https://oziui.com/llms-full.txt
+Docs: https://oziui.com/en/docs/introduction (every page also as Markdown, with `.md`).
 @endverbatim

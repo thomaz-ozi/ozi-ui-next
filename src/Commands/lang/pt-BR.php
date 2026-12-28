@@ -92,4 +92,15 @@ return [
     'upgrade.row_fixed'    => 'correções ({n})',
     'upgrade.row_added'    => 'novidades ({n})',
     'upgrade.details'      => 'Detalhes: vendor/ozi-ui/core/CHANGELOG.md',
+
+    // ── ozi:agents ──
+    'agents.description'   => 'Mostra as regras do ozi-ui para assistentes de IA (--write grava no AGENTS.md)',
+    'agents.opt.write'     => 'Grava o texto no AGENTS.md do app, só entre as marcas do ozi-ui',
+    'agents.created'       => 'AGENTS.md criado com as regras do ozi-ui.',
+    'agents.updated'       => 'AGENTS.md: regras do ozi-ui atualizadas; o resto do arquivo não mudou.',
+    'agents.same'          => 'O AGENTS.md já tem as regras da versão instalada.',
+    'agents.boost'         => 'O AGENTS.md já tem as regras do ozi-ui sem as marcas (o Laravel Boost as coloca lá): nada foi gravado.',
+    'agents.marks'         => 'AGENTS.md: as marcas {start} e {end} precisam aparecer uma vez cada, nesta ordem. Nada foi gravado.',
+    'agents.unreadable'    => 'Não foi possível ler o AGENTS.md como UTF-8. Nada foi gravado.',
+    'agents.not_written'   => 'Não foi possível gravar o AGENTS.md: confira as permissões.',
 ];
