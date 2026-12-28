@@ -71,8 +71,8 @@ class BladeStylingTest extends TestCase
 
     public function test_the_url_cannot_close_the_import(): void
     {
-        app('url')->useAssetOrigin('https://cdn.test/a"b<c');
-        $html = $this->styles(['ozi-ui.blade.theme' => 'tailwind']);
+        config(['ozi-ui.blade.theme' => 'tailwind']);
+        $html = (new OziAssets())->setBase('https://cdn.test/a"b<c')->styles(['select']);
         $this->assertSame(substr_count($html, '<style'), preg_match_all('#@import url\("[^"<]*a%22b%3Cc[^"<]*"\) layer#', $html), $html);
     }
 
