@@ -4,6 +4,10 @@
  * ------------------------------------------
  * Pacote ozi-ui/core 3.x — sem número próprio: a versão é a do pacote (tag, #56/#57).
  *
+ * 3.x (2026-12-28) — texto que não está na lista, sem -free, é erro do campo (autor 28/12): ao sair, o texto fica e o
+ *   feedback mostra "Escolha um item da lista"; o gate do validate barra o envio, também no campo opcional. Antes, o
+ *   texto ficava na tela e o valor ia vazio, sem aviso. Só depois que a pessoa digita: a página aberta não acusa.
+ *
  * 3.x (2026-12-27) — B13 camada 2 (<x-ozi-autocomplete>; autor 27/12):
  *   - valor inicial (ou do wire:model) que não está nas opções avisa em desenvolvimento.
  *   - a lista também é procurada na moldura (`data-ozi-field`), antes da página; duas opções com o mesmo texto: no
@@ -449,6 +453,9 @@
         this.uniqueMessage = _text(v['unique-message'], 'autocomplete.uniqueMessage', 'Este item já foi selecionado.');
         this._uniqueShown  = false;   // [3.x A4] o erro de valor repetido está no feedback
 
+        this._typed      = false;     // a pessoa mexeu no texto desde a última escolha
+        this._looseShown = false;     // o erro de texto fora da lista está no feedback
+
         // [3.x A10] texto fora da lista vira o valor (a digitação se comporta como um campo de texto comum)
         this.free = !!v.free;
         this._lastValue = null;       // último valor avisado (ozi:change só quando muda)
@@ -573,6 +580,27 @@
             this._markInvalid(this.uniqueMessage);
         } else if (this._uniqueShown) {
             this._uniqueShown = false;
+            this._clearInvalid();
+            this._validateLoose();
+        }
+    };
+
+    /* ─── TEXTO FORA DA LISTA (3.x, autor 28/12) ─── */
+
+    /** Sem -free: a pessoa digitou algo que não é de nenhuma opção (o valor está vazio, e o texto, na tela). */
+    OziAutocomplete.prototype._isLoose = function () {
+        if (this.free || !this._typed || this.selectedItem || this.input.disabled) return false;
+        var text = this._text().trim();
+        return !!text && !this._findByLabel(text);
+    };
+
+    /** Mostra ou tira o erro de texto fora da lista (no fim da interação, nunca a cada tecla). */
+    OziAutocomplete.prototype._validateLoose = function () {
+        if (this._isLoose()) {
+            this._looseShown = true;
+            this._markInvalid();
+        } else if (this._looseShown) {
+            this._looseShown = false;
             this._clearInvalid();
         }
     };
@@ -805,6 +833,8 @@
     OziAutocomplete.prototype._onTyping = function () {
         var text = this._text();
         if (this.selectedItem && text !== String(this.selectedItem.label || '')) this.selectedItem = null;
+        this._typed = true;
+        if (this._looseShown) { this._looseShown = false; this._clearInvalid(); }   // corrigindo: o erro volta ao sair
         this._syncHidden();
         // sem -free o valor virou null agora (avisa); com -free o valor é o texto e o aviso vem no fim (blur)
         if (!this.free) this._commit('user');
@@ -833,6 +863,8 @@
             self._filterAndRender(self._text() || '');
             self._log('autocomplete:search-done', { query: query, options: res.options.length, hasMore: !!res.hasMore });
             self._fillIfShort();
+            // a resposta chegou depois que a pessoa saiu: o nome completo dela pode estar na lista agora
+            if (self._looseShown) self._syncInputToSelectionOrExactMatch();
         });
     };
 
@@ -1160,6 +1192,7 @@
     OziAutocomplete.prototype._selectItem = function (item) {
         if (!item) return;
         this.selectedItem = item;
+        this._typed = false;
         this._setText(item.label || '');
         this._syncHidden();
         this._filterAndRender(this._text());
@@ -1200,6 +1233,7 @@
         }
         this._syncHidden();
         this._commit('user');
+        this._validateLoose();
     };
 
     /**
@@ -1248,6 +1282,7 @@
     /** Limpa o campo. `source` ('user' | 'api') é o do ozi:change, que só sai se havia valor. */
     OziAutocomplete.prototype._clearSelection = function (source) {
         this.selectedItem = null;
+        this._typed = this._looseShown = false;
         this._setText('');
         this._clearInvalid();
         this._syncHidden();
@@ -1265,14 +1300,15 @@
 
     OziAutocomplete.prototype.isValid = function () {
         if (this.isRequired() && !this._hasValue()) return false;
-        return !this._uniqueViolated();   // [3.x A4] valor repetido no grupo é erro do campo
+        return !this._uniqueViolated() && !this._isLoose();   // [3.x A4] repetido no grupo, ou texto fora da lista
     };
 
-    /** Mensagem do erro: a do valor repetido quando é esse o caso; senão a do obrigatório. */
+    /** Mensagem do erro: a do valor repetido ou a do texto fora da lista, quando é o caso; senão a do obrigatório. */
     OziAutocomplete.prototype._markInvalid = function (msg) {
         _classListOp(this.input, this._classMap('valid', 'ozi-valid'), 'remove');
         _classListOp(this.input, this._classMap('invalid', 'ozi-invalid'), 'add');
-        if (!msg) msg = this._uniqueViolated() ? this.uniqueMessage : _requiredMessageOf(this.input);
+        if (!msg) msg = this._uniqueViolated() ? this.uniqueMessage
+            : this._isLoose() ? _t('autocomplete.notInList', 'Escolha um item da lista.') : _requiredMessageOf(this.input);
         if (this.feedback) {
             this.feedback.textContent = msg;
             this.feedback.style.display = 'block';   // o CSS a esconde; no tema tailwind nada a mostrava de volta
@@ -1315,6 +1351,7 @@
     OziAutocomplete.prototype.setState = function (state, message) {
         this._clearInvalid();
         if (state === 'invalid') this._markInvalid(message);
+        else if (this._looseShown && this._isLoose()) { this._markInvalid(); return; }   // salvou, e o texto segue fora da lista
         if (state === 'valid')   _classListOp(this.input, this._classMap('valid', 'ozi-valid'), 'add');
     };
 
@@ -1544,9 +1581,9 @@
             name:       'ozi-autocomplete',
             selector:   '[data-ozi-autocomplete]',
             match:      function (el) { return el.hasAttribute('data-ozi-autocomplete'); },
-            // [3.x A4] valor repetido no grupo conta como obrigatório enquanto o erro existe: o gate barra o envio
+            // [3.x A4] valor repetido no grupo (ou texto fora da lista) conta como obrigatório enquanto o erro existe: o gate barra o envio
             // (como o -min do ozi-check); sem erro, o campo opcional não é pintado de válido
-            isRequired: function (el) { var i = _resolve(el); return i ? (i.isRequired() || i._uniqueViolated()) : (!el.disabled && _requiredOf(el)); },
+            isRequired: function (el) { var i = _resolve(el); return i ? (i.isRequired() || i._uniqueViolated() || i._isLoose()) : (!el.disabled && _requiredOf(el)); },
             isValid:    function (el) { var i = _resolve(el); return i ? i.isValid() : true; },
             getValue:   function (el) { var i = _resolve(el); return i ? i.getValue() : null; },
             setState:   function (el, state, message) { var i = _resolve(el); if (i) i.setState(state, message); }

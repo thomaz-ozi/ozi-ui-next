@@ -4,6 +4,18 @@ A partir da 3.x o plugin não tem número próprio: a versão é a do pacote (ta
 
 ---
 
+## [3.x] — 2026-12-28 · texto que não está na lista é erro do campo
+
+- **Sem `-free`:** a pessoa digita algo que não é de nenhuma opção e sai: o texto fica, e o campo mostra "Escolha um item da
+  lista" (`autocomplete.notInList`, nos três idiomas). Antes, o texto ficava na tela e o valor ia vazio, sem aviso.
+- Com `data-ozi-validate` no botão, o envio é barrado, também no campo opcional. Voltar a digitar tira o erro; escolher ou
+  apagar resolve.
+- Só depois que a pessoa digita: uma página aberta com valor fora da lista segue como antes (aviso no console).
+- Busca no servidor: se a resposta chega depois da saída e traz o nome digitado, ele é escolhido e o erro some.
+- Aceite `aceite-autocomplete-fora-da-lista.html`.
+
+---
+
 ## [3.x] — 2026-12-11 · rodada transversal da B9: instância por elemento (B9, A3)
 
 - **A chave pode repetir na página:** cada `<input>` tem a sua instância, no registro do core

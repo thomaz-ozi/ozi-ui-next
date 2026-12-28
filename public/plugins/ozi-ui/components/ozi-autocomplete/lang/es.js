@@ -12,6 +12,7 @@
             searching:         'Buscando...',
             empty:             'No se encontraron resultados',
             uniqueMessage:     'Este elemento ya fue seleccionado.',
+            notInList:         'Elija un elemento de la lista.',
             loadingMore:       'Cargando más...'
         }
     });

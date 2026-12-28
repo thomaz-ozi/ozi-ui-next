@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>OZI-UI 3.x — Aceite ozi-autocomplete: texto fora da lista</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; }
+    .pass { color: #15803d; } .fail { color: #b91c1c; }
+    .palco { position: absolute; left: -9999px; top: 0; width: 400px; }
+</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-autocomplete</code>: texto fora da lista <small>(3.x, autor 28/12)</small></h1>
+<p>Critério: sem <code>-free</code>, sair com um texto que não é de nenhuma opção deixa o texto e mostra o erro; o botão com
+<code>data-ozi-validate</code> barra, também no campo opcional; digitar tira o erro, escolher ou apagar resolve.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+<div class="palco">
+<form id="f">
+    <input id="aOp" data-ozi-autocomplete="op" aria-describedby="dica">
+    <script type="application/json" data-ozi-autocomplete-options="op">[{"value":"1","label":"Ana Souza"},{"value":"2","label":"João"}]</script>
+    <small id="dica">Dica</small>
+    <button id="bGate" data-ozi-validate>Salvar</button>
+    <button id="bComum">Salvar sem conferir</button>
+</form>
+<form id="g">
+    <input id="aFree" data-ozi-autocomplete="livre" data-ozi-autocomplete-free>
+    <script type="application/json" data-ozi-autocomplete-options="livre">[{"value":"1","label":"Ana"}]</script>
+    <input id="aIni" data-ozi-autocomplete="ini" value="57">
+    <button id="bG" data-ozi-validate>Salvar</button>
+</form>
+<form id="h">
+    <input id="aReq" data-ozi-autocomplete="req" data-ozi-required data-ozi-required-message="Informe o cliente">
+    <script type="application/json" data-ozi-autocomplete-options="req">[{"value":"1","label":"Ana"}]</script>
+    <input id="aRem" data-ozi-autocomplete="rem" data-ozi-autocomplete-load-url="/busca" data-ozi-autocomplete-load-delay="0">
+    <input id="uA" data-ozi-autocomplete="ua" data-ozi-autocomplete-unique="g">
+    <script type="application/json" data-ozi-autocomplete-options="ua">[{"value":"1","label":"Um"}]</script>
+    <input id="uB" data-ozi-autocomplete="ub" data-ozi-autocomplete-unique="g">
+    <script type="application/json" data-ozi-autocomplete-options="ub">[{"value":"1","label":"Um"}]</script>
+    <button id="bH" data-ozi-validate>Salvar</button>
+</form>
+<form id="vivo" data-ozi-validate>
+    <input id="aVivo" data-ozi-autocomplete="vivo">
+    <script type="application/json" data-ozi-autocomplete-options="vivo">[{"value":"1","label":"Ana"}]</script>
+</form>
+</div>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['autocomplete', 'validate'], lang: 'pt-BR' });
+    var erros = [], todos = true, enviados = [];
+    window.addEventListener('error', function (e) { if (e.message !== 'Script error.') erros.push(e.message + ':' + e.lineno); });
+    var $id = function (id) { return document.getElementById(id); };
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (ok || extra === undefined ? '' : ' — ' + JSON.stringify(extra));
+        $id('resultados').appendChild(li);
+        todos = todos && !!ok;
+    }
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var NATIVO = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    var texto = function (id) { return NATIVO.get.call($id(id)); };
+    function digitar(id, t) { NATIVO.set.call($id(id), t); $id(id).dispatchEvent(new Event('input', { bubbles: true })); }
+    function sair(id) { $id(id).dispatchEvent(new Event('blur')); return wait(170); }
+    var fb = function (id) { return $id(id).closest('.ozi-autocomplete-wrap, [class*=autocomplete]').parentElement && OZI.components.autocomplete.get($id(id)).feedback; };
+    var msg = function (id) { var e = fb(id); return e && getComputedStyle(e).display !== 'none' ? e.textContent : ''; };
+    var ERRO = 'Escolha um item da lista.';
+    ['f', 'g', 'h'].forEach(function (id) { $id(id).addEventListener('submit', function (e) { e.preventDefault(); enviados.push(id); }); });
+    function clicar(id) { enviados = []; $id(id).click(); return wait(60); }
+    // servidor de mentira para a busca
+    var _fetch = window.fetch, atraso = 0;
+    window.fetch = function (u) {
+        if (String(u && u.url || u).indexOf('/busca') === -1) return _fetch.apply(this, arguments);
+        return wait(atraso).then(function () { return new Response(JSON.stringify([{ value: 9, label: 'Carla Dias' }]), { headers: { 'Content-Type': 'application/json' } }); });
+    };
+    var vered = $id('veredito');
+    var cao = setTimeout(function () { vered.textContent = '✗ FALHOU — não terminou em 10s'; vered.className = 'fail'; }, 10000);
+
+    OZI.ready(async function () {
+        try {
+            await wait(100);
+            var A = OZI.components.autocomplete, el = $id('aOp');
+            digitar('aOp', 'Zeca');
+            check('1 digitando: nenhum erro ainda', msg('aOp') === '', msg('aOp'));
+            await sair('aOp');
+            check('2 ao sair: o texto fica, o valor é vazio e o erro aparece', texto('aOp') === 'Zeca' && A.value(el) === null && msg('aOp') === ERRO, [texto('aOp'), A.value(el), msg('aOp')]);
+            check('3 leitor de tela: aria-invalid, e a mensagem somada à dica', el.getAttribute('aria-invalid') === 'true' && /^dica \S+/.test(el.getAttribute('aria-describedby')), el.getAttribute('aria-describedby'));
+            await clicar('bGate');
+            check('4 opcional: o botão com data-ozi-validate barra', enviados.length === 0 && msg('aOp') === ERRO, [enviados, msg('aOp')]);
+            await clicar('bComum');
+            check('5 o botão sem o atributo envia', enviados.join() === 'f', enviados);
+            A.get(el).setState(null);
+            check('6 depois de salvar, o erro continua (o texto não foi gravado)', msg('aOp') === ERRO, msg('aOp'));
+            A.get(el).setState('invalid', 'Do servidor');
+            check('7 a mensagem do servidor vence', msg('aOp') === 'Do servidor', msg('aOp'));
+
+            digitar('aOp', 'joao');
+            await sair('aOp');
+            check('8 nome completo, sem clicar nem acentuar: escolhe e o erro some', texto('aOp') === 'João' && A.value(el) === '2' && msg('aOp') === '' && !el.hasAttribute('aria-invalid'), [texto('aOp'), msg('aOp')]);
+            digitar('aOp', 'Zeca'); await sair('aOp'); digitar('aOp', 'Ze');
+            check('9 voltar a digitar tira o erro', msg('aOp') === '', msg('aOp'));
+            await sair('aOp'); digitar('aOp', ''); await sair('aOp'); await clicar('bGate');
+            check('10 apagar resolve: o opcional vazio é enviado', msg('aOp') === '' && enviados.join() === 'f', [msg('aOp'), enviados]);
+            digitar('aOp', 'Zeca'); await clicar('bGate');
+            check('11 enviar sem sair do campo: barra e mostra', enviados.length === 0 && msg('aOp') === ERRO, [enviados, msg('aOp')]);
+            digitar('aOp', 'joao');
+            check('11b corrigindo depois de barrado: o nome completo tira o erro antes de sair', msg('aOp') === '', msg('aOp'));
+            digitar('aOp', 'an');
+            $id('aOp').parentElement.querySelector('.ozi-autocomplete-option').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+            document.body.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));   // o validate segura as marcas até soltar
+            await clicar('bGate');
+            check('12 escolher resolve e envia', A.value(el) === '1' && msg('aOp') === '' && enviados.join() === 'f', [A.value(el), msg('aOp'), enviados]);
+            digitar('aOp', 'Zeca'); await sair('aOp'); A.value(el, '2');
+            check('13 valor pelo código tira o erro', msg('aOp') === '' && texto('aOp') === 'João', msg('aOp'));
+
+            digitar('aFree', 'Zeca'); await sair('aFree');
+            check('14 com -free, o texto vale: sem erro', msg('aFree') === '' && A.value($id('aFree')) === 'Zeca', msg('aFree'));
+            await sair('aIni'); await clicar('bG');
+            check('15 página aberta com valor fora da lista: não acusa nem barra', msg('aIni') === '' && enviados.join() === 'g', [msg('aIni'), enviados]);
+
+            digitar('aReq', ''); await clicar('bH');
+            check('16 obrigatório vazio: a mensagem do obrigatório', msg('aReq') === 'Informe o cliente' && enviados.length === 0, msg('aReq'));
+            digitar('aReq', 'Zeca'); await sair('aReq');
+            check('17 obrigatório com texto solto: a do texto fora da lista', msg('aReq') === ERRO, msg('aReq'));
+            digitar('aReq', 'Ana'); await sair('aReq');
+
+            atraso = 400;
+            digitar('aRem', 'Carla Dias'); await wait(30); await sair('aRem');
+            var antes = msg('aRem');
+            await wait(500);
+            check('18 a resposta chega depois da saída: escolhe e o erro some', antes === ERRO && msg('aRem') === '' && String(A.value($id('aRem'))) === '9', [antes, msg('aRem'), A.value($id('aRem'))]);
+
+            digitar('uA', 'Um'); await sair('uA'); digitar('uB', 'Um'); await sair('uB');
+            var rep = msg('uB');
+            digitar('uB', 'Dois'); await sair('uB');
+            check('19 do repetido para o texto solto: troca a mensagem', /já foi selecionado/.test(rep) && msg('uB') === ERRO, [rep, msg('uB')]);
+            digitar('aVivo', 'ana'); $id('aVivo').dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+            var pisca = msg('aVivo');
+            await sair('aVivo');
+            check('20 form que confere ao vivo: o nome completo não pisca erro ao sair', pisca === '' && msg('aVivo') === '' && A.value($id('aVivo')) === '1', [pisca, msg('aVivo')]);
+            check('zero erros JS', erros.length === 0, erros);
+        } catch (e) { check('exceção', false, String(e.stack || e)); }
+        clearTimeout(cao);
+        vered.textContent = todos ? '✓ ACEITE autocomplete fora da lista: PASSOU' : '✗ ACEITE autocomplete fora da lista: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

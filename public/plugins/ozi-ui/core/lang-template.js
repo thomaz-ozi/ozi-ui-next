@@ -65,7 +65,8 @@ OZI.lang.register('XX', {
     autocomplete: {
         searchPlaceholder: '',
         empty:             '',
-        uniqueMessage:     ''
+        uniqueMessage:     '',
+        notInList:         ''
     },
 
     // ─── OZI-SEARCH (ozi-search/lang/XX.js) ──────

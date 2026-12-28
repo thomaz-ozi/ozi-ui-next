@@ -30,6 +30,8 @@ no campo, some quando a pessoa corrige e os outros campos não são acusados. Ou
 <form id="fgrupo"><div id="g1"><input id="gi" name="gi" value="x" required></div><input id="gf" name="gf" required><button type="submit" id="bg" data-ozi-validate data-ozi-validate-group="g1">Salvar</button></form>
 <form id="fras"><input id="ras" name="ras" data-ozi-required><input id="rasn" name="rasn" required><button type="submit" id="bs1" data-ozi-validate>Salvar</button>
     <button type="submit" id="bras" formnovalidate>Rascunho</button><button type="submit" id="bcom">Outro</button></form>
+<form id="fsem"><input id="sem" name="sem" required><button id="bsem" data-ozi-validate>Salvar</button><button type="button" id="bbotao" data-ozi-validate>Abrir</button></form>
+<form id="fbot"><input id="bot" name="bot" data-ozi-required><button type="button" data-ozi-validate>Abrir</button></form>
 <form id="fnat"><input id="nat" name="nat" required><button type="submit" id="bnat">Salvar</button></form>
 <form id="fvivo" data-ozi-validate><p><label><input type="radio" id="v1" name="v" value="1" required> 1</label><label><input type="radio" id="v2" name="v" value="2"> 2</label></p><button type="submit" id="bv" data-ozi-validate>Salvar</button></form>
 
@@ -94,6 +96,9 @@ no campo, some quando a pessoa corrige e os outros campos não são acusados. Ou
         $('rasn').value = 'x'; clica('bcom'); check('botão sem o atributo, nativo certo: envia', enviados.join() === 'fras' && !inv('ras'), enviados);
         clica('bs1'); check('o botão com o atributo barra', !enviados.length && inv('ras'));
         OZI.modules.validate.reset($('fras')); enviados = []; $('fras').requestSubmit(); check('requestSubmit() sem botão: vale o que tem o atributo', !enviados.length && inv('ras'), enviados);
+        clica('bbotao'); check('type="button" com o atributo: não envia nem confere', !enviados.length && !baloes.length && !inv('sem'));
+        clica('bsem'); check('<button> sem type: barra e mostra no campo', !enviados.length && !baloes.length && inv('sem'), [enviados, baloes]);
+        enviados = []; $('fbot').requestSubmit(); check('requestSubmit() com o atributo só num type="button": não confere', enviados.join() === 'fbot' && !inv('bot'), enviados);
         clica('bv'); $('v2').click(); check('rádio com data-ozi-validate no form: marcar outro limpa o primeiro', !inv('v1') && !msgs($('fvivo')).length, msgs($('fvivo')));
         check('sem erros de JS', !erros.length, erros);
 

@@ -13,6 +13,7 @@
             searching:         'Searching...',
             empty:             'No results found',
             uniqueMessage:     'This item is already selected.',
+            notInList:         'Choose an item from the list.',
             loadingMore:       'Loading more...'
         }
     });

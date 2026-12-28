@@ -1140,7 +1140,8 @@
     // wire:submit do Livewire quando invalido: vide changelog do arquivo.
 
     var _gateBound   = false;
-    var GATE_SELECTOR = 'button[type="submit"][data-ozi-validate], input[type="submit"][data-ozi-validate]';
+    // <button> sem type também envia (é o padrão do HTML): conta igual (28/12)
+    var GATE_SELECTOR = 'button[data-ozi-validate]:not([type="button"]):not([type="reset"]), input[type="submit"][data-ozi-validate]';
 
     // [3.x] O botão com data-ozi-validate segura o balão do navegador (formnovalidate), e só ele: outro botão do mesmo form
     // continua com o balão. É na hora do clique (o Enter também clica no botão), porque o redesenho do Livewire tiraria o

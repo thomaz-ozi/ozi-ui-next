@@ -75,7 +75,7 @@
     "detail": {"component":"'ozi-autocomplete'","name":"string","value":"string | null","items":"object[]","source":"'user' | 'api'"},
     "desc": {"pt-BR":"Mudou o valor (o mesmo momento do `input`/`change` do campo, com o `detail` completo). `name` = chave; `value` = valor da opção (com `-free`, o texto; ou `null`); `items` = a opção escolhida inteira","en":"The value changed (the same moment as the field's `input`/`change`, with the full `detail`). `name` = key; `value` = the option value (with `-free`, the text; or `null`); `items` = the whole chosen option","es":"Cambió el valor (el mismo momento del `input`/`change` del campo, con el `detail` completo). `name` = clave; `value` = valor de la opción (con `-free`, el texto; o `null`); `items` = la opción elegida completa"} }
  ],
- "lang": ["autocomplete.empty","autocomplete.searching","autocomplete.uniqueMessage","autocomplete.loadingMore"],
+ "lang": ["autocomplete.empty","autocomplete.searching","autocomplete.uniqueMessage","autocomplete.notInList","autocomplete.loadingMore"],
  "api": [
   { "name": "init", "args": ["scope?: Element | Document | string"], "returns": "void",
     "desc": {"pt-BR":"Monta os autocompletes do escopo (sem escopo, a página). Idempotente; o `OZI.hooks.afterRender` já chama","en":"Mounts the autocompletes in the scope (no scope: the page). Idempotent; `OZI.hooks.afterRender` already calls it","es":"Monta los autocompletes del ámbito (sin ámbito, la página). Idempotente; `OZI.hooks.afterRender` ya lo llama"} },
@@ -104,7 +104,7 @@
   {"name": "option", "class": "ozi-autocomplete-option", "states": ["is-selected","is-highlighted"], "desc": {"pt-BR": "Cada sugestão da lista (`is-selected`: a escolhida; `is-highlighted`: a das setas)", "en": "Each suggestion of the list (`is-selected`: the chosen one; `is-highlighted`: the one under the arrow keys)", "es": "Cada sugerencia de la lista (`is-selected`: la elegida; `is-highlighted`: la de las flechas)"}},
   {"name": "empty", "class": "ozi-autocomplete-empty", "states": [], "desc": {"pt-BR": "A linha de \"Nenhuma opção\" e de \"Buscando...\" no lugar das sugestões", "en": "The \"No options\" and \"Searching...\" line in place of the suggestions", "es": "La línea de \"Ninguna opción\" y de \"Buscando...\" en lugar de las sugerencias"}},
   {"name": "mark", "class": "ozi-autocomplete-mark", "states": [], "desc": {"pt-BR": "O trecho do rótulo igual ao termo digitado (um `<mark>`; tokens `--ozi-autocomplete-mark-*`)", "en": "The part of the label that matches the typed term (a `<mark>`; `--ozi-autocomplete-mark-*` tokens)", "es": "El tramo de la etiqueta igual al término escrito (un `<mark>`; tokens `--ozi-autocomplete-mark-*`)"}},
-  {"name": "feedback", "class": "ozi-autocomplete-feedback", "states": [], "desc": {"pt-BR": "A mensagem de erro logo abaixo do campo (obrigatório ou valor repetido)", "en": "The error message right below the field (required or repeated value)", "es": "El mensaje de error justo debajo del campo (obligatorio o valor repetido)"}}
+  {"name": "feedback", "class": "ozi-autocomplete-feedback", "states": [], "desc": {"pt-BR": "A mensagem de erro logo abaixo do campo (obrigatório, valor repetido ou texto fora da lista)", "en": "The error message right below the field (required, repeated value or text outside the list)", "es": "El mensaje de error justo debajo del campo (obligatorio, valor repetido o texto fuera de la lista)"}}
  ],
  "slots": [],
  "value": "string | null"
