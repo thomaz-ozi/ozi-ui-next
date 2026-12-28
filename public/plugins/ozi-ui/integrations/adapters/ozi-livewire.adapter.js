@@ -641,6 +641,18 @@
     // Os ganchos `morph`/`morph.updating`/`morphed` existem no Livewire 3 e no 4 (mesmos nomes e campos).
     // ─────────────────────────────────────────────
 
+    /**
+     * [3.x B13] O morph compara os filhos, e o que está num <template> não é filho (fica no `content`): o modal abria
+     * com o texto do 1º desenho. Fora: os do Alpine (x-if, x-for) e os que têm um componente Livewire inteiro (no
+     * redesenho do pai, o servidor manda só o lugar dele, sem o conteúdo).
+     */
+    function _syncTemplate(el, toEl) {
+        if (el.tagName !== 'TEMPLATE' || toEl.tagName !== 'TEMPLATE' || el.innerHTML === toEl.innerHTML) return;
+        if (Array.prototype.some.call(el.attributes, function (a) { return a.name.indexOf('x-') === 0; })) return;
+        if (el.content.querySelector('[wire\\:id]') || toEl.content.querySelector('[wire\\:id]')) return;
+        el.innerHTML = toEl.innerHTML;
+    }
+
     var _mirrors = typeof WeakMap === 'function' ? new WeakMap() : null;
 
     function _bindMorph() {
@@ -661,6 +673,7 @@
         });
         window.Livewire.hook('morph.updating', function (p) {
             if (p && p.el && typeof p.skip === 'function' && I._isOwned(p.el)) p.skip();
+            if (p && p.el && p.toEl) _syncTemplate(p.el, p.toEl);
         });
         window.Livewire.hook('morphed', function (p) {
             if (!p || !p.el) return;

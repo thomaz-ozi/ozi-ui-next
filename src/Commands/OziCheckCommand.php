@@ -308,8 +308,8 @@ class OziCheckCommand extends Command
             foreach (preg_split('/\R/', $src) as $i => $line) {
                 if (!preg_match_all('/<x-ozi-([a-z][a-z0-9-]*)/', $line, $tags)) continue;
                 foreach ($tags[1] as $tag) {
-                    $key = in_array($tag, ['field', 'input'], true) ? 'validate'
-                        : $this->lintPluginKey('data-ozi-' . $tag, $reg['namespaces'] ?? []);
+                    $key = in_array($tag, ['field', 'input'], true) ? 'validate' : ($tag === 'alerts' ? 'alert'
+                        : $this->lintPluginKey('data-ozi-' . $tag, $reg['namespaces'] ?? []));
                     if ($key !== null && !isset($used[$key])) $used[$key] = $rel . ':' . ($i + 1);
                 }
             }

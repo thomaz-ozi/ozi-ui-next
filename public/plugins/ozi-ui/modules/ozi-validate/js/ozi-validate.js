@@ -1374,6 +1374,8 @@
             window.OZI.hooks.afterRender.register('module:validate', function (root) {
                 _initInteractive();
                 Promise.resolve().then(function () {
+                    // [3.x B13] de novo, com os componentes montados: num modal, este gancho roda antes do deles, e o erro se perdia
+                    _applyServerErrors(root);
                     _restoreMarks(root);
                     _markRequired(_collectFields(root && root.querySelectorAll ? root : document));
                 });   // depois dos componentes relerem os atributos

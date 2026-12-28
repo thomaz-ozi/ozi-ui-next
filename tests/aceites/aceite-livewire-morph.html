@@ -82,6 +82,10 @@
             '<small id="ecoA">eco ' + st.idas + '</small></div>' +
             // sem id e sem wire:model (ex.: modo C, data-ozi-livewire-call): só a chave do editor o identifica
             '<div wire:key="boxB"><textarea data-ozi-editor-html="edB" data-ozi-editor-tools="[bold,italic]">&lt;p&gt;Texto B&lt;/p&gt;</textarea></div>' +
+            // [B13] <template>: o conteúdo não é filho; o do Alpine e o que tem um componente Livewire ficam como estão
+            '<template id="tplA"><p>Há ' + st.idas + '</p></template>' +
+            '<template id="tplX" x-if="1"><p>x ' + st.idas + '</p></template>' +
+            '<template id="tplL"><div wire:id="n1">' + (st.idas ? '' : 'inteiro') + '</div></template>' +
             (st.semC ? '' : '<div wire:key="boxC"><textarea id="edC" data-ozi-editor-html="edC" data-ozi-editor-tools="[bold]" wire:model="c">&lt;p&gt;C&lt;/p&gt;</textarea></div>') +
             '<div wire:key="boxF"><span class="hostF"></span></div>' +
             // o filho [wire:id]: na 1ª carga vem inteiro; no HTML do pai depois, só o esboço (como no Livewire)
@@ -169,6 +173,10 @@ junto; <code>destroy</code> tira o registro; um filho <code>[wire:id]</code> nã
             await wait(30);
             obs.takeRecords(); saidas = [];
             morph(cmp, render({ idas: 1 }));
+            todos = check('A. o conteúdo do <template> acompanha o servidor',
+                document.getElementById('tplA').innerHTML === '<p>Há 1</p>', document.getElementById('tplA').innerHTML) && todos;
+            todos = check('A. <template> do Alpine e o que tem um componente Livewire não mudam',
+                document.getElementById('tplX').innerHTML === '<p>x 0</p>' && /inteiro/.test(document.getElementById('tplL').innerHTML)) && todos;
             todos = check('A. o wrap é o MESMO nó, logo depois do textarea', wrap('edA') === wA) && todos;
             todos = check('A. o wrap não saiu do documento durante o morph', !saiu(wA)) && todos;
             todos = check('A. o textarea voltou escondido (o morph tirou o style)', escondido('edA')) && todos;

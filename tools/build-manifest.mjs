@@ -568,7 +568,9 @@ for (const m of manifests) {
                 ...names.map((n) => mm[1] + line(n)), `${mm[1]}// <<< manifest:${tag}`].join('\n'));
         };
         put('props', (n) => `'${camel(n)}' => null,`);
-        put('attrs', (n) => `'${n}' => $${camel(n)},`);
+        // presença (flag): o valor não conta, então :prop="false" não pode escrever o atributo
+        const flags = new Set((d.attributes || []).filter((a) => a.type === 'flag').flatMap(expandNames).map((n) => n.slice(base.length + 1)));
+        put('attrs', (n) => flags.has(n) ? `'${n}' => $${camel(n)} === false ? null : $${camel(n)},` : `'${n}' => $${camel(n)},`);
         if (next !== raw.replace(/\r\n/g, '\n')) {
             if (check) fail(`${d.plugin}.blade.php: propriedades desatualizadas: rode node tools/build-manifest.mjs`);
             else { writeFileSync(file, next.replace(/\n/g, eolB)); console.log(`gerado   ${d.plugin}.blade.php (propriedades)`); }

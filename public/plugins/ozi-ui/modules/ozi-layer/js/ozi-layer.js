@@ -4,6 +4,11 @@
  * ------------------------------------------
  * Pacote ozi-ui/core 3.x — sem número próprio: a versão é a do pacote (#57).
  *
+ * 3.0 (2026-12-27) — B13 camada 3 (<x-ozi-modal>, <x-ozi-sidebar>; autor 27/12):
+ *   - as opções (título, tamanho, posição…) podem ficar no <template>; as do botão (e as da API) vencem.
+ *   - `-open` no <template>: a página já nasce com a camada aberta (ex.: o servidor recusou o formulário de dentro).
+ *   - <template> com `wire:` dentro avisa ao abrir (desenvolvimento): o conteúdo vai para fora do componente Livewire.
+ *
  * 3.0 (2026-12-16) — K1, camada 1: o motor comum do ozi-modal e do ozi-sidebar (decidido com o autor em 01/12 e
  * 16/12). Módulo interno: não tem atributo; o modal e o sidebar são cascas finas sobre ele.
  *   - K1-a: construído na hora, sobre <dialog>.showModal() (top layer, ::backdrop, resto da página inerte); camadas
@@ -652,6 +657,24 @@
         return { content: frag, footer: splitFooter(frag) };
     }
 
+    // wire:* que só marca o HTML ou funciona fora do componente
+    var WIRE_OK = /^wire:(ignore|key|navigate|current|cloak|replace)\b/;
+
+    /** O 1º atributo do Livewire que não vai funcionar no conteúdo copiado para o <body>, ou ''. */
+    function deadWire(parts) {
+        for (var p = 0; p < parts.length; p++) {
+            var list = parts[p] ? parts[p].querySelectorAll('*') : [];
+            for (var i = 0; i < list.length; i++) {
+                if (list[i].closest('[wire\\:id]')) continue;   // componente Livewire inteiro lá dentro: o Livewire monta a cópia
+                for (var j = 0; j < list[i].attributes.length; j++) {
+                    var n = list[i].attributes[j].name;
+                    if (n.indexOf('wire:') === 0 && !WIRE_OK.test(n)) return n;
+                }
+            }
+        }
+        return '';
+    }
+
     /**
      * shell(spec) → a API pública de um tipo de camada.
      * spec = { ns: 'modal', options(conf) → { backdrop, classes[], style{}, frames },
@@ -665,7 +688,19 @@
 
         function confOf(trigger) {
             var a = window.OziAttrs || (window.OZI && window.OZI.attrs);
-            return (a && typeof a.config === 'function' && a.config(trigger, ns)) || {};
+            return (a && typeof a.config === 'function' && a.config(trigger, ns, true)) || { values: {}, origin: {} };
+        }
+
+        /** [B13] As opções escritas no <template>: só as que ele tem de verdade. */
+        function templateConf(ref) {
+            var tpl = document.getElementById(String(ref || '').replace(/^#/, '')), out = {};
+            var a = window.OziAttrs || (window.OZI && window.OZI.attrs);
+            if (!tpl || tpl.tagName !== 'TEMPLATE' || !a || typeof a.config !== 'function') return out;
+            var c = a.config(tpl, ns, true);
+            if (c) Object.keys(c.values).forEach(function (k) { if (c.origin[k] === 'attribute') out[k] = c.values[k]; });
+            // nasceu aberta sem gatilho: com um id fixo, o botão do mesmo <template> acha a camada (não abre outra)
+            if (tpl.hasAttribute(ATTR + '-open') && !out.id) out.id = tpl.id + '-' + ns;
+            return out;
         }
 
         /** o = { template, element (+ footer), adopt, title, icon, id, keep, static, …opções do tipo, trigger;
@@ -702,6 +737,12 @@
 
         function openRaw(o, source) {
             o = o || {};
+            if (o.template && !o.trigger) {   // pela API: o que ela não disse vem do <template> (no clique, o fromTrigger já juntou)
+                var said = o, base = templateConf(o.template);
+                o = {};
+                Object.keys(base).forEach(function (k) { o[k] = base[k]; });
+                Object.keys(said).forEach(function (k) { if (said[k] !== undefined) o[k] = said[k]; });
+            }
             if (keptOf(o.id)) return open({ id: o.id, trigger: o.trigger, openSource: source });
             // sem -id, o mesmo botão não abre uma 2ª camada enquanto a dele está aberta (clique duplo = um pedido)
             if (!o.id && o.trigger) {
@@ -715,6 +756,15 @@
             if (!c) {
                 devWarn(ns + ':template:' + (o.template || ''), { 'pt-BR': prefix + ': não achei o <template> "' + (o.template || '') + '"', en: prefix + ': <template> "' + (o.template || '') + '" not found', es: prefix + ': no encontré el <template> "' + (o.template || '') + '"' }, ns);
                 return null;
+            }
+            var dead = o.template ? deadWire([c.content, c.footer]) : '';
+            if (dead) {
+                var call = '$this->ozi' + ns.charAt(0).toUpperCase() + ns.slice(1) + "('componente')";
+                devWarn(ns + ':wire:' + o.template, {
+                    'pt-BR': prefix + ': ' + dead + ' dentro do <template> "' + o.template + '" não chega ao servidor: o conteúdo é copiado para fora do componente Livewire. Abra um componente com ' + call + '.',
+                    en:      prefix + ': ' + dead + ' inside <template> "' + o.template + '" does not reach the server: the content is copied outside the Livewire component. Open a component with ' + call + '.',
+                    es:      prefix + ': ' + dead + ' dentro del <template> "' + o.template + '" no llega al servidor: el contenido se copia fuera del componente Livewire. Abra un componente con ' + call + '.'
+                }, ns);
             }
             var opt = spec.options(o);
             return open({
@@ -732,8 +782,13 @@
             var conf = confOf(trigger);
             var ref = String(trigger.getAttribute(ATTR) || '').trim();
             var o = {};
-            Object.keys(conf).forEach(function (k) { o[k] = conf[k]; });
-            if (ref.charAt(0) === '#') o.template = ref; else if (ref) o.url = ref;
+            Object.keys(conf.values).forEach(function (k) { o[k] = conf.values[k]; });
+            if (ref.charAt(0) === '#') {
+                o.template = ref;
+                // [B13] botão → <template> → site/padrão
+                var base = templateConf(ref);
+                Object.keys(base).forEach(function (k) { if (conf.origin[k] !== 'attribute') o[k] = base[k]; });
+            } else if (ref) o.url = ref;
             o.trigger = trigger;
             return o;
         }
@@ -760,6 +815,26 @@
             }
             openWith(o, 'user');
         });
+
+        // [B13] <template … -open>: abre uma vez, na chegada (página, ozi-load, Livewire). Tirar o atributo não fecha; se
+        // ele sair e voltar, abre de novo.
+        var _born = [];
+        function openBorn() {
+            var on = function (t) { return !!confOf(t).values.open; };
+            _born = _born.filter(function (t) { return t.isConnected && on(t); });
+            Array.prototype.forEach.call(document.querySelectorAll('template[' + ATTR + '-open]'), function (t) {
+                if (_born.indexOf(t) > -1 || !on(t)) return;
+                _born.push(t);
+                openWith({ template: '#' + t.id }, 'api');
+            });
+        }
+        if (window.OZI && typeof window.OZI.ready === 'function') {
+            window.OZI.ready(function () {
+                var h = window.OZI.hooks;
+                if (h && h.afterRender && typeof h.afterRender.register === 'function') h.afterRender.register('layer:' + ns + ':open', openBorn);
+                openBorn();
+            });
+        }
 
         if (spec.toggle) {
             var boot = function () {

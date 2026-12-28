@@ -52,9 +52,9 @@
    "type": "list",
    "example": "bi bi-eye-slash,bi bi-eye",
    "desc": {
-    "pt-BR": "Campo de senha. Ganha o botão de mostrar/ocultar com o ícone SVG próprio (3.0; `data-ozi-auth-toggle=\"false\"` desliga). Com valor (`ícone mostrar,ícone ocultar`, classes CSS), as classes trocam o SVG",
-    "en": "Password field. It gets the show/hide button with the built-in SVG icon (3.0; `data-ozi-auth-toggle=\"false\"` turns it off). With a value (`show icon,hide icon`, CSS classes), the classes replace the SVG",
-    "es": "Campo de contraseña. Recibe el botón de mostrar/ocultar con el ícono SVG propio (3.0; `data-ozi-auth-toggle=\"false\"` lo desactiva). Con valor (`ícono mostrar,ícono ocultar`, clases CSS), las clases reemplazan el SVG"
+    "pt-BR": "Campo de senha. Ganha o botão de mostrar/ocultar com o ícone SVG próprio (3.0; `data-ozi-auth-toggle=\"false\"` desliga). Com valor (`ícone mostrar,ícone ocultar`, classes CSS), as classes trocam o SVG. Com `autocomplete=\"current-password\"` (login, \"senha atual\"), fica só com mostrar/ocultar e Caps Lock, sem regras",
+    "en": "Password field. It gets the show/hide button with the built-in SVG icon (3.0; `data-ozi-auth-toggle=\"false\"` turns it off). With a value (`show icon,hide icon`, CSS classes), the classes replace the SVG. With `autocomplete=\"current-password\"` (login, \"current password\"), it only has show/hide and Caps Lock, no rules",
+    "es": "Campo de contraseña. Recibe el botón de mostrar/ocultar con el ícono SVG propio (3.0; `data-ozi-auth-toggle=\"false\"` lo desactiva). Con valor (`ícono mostrar,ícono ocultar`, clases CSS), las clases reemplazan el SVG. Con `autocomplete=\"current-password\"` (login, \"contraseña actual\"), queda solo con mostrar/ocultar y Caps Lock, sin reglas"
    }
   },
   {

@@ -241,13 +241,13 @@
         // <<< manifest:notify
         // >>> manifest:modal — gerado de components/ozi-modal/ozi-modal.manifest.json por tools/build-manifest.mjs; não editar à mão
         modal: {
-            author: ['', 'close', 'icon', 'id', 'keep', 'scroll', 'size', 'static', 'title'],
+            author: ['', 'close', 'icon', 'id', 'keep', 'open', 'scroll', 'size', 'static', 'title'],
             internal: []
         },
         // <<< manifest:modal
         // >>> manifest:sidebar — gerado de components/ozi-sidebar/ozi-sidebar.manifest.json por tools/build-manifest.mjs; não editar à mão
         sidebar: {
-            author: ['', 'close', 'height', 'icon', 'id', 'keep', 'no-backdrop', 'position',
+            author: ['', 'close', 'height', 'icon', 'id', 'keep', 'no-backdrop', 'open', 'position',
                 'static', 'title', 'width'],
             internal: []
         },

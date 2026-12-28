@@ -33,7 +33,7 @@
     // name sempre: é por ele que o fim (start="…") e o total acham o campo
     $input = ['type' => 'text', 'id' => $field->id, 'name' => $name ?? $field->name, 'data-ozi-time' => $field->name] + \OziUI\Core\OziField::data('time', [
         // >>> manifest:attrs gerado por tools/build-manifest.mjs, não editar à mão
-        'seconds' => $seconds,
+        'seconds' => $seconds === false ? null : $seconds,
         'step' => $step,
         'min' => $min,
         'max' => $max,
@@ -41,7 +41,7 @@
         'list' => $list,
         'duration' => $duration,
         'start' => $start,
-        'overnight' => $overnight,
+        'overnight' => $overnight === false ? null : $overnight,
         'hint-message' => $hintMessage,
         // <<< manifest:attrs
     ]) + \OziUI\Core\OziField::required($required, $requiredMessage);

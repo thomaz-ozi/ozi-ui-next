@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite: componentes Blade, camada 3 (B13)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .35rem 0; } #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<h1>OZI-UI 3.x — modal, sidebar, check e auth (B13, camada 3)</h1>
+<p>Critério: as opções no <code>&lt;template&gt;</code> valem e as do botão vencem; <code>-open</code> abre na chegada, uma vez;
+<code>wire:</code> dentro avisa; senha com <code>autocomplete="current-password"</code> não tem regras. O HTML abaixo é o que as
+tags <code>&lt;x-ozi-*&gt;</code> escrevem.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<button type="button" id="b1" data-ozi-modal="#t1">Do template</button>
+<button type="button" id="b2" data-ozi-modal="#t1" data-ozi-modal-title="Do botão" data-ozi-modal-id="m2">Do botão</button>
+<template id="t1" data-ozi-modal-id="t1-modal" data-ozi-modal-title="Do template" data-ozi-modal-size="lg" data-ozi-modal-static data-ozi-modal-keep>
+    <p>Conteúdo</p><input id="t1-campo"><footer><button type="button" data-ozi-modal-close>Fechar</button></footer>
+</template>
+
+<template id="nasce" data-ozi-modal-open data-ozi-modal-title="Já aberto">
+    <div data-ozi-field data-ozi-error="Nome repetido"><input name="nome" id="nasce-nome" value="Ana"></div>
+    <div data-ozi-field data-ozi-error="UF recusada"><div wire:ignore><div id="nasce-uf" data-ozi-select="uf"></div></div>
+        <script type="application/json" data-ozi-select-options="uf">[{"value":"SP","label":"São Paulo"}]</script></div>
+</template>
+<template id="nao-nasce" data-ozi-modal-open="false"><p>Fechado</p></template>
+<button type="button" id="bs" data-ozi-sidebar="#painel">Painel</button>
+<template id="painel" data-ozi-sidebar-position="start" data-ozi-sidebar-no-backdrop data-ozi-sidebar-open="false"><p>Painel</p></template>
+
+<button type="button" id="bw" data-ozi-modal="#com-wire">wire</button>
+<template id="com-wire"><button type="button" wire:click="salvar">Salvar</button></template>
+<button type="button" id="bw2" data-ozi-modal="#sem-wire">sem wire</button>
+<template id="sem-wire"><div wire:ignore wire:key="a"></div><div wire:id="x" wire:snapshot="{}"><button type="button" wire:click="ok">Ok</button></div></template>
+
+<form id="login"><input type="email" name="mail" data-ozi-auth-mail>
+    <div data-ozi-field><input type="password" id="pw" name="password" autocomplete="current-password" data-ozi-auth-pass data-ozi-auth-meter></div>
+    <button data-ozi-auth-submit data-ozi-auth-list-id="lista-login">Entrar</button><div id="lista-login"></div></form>
+<form id="soSenha"><input type="password" id="so" autocomplete="section-a CURRENT-PASSWORD" data-ozi-auth-pass><button data-ozi-auth-submit>Ok</button></form>
+<form id="troca"><input type="password" id="atual" autocomplete="current-password" data-ozi-auth-pass>
+    <input type="password" id="nova" autocomplete="new-password" data-ozi-auth-pass data-ozi-auth-pass-min="8" data-ozi-auth-meter>
+    <input type="password" id="conf" autocomplete="new-password" data-ozi-auth-confirm><button data-ozi-auth-submit>Trocar</button></form>
+
+<form id="fc" novalidate>
+    <div data-ozi-field data-ozi-error="Tag inválida"><div id="tags-label">Tags</div>
+        <input type="hidden" name="tags" value="">
+        <div id="tags" role="group" aria-labelledby="tags-label" aria-describedby="tags-hint" data-ozi-check-min="1">
+            <div class="ozi-check"><input type="checkbox" id="tags-all" data-ozi-check-group="tags"><label for="tags-all">Todas</label></div>
+            <div class="ozi-check"><input type="checkbox" id="tags-0" name="tags[]" value="1" data-ozi-check-item="tags"><label for="tags-0">Um</label></div>
+            <div class="ozi-check"><input type="checkbox" id="tags-1" name="tags[]" value="2" data-ozi-check-item="tags"><label for="tags-1">Dois</label></div>
+        </div><small id="tags-hint">Escolha</small></div>
+</form>
+
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    var erros = [], avisos = [], abertos = [], warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.join.call(arguments, ' ')); warn.apply(console, arguments); };
+    window.addEventListener('error', function (ev) { erros.push(ev.message); });
+    document.addEventListener('ozi:modal-open', function (e) { abertos.push(e.detail.name + ':' + e.detail.source); });
+    oziConf({ plugins: ['modal', 'sidebar', 'select', 'check', 'auth', 'validate'], lang: 'pt-BR' });
+    var $ = function (id) { return document.getElementById(id); };
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra !== undefined && !ok ? ' — ' + extra : '');
+        $('resultados').appendChild(li);
+    }
+    function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+    async function ate(fn, ms) { for (var t = 0; t < (ms || 3000); t += 50) { if (fn()) return true; await wait(50); } return !!fn(); }
+    var vered = $('veredito');
+    var watchdog = setTimeout(function () { vered.textContent = '✗ FALHOU — testes não terminaram em 20s'; vered.className = 'fail'; }, 20000);
+    var topo = function () { var d = document.querySelectorAll('dialog[open]'); return d[d.length - 1] || null; };
+    var titulo = function (d) { return d ? d.querySelector('.ozi-modal-title').textContent : ''; };
+    async function fecha() { OZI.components.modal.close(); await ate(function () { return !topo(); }); }
+    var avisou = function (t) { return avisos.filter(function (a) { return a.indexOf(t) > -1; }).length; };
+    function digita(el, v) { el.focus(); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }
+    var redesenha = function () { OZI.hooks.afterRender.run(document, { source: 'teste' }); };
+
+    async function testes() {
+        // ── -open ──
+        await ate(topo, 6000);
+        check('-open: a página nasce com o modal aberto, com o título do template', titulo(topo()) === 'Já aberto', titulo(topo()));
+        check('só ele abre (o -open="false" não)', document.querySelectorAll('dialog[open]').length === 1 && !document.querySelector('.ozi-sidebar'));
+        check('evento com source api e id fixo', abertos.join() === 'nasce-modal:api', abertos.join());
+        await ate(function () { return /Nome repetido/.test(topo().textContent); });
+        check('o erro do servidor aparece no campo de dentro', /Nome repetido/.test(topo().textContent) && topo().querySelector('#nasce-nome').getAttribute('aria-invalid') === 'true');
+        await ate(function () { return document.querySelector('#nasce-uf .ozi-invalid'); }, 1500);
+        check('e no select de dentro, com a marca de inválido', !!document.querySelector('#nasce-uf .ozi-invalid') && /UF recusada/.test(topo().innerText), $('nasce-uf').innerHTML.slice(0, 200));
+        await fecha();
+        redesenha(); await wait(150);
+        check('fechado, um redesenho não reabre', !topo());
+        $('nasce').setAttribute('data-ozi-modal-open', 'false'); redesenha();
+        $('nasce').setAttribute('data-ozi-modal-open', ''); redesenha();
+        check('desligou e ligou de novo: abre de novo', await ate(topo, 1000));
+        await fecha();
+
+        // ── opções no template ──
+        $('b1').click(); await ate(topo);
+        var d = topo();
+        check('título, tamanho e rodapé do template', titulo(d) === 'Do template' && d.classList.contains('ozi-modal--lg') && !!d.querySelector('footer.ozi-modal-footer button'), d && d.className);
+        check('-static e -keep do template', OZI.components.modal.inspect(d).static === true && OZI.components.modal.inspect(d).kept === true);
+        d.querySelector('#t1-campo').value = 'digitado';
+        await fecha();
+        $('b1').click(); await ate(topo);
+        check('-keep: reabre com o que foi digitado', topo().querySelector('#t1-campo').value === 'digitado');
+        await fecha();
+        $('b2').click(); await ate(topo);
+        check('o botão vence o template; o resto continua dele', titulo(topo()) === 'Do botão' && topo().id === 'm2' && topo().classList.contains('ozi-modal--lg'), titulo(topo()));
+        await fecha();
+        OZI.components.modal.open({ template: '#t1', id: 'pela-api', size: 'sm' }); await ate(topo);
+        check('a API também: o que ela não diz vem do template', titulo(topo()) === 'Do template' && topo().classList.contains('ozi-modal--sm') && topo().id === 'pela-api', topo() && topo().className);
+        await fecha();
+
+        // ── sidebar: o botão acha o painel que nasceu aberto ──
+        $('painel').setAttribute('data-ozi-sidebar-open', ''); redesenha();
+        await ate(function () { return document.querySelector('.ozi-sidebar'); });
+        var s = document.querySelector('.ozi-sidebar');
+        check('sidebar: posição e sem fundo do template', !!s && s.tagName === 'DIV' && /start/.test(s.className), s && s.className);
+        await wait(600);
+        $('bs').click();
+        check('o botão fecha o painel que nasceu aberto (não abre outro)', await ate(function () { return !document.querySelector('.ozi-sidebar'); }, 1500), document.querySelectorAll('.ozi-sidebar').length);
+
+        // ── wire: ──
+        $('bw').click(); await ate(topo);
+        check('wire:click no template avisa e aponta o oziModal()', avisou('wire:click dentro do <template> "#com-wire"') === 1 && avisou("$this->oziModal('componente')") === 1, avisos.join(' / '));
+        await fecha();
+        $('bw2').click(); await ate(topo);
+        check('wire:ignore, wire:key e um componente Livewire inteiro não avisam', avisou('#sem-wire') === 0, avisos.join(' / '));
+        await fecha();
+
+        // ── login ──
+        var sub = $('login').querySelector('[data-ozi-auth-submit]');
+        check('login: sem regras, sem lista e sem medidor', !$('login').querySelector('.ozi-auth-dropdown-menu, .ozi-auth-meter') && !$('lista-login').children.length);
+        check('login: mostrar/ocultar e o aviso de Caps Lock', !!$('login').querySelector('.ozi-auth-btn-toggle, .ozi-auth-input-group button') && !!$('login').querySelector('.ozi-auth-caps'));
+        check('login: sem e-mail, o botão espera', sub.disabled === true);
+        digita($('login').querySelector('[name=mail]'), 'ana@exemplo.com'); digita($('pw'), 'x');
+        check('login: senha curta não barra o envio', sub.disabled === false);
+        check('login: a senha não é pintada de válida nem inválida', !/ozi-(in)?valid/.test($('pw').className), $('pw').className);
+        check('só a senha, com outros tokens e maiúsculas: botão livre', $('soSenha').querySelector('button[data-ozi-auth-submit]').disabled === false && !$('soSenha').querySelector('.ozi-auth-dropdown-menu'));
+
+        // ── troca de senha ──
+        var T = $('troca'), bt = T.querySelector('[data-ozi-auth-submit]');
+        check('troca: regras só na nova e na confirmação', T.querySelectorAll('.ozi-auth-dropdown-menu').length === 2 && !$('atual').closest('.ozi-auth-dropdown-wrap') && !!$('nova').closest('.ozi-auth-dropdown-wrap'));
+        digita($('atual'), 'velha'); await wait(1200);
+        check('troca: digitar a atual não fala das regras', !T.querySelector('.ozi-auth-live').textContent, T.querySelector('.ozi-auth-live').textContent);
+        digita($('nova'), 'Nov@Senha99'); digita($('conf'), 'velha');
+        check('troca: a confirmação compara com a nova', bt.disabled === true);
+        digita($('conf'), 'Nov@Senha99');
+        check('troca: libera com a nova certa', bt.disabled === false);
+        var ins = OZI.components.auth.inspect(T);
+        check('inspect diz que há senha atual', ins.state.fields.current === true && ins.state.fields.pass === true);
+
+        // ── check ──
+        var fc = $('fc'), msg = function () { return /Tag inválida/.test(fc.innerText); };
+        check('check: erro do servidor na moldura aparece', await ate(msg, 1500));
+        check('nenhuma marcada: o campo vai vazio', new FormData(fc).get('tags') === '' && new FormData(fc).getAll('tags[]').length === 0);
+        $('tags-all').click();
+        check('"Todas" marca as caixas', new FormData(fc).getAll('tags[]').join() === '1,2');
+        check('mexer tira o erro do servidor', await ate(function () { return !msg(); }, 1000));
+        $('tags-1').click();
+        check('desmarcar uma deixa "Todas" no meio-termo', $('tags-all').indeterminate === true);
+        $('tags-0').click();
+        var r = OZI.modules.validate.container(fc), ok = r.isValid;
+        check('mínimo de 1: barra com mensagem', ok === false && /ao menos 1/.test(fc.innerText), JSON.stringify(r) + fc.textContent);
+        OZI.hooks.afterRender.run(document, { source: 'livewire3' });
+        $('tags-0').checked = true;   // o wire:model do Livewire 3 marca logo depois do redesenho, sem evento
+        await wait(30);
+        check('marcas postas pelo Livewire depois do redesenho: "Todas" acompanha', $('tags-all').indeterminate === true);
+        check('nenhum erro de página', erros.length === 0, erros.join(' / '));
+    }
+
+    OZI.ready(function () {
+        testes().catch(function (e) { check('sem exceção', false, e && e.message); }).then(function () {
+            clearTimeout(watchdog);
+            var ruins = document.querySelectorAll('#resultados .fail').length;
+            vered.textContent = ruins ? '✗ FALHOU — ' + ruins + ' verificação(ões)' : '✓ PASSOU';
+            vered.className = ruins ? 'fail' : 'pass';
+        });
+    });
+</script>
+</body>
+</html>

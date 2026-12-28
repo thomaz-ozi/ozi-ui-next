@@ -244,6 +244,9 @@ textarea.ozi-valid ~ .valid-feedback {
 
 :where(.ozi-input)[aria-invalid="true"] { border-color: var(--ozi-color-danger, #ef4444); }
 
+/* <x-ozi-check>: cada caixa com o seu texto */
+:where(.ozi-check) { display: flex; align-items: baseline; gap: 0.5rem; }
+
 :where(.ozi-hint) {
     display: block;
     margin-top: 0.25rem;

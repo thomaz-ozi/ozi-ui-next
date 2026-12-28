@@ -31,6 +31,7 @@
             {"name": "data-ozi-sidebar-position", "type": "enum", "default": "end", "values": ["start", "end", "top", "bottom"]},
             {"name": "data-ozi-sidebar-width", "type": "string"},
             {"name": "data-ozi-sidebar-height", "type": "string"},
+            {"name": "data-ozi-sidebar-open", "type": "bool", "default": false},
             {"name": "data-ozi-sidebar-title", "type": "string"},
             {"name": "data-ozi-sidebar-icon", "type": "string"},
             {"name": "data-ozi-sidebar-no-backdrop", "type": "flag"},
@@ -66,6 +67,7 @@
         noBackdrop: 'data-ozi-sidebar-no-backdrop',
         stat:       'data-ozi-sidebar-static',
         keep:       'data-ozi-sidebar-keep',
+        open:       'data-ozi-sidebar-open',   // no <template> (B13)
         id:         'data-ozi-sidebar-id',
         close:      'data-ozi-sidebar-close'
     };

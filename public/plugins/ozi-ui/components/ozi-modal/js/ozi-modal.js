@@ -34,6 +34,7 @@
         "namespace": "modal",
         "attributes": [
             {"name": "data-ozi-modal", "type": "string"},
+            {"name": "data-ozi-modal-open", "type": "bool", "default": false},
             {"name": "data-ozi-modal-title", "type": "string"},
             {"name": "data-ozi-modal-icon", "type": "string"},
             {"name": "data-ozi-modal-size", "type": "enum", "default": "md", "values": ["sm", "md", "lg", "xl", "fullscreen"]},
@@ -69,6 +70,7 @@
         scroll: 'data-ozi-modal-scroll',
         stat:   'data-ozi-modal-static',
         keep:   'data-ozi-modal-keep',
+        open:   'data-ozi-modal-open',   // no <template> (B13)
         id:     'data-ozi-modal-id',
         close:  'data-ozi-modal-close'
     };

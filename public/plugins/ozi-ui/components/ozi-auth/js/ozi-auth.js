@@ -5,6 +5,10 @@
  * Ver: 4.2.0
  * 2026-11-30
  *
+ * 3.x (2026-12-27) — B13 camada 3 (autor 27/12): campo de senha com `autocomplete="current-password"` (login, "senha
+ *   atual" na troca) fica só com mostrar/ocultar e Caps Lock: as regras são de quem cria senha. Num form só com ele, o
+ *   botão de envio não espera regra de senha.
+ *
  * Responsabilidade:
  *   - Validacao de senha/confirmacao/email/usuario aplicada a um <form> inteiro
  *   - Feedback em tempo real: dropdown (focus) e/ou lista estatica em container
@@ -394,7 +398,9 @@
 
     function _getMode(form) {
         var submit = form.querySelector('[data-ozi-auth-submit]');
-        if (!submit) return { submit: null, listId: '', list: false, dropdown: true, checkIcons: null, disabled: {} };
+        // [3.x B13] só a senha atual (login): nenhuma regra de senha
+        var login = !!form.querySelector(CURRENT_SEL) && !form.querySelector(PASS_SEL);
+        if (!submit) return { submit: null, listId: '', list: false, dropdown: true, checkIcons: null, disabled: login ? _noRules({}) : {}, login: login };
 
         var listId      = _trim(submit.getAttribute('data-ozi-auth-list-id'));
         var hasDropdown = submit.matches('[data-ozi-auth-dropdown]');
@@ -407,7 +413,14 @@
             checkIcons = { invalid: parts[0] || '', valid: parts[1] || parts[0] || '' };
         }
 
-        return { submit: submit, listId: listId, list: !!listId, dropdown: hasDropdown || !listId, checkIcons: checkIcons, disabled: disabled };
+        if (login) disabled = _noRules(disabled);
+        return { submit: submit, listId: listId, list: !!listId && !login, dropdown: hasDropdown || !listId, checkIcons: checkIcons, disabled: disabled, login: login };
+    }
+
+    function _noRules(disabled) {
+        var out = {};
+        Object.keys(disabled).concat(_KEPT_KEYS).forEach(function (k) { out[k] = true; });
+        return out;
     }
 
 
@@ -519,7 +532,10 @@
     }
 
     // papel do campo no form (o morph troca o elemento; o papel acha o novo)
-    var ROLE_SEL = { pass: '[data-ozi-auth-pass]', confirm: '[data-ozi-auth-confirm]', user: '[data-ozi-auth-user]', mail: '[data-ozi-auth-mail]' };
+    // [3.x B13] a senha atual não segue as regras de criar senha
+    var CURRENT_SEL = '[data-ozi-auth-pass][autocomplete~="current-password" i]';
+    var PASS_SEL    = '[data-ozi-auth-pass]:not([autocomplete~="current-password" i])';
+    var ROLE_SEL = { current: CURRENT_SEL, pass: PASS_SEL, confirm: '[data-ozi-auth-confirm]', user: '[data-ozi-auth-user]', mail: '[data-ozi-auth-mail]' };
     function _role(field) {
         for (var r in ROLE_SEL) if (field.matches(ROLE_SEL[r])) return r;
         return null;
@@ -884,7 +900,7 @@
 
     function _updateDropdowns(form, result, mode, passMax) {
         if (!mode.dropdown) return;
-        ['[data-ozi-auth-pass]', '[data-ozi-auth-confirm]', '[data-ozi-auth-user]'].forEach(function (sel) {
+        [PASS_SEL, '[data-ozi-auth-confirm]', '[data-ozi-auth-user]'].forEach(function (sel) {
             var input = form.querySelector(sel);
             _updateDropdown(input && _dropdowns.get(input), result, mode.checkIcons, passMax);
         });
@@ -1003,7 +1019,7 @@
     }
 
     function _announce(form, p, mode, result, source) {
-        if (source !== 'user') return;   // init e API não falam
+        if (source !== 'user' || mode.login) return;   // init e API não falam; no login não há regra para resumir
         var live = _ensureLive(form);
         var text = _liveText(p, mode, result);
         clearTimeout(_liveTimer.get(form));
@@ -1111,7 +1127,7 @@
        quando o nome novo não foi dado. */
     function _authParams(form) {
         var mail    = form.querySelector('[data-ozi-auth-mail]');
-        var pass    = form.querySelector('[data-ozi-auth-pass]');
+        var pass    = form.querySelector(PASS_SEL);
         var confirm = form.querySelector('[data-ozi-auth-confirm]');
         var user    = form.querySelector('[data-ozi-auth-user]');
         var pc   = (window.OZI && window.OZI.conf && window.OZI.conf.pluginConf && window.OZI.conf.pluginConf.auth) || {};
@@ -1156,7 +1172,7 @@
                  optional: !!(pass && pass.hasAttribute('data-ozi-auth-optional')) };
     }
 
-    function _evaluateForm(form, source) {
+    function _evaluateForm(form, source, quiet) {
         var mode     = _getMode(form);
         var disabled = mode.disabled || {};
 
@@ -1190,7 +1206,7 @@
         _updateList(form, result, mode, passMax);
         _updateDropdowns(form, result, mode, passMax);
         _updateMeter(pass, result.strength);
-        _announce(form, p, mode, result, source);   // AT-i: resumo curto depois da pausa
+        if (!quiet) _announce(form, p, mode, result, source);   // AT-i: resumo curto depois da pausa
 
         // [3.x #51 AT-d] ready só na virada inválido → válido (e no init, se já nasce válido); broken na
         // virada contrária. O envio barrado também emite broken (submit: true, no _onSubmit).
@@ -1217,7 +1233,7 @@
         if (!field) return;
         var form = field.closest('form');
         if (!form || !_inited.has(form)) return;
-        _evaluateForm(form, 'user');
+        _evaluateForm(form, 'user', field.matches(CURRENT_SEL));   // a senha atual não muda as regras: sem resumo falado
     }
 
     function _onSubmit(e) {
@@ -1306,6 +1322,7 @@
         _ensureMeter(form, p.pass);
         _ensureCaps(form, p.pass);           // depois do medidor: o aviso fica logo abaixo do campo
         if (!mode.disabled.passConfirm) _ensureCaps(form, p.confirm);
+        Array.prototype.forEach.call(form.querySelectorAll(CURRENT_SEL), function (f) { _ensureCaps(form, f); });
         _wireDescribedBy(form, mode, p);
         _ensureLive(form);
         Array.prototype.forEach.call(form.querySelectorAll(FIELD_SEL), function (f) { _built.add(f); });
@@ -1357,6 +1374,8 @@
         var p = _authParams(form);
         if (shown.pass && p.pass) _setShown(p.pass, true);
         if (shown.confirm && p.confirm) _setShown(p.confirm, true);
+        var cur = shown.current && form.querySelector(CURRENT_SEL);
+        if (cur) _setShown(cur, true);
         var r = _focus.get(form), a = document.activeElement;
         if (r && (!a || a === document.body || !a.isConnected)) {
             var field = form.querySelector(ROLE_SEL[r.role]);
@@ -1455,7 +1474,7 @@
             });
             return {
                 mounted: _inited.has(form),
-                state: { fields: { mail: !!p.mail, pass: !!p.pass, confirm: !!p.confirm, user: !!p.user },
+                state: { fields: { mail: !!p.mail, current: !!form.querySelector(CURRENT_SEL), pass: !!p.pass, confirm: !!p.confirm, user: !!p.user },
                          rules: rules, submit: !!mode.submit, list: !!mode.list, dropdown: !!mode.dropdown,
                          // [3.x] o que o campo senha ligou; o medidor não entra (diria algo do tamanho da senha)
                          generate: !!p.genLength, meter: !!(p.pass && p.pass.hasAttribute('data-ozi-auth-meter')),

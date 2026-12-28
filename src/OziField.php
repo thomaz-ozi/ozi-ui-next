@@ -24,8 +24,10 @@ final class OziField
 {
     /** Classes por tema. `default` e `tailwind`: o visual básico do pacote (ozi-validate.css), trocável no config. */
     private const CLASSES = [
-        'bootstrap5' => ['field' => 'mb-3', 'label' => 'form-label', 'input' => 'form-control', 'hint' => 'form-text'],
-        'default'    => ['field' => 'ozi-field', 'label' => 'ozi-label', 'input' => 'ozi-input', 'hint' => 'ozi-hint'],
+        'bootstrap5' => ['field' => 'mb-3', 'label' => 'form-label', 'input' => 'form-control', 'hint' => 'form-text',
+            'check' => 'form-check', 'checkInput' => 'form-check-input', 'checkLabel' => 'form-check-label'],
+        'default'    => ['field' => 'ozi-field', 'label' => 'ozi-label', 'input' => 'ozi-input', 'hint' => 'ozi-hint',
+            'check' => 'ozi-check', 'checkInput' => '', 'checkLabel' => ''],
     ];
 
     /** Tipos de <input> em que `value` é o que a pessoa escreveu. Senha fica de fora: nunca volta para a página. */
@@ -91,7 +93,7 @@ final class OziField
         return $text !== null && $text !== false && trim((string) $text) !== '';
     }
 
-    /** Classe de uma parte (`field`, `label`, `input`, `hint`): config → tema. */
+    /** Classe de uma parte (`field`, `label`, `input`, `hint`, `check`, `checkInput`, `checkLabel`): config → tema. */
     public static function css(string $part): string
     {
         $own = config('ozi-ui.blade.classes.' . $part);
@@ -105,7 +107,8 @@ final class OziField
     public function value(mixed $value): mixed
     {
         if ($this->bound) return null;
-        $value = old(self::dotted($this->name), $value);
+        // um registro vale pelo id (inteiro, ele sairia como JSON no HTML)
+        $value = old(self::dotted($this->name), $value instanceof Model ? $value->getKey() : $value);
 
         return $value instanceof BackedEnum ? $value->value : $value;
     }
@@ -235,6 +238,7 @@ final class OziField
 
     private static function plain(mixed $value): mixed
     {
+        if ($value instanceof Model) return $value->getKey();
         if ($value instanceof BackedEnum) return $value->value;
         if ($value instanceof UnitEnum) return $value->name;
 
@@ -295,6 +299,35 @@ final class OziField
     public static function json(array $options): HtmlString
     {
         return new HtmlString(json_encode($options, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+    }
+
+    // ─── <x-ozi-alert> ───────────────────────────────────────────────────────────────────────────
+
+    private const ALERT_TYPES = ['primary', 'secondary', 'success', 'danger', 'warning', 'info', 'light', 'dark'];
+
+    /** Tipo do alert; `error` = `danger`, como no oziNotify(). */
+    public static function alertType(string $type): string
+    {
+        if ($type === 'error') return 'danger';
+        if (in_array($type, self::ALERT_TYPES, true)) return $type;
+        throw new InvalidArgumentException("<x-ozi-alert>: unknown type \"{$type}\"; use " . implode(', ', self::ALERT_TYPES) . ' or error');
+    }
+
+    /** Texto do alert (string) ou itens da lista (array); vazio = ''. */
+    public static function message(mixed $message): string|array
+    {
+        if ($message instanceof ViewErrorBag || $message instanceof MessageBag) $message = $message->all();
+        if ($message instanceof Traversable) $message = iterator_to_array($message);
+        if (is_array($message)) {
+            return array_values(array_map('strval', array_filter($message, static fn ($m) => self::filled($m)))) ?: '';
+        }
+        return self::filled($message) ? (string) $message : '';
+    }
+
+    /** Há conteúdo na tag? Espaço e comentário HTML (o Livewire deixa os dele) não contam. */
+    public static function hasContent(mixed $slot): bool
+    {
+        return trim((string) preg_replace('/<!--.*?-->/s', '', (string) $slot)) !== '';
     }
 
     // ─── <x-ozi-field> ───────────────────────────────────────────────────────────────────────────

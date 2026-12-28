@@ -701,8 +701,9 @@
     /** [3.x V6] a pessoa mexeu no grupo: o erro do servidor no container sai (como no campo comum). */
     function _clearServerError(u, els) {
         var c = _containerOf(u, els);
-        if (!c || !c.hasAttribute('data-ozi-error')) return;
-        c.removeAttribute('data-ozi-error');
+        var holder = !c || c.hasAttribute('data-ozi-error') ? c : c.closest('[data-ozi-field][data-ozi-error]');   // [3.x B13] ou na moldura
+        if (!holder) return;
+        holder.removeAttribute('data-ozi-error');
         var v = window.OZI && window.OZI.modules && window.OZI.modules.validate;
         if (v && typeof v._paint === 'function') v._paint(c, 'reset', null);
     }
@@ -810,9 +811,11 @@
 
         if (window.OZI && window.OZI.hooks) {
             // o adapter registra de novo a cada render: o validate pode ter carregado depois do check
-            window.OZI.hooks.afterRender.register('component:check', function () {
+            window.OZI.hooks.afterRender.register('component:check', function (root, ctx) {
                 _registerAdapter();
                 refresh();
+                // [3.x B13] no Livewire 3 o wire:model marca as caixas logo depois do redesenho: recalcula o "todas"
+                if (ctx && /^livewire/.test(ctx.source || '')) setTimeout(refresh, 0);
             });
         }
     }

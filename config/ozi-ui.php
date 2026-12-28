@@ -43,7 +43,7 @@ return [
     'blade' => [
         'theme' => 'default',
 
-        // troca só o que quiser: 'field' (moldura), 'label', 'input', 'hint'
+        // troca só o que quiser: 'field' (moldura), 'label', 'input', 'hint' e, nas caixas de marcar, 'check', 'checkInput', 'checkLabel'
         'classes' => [],
     ],
 ];

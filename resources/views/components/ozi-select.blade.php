@@ -64,7 +64,7 @@
         'multiple-group' => $multipleGroup,
         'multiple-label' => $multipleLabel,
         'multiple-count' => $multipleCount,
-        'check' => $check,
+        'check' => $check === false ? null : $check,
         'value-placeholder' => $valuePlaceholder,
         'value-icon' => $valueIcon,
         'search-placeholder' => $searchPlaceholder,
