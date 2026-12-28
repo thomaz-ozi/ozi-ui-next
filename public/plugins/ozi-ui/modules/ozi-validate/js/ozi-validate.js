@@ -1206,10 +1206,10 @@
         var form = e.target;
         if (!form || form.tagName !== 'FORM') return;
 
-        // e.submitter (SubmitEvent) identifica o botao clicado; ausente em submissao
-        // implicita via Enter — nesse caso cai no primeiro gate declarado no form.
-        var trigger = (e.submitter && e.submitter.matches(GATE_SELECTOR)) ? e.submitter : form.querySelector(GATE_SELECTOR);
-        if (!trigger) return; // form sem gate — nao intercepta
+        // e.submitter: o botão clicado (o Enter clica no primeiro botão do form). Só ele decide: "Salvar rascunho", sem o
+        // atributo, passa (autor, 28/12). Sem submitter (form.requestSubmit() do app), vale o primeiro com o atributo.
+        var trigger = e.submitter ? (e.submitter.matches(GATE_SELECTOR) ? e.submitter : null) : form.querySelector(GATE_SELECTOR);
+        if (!trigger) return; // form ou botão sem gate — nao intercepta
 
         var targets = _resolveGateTargets(trigger);
         if (!targets.length) {

@@ -28,6 +28,8 @@ no campo, some quando a pessoa corrige e os outros campos não são acusados. Ou
 <form id="fapp"><input id="app" name="app" value="x"><button type="submit" id="bapp" data-ozi-validate>Salvar</button></form>
 <form id="ffora"><button type="submit" id="bfora" data-ozi-validate>Salvar</button></form><input id="fora" name="fora" form="ffora" required>
 <form id="fgrupo"><div id="g1"><input id="gi" name="gi" value="x" required></div><input id="gf" name="gf" required><button type="submit" id="bg" data-ozi-validate data-ozi-validate-group="g1">Salvar</button></form>
+<form id="fras"><input id="ras" name="ras" data-ozi-required><input id="rasn" name="rasn" required><button type="submit" id="bs1" data-ozi-validate>Salvar</button>
+    <button type="submit" id="bras" formnovalidate>Rascunho</button><button type="submit" id="bcom">Outro</button></form>
 <form id="fnat"><input id="nat" name="nat" required><button type="submit" id="bnat">Salvar</button></form>
 <form id="fvivo" data-ozi-validate><p><label><input type="radio" id="v1" name="v" value="1" required> 1</label><label><input type="radio" id="v2" name="v" value="2"> 2</label></p><button type="submit" id="bv" data-ozi-validate>Salvar</button></form>
 
@@ -87,6 +89,11 @@ no campo, some quando a pessoa corrige e os outros campos não são acusados. Ou
         quebrou = 0; clica('bfora'); check('campo fora do form: continua barrado, com o balão', !enviados.length && baloes.indexOf('fora') > -1 && quebrou === 1, [enviados, baloes, quebrou]);
         clica('bg'); check('com -group: o balão continua', baloes.join() === 'gf' && !enviados.length, [baloes, enviados]);
         clica('bnat'); check('form sem data-ozi-validate: o balão continua', baloes.join() === 'nat');
+        clica('bras'); check('rascunho (formnovalidate, sem o atributo): envia sem conferir', enviados.join() === 'fras' && !inv('ras') && !baloes.length, [enviados, baloes]);
+        clica('bcom'); check('botão sem o atributo: só o balão', !enviados.length && baloes.join() === 'rasn' && !inv('ras'), [enviados, baloes]);
+        $('rasn').value = 'x'; clica('bcom'); check('botão sem o atributo, nativo certo: envia', enviados.join() === 'fras' && !inv('ras'), enviados);
+        clica('bs1'); check('o botão com o atributo barra', !enviados.length && inv('ras'));
+        OZI.modules.validate.reset($('fras')); enviados = []; $('fras').requestSubmit(); check('requestSubmit() sem botão: vale o que tem o atributo', !enviados.length && inv('ras'), enviados);
         clica('bv'); $('v2').click(); check('rádio com data-ozi-validate no form: marcar outro limpa o primeiro', !inv('v1') && !msgs($('fvivo')).length, msgs($('fvivo')));
         check('sem erros de JS', !erros.length, erros);
 

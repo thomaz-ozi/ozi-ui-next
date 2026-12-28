@@ -6,6 +6,8 @@
 - O botão segura o balão do navegador e a mensagem sai no campo; antes pedia também `novalidate` no `<form>`. Vale só para esse
   botão (os outros do form seguem com o balão) e só com o JS no ar. Com `data-ozi-validate-group`, continua como era.
 - O campo barrado é conferido enquanto a pessoa corrige, e a mensagem some quando ele fica certo. Os outros não são acusados.
+- O validate só age no botão que tem o atributo: outro botão de envio do mesmo form ("Salvar rascunho") não é mais barrado.
+  Sem botão (`form.requestSubmit()`), continua valendo o primeiro com o atributo.
 - `setCustomValidity` do app barra o envio e mostra o texto dele no campo; antes, com `novalidate`, era ignorado.
 - Campo que o validate não alcança (fora do form, ligado por `form="id"`) continua barrado, com o balão.
 - Rádio: marcar outra opção do grupo tira o erro da primeira também com `data-ozi-validate` no form.
