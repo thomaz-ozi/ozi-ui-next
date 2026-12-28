@@ -30,7 +30,14 @@ servidor não o manda mais. A lista do select na moldura é só lida. Habilitar 
     <div data-ozi-field data-ozi-error="Do servidor: check" id="m-chk"><div id="chk" data-ozi-check-min="1"><label><input type="checkbox" data-ozi-check-item="g" name="g[]" value="1"> 1</label></div></div>
     <div data-ozi-field data-ozi-error="Do servidor: input" id="m-inp"><input id="inp" name="inp" value="x"></div>
     <div data-ozi-field data-ozi-error="Do servidor: radio" id="m-rad"><input type="radio" name="r" value="1"><input type="radio" name="r" value="2" id="r2"></div>
+    <div data-ozi-field data-ozi-error="Do servidor: rl" id="m-rl"><div id="rl-t">Entrega</div>
+        <label><input type="radio" name="rl" value="1" id="rl1"> Casa</label> <label id="rl-u"><input type="radio" name="rl" value="2" id="rl2"> Loja</label> <small id="rl-h">Dica</small></div>
+    <div data-ozi-field data-ozi-error="Do servidor: cx" id="m-cx"><label id="cx-l"><input type="checkbox" name="cx" id="cx"> Aceito</label></div>
 </form>
+<form id="fs" novalidate><p><input id="txt" name="txt" required></p><label id="s1l"><input type="checkbox" name="s1" id="s1" required> Um</label><label id="s2l"><input type="checkbox" name="s2" id="s2" required> Dois</label>
+    <ul id="lis"><li><label><input type="radio" name="li" value="1" required> A</label></li><li><label><input type="radio" name="li" value="2"> B</label></li></ul>
+    <p><input type="radio" name="bs" value="1" id="bs1" required><label for="bs1">A</label> <input type="radio" name="bs" value="2" id="bs2"><label for="bs2" id="bs2l">B</label></p>
+    <table><tr id="tr"><td id="td1"><label><input type="radio" name="tr" value="1" required> A</label></td><td><label><input type="radio" name="tr" value="2"> B</label></td></tr></table></form>
 <!-- a mesma chave em outra moldura: cada select lê a lista da sua -->
 <div data-ozi-field><div wire:ignore><div id="sel2" data-ozi-select="uf" data-ozi-required data-ozi-select-disabled></div></div>
     <script type="application/json" data-ozi-select-options="uf">[{"value":"z","label":"Z"}]</script></div>
@@ -111,6 +118,21 @@ servidor não o manda mais. A lista do select na moldura é só lida. Habilitar 
         check('input: digitar tira o erro', !$('m-inp').hasAttribute('data-ozi-error') && !inv('m-inp'));
         $('r2').click();
         check('rádio: marcar qualquer um do grupo tira o erro', !$('m-rad').hasAttribute('data-ozi-error') && !inv('m-rad') && msgs($('m-rad')) === '', msgs($('m-rad')));
+
+        // rádio e caixa dentro do <label>: a mensagem não entra entre a bolinha e o texto
+        var depois = function (id, texto) { var n = $(id).nextElementSibling; return !!n && n.textContent === texto && getComputedStyle(n).display === 'block'; };
+        check('rádios em <label>: a mensagem depois do grupo, antes da dica', depois('rl-u', 'Do servidor: rl') && msgs($('m-rl')) === 'Do servidor: rl' && $('m-rl').querySelector('.ozi-feedback').nextElementSibling === $('rl-h'), $('m-rl').innerHTML);
+        check('rádios em <label>: o leitor de tela acha a mensagem', $('rl1').getAttribute('aria-describedby') === $('rl-u').nextElementSibling.id);
+        check('caixa em <label>: a mensagem depois do <label>', depois('cx-l', 'Do servidor: cx') && !$('cx-l').querySelector('.ozi-feedback'));
+        $('rl2').click(); $('cx').click();
+        check('mexer tira as duas', msgs($('m-rl')) === '' && msgs($('m-cx')) === '' && !inv('m-rl') && !inv('m-cx'), msgs($('m-rl')) + msgs($('m-cx')));
+        await servidor('m-rl', 'De novo'); await servidor('m-rl', 'E outra');
+        check('erro repetido: uma mensagem só', $('m-rl').querySelectorAll('.ozi-feedback').length === 1 && depois('rl-u', 'E outra'));
+        OZI.modules.validate.container({ container: $('fs') });
+        check('caixas lado a lado: cada uma com a sua', $('s1l').nextElementSibling !== $('s2l').nextElementSibling && msgs($('fs')).split('|').length === 6, msgs($('fs')));
+        check('<label> ao lado da opção (Bootstrap): depois do último', $('bs1').nextElementSibling.tagName === 'LABEL' && $('bs2l').nextElementSibling.matches('.ozi-feedback'));
+        check('rádios em lista: a mensagem fora da <ul>', $('lis').children.length === 2 && $('lis').nextElementSibling.matches('.ozi-feedback'));
+        check('rádios numa linha de tabela: na primeira célula', $('tr').children.length === 2 && !!$('td1').querySelector('label + .ozi-feedback'));
 
         await servidor('m-sel', 'Outro erro');
         check('o servidor recusa de novo: a mensagem nova', msgs($('m-sel')) === 'Outro erro', msgs($('m-sel')));

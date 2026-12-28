@@ -2,6 +2,10 @@
 
 ---
 
+## [3.x] — 2026-12-28 · mensagem de rádio e caixa
+- Rádio e caixa dentro de `<label>`: a mensagem entrava entre a bolinha e o texto da primeira opção. Agora fica depois do
+  grupo de rádios, ou do `<label>` da caixa. Quem escreve o próprio elemento de mensagem não muda nada.
+
 ## [3.x] — 2026-12-26 · moldura dos componentes Blade (B13)
 - `data-ozi-field`: a moldura de um campo. O `data-ozi-error` posto nela vale para o campo de dentro.
 - O componente mostra o **texto do servidor** (select, autocomplete, editor, check e audio); antes o select e o

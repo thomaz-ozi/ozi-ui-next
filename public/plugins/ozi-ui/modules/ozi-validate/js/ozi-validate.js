@@ -4,6 +4,9 @@
  * ------------------------------------------
  * Pacote ozi-ui/core 3.x — sem número próprio: a versão é a do pacote (tag, #56/#57).
  *
+ * 3.x (2026-12-28) — rádio e caixa: a mensagem criada pelo validate vai depois do grupo (ou do <label>); antes entrava
+ *   entre a bolinha e o texto da primeira opção.
+ *
  * 3.x (2026-12-24) — o erro mostrado sobrevive ao redesenho do Livewire (bancada do ozi-time): o HTML do servidor não traz
  *   as marcas do navegador, e um wire:model.live apagava o erro logo depois de ele aparecer. Com o mesmo valor, o campo
  *   é conferido de novo; com outro valor, ou se o erro era do servidor e ele não o repetiu, fica limpo.
@@ -488,14 +491,52 @@
     // data-ozi-validate-feedback) logo depois dele: a mensagem sempre chega à tela e ao leitor de tela.
     var _fbSeq = 0;
 
+    /** O <label> da opção: em volta dela ou logo depois (`<input id="a"><label for="a">`). */
+    function _optionLabel(el) {
+        var next = el.nextElementSibling;
+        return el.closest('label') || (el.id && next && next.tagName === 'LABEL' && next.htmlFor === el.id ? next : null);
+    }
+
+    /**
+     * [3.x] Rádio e caixa: a mensagem vai depois do grupo (ou do <label>), e não entre a bolinha e o texto dela. Devolve
+     * o elemento antes da mensagem, ou null = logo depois do próprio campo.
+     */
+    function _feedbackAnchor(el) {
+        if (el.type !== 'radio' && el.type !== 'checkbox') return null;
+        var frame = el.closest('[data-ozi-field]');
+        var group = [el];
+        if (el.name && (el.type === 'radio' || frame)) {
+            group = Array.prototype.filter.call((frame || el.form || document).querySelectorAll('input'), function (i) {
+                return i.type === el.type && i.name === el.name && i.form === el.form;
+            });
+        }
+        var last = group[group.length - 1] || el;
+        if (last === el) return _optionLabel(el);
+        var box = el.parentElement;
+        while (box && !box.contains(last)) box = box.parentElement;
+        if (!box) return null;
+        // uma linha de tabela com uma opção por célula: a mensagem fica na primeira célula
+        if (box.tagName === 'TR') return _optionLabel(el);
+        if (/^(UL|OL|DL|TABLE|THEAD|TBODY)$/.test(box.tagName)) return box.closest('ul,ol,dl,table');
+        last = _optionLabel(last) || last;
+        while (last.parentElement !== box) last = last.parentElement;
+        return last;
+    }
+
     function _feedbackOf(el, create) {
         var cls = _classMap('feedback', 'ozi-feedback');
         var fb  = _findFeedbackSibling(el, cls);
-        if (fb || !create || !el.parentNode) return fb;
+        if (fb || !el.parentNode) return fb;
+        var anchor = _feedbackAnchor(el);
+        if (anchor) {
+            var next = anchor.nextElementSibling;
+            if (next && next.getAttribute('data-ozi-validate-feedback') === 'group') return next;
+        }
+        if (!create) return null;
         fb = document.createElement('div');
         _classListOp(fb, cls, 'add');
-        fb.setAttribute('data-ozi-validate-feedback', '');
-        el.insertAdjacentElement('afterend', fb);
+        fb.setAttribute('data-ozi-validate-feedback', anchor ? 'group' : '');
+        (anchor || el).insertAdjacentElement('afterend', fb);
         return fb;
     }
 

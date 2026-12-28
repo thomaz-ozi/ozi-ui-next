@@ -61,6 +61,8 @@ volta depois de um redesenho; o que o app escreveu não é tocado.</p>
         $('desligado').setAttribute('data-ozi-required', 'true');
         OZI.modules.validate.container({ $container: $('f') });
         check('8. mudou sem redesenho: a validação do formulário também atualiza', req('desligado') === 'true' && $('hora').getAttribute('aria-invalid') === 'true');
+        var cor = function (n) { return getComputedStyle(n).color; }, mCx = $('aceito').closest('label').nextElementSibling;
+        check('9. mensagem da caixa: depois do <label>, visível e na cor de erro', mCx.matches('.ozi-feedback') && getComputedStyle(mCx).display === 'block' && cor(mCx) !== cor($('f')) && cor(mCx) === cor($('nativo').parentNode.querySelector('.ozi-feedback')), [cor(mCx), cor($('f'))]);
         check('sem erros de JS', erros.length === 0, erros);
         $('veredito').textContent = ok ? '✓ ACEITE validate-aria-required: PASSOU' : '✗ ACEITE validate-aria-required: FALHOU';
         $('veredito').className = ok ? 'pass' : 'fail';

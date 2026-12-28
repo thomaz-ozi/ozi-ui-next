@@ -195,6 +195,10 @@ textarea.ozi-valid ~ .ozi-feedback {
     color:   var(--ozi-valid-color);
 }
 
+/* 3.x: mensagem de um grupo de rádios ou de uma caixa no <label>: não é irmã do campo; escondida, tem display inline */
+.ozi-feedback[data-ozi-validate-feedback="group"],
+.invalid-feedback[data-ozi-validate-feedback="group"] { display: block; }
+
 /* compat Bootstrap — se o dev usar .invalid-feedback junto com .ozi-invalid */
 input.ozi-invalid    ~ .invalid-feedback,
 select.ozi-invalid   ~ .invalid-feedback,
