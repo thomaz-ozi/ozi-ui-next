@@ -37,7 +37,7 @@ class OziAgentsCommand extends Command
 
     public function handle(): int
     {
-        $block = self::START . "\n" . self::text() . "\n" . self::END;
+        $block = self::block();
         if (!$this->option('write')) {
             $this->output->writeln($block, \Symfony\Component\Console\Output\OutputInterface::OUTPUT_RAW);
 
@@ -57,16 +57,11 @@ class OziAgentsCommand extends Command
 
                 return self::SUCCESS;
             }
-            $new = trim($old) === '' ? $block . "\n" : rtrim($old) . "\n\n" . $block . "\n";
+            $new = trim($old) === '' ? $block . "\n" : rtrim($old) . self::eol($old, "\n\n" . $block . "\n");
         } else {
-            $from = strpos($old, self::START);
-            $to   = strpos($old, self::END);
-            if ($starts !== 1 || $ends !== 1 || $to < $from) return $this->refuse('agents.marks');
-            $new = substr($old, 0, $from) . $block . substr($old, $to + strlen(self::END));
+            $new = self::replace($old);
+            if ($new === null) return $this->refuse('agents.marks');
         }
-
-        // o bloco segue a quebra de linha do arquivo
-        if (str_contains($old, "\r\n")) $new = str_replace($block, str_replace("\n", "\r\n", $block), $new);
         if ($new === $old) {
             $this->line('  <fg=green>✔</> ' . $this->t('agents.same'));
 
@@ -76,6 +71,27 @@ class OziAgentsCommand extends Command
         $this->line('  <fg=green>✔</> ' . $this->t($old === '' ? 'agents.created' : 'agents.updated'));
 
         return self::SUCCESS;
+    }
+
+    private static function block(): string
+    {
+        return self::START . "\n" . self::text() . "\n" . self::END;
+    }
+
+    /** O que é gravado segue a quebra de linha do arquivo. */
+    private static function eol(string $file, string $text): string
+    {
+        return str_contains($file, "\r\n") ? str_replace("\n", "\r\n", $text) : $text;
+    }
+
+    /** O arquivo com o texto da versão instalada entre as marcas; null = marca faltando, repetida ou fora de ordem. */
+    public static function replace(string $old): ?string
+    {
+        $from = strpos($old, self::START);
+        $to   = strpos($old, self::END);
+        if (substr_count($old, self::START) !== 1 || substr_count($old, self::END) !== 1 || $to < $from) return null;
+
+        return substr($old, 0, $from) . self::eol($old, self::block()) . substr($old, $to + strlen(self::END));
     }
 
     /** O texto do Boost sem as linhas do Blade (@verbatim), que só servem para o Boost não rodar as diretivas. */

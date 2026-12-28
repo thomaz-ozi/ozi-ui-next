@@ -36,6 +36,7 @@ use OziUI\Core\OziSatellites;
  *      3.x (#40 B25): o OZI-W004 (data-ozi-required vazio ambíguo, 2.13.1) saiu: a presença liga em todo campo.
  *      3.x (#45 L16/L19/L20): nomes da 2.x do ozi-load no código do app ('zld-load', X-ZLD,
  *      HTTP_X_ZLD, zldJson) em app/, routes/ e resources/ (OZI-W005). Só aponta; nunca edita.
+ *      3.x (B13): opção que a tag <x-ozi-…> não tem (OZI-W006, OziTagLint).
  *      3.x (#47): também o ozi:check-change (→ ozi:change) e o detail.query do ozi:search-filtered (→ value).
  *      Achado em 6 ou 7 termina com erro (código 1): serve de verificação no CI e para o agente.
  */
@@ -280,6 +281,7 @@ class OziCheckCommand extends Command
         // 3.x (B13): badge e card são só CSS; quem os carrega é o @oziStyles
         [$usedCss, $loadedCss, $allCss, $hasStyles] = [[], [], false, false];
 
+        $tagLint = new OziTagLint();
         $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS));
         $list  = [];
         foreach ($files as $file) {
@@ -332,6 +334,14 @@ class OziCheckCommand extends Command
             // <x-ozi-editor markdown> (a tag pode ter várias linhas): o Markdown é um plugin à parte
             if (preg_match('/<x-ozi-editor\b(?:[^"\'>]|"[^"]*"|\'[^\']*\')*?\s:?markdown(?=[\s=\/>])/', $src, $md, PREG_OFFSET_CAPTURE)) {
                 $used['editor-md'] ??= $rel . ':' . (substr_count($src, "\n", 0, $md[0][1]) + 1);
+            }
+
+            // 3.x (OZI-W006): opção que a tag <x-ozi-…> não tem
+            foreach ($tagLint->check($src) as $f) {
+                $found++;
+                $hint = $f['suggest'] ? $this->t('check.hint.suggest', ['list' => $this->lintQuote($f['suggest'])]) : $this->t('check.w006_none');
+                $this->line('  <fg=yellow>⚠</> ' . $this->t('check.w006', [
+                    'where' => $rel . ':' . $f['line'], 'tag' => 'x-ozi-' . $f['tag'], 'name' => $f['name']]) . $hint);
             }
 
             // atributos: só em posição de atributo HTML (espaço antes; =, espaço ou > depois).

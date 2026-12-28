@@ -32,7 +32,10 @@ listed where they changed.
   plain form with controller. They come with the package, in `vendor/ozi-ui/core/examples/`; the app does not load them.
 - **`php artisan ozi:agents`** (3.0): shows the ozi-ui rules for AI assistants, the same text Laravel Boost reads. `--write` saves
   it in the app's `AGENTS.md`, only between `<!-- ozi-ui:start -->` and `<!-- ozi-ui:end -->`. The text was rewritten for 3.0: the
-  tags first, what not to do, and the examples of the installed version.
+  tags first, what not to do, and the examples of the installed version. `ozi:upgrade` keeps it up to date once it is there.
+- **`ozi:check --lint` checks the options of the `<x-ozi-*>` tags** (3.0, `OZI-W006`): Blade turns an unknown option into an HTML
+  attribute with no effect. The lint points to the line and suggests the right name (`placeholder` on a select is
+  `value-placeholder`). It reads the `@props` of the component, yours if you replaced it.
 - **`data-ozi-field`** (3.0): the frame of a field. A `data-ozi-error` on it applies to the field inside.
 - **A satellite declares the minimum core it needs** (3.0): `"core": "3.0"` in `ozi-satellite.json` (optional; works like
   Composer's `^3.0`, pre-releases included). When the page runs an older core, the browser warns in development and

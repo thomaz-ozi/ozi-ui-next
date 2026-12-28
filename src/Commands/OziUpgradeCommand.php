@@ -16,6 +16,7 @@ use OziUI\Core\OziVersion;
  *      os arquivos que mudaram no pacote. É o passo que fica esquecido: o webserver serve a cópia, não
  *      o vendor/, e o visitante continua recebendo o JS antigo. Arquivo da cópia que não existe mais no
  *      pacote é só listado, nunca apagado. Sem cópia publicada (rota-fallback), não há o que copiar.
+ *      3.x: atualiza também as regras do ozi-ui no AGENTS.md, se o `ozi:agents --write` já as pôs lá.
  *   3. Lista as versões desde a última vez que o comando rodou (marcada em storage/app/ozi-ui.version),
  *      tiradas do CHANGELOG.md do pacote, com as correções de segurança em destaque.
  *   4. Roda o `ozi:check --lint` (atributos das views, plugins carregados e, na 3.x, os nomes da 2.x do
@@ -77,6 +78,7 @@ class OziUpgradeCommand extends Command
         } else {
             $this->syncPublished($pkg, $published, $dry);
         }
+        $this->syncAgents($dry);
         $this->newLine();
 
         // ── 2. o que mudou desde a última vez ────────────────────────────
@@ -98,6 +100,23 @@ class OziUpgradeCommand extends Command
         }
 
         return $this->call('ozi:check', ['--lint' => true, '--lang' => $this->textLocale()]);
+    }
+
+    /** 3.x (B31): as regras do AGENTS.md acompanham a versão, só onde o `ozi:agents --write` já as pôs. */
+    protected function syncAgents(bool $dry): void
+    {
+        $file = base_path('AGENTS.md');
+        $old  = is_file($file) ? (string) file_get_contents($file) : '';
+        if (!str_contains($old, OziAgentsCommand::START) && !str_contains($old, OziAgentsCommand::END)) return;
+
+        $new = OziAgentsCommand::replace($old);
+        if ($new === null) {
+            $this->line('  <fg=yellow>⚠</> ' . $this->t('upgrade.agents_marks'));
+        } elseif ($new !== $old && ($dry || @file_put_contents($file, $new) !== false)) {
+            $this->line('  <fg=green>✔</> ' . $this->t($dry ? 'upgrade.agents_dry' : 'upgrade.agents'));
+        } elseif ($new !== $old) {
+            $this->line('  <fg=red>✘</> ' . $this->t('agents.not_written'));
+        }
     }
 
     /** Copia do pacote para a cópia publicada só o que é novo ou diferente. */

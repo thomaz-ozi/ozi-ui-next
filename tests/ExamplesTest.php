@@ -64,6 +64,13 @@ class ExamplesTest extends TestCase
         $this->assertSame($files, $listed);
     }
 
+    public function test_the_lint_finds_nothing_in_the_examples(): void
+    {
+        foreach (glob(Examples::path('[!_]*/*.blade.php')) as $file) {
+            $this->assertSame([], (new \OziUI\Core\Commands\OziTagLint())->check(file_get_contents($file)), basename($file));
+        }
+    }
+
     /** Linha maior que isto sai cortada na página da doc. */
     public function test_the_tags_fit_on_the_page(): void
     {

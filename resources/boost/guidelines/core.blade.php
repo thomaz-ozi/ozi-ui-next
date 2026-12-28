@@ -11,8 +11,8 @@ Plain JavaScript: no npm, no build step, no jQuery. The layout loads it with `@o
 2. **Never invent an option.** The options of a tag are the `@props` at the top of its file, e.g.
    `vendor/ozi-ui/core/resources/views/components/ozi-select.blade.php` (`valuePlaceholder` is written `value-placeholder`). What
    each one does is in the manifest of the plugin, as `data-ozi-select-value-placeholder`:
-   `vendor/ozi-ui/core/public/plugins/ozi-ui/components/ozi-select/ozi-select.manifest.json`. An invented option does nothing and
-   gives no error.
+   `vendor/ozi-ui/core/public/plugins/ozi-ui/components/ozi-select/ozi-select.manifest.json`. An invented option does nothing on
+   the page: only `ozi:check --lint` points it out.
 3. **Run `php artisan ozi:check --lint`** after editing views and fix what it reports.
 
 | Tag | Use it for | Examples |
@@ -109,13 +109,13 @@ In JavaScript, listen to changes with `addEventListener('ozi:change', e => e.det
 
 ### Check your work
 
-- `php artisan ozi:check --lint` finds unknown `data-ozi-*` attributes and plugins that the page uses and does not load. It does
-  not check the options of the tags: compare those with the `@props`.
+- `php artisan ozi:check --lint` finds options that a tag does not have, unknown `data-ozi-*` attributes, and plugins that the page
+  uses and does not load.
 - With keys, `@oziScripts(['select', 'livewire'])` loads only those plugins (`livewire` is needed with Livewire); without keys it
   loads all.
 - In the browser, during development, mistakes appear in the console with the right name. `await OZI.inspect()` lists every
   component on the page and its problems.
-- After `composer update ozi-ui/core`, run `php artisan ozi:upgrade`.
+- After `composer update ozi-ui/core`, run `php artisan ozi:upgrade`: it also updates this text in `AGENTS.md`.
 
 Docs: https://oziui.com/en/docs/introduction (every page also as Markdown, with `.md`).
 @endverbatim

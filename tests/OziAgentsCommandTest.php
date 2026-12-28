@@ -102,4 +102,38 @@ class OziAgentsCommandTest extends TestCase
         $this->assertSame(1, $this->write($text)[0]);
         $this->assertSame($text, file_get_contents($this->file));
     }
+
+    /** @return string saída do ozi:upgrade */
+    private function upgrade(string $before, array $opts = []): string
+    {
+        file_put_contents($this->file, $before);
+        Artisan::call('ozi:upgrade', ['--no-lint' => true, '--lang' => 'en'] + $opts);
+
+        return Artisan::output();
+    }
+
+    public function test_the_upgrade_keeps_the_rules_up_to_date(): void
+    {
+        $old = "# My app\n" . Agents::START . "\nold\n" . Agents::END . "\nend\n";
+        $this->assertStringContainsString('would be updated', $this->upgrade($old, ['--dry-run' => true]));
+        $this->assertSame($old, file_get_contents($this->file));
+
+        $this->assertStringContainsString('ozi-ui rules updated', $this->upgrade($old));
+        $this->assertSame("# My app\n" . $this->block() . "\nend\n", file_get_contents($this->file));
+        $this->assertStringNotContainsString('AGENTS.md', $this->upgrade(file_get_contents($this->file)), 'em dia: nada a dizer');
+    }
+
+    public function test_the_upgrade_only_touches_what_ozi_agents_wrote(): void
+    {
+        $this->assertStringNotContainsString('AGENTS.md', $this->upgrade("# My app\n"));
+        $this->assertSame("# My app\n", file_get_contents($this->file));
+
+        $broken = 'a ' . Agents::START . ' b';
+        $this->assertStringContainsString('marks are broken', $this->upgrade($broken));
+        $this->assertSame($broken, file_get_contents($this->file));
+
+        unlink($this->file);
+        Artisan::call('ozi:upgrade', ['--no-lint' => true]);
+        $this->assertFileDoesNotExist($this->file);
+    }
 }
