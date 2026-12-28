@@ -136,7 +136,7 @@ class ExamplesServiceProvider extends ServiceProvider
     }
 
     /** Página aberta de novo: os dados voltam ao começo. Leva junto os arquivos de visitas de ontem. */
-    private static function startOver(): void
+    public static function startOver(): void
     {
         foreach (glob(sys_get_temp_dir() . '/ozi-examples/*.sqlite') ?: [] as $old) {
             if (basename($old) === basename((string) self::file()) || filemtime($old) < time() - 86400) @unlink($old);
