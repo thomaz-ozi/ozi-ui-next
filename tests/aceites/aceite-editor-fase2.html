@@ -320,7 +320,7 @@ Web Animations API já documentada em lessons-learned), sanitização (href/cor)
                 !!warningEl && warningEl.style.display !== 'none' && warningEl.textContent.length > 0,
                 warningEl && warningEl.textContent) && todos;
             todos = check('paste: nada é inserido quando o clipboard falha',
-                inst.getValue() === '<p></p>', inst.getValue()) && todos;
+                content.innerHTML === '<p></p>' && inst.getValue() === '', content.innerHTML) && todos;   // vazio = '' (28/12)
             _clipboardShouldFail = false;
 
             // ---- regressão: heading (popover pré-existente) continua funcionando ----

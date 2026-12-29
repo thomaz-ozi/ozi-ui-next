@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>OZI-UI 3.x — Aceite ozi-editor: editor vazio, campo vazio</title>
+<style>body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; } .pass { color: #15803d; } .fail { color: #b91c1c; }</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-editor</code>: editor vazio, campo vazio <small>(3.x, 28/12)</small></h1>
+<p>Critério: sem nada para ver, o <code>&lt;textarea&gt;</code> envia <code>''</code> (o <code>required</code> do servidor aceitava
+<code>&lt;br&gt;</code>); imagem, tabela e linha contam como conteúdo; o que a pessoa vê e digita não muda.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+<form id="f">
+    <textarea name="h" data-ozi-editor-html="h"></textarea>
+    <textarea name="m" data-ozi-editor-md="m"></textarea>
+    <textarea name="velho" data-ozi-editor-html="velho">&lt;p&gt;&lt;br&gt;&lt;/p&gt;</textarea>
+</form>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['editor', 'editor-md', 'validate'], lang: 'pt-BR' });
+    var erros = [], todos = true;
+    window.addEventListener('error', function (e) { if (e.message !== 'Script error.') erros.push(e.message + ':' + e.lineno); });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (ok || extra === undefined ? '' : ' — ' + JSON.stringify(extra));
+        document.getElementById('resultados').appendChild(li);
+        todos = todos && !!ok;
+    }
+    var vered = document.getElementById('veredito');
+    var cao = setTimeout(function () { vered.textContent = '✗ FALHOU — não terminou em 9s'; vered.className = 'fail'; }, 9000);
+    OZI.ready(async function () {
+        try {
+            await new Promise(function (r) { setTimeout(r, 200); });
+            var E = OZI.components.editor;
+            var campo = function (k) { return new FormData(document.getElementById('f')).get(k); };
+            var area = function (k) { return E.get(k).content; };
+            var ultimo = null;
+            document.addEventListener('ozi:change', function (e) { ultimo = e.detail.value; });
+            // como o navegador deixa: muda o conteúdo e avisa pelo input
+            var fica = function (k, html) { area(k).innerHTML = html; area(k).dispatchEvent(new Event('input', { bubbles: true })); return campo(k); };
+
+            fica('h', '<p>Oi</p>');
+            check('1 com texto: vai o HTML', campo('h') === '<p>Oi</p>', campo('h'));
+            var ruins = ['<br>', '<p><br></p>', '<p>&nbsp;</p>', '<p>\u200B</p>', '<ul><li><br></li></ul>', '<h1></h1>'].filter(function (h) { return fica('h', h) !== '' || ultimo !== ''; });
+            check('2 sem nada para ver: o campo e o ozi:change vão vazios', !ruins.length, ruins);
+            fica('h', '<p><br></p>');
+            check('3 a área de edição não é mexida (o cursor fica onde está)', area('h').innerHTML === '<p><br></p>', area('h').innerHTML);
+            var cont = ['<p><img src="/x.png" alt=""></p>', '<table><tbody><tr><td><br></td></tr></tbody></table>', '<hr>'].filter(function (h) { return fica('h', h) === ''; });
+            check('4 imagem, tabela e linha contam como conteúdo', !cont.length, cont);
+
+            area('h').focus(); area('h').innerHTML = '<p>apagar</p>';
+            getSelection().selectAllChildren(area('h')); document.execCommand('delete');
+            check('5 apagar tudo de verdade: vazio', campo('h') === '' && E.value('h') === '', [campo('h'), area('h').innerHTML]);
+            document.execCommand('insertText', false, 'volta');
+            check('6 digitar depois: volta a ir', /volta/.test(campo('h')), campo('h'));
+
+            fica('m', '<p>Oi <strong>Ana</strong></p>');
+            var md = campo('m').trim();
+            check('7 Markdown: com texto e vazio', md === 'Oi **Ana**' && fica('m', '<p><br></p>') === '', [md, campo('m')]);
+            check('8 registro antigo só com <br>: abre vazio', campo('velho') === '', campo('velho'));
+            check('zero erros JS', !erros.length, erros);
+        } catch (e) { check('exceção', false, String(e.stack || e)); }
+        clearTimeout(cao);
+        vered.textContent = todos ? '✓ ACEITE ozi-editor vazio: PASSOU' : '✗ ACEITE ozi-editor vazio: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

@@ -4,6 +4,8 @@
  * ------------------------------------------
  * Pacote ozi-ui/core 3.x — sem número próprio: a versão é a do pacote (tag, #56/#57).
  *
+ * 3.x (2026-12-28) — editor vazio = campo vazio: apagar tudo deixava `<br>` no campo, e o `required` do Laravel aceitava.
+ *
  * 3.x (2026-12-27) — B13 camada 2 (<x-ozi-editor>; autor 27/12), para todo editor:
  *   - o <label for> do textarea vale para a área de edição: clicar nele põe o cursor nela, e o leitor de tela ouve o
  *     nome, a dica (`aria-describedby` do textarea) e a mensagem de erro.
@@ -2740,7 +2742,13 @@
 
     OziEditor.prototype._syncToTextarea = function () {
         if (this.isSourceMode) { _setRaw(this.textarea, this.source.value); return; }
-        _setRaw(this.textarea, this._convertOut(this.content.innerHTML));
+        _setRaw(this.textarea, this._isBlank() ? '' : this._convertOut(this.content.innerHTML));
+    };
+
+    /** Nada para ver: só o <br> ou o <p> que o navegador deixa quando a pessoa apaga tudo (3.x, 28/12). */
+    OziEditor.prototype._isBlank = function () {
+        return !this.content.textContent.replace(/[\s\u200B\uFEFF]/g, '') &&
+            !this.content.querySelector('img, table, hr, video, audio, iframe');
     };
 
     /* ─────────────────────────────────────────────

@@ -355,6 +355,7 @@
  "events": [
   {
    "name": "ozi:init",
+   "desc": {"pt-BR":"O editor montou e já tem o conteúdo","en":"The editor is mounted and already has the content","es":"El editor se montó y ya tiene el contenido"},
    "detail": {
     "component": "'ozi-editor'",
     "name": "string",
@@ -365,6 +366,7 @@
   },
   {
    "name": "ozi:change",
+   "desc": {"pt-BR":"Mudou o conteúdo: ao digitar, pela barra ou pelo código. `value` = o conteúdo (HTML ou Markdown, conforme `type`), vazio `''` quando não há nada escrito","en":"The content changed: typing, from the toolbar or from code. `value` = the content (HTML or Markdown, per `type`), `''` when nothing is written","es":"Cambió el contenido: al escribir, por la barra o por el código. `value` = el contenido (HTML o Markdown, según `type`), `''` cuando no hay nada escrito"},
    "detail": {
     "component": "'ozi-editor'",
     "name": "string",
@@ -375,6 +377,7 @@
   },
   {
    "name": "ozi:editor-sanitized",
+   "desc": {"pt-BR":"O conteúdo que entrou (ao abrir, pelo código ou ao sair do modo código) perdeu algo na limpeza. `removed` = o que saiu; `input` = como veio. Colar não emite","en":"Content coming in (on opening, from code or on leaving the source mode) lost something in the cleaning. `removed` = what was taken out; `input` = as it came. Pasting does not fire it","es":"El contenido que entró (al abrir, por el código o al salir del modo código) perdió algo en la limpieza. `removed` = lo que salió; `input` = como vino. Pegar no lo emite"},
    "detail": {
     "component": "'ozi-editor'",
     "name": "string",
@@ -390,6 +393,7 @@
   },
   {
    "name": "ozi:editor-expand",
+   "desc": {"pt-BR":"Entrou ou saiu da tela cheia (`expanded`)","en":"Entered or left full screen (`expanded`)","es":"Entró o salió de la pantalla completa (`expanded`)"},
    "detail": {
     "component": "'ozi-editor'",
     "name": "string",
@@ -401,6 +405,7 @@
   },
   {
    "name": "ozi:destroy",
+   "desc": {"pt-BR":"O editor foi desmontado; o `<textarea>` ficou com o conteúdo","en":"The editor was unmounted; the `<textarea>` keeps the content","es":"El editor se desmontó; el `<textarea>` se quedó con el contenido"},
    "detail": {
     "component": "'ozi-editor'",
     "name": "string",

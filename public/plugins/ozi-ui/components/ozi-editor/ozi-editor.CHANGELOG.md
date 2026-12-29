@@ -5,6 +5,14 @@ A partir da 3.x o plugin não tem número próprio: a versão é a do pacote (ta
 
 ---
 
+## [3.x] — 2026-12-28 · editor vazio, campo vazio
+
+- Apagar todo o texto deixava `<br>` (ou `<p><br></p>`) no campo: o `required` do servidor aceitava, e um conteúdo vazio era
+  salvo como preenchido. Agora o campo fica vazio. Imagem, tabela e linha horizontal contam como conteúdo.
+- Um registro antigo gravado só com `<br>` abre com o campo vazio.
+- Os eventos ganharam descrição no manifesto.
+- Aceite `aceite-editor-vazio.html`.
+
 ## [3.x] — 2026-12-26 · correção: setas da barra que rola (`-tools-scroll`)
 
 - As setas acompanham o tamanho da barra e dos botões (`ResizeObserver`): com o CSS, a fonte ou os ícones chegando depois
