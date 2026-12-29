@@ -299,6 +299,8 @@ listed where they changed.
   `oziConf({ themeMode: 'auto' })`. A `data-ozi-theme="dark"` that your app writes on `<html>` still wins.
   - `'app'` now also reads gradients and the element that covers the screen (apps that paint a wrapper instead of
     `<body>`), and the new `<body>` after `wire:navigate`. A background image cannot be read: set `'light'` or `'dark'`.
+  - The color of the page wins over the `dark` class on `<html>`: Flux adds the class from the operating system, even when
+    the layout is only light. The class decides when there is no color to read and while the background is changing.
   - `OZI.inspect(el)` no longer takes the theme attribute of `<html>` for a form field when `el` is outside any component.
 - **Tailwind 4: your utility classes now win over the CSS of ozi-ui** (3.0). With the `tailwind` theme and Tailwind 4 on the
   page, the package CSS goes into the cascade layer `utilities.ozi`, so `class="py-6 rounded-none"` on a component works without

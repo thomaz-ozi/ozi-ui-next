@@ -65,7 +65,7 @@ oziConf({
 |---|---|
 | `'auto'` | (padrão da 2.x) Não toca no `<html>`: os componentes seguem o tema do **sistema operacional** |
 | `'light'` / `'dark'` | Força o tema (escreve `data-ozi-theme` no `<html>`) |
-| `'app'` | **Padrão.** Segue o tema **do app**: `data-bs-theme` (Bootstrap) → classe `dark` no `<html>` (Tailwind) → brilho do fundo que aparece, na cor ou no degradê: a caixa que cobre a tela, o `<body>` ou o `<html>`. Reavalia quando o app troca de tema. Com uma imagem de fundo, declare `'light'` ou `'dark'` |
+| `'app'` | **Padrão.** Segue o tema **do app**: `data-bs-theme` (Bootstrap) → brilho do fundo que aparece, na cor ou no degradê (a caixa que cobre a tela, o `<body>` ou o `<html>`) → sem cor para ler, a classe `dark` no `<html>` (Tailwind). Reavalia quando o app troca de tema. Com uma imagem de fundo, declare `'light'` ou `'dark'` |
 
 Também dá para declarar no markup, sem JS: `<html data-ozi-theme-mode="app">`. Um
 `oziConf({ themeMode })` vence o atributo. API: `OZI.theme.setMode()`, `.mode()`, `.current()`,

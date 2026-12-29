@@ -13,6 +13,9 @@
     body.dark-mode { background: #111827; color: #f9fafb; }
     body.degrade { background: linear-gradient(#0f172a, oklch(0.21 0.034 264.665)); }
     body.enfeite { background: #ffffff radial-gradient(#111827, transparent); }
+    body.foto { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9'%3E%3Crect width='9' height='9' fill='%23111827'/%3E%3C/svg%3E"); }
+    body.lenta { transition: background-color 1500ms linear; }
+    html.dark body.lenta { background: #111827; }
     body.solta { max-width: none; margin: 0; padding: 0; }
     .tela { min-height: 100vh; }
     .escura { background: #111827; }
@@ -68,9 +71,9 @@ com uma caixa que cobre a tela. Quem escreve <code>data-ozi-theme</code> no <cod
 
     var vered = document.getElementById('veredito');
     var watchdog = setTimeout(function () {
-        vered.textContent = '✗ FALHOU — testes não terminaram em 9s';
+        vered.textContent = '✗ FALHOU — testes não terminaram em 14s';
         vered.className = 'fail';
-    }, 9000);
+    }, 14000);
 
     // o OZI.ready não espera o CSS dos plugins (o ozi-assets o injeta sem bloquear): quem mede estilo espera aqui.
     // Limite de 5 s: folha que falhou antes de chegar aqui não avisa mais.
@@ -167,6 +170,40 @@ com uma caixa que cobre a tela. Quem escreve <code>data-ozi-theme</code> no <cod
             html.removeAttribute('data-ozi-theme');
             await ve('5. o app tirou o atributo: volta a seguir a página', 'dark');
             corpo.classList.remove('dark-mode');
+
+            // ── 5b. classe dark do Tailwind (Flux) e a cor da página ──
+            await wait(30);
+            html.classList.add('dark');
+            await ve('5b. html.dark numa página que só existe em claro → claro', 'light');
+            corpo.classList.add('foto');
+            await ve('5b. com foto no fundo a cor não diz nada: vale a classe', 'dark');
+            corpo.classList.remove('foto');
+            html.classList.remove('dark');
+            corpo.classList.add('lenta');
+            await wait(30);
+            html.classList.add('dark');
+            await ve('5b. fundo em transição: escuro na hora, sem esperar o fim', 'dark');
+            await wait(1700);
+            todos = check('5b. e continua no fim da transição', attr() === 'dark', attr()) && todos;
+            html.classList.remove('dark');
+            await wait(1700);
+            todos = check('5b. volta ao claro', attr() === 'light', attr()) && todos;
+            corpo.classList.remove('lenta');
+
+            // ── 5c. o tema tailwind tem regra própria para .dark ──
+            var folha = document.createElement('link');
+            folha.rel = 'stylesheet'; folha.href = '../plugins/ozi-ui/themes/tailwind/dark.css';
+            await new Promise(function (r) { folha.onload = r; folha.onerror = r; document.head.appendChild(folha); });
+            html.classList.add('dark');
+            await wait(30);
+            todos = check('5c. tailwind: html.dark em página clara não escurece as cores',
+                attr() === 'light' && rootVar('--ozi-color-white') !== '#111827', rootVar('--ozi-color-white')) && todos;
+            corpo.classList.add('dark-mode');
+            await wait(30);
+            todos = check('5c. tailwind: página escura escurece', rootVar('--ozi-color-white') === '#111827', rootVar('--ozi-color-white')) && todos;
+            corpo.classList.remove('dark-mode');
+            html.classList.remove('dark');
+            folha.remove();
 
             // ── 6. quem quer o jeito da 2.x ──
             oziConf({ themeMode: 'auto' });

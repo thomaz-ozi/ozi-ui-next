@@ -8,7 +8,8 @@
  *  3.x (2026-12-29, B19) — 'app' é o padrão. Sem configuração, quem escreve `data-ozi-theme` no <html> continua
  *    mandando (o modo 'app' declarado assume o atributo, como antes). A leitura do fundo passou a ver também o
  *    degradê e a caixa que cobre a tela (o app que pinta o wrapper e não o <body>), e a acompanhar a troca de
- *    <body> do wire:navigate.
+ *    <body> do wire:navigate. A cor que aparece vence a classe `dark` do <html>: o Flux põe a classe pelo sistema,
+ *    também num layout que só existe em claro.
  *
  *  v1.0.0 — subsistema novo (pacote 2.8.0). Dá vida ao `themeMode` do ozi-conf, que existia
  *    desde a v2 mas nada lia, e acrescenta o modo 'app': o ozi-ui segue o tema DO APP, não o
@@ -25,9 +26,10 @@
  *   'light' — força claro.   'dark' — força escuro.
  *   'app'   — padrão. Detecta o tema do app, em camadas, da mais explícita para a mais genérica:
  *               1. `data-bs-theme` no <html>/<body> ou na caixa que cobre a tela (Bootstrap 5.3)
- *               2. classe `dark` no <html> (convenção do Tailwind)
- *               3. luminância do fundo que aparece: a caixa mais interna que cobre a tela, senão o <body>,
+ *               2. luminância do fundo que aparece: a caixa mais interna que cobre a tela, senão o <body>,
  *                  senão o <html>. Vale cor e degradê; imagem (url) não dá para ler: declare o themeMode
+ *               3. classe `dark` no <html> (convenção do Tailwind): sem cor para ler, com o fundo ainda na
+ *                  transição ou com imagem
  *               4. fundo transparente → a tela é o canvas do navegador: branco, salvo
  *                  `color-scheme` escuro no <html> ('light dark' consulta o sistema)
  *             e reavalia quando o app troca de tema (atributos de <html>/<body>, fim de
@@ -166,9 +168,17 @@
         return rgba && rgba[3] > 0.5 ? _luminance(rgba) : null;
     }
 
+    // a cor lida agora não é a que vai ficar (transição) ou não é a que aparece (imagem)
+    function _isMisleading(el) {
+        if (window.getComputedStyle(el).backgroundImage.indexOf('url(') !== -1) return true;
+        return !!el.getAnimations && el.getAnimations().some(function (a) {
+            return /^background/.test(a.transitionProperty || '') && a.playState === 'running';
+        });
+    }
+
     // → 'light' | 'dark'
     function _detect() {
-        var i;
+        var i, hasDarkClass = root.classList.contains('dark');
         _surface = _findSurface();
 
         // 1. Bootstrap 5.3: vale o mais interno, como no CSS dele
@@ -177,14 +187,15 @@
             if (bs === 'dark' || bs === 'light') return bs;
         }
 
-        // 2. Tailwind (darkMode: 'class')
-        if (root.classList.contains('dark')) return 'dark';
-
-        // 3. fundo que aparece: de dentro para fora, o primeiro com cor
+        // 2. fundo que aparece: de dentro para fora, o primeiro com cor
         for (i = _surface.length - 1; i >= 0; i--) {
             var lum = _paint(_surface[i]);
+            if (hasDarkClass && _isMisleading(_surface[i])) return 'dark';
             if (lum !== null) return lum < DARK_LUMINANCE ? 'dark' : 'light';
         }
+
+        // 3. Tailwind (darkMode: 'class')
+        if (hasDarkClass) return 'dark';
 
         // 4. tudo transparente: o que aparece é o canvas do navegador
         var scheme = (window.getComputedStyle(root).colorScheme || '').toLowerCase();

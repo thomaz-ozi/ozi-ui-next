@@ -125,10 +125,14 @@ reagem ao atributo.</p>
             await wait(30);
             todos = check('3. sem data-bs-theme → volta a light', attr() === 'light', attr()) && todos;
 
-            // ── 4. camada 2: classe dark do Tailwind ──
+            // ── 4. classe dark do Tailwind: decide quando não há cor para ler (3.x: a cor vence) ──
             html.classList.add('dark');
             await wait(30);
-            todos = check('4. html.dark (Tailwind) → dark', attr() === 'dark', attr()) && todos;
+            todos = check('4. html.dark numa página branca → light (o Flux põe a classe pelo sistema)', attr() === 'light', attr()) && todos;
+            document.body.classList.add('transparente');
+            await wait(30);
+            todos = check('4. html.dark sem cor na página → dark', attr() === 'dark', attr()) && todos;
+            document.body.classList.remove('transparente');
             html.classList.remove('dark');
             await wait(30);
 

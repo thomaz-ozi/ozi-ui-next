@@ -15,8 +15,9 @@
  *     projetos com darkMode:'media' ficavam com neutros claros no dark automático.
  */
 
-/* Tailwind dark mode via classe .dark no <html> */
-.dark,
+/* Tailwind dark mode via classe .dark no <html>. O ozi-theme.js escreve "light" quando a página é clara apesar da
+   classe (o Flux a põe pelo sistema); o :where() não soma peso, e a marca do app em .dark segue vencendo. */
+.dark:where(:not([data-ozi-theme="light"])),
 [data-ozi-theme="dark"] {
     --ozi-color-white:          #111827;  /* gray-900 */
     --ozi-color-gray-50:        #111827;
