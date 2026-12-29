@@ -42,10 +42,14 @@
  "shared": [],
  "internal": [],
  "events": [
-  { "name": "ozi:sidebar-open", "detail": { "component": "'ozi-sidebar'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'template' | 'url' | 'element'", "kept": "boolean" } },
-  { "name": "ozi:sidebar-close", "detail": { "component": "'ozi-sidebar'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'template' | 'url' | 'element'", "kept": "boolean" } },
-  { "name": "ozi:sidebar-closed", "detail": { "component": "'ozi-sidebar'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'template' | 'url' | 'element'", "kept": "boolean" } },
-  { "name": "ozi:sidebar-error", "cancelable": true, "detail": { "component": "'ozi-sidebar'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'url'", "kept": "boolean", "reason": "'http' | 'network' | 'timeout' | 'parse'", "status": "number", "url": "string" } }
+  { "name": "ozi:sidebar-open", "detail": { "component": "'ozi-sidebar'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'template' | 'url' | 'element'", "kept": "boolean" },
+    "desc": { "pt-BR": "O painel abriu. `content` = de onde veio o conteúdo; `kept: true` = reaberto com `keep`", "en": "The panel opened. `content` = where the content came from; `kept: true` = reopened with `keep`", "es": "El panel se abrió. `content` = de dónde vino el contenido; `kept: true` = reabierto con `keep`" } },
+  { "name": "ozi:sidebar-close", "detail": { "component": "'ozi-sidebar'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'template' | 'url' | 'element'", "kept": "boolean" },
+    "desc": { "pt-BR": "Vai fechar. `preventDefault()` mantém aberto (ex.: há dados não salvos)", "en": "About to close. `preventDefault()` keeps it open (e.g. unsaved data)", "es": "Va a cerrarse. `preventDefault()` lo mantiene abierto (p. ej.: hay datos sin guardar)" } },
+  { "name": "ozi:sidebar-closed", "detail": { "component": "'ozi-sidebar'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'template' | 'url' | 'element'", "kept": "boolean" },
+    "desc": { "pt-BR": "Fechou, depois da animação", "en": "It closed, after the animation", "es": "Se cerró, después de la animación" } },
+  { "name": "ozi:sidebar-error", "cancelable": true, "detail": { "component": "'ozi-sidebar'", "name": "string", "value": "null", "source": "'user' | 'api'", "content": "'url'", "kept": "boolean", "reason": "'http' | 'network' | 'timeout' | 'parse'", "status": "number", "url": "string" },
+    "desc": { "pt-BR": "O conteúdo por URL não veio: `reason` e `status` dizem por quê. `preventDefault()` tira a mensagem padrão", "en": "The URL content did not load: `reason` and `status` say why. `preventDefault()` removes the default message", "es": "El contenido por URL no llegó: `reason` y `status` dicen por qué. `preventDefault()` quita el mensaje por defecto" } }
  ],
  "lang": [],
  "api": [
