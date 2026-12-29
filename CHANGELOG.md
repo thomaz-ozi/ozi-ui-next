@@ -294,6 +294,12 @@ listed where they changed.
   right list and where each plugin's settings go (`components`, `modules`, `behaviors`, `integrations`).
 
 ### Changed
+- **The components follow your page, not the operating system** (3.0): the default of `themeMode` is now `'app'` (it was
+  `'auto'`). A light page on a dark Windows used to show dark components; now they are light. To keep the 2.x behavior:
+  `oziConf({ themeMode: 'auto' })`. A `data-ozi-theme="dark"` that your app writes on `<html>` still wins.
+  - `'app'` now also reads gradients and the element that covers the screen (apps that paint a wrapper instead of
+    `<body>`), and the new `<body>` after `wire:navigate`. A background image cannot be read: set `'light'` or `'dark'`.
+  - `OZI.inspect(el)` no longer takes the theme attribute of `<html>` for a form field when `el` is outside any component.
 - **Tailwind 4: your utility classes now win over the CSS of ozi-ui** (3.0). With the `tailwind` theme and Tailwind 4 on the
   page, the package CSS goes into the cascade layer `utilities.ozi`, so `class="py-6 rounded-none"` on a component works without
   `!important`. A class that had no effect before may start to have one. What you write in `@layer components` still loses.

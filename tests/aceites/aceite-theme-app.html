@@ -19,7 +19,7 @@
 </head>
 <body>
 <h1>OZI-UI v2 — Aceite ozi-theme 1.0.0 <small>(themeMode 'app' — [OZI-09] + [OZI-10])</small></h1>
-<p>Critério: sem configuração nada muda (<code>auto</code>, <code>&lt;html&gt;</code> intocado);
+<p>Critério: sem configuração vale <code>app</code>; <code>auto</code> deixa o <code>&lt;html&gt;</code> intocado;
 <code>themeMode:'app'</code> escreve <code>data-ozi-theme</code> pelo tema do app, nas 4 camadas
 (Bootstrap, Tailwind, fundo, canvas) e acompanha a troca de tema; <code>light</code>/<code>dark</code>
 forçam; voltar a <code>auto</code> devolve o atributo do host; select, editor, check e validate
@@ -85,12 +85,13 @@ reagem ao atributo.</p>
             var todos = true;
             var T = OZI.theme;
 
-            // ── 0. sem configuração: nada muda ──
+            // ── 0. sem configuração: segue a página ──
             todos = check('0. OZI.theme exposto pelo boot (ozi.js)',
                 !!T && typeof T.setMode === 'function') && todos;
-            todos = check('0. padrão é auto e o <html> fica intocado',
-                T.mode() === 'auto' && attr() === null, 'mode=' + T.mode() + ' attr=' + attr()) && todos;
-            todos = check('0. auto: current() é o tema do sistema (headless = claro)', T.current() === 'light') && todos;
+            todos = check('0. o padrão é app: segue a página sem configuração (3.x, B19)',
+                T.mode() === 'app' && attr() === 'light', 'mode=' + T.mode() + ' attr=' + attr()) && todos;
+            T.setMode('auto');
+            todos = check('0. auto: <html> intocado e current() é o tema do sistema (headless = claro)', attr() === null && T.current() === 'light', attr()) && todos;
 
             // ── 1. oziConf({themeMode:'app'}) com app claro ──
             oziConf({ themeMode: 'app' });

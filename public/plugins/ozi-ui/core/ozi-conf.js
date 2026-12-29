@@ -113,7 +113,7 @@
 
     var _defaults = {
         theme:       'default',   // 'default' | 'bootstrap5' | 'tailwind' | 'custom'
-        themeMode:   'auto',      // 'auto' (segue o sistema) | 'light' | 'dark' | 'app' (segue o app) — ver core/ozi-theme.js
+        themeMode:   'app',       // 'app' (segue o app) | 'auto' (segue o sistema) | 'light' | 'dark' — ver core/ozi-theme.js
         lang:        'en',        // 'en' | 'pt-BR' | qualquer locale registrado
         fallbackLang:'en',
         cssLayer:    null,        // camada do CSS (B47): null = só no Tailwind 4 | true | false — ver [7c]
@@ -1012,7 +1012,7 @@
             if (userConfig.theme || userConfig.cssLayer !== undefined || (userConfig.core && userConfig.core.urlBase)) _syncLayer();
 
             // v3.1.0: themeMode deixa de ser config morta. Só quando o host PASSA o campo —
-            // o default 'auto' não é aplicado, para não apagar um <html data-ozi-theme-mode>.
+            // o padrão ('app') é do próprio ozi-theme.js, para não apagar um <html data-ozi-theme-mode>.
             if (userConfig.themeMode && window.OziTheme) {
                 window.OziTheme.setMode(userConfig.themeMode);
             }

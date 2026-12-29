@@ -47,6 +47,8 @@ const KNOWN_FAIL = {
 const EMULATE_MEDIA = {
     // [OZI-10] do SNDESK: editor escurecia pelo Windows com o app claro (pacote 2.8.0)
     'aceite-theme-sistema-escuro.html': [{ name: 'prefers-color-scheme', value: 'dark' }],
+    // 3.x (B19): o tema padrão segue a página, não o sistema
+    'aceite-theme-padrao.html': [{ name: 'prefers-color-scheme', value: 'dark' }],
     // A17 (white-label): a marca do app chega aos tokens no escuro do sistema (pacote 2.10.3)
     'aceite-white-label-sistema-escuro.html': [{ name: 'prefers-color-scheme', value: 'dark' }],
     // #44 T-c (3.x): slide e fade do ozi-toggle com duração 0 quando o sistema pede menos movimento

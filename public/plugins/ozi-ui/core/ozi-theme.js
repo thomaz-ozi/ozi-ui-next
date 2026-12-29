@@ -3,7 +3,12 @@
  *  ozi-theme
  *  ------------------------------------------
  *  Ver: 1.0.0
- *  2026-10-29
+ *  2026-12-29
+ *
+ *  3.x (2026-12-29, B19) — 'app' é o padrão. Sem configuração, quem escreve `data-ozi-theme` no <html> continua
+ *    mandando (o modo 'app' declarado assume o atributo, como antes). A leitura do fundo passou a ver também o
+ *    degradê e a caixa que cobre a tela (o app que pinta o wrapper e não o <body>), e a acompanhar a troca de
+ *    <body> do wire:navigate.
  *
  *  v1.0.0 — subsistema novo (pacote 2.8.0). Dá vida ao `themeMode` do ozi-conf, que existia
  *    desde a v2 mas nada lia, e acrescenta o modo 'app': o ozi-ui segue o tema DO APP, não o
@@ -16,13 +21,13 @@
  *     (componentes e themes/*\/dark.css) já reage a esse atributo; nenhum CSS muda de contrato.
  *
  * Modos (oziConf({ themeMode }) ou <html data-ozi-theme-mode="...">; o oziConf vence):
- *   'auto'  — padrão. Não toca no <html>: o CSS segue o sistema (@media prefers-color-scheme).
- *             Mesmo comportamento de antes desta versão.
+ *   'auto'  — não toca no <html>: o CSS segue o sistema (@media prefers-color-scheme). Era o padrão da 2.x.
  *   'light' — força claro.   'dark' — força escuro.
- *   'app'   — detecta o tema do app, em camadas, da mais explícita para a mais genérica:
- *               1. `data-bs-theme` no <html>/<body> (Bootstrap 5.3)
+ *   'app'   — padrão. Detecta o tema do app, em camadas, da mais explícita para a mais genérica:
+ *               1. `data-bs-theme` no <html>/<body> ou na caixa que cobre a tela (Bootstrap 5.3)
  *               2. classe `dark` no <html> (convenção do Tailwind)
- *               3. luminância do fundo calculado do <body>, depois do <html>
+ *               3. luminância do fundo que aparece: a caixa mais interna que cobre a tela, senão o <body>,
+ *                  senão o <html>. Vale cor e degradê; imagem (url) não dá para ler: declare o themeMode
  *               4. fundo transparente → a tela é o canvas do navegador: branco, salvo
  *                  `color-scheme` escuro no <html> ('light dark' consulta o sistema)
  *             e reavalia quando o app troca de tema (atributos de <html>/<body>, fim de
@@ -31,9 +36,9 @@
  * Expõe: window.OziTheme (o boot liga em OZI.theme)
  *
  * ⚠️ MutationObserver aqui é exceção consciente à R5 (que veta observer para RE-INIT pós-morph,
- * papel do ozi-hooks): este observa só ATRIBUTOS de 2 nós (<html>, <body>), com filtro, e só
- * existe no modo 'app'. O filtro NÃO inclui `data-ozi-theme` — é o atributo que este arquivo
- * escreve; incluí-lo faria o observer reagir à própria escrita.
+ * papel do ozi-hooks): este observa só ATRIBUTOS de poucos nós (<html>, <body> e as caixas que cobrem a
+ * tela), com filtro, e só existe no modo 'app'. O `data-ozi-theme` entra no filtro só no <html>, para ver o
+ * app escrevendo nele; a escrita daqui é reconhecida pelo valor (_written) e ignorada.
  *
  * NÃO depende de nenhum outro subsistema OZI (o ozi-conf o chama se ele existir).
  */
@@ -57,6 +62,11 @@
     // perceptual (L* 50): #1f2937 dá 0.02, #f3f4f6 dá 0.90 — sobra margem dos dois lados.
     var DARK_LUMINANCE = 0.18;
 
+    // "cobre a tela": o menu ao lado do conteúdo e um cartão no meio não contam
+    var COVER_WIDTH = 0.9, COVER_HEIGHT = 0.8, COVER_DEPTH = 5, COVER_SIBLINGS = 30;
+
+    var COLOR_IN_GRADIENT = /(?:rgba?|hsla?|oklch|oklab|lab|lch|color)\([^()]*\)/gi;
+
     /* ─────────────────────────────────────────────
      * [3] ESTADO
      * ───────────────────────────────────────────── */
@@ -64,6 +74,9 @@
     var root = document.documentElement;
 
     var _mode     = 'auto';
+    var _implicit = false;   // 'app' por ser o padrão, sem ninguém pedir: a escolha do app no <html> vence
+    var _written  = null;    // último valor escrito aqui
+    var _surface  = [];      // <html>, <body> e as caixas que cobrem a tela, de fora para dentro
     var _owned    = false;   // o data-ozi-theme atual foi escrito por este arquivo
     var _hostAttr = null;    // valor que o host tinha antes de assumirmos (restaurado no 'auto')
     var _observer = null;
@@ -116,22 +129,61 @@
         return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
     }
 
+    /** <html>, <body> e cada caixa que cobre a tela, de fora para dentro. O que flutua (véu, menu fixo) fica fora. */
+    function _findSurface() {
+        var el = document.body;
+        if (!el) return [root];
+        var list = [root, el];
+        var minW = root.clientWidth * COVER_WIDTH, minH = window.innerHeight * COVER_HEIGHT;
+        if (!minW || !minH) return list;
+
+        for (var depth = 0; el && depth < COVER_DEPTH; depth++) {
+            var kids = el.children, next = null;
+            for (var i = 0; i < kids.length && i < COVER_SIBLINGS && !next; i++) {
+                var box = kids[i].getBoundingClientRect();
+                if (box.width < minW || box.height < minH) continue;
+                var pos = window.getComputedStyle(kids[i]).position;
+                if (pos !== 'fixed' && pos !== 'absolute') next = kids[i];
+            }
+            if (next) list.push(next);
+            el = next;
+        }
+        return list;
+    }
+
+    // luminância do que o elemento pinta, ou null se ele deixa ver o que está atrás
+    function _paint(el) {
+        var css = window.getComputedStyle(el), image = css.backgroundImage || 'none';
+
+        // degradê: a média das cores; com ponta transparente é enfeite, e vale o que está atrás
+        if (image !== 'none' && image.indexOf('url(') === -1) {
+            var stops = (image.match(COLOR_IN_GRADIENT) || []).map(_parseColor);
+            if (stops.length && stops.every(function (c) { return c && c[3] > 0.5; })) {
+                return stops.reduce(function (sum, c) { return sum + _luminance(c); }, 0) / stops.length;
+            }
+        }
+        var rgba = _parseColor(css.backgroundColor);
+        return rgba && rgba[3] > 0.5 ? _luminance(rgba) : null;
+    }
+
     // → 'light' | 'dark'
     function _detect() {
-        var body = document.body;
+        var i;
+        _surface = _findSurface();
 
-        // 1. Bootstrap 5.3
-        var bs = root.getAttribute('data-bs-theme') || (body && body.getAttribute('data-bs-theme'));
-        if (bs === 'dark' || bs === 'light') return bs;
+        // 1. Bootstrap 5.3: vale o mais interno, como no CSS dele
+        for (i = _surface.length - 1; i >= 0; i--) {
+            var bs = _surface[i].getAttribute('data-bs-theme');
+            if (bs === 'dark' || bs === 'light') return bs;
+        }
 
         // 2. Tailwind (darkMode: 'class')
         if (root.classList.contains('dark')) return 'dark';
 
-        // 3. fundo calculado — o primeiro com cor visível
-        var els = body ? [body, root] : [root];
-        for (var i = 0; i < els.length; i++) {
-            var rgba = _parseColor(window.getComputedStyle(els[i]).backgroundColor);
-            if (rgba && rgba[3] > 0.5) return _luminance(rgba) < DARK_LUMINANCE ? 'dark' : 'light';
+        // 3. fundo que aparece: de dentro para fora, o primeiro com cor
+        for (i = _surface.length - 1; i >= 0; i--) {
+            var lum = _paint(_surface[i]);
+            if (lum !== null) return lum < DARK_LUMINANCE ? 'dark' : 'light';
         }
 
         // 4. tudo transparente: o que aparece é o canvas do navegador
@@ -152,6 +204,7 @@
             _hostAttr = root.getAttribute('data-ozi-theme');
             _owned = true;
         }
+        _written = theme;
         if (root.getAttribute('data-ozi-theme') !== theme) root.setAttribute('data-ozi-theme', theme);
     }
 
@@ -161,10 +214,23 @@
         else root.setAttribute('data-ozi-theme', _hostAttr);
         _owned = false;
         _hostAttr = null;
+        _written = null;
+    }
+
+    // no padrão, o `data-ozi-theme` que o app pôs no <html> é a escolha dele
+    function _hostChose() {
+        if (!_implicit) return false;
+        var attr = root.getAttribute('data-ozi-theme');
+        if (!attr || (_owned && attr === _written)) return false;
+        _owned = false;
+        _written = null;
+        return true;
     }
 
     function refresh() {
-        if (_mode === 'app') _write(_detect());
+        if (_mode !== 'app' || _hostChose()) return;
+        _write(_detect());
+        _observeSurface();
     }
 
     /* ─────────────────────────────────────────────
@@ -182,20 +248,20 @@
     }
 
     function _onTransitionEnd(e) {
-        if ((e.target === document.body || e.target === root) &&
+        if (_surface.indexOf(e.target) !== -1 &&
             /background/.test(e.propertyName || '')) refresh();
     }
 
-    function _observeBody() {
-        if (_observer && document.body) {
-            _observer.observe(document.body, { attributes: true, attributeFilter: WATCHED_ATTRS });
-        }
+    // repetir o observe() no mesmo nó não duplica o aviso
+    function _observeSurface() {
+        if (!_observer) return;
+        _surface.forEach(function (el) {
+            if (el !== root) _observer.observe(el, { attributes: true, attributeFilter: WATCHED_ATTRS });
+        });
     }
 
     function _onDomReady() {
         document.removeEventListener('DOMContentLoaded', _onDomReady);
-        if (_mode !== 'app') return;
-        _observeBody();
         refresh();
     }
 
@@ -203,10 +269,11 @@
         if (_observer || typeof MutationObserver === 'undefined') { refresh(); return; }
 
         _observer = new MutationObserver(_onMutation);
-        _observer.observe(root, { attributes: true, attributeFilter: WATCHED_ATTRS });
+        _observer.observe(root, { attributes: true, attributeFilter: WATCHED_ATTRS.concat('data-ozi-theme') });
 
         document.addEventListener('transitionend', _onTransitionEnd, true);
         window.addEventListener('load', refresh);
+        document.addEventListener('livewire:navigated', refresh);   // o <body> é outro
 
         if (window.matchMedia) {
             _mql = window.matchMedia('(prefers-color-scheme: dark)');
@@ -215,8 +282,7 @@
 
         // @oziScripts roda no <head>: o <body> ainda não existe, e é nele que o app costuma
         // pôr o fundo. Até lá, a leitura do <html> já dá um palpite.
-        if (document.body) _observeBody();
-        else document.addEventListener('DOMContentLoaded', _onDomReady);
+        if (!document.body || document.readyState === 'loading') document.addEventListener('DOMContentLoaded', _onDomReady);
 
         refresh();
     }
@@ -226,6 +292,7 @@
         document.removeEventListener('transitionend', _onTransitionEnd, true);
         document.removeEventListener('DOMContentLoaded', _onDomReady);
         window.removeEventListener('load', refresh);
+        document.removeEventListener('livewire:navigated', refresh);
         if (_mql && _mql.removeEventListener) _mql.removeEventListener('change', refresh);
         _mql = null;
     }
@@ -243,6 +310,7 @@
 
         var previous = _mode;
         _mode = mode;
+        _implicit = false;
 
         if (mode === 'app') { _start(); return; }
         if (previous === 'app') _stop();
@@ -260,7 +328,7 @@
 
         /**
          * Tema efetivo: 'light' | 'dark'. No 'auto' é o do sistema (é o que o CSS aplica);
-         * nos outros, o valor escrito no <html>.
+         * nos outros, o valor que está no <html>.
          */
         current: function () {
             if (_mode === 'auto') {
@@ -274,8 +342,9 @@
 
     window.OziTheme = OziTheme;
 
-    // [9] modo declarado no markup — vale até um oziConf({ themeMode }) dizer outra coisa
+    // [9] modo declarado no markup, senão o padrão — vale até um oziConf({ themeMode }) dizer outra coisa
     var initial = root.getAttribute('data-ozi-theme-mode');
     if (initial) setMode(initial);
+    if (_mode === 'auto' && initial !== 'auto') { _mode = 'app'; _implicit = true; _start(); }
 
 })(window, document);

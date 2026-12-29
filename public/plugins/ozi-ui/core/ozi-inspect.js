@@ -263,9 +263,11 @@
         return out;
     }
 
+    // o tema e o skin são da página (o ozi-theme.js escreve no <html>), não de um campo
+    var PAGE_ATTR = /^data-ozi-(theme|skin)/;
+
     function _hasShared(el, meta) {
-        for (var i = 0; i < meta.shared.length; i++) if (el.hasAttribute && el.hasAttribute(meta.shared[i])) return true;
-        return false;
+        return meta.shared.some(function (n) { return !PAGE_ATTR.test(n) && el.hasAttribute && el.hasAttribute(n); });
     }
 
     function _namespacesOf(el, meta) {

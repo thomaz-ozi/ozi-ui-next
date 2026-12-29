@@ -53,7 +53,7 @@ oziConf({
 | `lang` | string | `'en'` | Idioma: `'en'`, `'pt-BR'` ou `'es'`. No Laravel, o padrão é o locale do app |
 | `fallbackLang` | string | `'en'` | Idioma usado quando falta uma tradução |
 | `theme` | string | `'default'` | `'default'`, `'bootstrap5'`, `'tailwind'` ou `'custom'` |
-| `themeMode` | string | `'auto'` | Modo de cor (ver abaixo) |
+| `themeMode` | string | `'app'` | Modo de cor (ver abaixo) |
 | `plugins` | string ou array | `'all'` | Plugins a carregar; as dependências vêm junto. Só com o `ozi.js` |
 | `satellites` | array | nenhum | Endereço do `ozi-satellite.js` de cada pacote à parte. Só com o `ozi.js`, antes do boot |
 | `warnUnknown` | boolean | `null` | Aviso de atributo `data-ozi-*` desconhecido. `null` = só em desenvolvimento |
@@ -63,13 +63,15 @@ oziConf({
 
 | Valor | Comportamento |
 |---|---|
-| `'auto'` | Não toca no `<html>`: os componentes seguem o tema do **sistema operacional** |
+| `'auto'` | (padrão da 2.x) Não toca no `<html>`: os componentes seguem o tema do **sistema operacional** |
 | `'light'` / `'dark'` | Força o tema (escreve `data-ozi-theme` no `<html>`) |
-| `'app'` | Segue o tema **do app**: `data-bs-theme` (Bootstrap) → classe `dark` no `<html>` (Tailwind) → brilho do fundo do `<body>`. Reavalia quando o app troca de tema |
+| `'app'` | **Padrão.** Segue o tema **do app**: `data-bs-theme` (Bootstrap) → classe `dark` no `<html>` (Tailwind) → brilho do fundo que aparece, na cor ou no degradê: a caixa que cobre a tela, o `<body>` ou o `<html>`. Reavalia quando o app troca de tema. Com uma imagem de fundo, declare `'light'` ou `'dark'` |
 
 Também dá para declarar no markup, sem JS: `<html data-ozi-theme-mode="app">`. Um
 `oziConf({ themeMode })` vence o atributo. API: `OZI.theme.setMode()`, `.mode()`, `.current()`,
 `.refresh()`.
+
+Sem `themeMode`, um `data-ozi-theme="dark"` que o app escreve no `<html>` vence a leitura da página.
 
 ### `core`
 

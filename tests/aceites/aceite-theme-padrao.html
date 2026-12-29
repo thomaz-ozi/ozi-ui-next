@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI v2 — Aceite ozi-theme 3.x (padrão)</title>
+<link rel="stylesheet" href="../plugins/ozi-ui/modules/ozi-validate/css/ozi-validate.css">
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; background: #ffffff; color: #111827; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .35rem 0; } code { background: #f3f4f6; padding: 0 .3em; border-radius: 3px; }
+    #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    body.dark-mode { background: #111827; color: #f9fafb; }
+    body.degrade { background: linear-gradient(#0f172a, oklch(0.21 0.034 264.665)); }
+    body.enfeite { background: #ffffff radial-gradient(#111827, transparent); }
+    body.solta { max-width: none; margin: 0; padding: 0; }
+    .tela { min-height: 100vh; }
+    .escura { background: #111827; }
+    .clara { background: #ffffff; }
+    .veu { position: fixed; inset: 0; background: #000; pointer-events: none; opacity: .01; }
+</style>
+</head>
+<body>
+<h1>OZI-UI — Aceite do tema padrão da 3.x <small>(B19)</small></h1>
+<p>⚠️ Precisa de <code>prefers-color-scheme: dark</code> emulado (o <code>run.mjs</code> faz isso).</p>
+<p>Critério: sem nenhuma configuração, num sistema escuro, o componente segue a página: clara, escura, com degradê ou
+com uma caixa que cobre a tela. Quem escreve <code>data-ozi-theme</code> no <code>&lt;html&gt;</code> continua mandando.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<div data-ozi-select="tema"></div>
+<script type="application/json" data-ozi-select-options="tema">[{"value":"1","label":"Um"}]</script>
+
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['select', 'editor', 'check'], lang: 'pt-BR' });
+
+    var erros = [];
+    var errosOpacos = 0;
+    window.addEventListener('error', function (ev) {
+        var isOpaco = (ev.message === 'Script error.' && !ev.filename && !ev.lineno);
+        if (isOpaco) { errosOpacos++; return; }
+        erros.push((ev.message || 'error') + ' @ ' + ev.filename + ':' + ev.lineno);
+    });
+
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra ? ' — ' + extra : '');
+        lista.appendChild(li);
+        return ok;
+    }
+    function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+    var lista = document.getElementById('resultados');   // o passo 4 troca o <body>
+    var html = document.documentElement;
+    function attr() { return html.getAttribute('data-ozi-theme'); }
+    function rootVar(name) { return getComputedStyle(html).getPropertyValue(name).trim(); }
+    function lum(cssColor) {
+        var m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)/.exec(cssColor);
+        if (!m) return -1;
+        var c = [m[1], m[2], m[3]].map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    }
+    function selectBg() {
+        return getComputedStyle(document.querySelector('[data-ozi-select="tema"] .ozi-select-control')).backgroundColor;
+    }
+
+    var vered = document.getElementById('veredito');
+    var watchdog = setTimeout(function () {
+        vered.textContent = '✗ FALHOU — testes não terminaram em 9s';
+        vered.className = 'fail';
+    }, 9000);
+
+    // o OZI.ready não espera o CSS dos plugins (o ozi-assets o injeta sem bloquear): quem mede estilo espera aqui.
+    // Limite de 5 s: folha que falhou antes de chegar aqui não avisa mais.
+    function cssPronto() {
+        var folhas = Array.prototype.map.call(document.querySelectorAll('link[rel="stylesheet"]'), function (l) {
+            return l.sheet || l.disabled ? null : new Promise(function (r) { l.addEventListener('load', r); l.addEventListener('error', r); });
+        });
+        return Promise.race([Promise.all(folhas), new Promise(function (r) { setTimeout(r, 5000); })]);
+    }
+
+    OZI.ready(function () {
+        (async function () {
+            await cssPronto();
+            var todos = true;
+            var T = OZI.theme;
+
+            todos = check('0. premissa: sistema emulado em escuro',
+                window.matchMedia('(prefers-color-scheme: dark)').matches) && todos;
+
+            var corpo = document.body;
+            async function ve(nome, quer) {
+                await wait(30);
+                todos = check(nome, attr() === quer, attr()) && todos;
+            }
+
+            // ── 1. sem configuração ──
+            todos = check('1. o modo é app', T.mode() === 'app' && OZI.conf.themeMode === 'app', T.mode()) && todos;
+            await ve('1. página clara no sistema escuro → claro', 'light');
+            await wait(250);
+            todos = check('1. o select aparece claro', lum(selectBg()) > 0.5, selectBg()) && todos;
+            corpo.classList.add('dark-mode');
+            await ve('1. a página escurece → escuro', 'dark');
+            corpo.classList.remove('dark-mode');
+            await ve('1. e volta', 'light');
+
+            // ── 2. degradê ──
+            corpo.classList.add('degrade');
+            await ve('2. degradê escuro no body → escuro', 'dark');
+            corpo.classList.remove('degrade');
+            corpo.classList.add('enfeite');
+            await ve('2. degradê com ponta transparente é enfeite: vale a cor (branca)', 'light');
+            corpo.classList.remove('enfeite');
+
+            // ── 3. caixa que cobre a tela ──
+            corpo.classList.add('solta');
+            var fora = document.createElement('div'), tela = document.createElement('div');
+            fora.appendChild(tela);
+            tela.className = 'tela escura';
+            corpo.appendChild(fora);
+            T.refresh();
+            await ve('3. caixa escura, body branco (o caso do Bootstrap) → escuro', 'dark');
+            tela.className = 'tela clara';
+            await ve('3. trocar a classe da caixa basta: sem código do app', 'light');
+            corpo.classList.add('dark-mode');
+            await ve('3. body escuro, caixa clara → claro', 'light');
+            corpo.classList.remove('dark-mode');
+            tela.setAttribute('data-bs-theme', 'dark');
+            await ve('3. data-bs-theme na caixa', 'dark');
+            tela.removeAttribute('data-bs-theme');
+            fora.style.width = '40%'; tela.className = 'tela escura';
+            T.refresh();
+            await ve('3. caixa estreita (menu ao lado) não conta', 'light');
+            fora.remove();
+            var veu = document.createElement('div');
+            veu.className = 'veu';
+            corpo.appendChild(veu);
+            T.refresh();
+            await ve('3. o que flutua sobre a página não conta', 'light');
+            veu.remove();
+            corpo.classList.remove('solta');
+            await wait(30);   // sem mudança pendente: só o livewire:navigated pode avisar
+
+            // ── 4. wire:navigate troca o <body> ──
+            var outro = document.createElement('body');
+            outro.className = 'dark-mode';
+            document.documentElement.replaceChild(outro, corpo);
+            document.dispatchEvent(new CustomEvent('livewire:navigated'));
+            await ve('4. o <body> novo é lido', 'dark');
+            outro.classList.remove('dark-mode');
+            await ve('4. e acompanhado', 'light');
+            document.documentElement.replaceChild(corpo, outro);
+            document.dispatchEvent(new CustomEvent('livewire:navigated'));
+
+            // ── 5. a escolha do app no <html> vence ──
+            html.setAttribute('data-ozi-theme', 'dark');
+            await ve('5. o app escreveu data-ozi-theme="dark": fica', 'dark');
+            corpo.classList.add('dark-mode');
+            corpo.classList.remove('dark-mode');
+            window.dispatchEvent(new Event('load'));
+            await ve('5. e continua depois de a página mudar', 'dark');
+            html.setAttribute('data-ozi-theme', 'light');
+            corpo.classList.add('dark-mode');
+            await ve('5. o app troca para light: fica', 'light');
+            html.removeAttribute('data-ozi-theme');
+            await ve('5. o app tirou o atributo: volta a seguir a página', 'dark');
+            corpo.classList.remove('dark-mode');
+
+            // ── 6. quem quer o jeito da 2.x ──
+            oziConf({ themeMode: 'auto' });
+            await wait(250);
+            todos = check('6. auto: segue o sistema', T.mode() === 'auto' && attr() === null && T.current() === 'dark' && lum(selectBg()) < 0.18, attr() + ' ' + selectBg()) && todos;
+
+            await wait(80);
+            todos = check('zero erros JS reais (opacos filtrados: ' + errosOpacos + ')', erros.length === 0, erros.join(' | ') || null) && todos;
+
+            clearTimeout(watchdog);
+            vered.textContent = todos ? '✓ ACEITE ozi-theme 3.x (padrão): PASSOU' : '✗ ACEITE ozi-theme 3.x (padrão): FALHOU';
+            vered.className = todos ? 'pass' : 'fail';
+            document.title = (todos ? 'DONE:PASS' : 'DONE:FAIL');
+        })().catch(function (err) {
+            clearTimeout(watchdog);
+            check('exceção não tratada no teste', false, String(err) + (err && err.stack ? ' | ' + err.stack : ''));
+            vered.textContent = '✗ ACEITE ozi-theme 3.x (padrão): FALHOU (exceção)';
+            vered.className = 'fail';
+            document.title = 'DONE:FAIL';
+        });
+    });
+</script>
+</body>
+</html>
