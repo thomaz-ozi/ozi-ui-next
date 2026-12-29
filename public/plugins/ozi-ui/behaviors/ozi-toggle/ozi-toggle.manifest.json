@@ -13,9 +13,9 @@
   { "id": "animation", "title": { "pt-BR": "Animação", "en": "Animation", "es": "Animación" } }
  ],
  "attributes": [
-  { "name": "data-ozi-toggle-trigger", "group": "structure", "type": "string", "required": true, "example": "filtros",
+  { "name": "data-ozi-toggle-trigger", "group": "structure", "type": "string", "required": true, "example": "filters",
     "desc": { "pt-BR": "Elemento que abre e fecha o conteúdo de mesmo nome ao ser clicado (botão, link, qualquer elemento). O clique não segue o link nem envia o formulário", "en": "Element that opens and closes the content of the same name when clicked (button, link, any element). The click does not follow the link or submit the form", "es": "Elemento que abre y cierra el contenido del mismo nombre al hacer clic (botón, enlace, cualquier elemento). El clic no sigue el enlace ni envía el formulario" } },
-  { "name": "data-ozi-toggle-content", "group": "structure", "type": "string", "required": true, "example": "filtros",
+  { "name": "data-ozi-toggle-content", "group": "structure", "type": "string", "required": true, "example": "filters",
     "desc": { "pt-BR": "Conteúdo que aparece e some. Recebe `aria-hidden`. Dê um `id` a ele para o trigger ganhar `aria-controls`", "en": "Content that shows and hides. It gets `aria-hidden`. Give it an `id` so the trigger gets `aria-controls`", "es": "Contenido que aparece y desaparece. Recibe `aria-hidden`. Dele un `id` para que el trigger reciba `aria-controls`" } },
   { "name": "data-ozi-toggle-show", "group": "indicators", "type": "flag",
     "desc": { "pt-BR": "Aparece com o conteúdo fechado (ex.: \"Mostrar filtros\")", "en": "Shown while the content is closed (e.g. \"Show filters\")", "es": "Aparece con el contenido cerrado (ej.: \"Mostrar filtros\")" } },

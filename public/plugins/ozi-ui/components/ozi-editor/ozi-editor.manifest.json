@@ -157,7 +157,7 @@
    "name": "data-ozi-editor-class",
    "group": "toolbar",
    "type": "map",
-   "example": "destaque:Destaque, nota:Nota",
+   "example": "lead:Highlight, note:Note",
    "desc": {
     "pt-BR": "Classes CSS do dropdown \"Classes\", no formato `classe:Rótulo, classe:Rótulo`",
     "en": "CSS classes for the \"Classes\" dropdown, as `class:Label, class:Label`",

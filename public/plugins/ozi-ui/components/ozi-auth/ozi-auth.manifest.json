@@ -211,7 +211,7 @@
    "name": "data-ozi-auth-list-id",
    "group": "submit",
    "type": "string",
-   "example": "regras-senha",
+   "example": "password-rules",
    "desc": {
     "pt-BR": "`id` (sem `#`) do container onde a lista de regras é montada",
     "en": "`id` (no `#`) of the container where the rule list is built",

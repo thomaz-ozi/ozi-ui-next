@@ -56,7 +56,7 @@
    "name": "data-ozi-validate-group",
    "group": "gate",
    "type": "list",
-   "example": "dados,endereco",
+   "example": "details,address",
    "desc": {
     "pt-BR": "No botão: ids dos containers a validar, separados por vírgula (campos fora do `<form>`). Sem ele, vale o `<form>` do botão. Também é o `name` do `detail` dos eventos",
     "en": "On the button: ids of the containers to validate, comma-separated (fields outside the `<form>`). Without it, the button's `<form>` is used. It is also the `name` in the events' `detail`",
@@ -91,11 +91,11 @@
    "shared": true,
    "group": "fields",
    "type": "string",
-   "example": "senha",
+   "example": "password",
    "desc": {
-    "pt-BR": "O valor precisa ser igual ao de outro campo: o `name` dele no mesmo form (ou `#id`). Confirmar senha, e-mail, conta; é o destino da regra `confirmed` do Laravel (`senha_confirmation` → `data-ozi-match=\"senha\"`). Mudar o campo de origem revê a confirmação",
+    "pt-BR": "O valor precisa ser igual ao de outro campo: o `name` dele no mesmo form (ou `#id`). Confirmar senha, e-mail, conta; é o destino da regra `confirmed` do Laravel (`password_confirmation` → `data-ozi-match=\"password\"`). Mudar o campo de origem revê a confirmação",
     "en": "The value must equal another field: its `name` in the same form (or `#id`). Confirm a password, email, account; it is where Laravel's `confirmed` rule goes (`password_confirmation` → `data-ozi-match=\"password\"`). Changing the source field re-checks the confirmation",
-    "es": "El valor debe ser igual al de otro campo: su `name` en el mismo form (o `#id`). Confirmar contraseña, correo, cuenta; es el destino de la regla `confirmed` de Laravel (`clave_confirmation` → `data-ozi-match=\"clave\"`). Cambiar el campo de origen revisa la confirmación"
+    "es": "El valor debe ser igual al de otro campo: su `name` en el mismo form (o `#id`). Confirmar contraseña, correo, cuenta; es el destino de la regla `confirmed` de Laravel (`password_confirmation` → `data-ozi-match=\"password\"`). Cambiar el campo de origen revisa la confirmación"
    }
   },
   {

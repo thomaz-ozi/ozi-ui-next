@@ -13,11 +13,11 @@
   {"id":"classes","title":{"pt-BR":"Classes nas partes","en":"Classes on the parts","es":"Clases en las partes"}}
  ],
  "attributes": [
-  { "name": "data-ozi-modal", "group": "trigger", "type": "string", "required": true, "example": "#form-cliente",
+  { "name": "data-ozi-modal", "group": "trigger", "type": "string", "required": true, "example": "#customer-form",
     "desc": { "pt-BR": "O conteúdo: `#id` de um `<template>` (um `<footer>` de 1º nível dele vira o rodapé), ou uma URL (o resto: busca pelo ozi-load, GET; um `<footer>` de 1º nível da resposta também vira o rodapé; `<script>` da resposta não roda)", "en": "The content: `#id` of a `<template>` (a top-level `<footer>` in it becomes the footer), or a URL (anything else: fetched by ozi-load, GET; a top-level `<footer>` in the response also becomes the footer; `<script>` in the response does not run)", "es": "El contenido: `#id` de un `<template>` (un `<footer>` de 1er nivel se vuelve el pie), o una URL (lo demás: buscada por ozi-load, GET; un `<footer>` de 1er nivel de la respuesta también se vuelve el pie; `<script>` de la respuesta no se ejecuta)" } },
   { "name": "data-ozi-modal-open", "group": "trigger", "type": "bool", "default": false,
     "desc": { "pt-BR": "Vai no `<template>`: a página já nasce com o modal aberto (ex.: o servidor recusou o formulário de dentro). O `<template>` aceita também as outras opções (título, medidas, `-static`, `-keep`, `-id`); as do botão vencem", "en": "Goes on the `<template>`: the page starts with the modal open (e.g. the server rejected the form inside). The `<template>` also takes the other options (title, sizes, `-static`, `-keep`, `-id`); the ones on the button win", "es": "Va en el `<template>`: la página ya nace con el modal abierto (ej.: el servidor rechazó el formulario de dentro). El `<template>` también acepta las otras opciones (título, medidas, `-static`, `-keep`, `-id`); las del botón ganan" } },
-  { "name": "data-ozi-modal-title", "group": "trigger", "type": "string", "example": "Novo cliente",
+  { "name": "data-ozi-modal-title", "group": "trigger", "type": "string", "example": "New customer",
     "desc": { "pt-BR": "O título do cabeçalho (também é o nome acessível do modal)", "en": "The header title (also the modal's accessible name)", "es": "El título del encabezado (también es el nombre accesible del modal)" } },
   { "name": "data-ozi-modal-icon", "group": "trigger", "type": "string", "example": "mdi mdi-account",
     "desc": { "pt-BR": "Classes de um ícone antes do título", "en": "Classes of an icon before the title", "es": "Clases de un ícono antes del título" } },
@@ -29,7 +29,7 @@
     "desc": { "pt-BR": "Não fecha pelo clique no fundo nem pelo Esc (só pelos botões)", "en": "Does not close by a click on the backdrop or by Esc (only by the buttons)", "es": "No cierra por el clic en el fondo ni por Esc (solo por los botones)" } },
   { "name": "data-ozi-modal-keep", "group": "close", "type": "flag",
     "desc": { "pt-BR": "Fechar só oculta; reabrir pelo mesmo `-id` mostra o mesmo modal. Pede `-id`", "en": "Closing only hides; reopening by the same `-id` shows the same modal. Needs `-id`", "es": "Cerrar solo oculta; reabrir por el mismo `-id` muestra el mismo modal. Requiere `-id`" } },
-  { "name": "data-ozi-modal-id", "group": "close", "type": "string", "example": "filtros",
+  { "name": "data-ozi-modal-id", "group": "close", "type": "string", "example": "filters",
     "desc": { "pt-BR": "O id do modal (o `id` do elemento e o `name` dos eventos). Com o modal aberto, outro clique no mesmo id não abre um segundo", "en": "The modal id (the element `id` and the events' `name`). With the modal open, another click on the same id does not open a second one", "es": "El id del modal (el `id` del elemento y el `name` de los eventos). Con el modal abierto, otro clic en el mismo id no abre un segundo" } },
   { "name": "data-ozi-modal-close", "group": "close", "type": "flag",
     "desc": { "pt-BR": "Vai num botão **dentro** do modal: o clique fecha o modal (o do cabeçalho já vem pronto)", "en": "Goes on a button **inside** the modal: clicking it closes the modal (the header one comes ready)", "es": "Va en un botón **dentro** del modal: el clic cierra el modal (el del encabezado ya viene listo)" } },
