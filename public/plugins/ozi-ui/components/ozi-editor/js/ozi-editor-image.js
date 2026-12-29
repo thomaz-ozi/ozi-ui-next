@@ -511,7 +511,11 @@
                     }
                     return response.json().then(function (json) {
                         if (response.ok && json && json.status === 'ok' && json.url) return json.url;
-                        throw new Error((json && json.status === 'error' && json.message) || _t('editor.imageUploadFailed'));
+                        // [3.x 2026-12-28] recusa do validate() do Laravel (422): o motivo. Outro erro fica no
+                        // aviso genérico: o message de um 500 pode trazer detalhe do servidor.
+                        var why = json && json.errors && json.errors.file;
+                        why = response.status === 422 && json && ((Array.isArray(why) && why[0]) || json.message);
+                        throw new Error((json && json.status === 'error' && json.message) || (typeof why === 'string' && why) || _t('editor.imageUploadFailed'));
                     });
                 })
                 .then(function (url) {

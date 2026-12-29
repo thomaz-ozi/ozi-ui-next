@@ -34,7 +34,14 @@
     "es": "Van en el botón de envío. Queda deshabilitado hasta que pasen todas las reglas, y el envío se bloquea si algo falla (evento `ozi:auth-broken`). Solo el botón: dropdown en las contraseñas. Con `-list-id`: lista en el contenedor. Con los dos: lista y dropdown."
    }
   },
-  {"id":"classes","title":{"pt-BR":"Classes nas partes","en":"Classes on the parts","es":"Clases en las partes"}}
+  {
+   "id": "classes",
+   "title": {
+    "pt-BR": "Classes nas partes",
+    "en": "Classes on the parts",
+    "es": "Clases en las partes"
+   }
+  }
  ],
  "attributes": [
   {
@@ -244,7 +251,25 @@
    },
    "since": "2.4"
   },
-  {"name":"data-ozi-auth-class-{part}","variants":["toggle","generate","meter","caps","dropdown","dropdown-item"],"group":"classes","type":"string","example":"rounded-lg shadow-xl","desc":{"pt-BR":"Classes suas numa parte que o OZI monta, no elemento do componente. Somam às do OZI. No Blade: `class:toggle=\"…\"`","en":"Your classes on a part that OZI builds, on the component element. They add to the OZI ones. In Blade: `class:toggle=\"…\"`","es":"Sus clases en una parte que OZI monta, en el elemento del componente. Se suman a las de OZI. En Blade: `class:toggle=\"…\"`"}}
+  {
+   "name": "data-ozi-auth-class-{part}",
+   "variants": [
+    "toggle",
+    "generate",
+    "meter",
+    "caps",
+    "dropdown",
+    "dropdown-item"
+   ],
+   "group": "classes",
+   "type": "string",
+   "example": "rounded-lg shadow-xl",
+   "desc": {
+    "pt-BR": "Classes suas numa parte que o OZI monta, no elemento do componente. Somam às do OZI. No Blade: `class:toggle=\"…\"`",
+    "en": "Your classes on a part that OZI builds, on the component element. They add to the OZI ones. In Blade: `class:toggle=\"…\"`",
+    "es": "Sus clases en una parte que OZI monta, en el elemento del componente. Se suman a las de OZI. En Blade: `class:toggle=\"…\"`"
+   }
+  }
  ],
  "shared": [],
  "internal": [],
@@ -256,6 +281,11 @@
     "name": "string | null",
     "value": "boolean | null",
     "source": "'user' | 'api'"
+   },
+   "desc": {
+    "pt-BR": "O formulário foi ligado",
+    "en": "The form was wired up",
+    "es": "El formulario quedó conectado"
    }
   },
   {
@@ -267,6 +297,11 @@
     "source": "'user' | 'api'",
     "result": "object",
     "access": "boolean"
+   },
+   "desc": {
+    "pt-BR": "As regras foram conferidas: a cada tecla ou pelo código. `access` = todas passam; `result` = uma a uma",
+    "en": "The rules were checked: on every key or from code. `access` = all pass; `result` = one by one",
+    "es": "Se revisaron las reglas: en cada tecla o por código. `access` = todas pasan; `result` = una por una"
    }
   },
   {
@@ -278,6 +313,11 @@
     "source": "'user' | 'api'",
     "result": "object",
     "access": "boolean"
+   },
+   "desc": {
+    "pt-BR": "Todas as regras passaram a valer (só na virada)",
+    "en": "All the rules started passing (only on the switch)",
+    "es": "Todas las reglas pasaron a cumplirse (solo en el cambio)"
    }
   },
   {
@@ -290,6 +330,11 @@
     "result": "object",
     "access": "boolean",
     "submit": "boolean"
+   },
+   "desc": {
+    "pt-BR": "Alguma regra deixou de valer (só na virada), ou o envio foi barrado (`submit: true`)",
+    "en": "Some rule stopped passing (only on the switch), or the submit was blocked (`submit: true`)",
+    "es": "Alguna regla dejó de cumplirse (solo en el cambio), o se bloqueó el envío (`submit: true`)"
    }
   },
   {
@@ -301,6 +346,11 @@
     "source": "'user' | 'api'",
     "access": "boolean",
     "length": "number"
+   },
+   "desc": {
+    "pt-BR": "Uma senha foi gerada, pelo botão ou pelo código. `length` = o tamanho; a senha nunca vai no evento",
+    "en": "A password was generated, by the button or from code. `length` = its size; the password never goes in the event",
+    "es": "Se generó una contraseña, con el botón o por código. `length` = el tamaño; la contraseña nunca va en el evento"
    }
   },
   {
@@ -310,6 +360,11 @@
     "name": "string | null",
     "value": "boolean | null",
     "source": "'user' | 'api'"
+   },
+   "desc": {
+    "pt-BR": "O formulário foi desligado, e o botão de envio voltou a ficar habilitado",
+    "en": "The form was disconnected, and the submit button is enabled again",
+    "es": "El formulario se desconectó, y el botón de envío volvió a quedar habilitado"
    }
   }
  ],

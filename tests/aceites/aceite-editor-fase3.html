@@ -42,6 +42,7 @@ seção de upload ausente do DOM sem <code>data-ozi-editor-upload-url</code>, sa
     var _uploadMode = 'ok';           // 'ok' | 'error' | 'badjson' | 'networkerror'
     var _uploadUrlResp = 'https://cdn.exemplo.com/foto-enviada.png';
     var _lastFetchCall = null;
+    var _laravelBody = null, _laravelStatus = 422;
 
     var _realFetch = window.fetch;
     window.fetch = function (url, opts) {
@@ -59,14 +60,18 @@ seção de upload ausente do DOM sem <code>data-ozi-editor-upload-url</code>, sa
         } else if (_uploadMode === 'error') {
             body = JSON.stringify({ status: 'error', message: 'arquivo grande demais' });
             ct = 'application/json';
+        } else if (_uploadMode === 'laravel') { // validate() do Laravel: 422, sem status no corpo
+            body = JSON.stringify(_laravelBody);
+            ct = 'application/json';
         } else { // badjson — resposta nao-JSON
             body = '<html>erro 500</html>';
             ct = 'text/html';
         }
 
-        var ok = _uploadMode !== 'error'; // servidor: 'error' ainda responde 200 com status:'error' no corpo
+        var ok = _uploadMode !== 'error' && _uploadMode !== 'laravel'; // servidor: 'error' ainda responde 200 com status:'error' no corpo
         return Promise.resolve({
             ok: ok,
+            status: _uploadMode === 'laravel' ? _laravelStatus : 200,
             headers: { get: function (name) { return name.toLowerCase() === 'content-type' ? ct : null; } },
             json: function () { return Promise.resolve(JSON.parse(body)); }
         });
@@ -342,6 +347,26 @@ seção de upload ausente do DOM sem <code>data-ozi-editor-upload-url</code>, sa
             todos = check('image upload: erro de rede (fetch rejeitado) mostra aviso genérico',
                 isShown(warningEl) && content.querySelectorAll('img').length === 0, warningEl.textContent) && todos;
             click(imgBtn);
+            // ---- upload: recusa do Laravel (3.x, 28/12) ----
+            _uploadMode = 'laravel';
+            var laravel = async function (status, body) {
+                _laravelStatus = status; _laravelBody = body; warningEl.textContent = '';
+                inst.setValue('<p></p>');
+                placeCursor(inst, content.querySelector('p'), true);
+                click(imgBtn);
+                pickFile(fileInputYes, 'foto6.png');
+                await wait(300);
+                click(imgBtn);
+                return isShown(warningEl) && content.querySelectorAll('img').length === 0 ? warningEl.textContent : '(sem aviso)';
+            };
+            var w = await laravel(422, { message: 'The file field must be an image. (and 1 more error)', errors: { file: ['The file field must be an image.', 'x'] } });
+            todos = check('image upload: 422 do Laravel mostra o motivo', w === 'The file field must be an image.', w) && todos;
+            w = await laravel(422, { message: 'Motivo <b>x</b>' });
+            todos = check('image upload: 422 só com message, como texto puro', w === 'Motivo <b>x</b>' && !warningEl.querySelector('b'), w) && todos;
+            w = await laravel(500, { message: 'SQLSTATE[HY000]', errors: { file: ['SQLSTATE'] } });
+            todos = check('image upload: 500 não mostra o detalhe do servidor', w.length > 15 && w.indexOf('SQLSTATE') === -1, w) && todos;
+            w = await laravel(422, { message: { a: 1 }, errors: { file: 'x' } });
+            todos = check('image upload: 422 fora do formato cai no genérico', w.length > 15 && w.indexOf('object') === -1, w) && todos;
             _uploadMode = 'ok';
 
             // ---- sanitização: paste com <img src="javascript:..."> é removido ----

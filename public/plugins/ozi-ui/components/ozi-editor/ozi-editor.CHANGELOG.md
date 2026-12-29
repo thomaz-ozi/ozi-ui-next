@@ -11,6 +11,7 @@ A partir da 3.x o plugin não tem número próprio: a versão é a do pacote (ta
   salvo como preenchido. Agora o campo fica vazio. Imagem, tabela e linha horizontal contam como conteúdo.
 - Um registro antigo gravado só com `<br>` abre com o campo vazio.
 - Os eventos ganharam descrição no manifesto.
+- Upload de imagem recusado pelo `validate()` do Laravel (422): o aviso mostra o motivo que veio na resposta, e não o genérico.
 - Aceite `aceite-editor-vazio.html`.
 
 ## [3.x] — 2026-12-26 · correção: setas da barra que rola (`-tools-scroll`)
