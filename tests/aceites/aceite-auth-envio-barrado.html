@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>OZI-UI 3.x — Aceite ozi-auth: envio barrado leva ao campo</title>
+<style>body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; } .pass { color: #15803d; } .fail { color: #b91c1c; }</style>
+</head>
+<body>
+<h1>Aceite <code>ozi-auth</code>: envio barrado leva ao campo <small>(3.x, 28/12)</small></h1>
+<p>Critério: com regra faltando, o envio leva o foco ao 1º campo com problema, na ordem do form, e na senha as regras abrem.
+Se outro já impediu o envio, o foco fica onde está. Com tudo certo, o form envia.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+<form id="f1"><input id="p1" type="password" data-ozi-auth-pass><input id="c1" type="password" data-ozi-auth-confirm><button id="b1">Ok</button></form>
+<form id="f2"><input id="u2" data-ozi-auth-user><input id="p2" type="password" data-ozi-auth-pass><input id="c2" type="password" data-ozi-auth-confirm>
+    <input id="m2" data-ozi-auth-mail><button id="b2">Ok</button></form>
+<form id="f3"><input id="p3" type="password" data-ozi-auth-pass><button id="b3">Ok</button></form>
+<form id="f4"><input id="p4" type="password" data-ozi-auth-pass data-ozi-auth-optional><input id="c4" type="password" data-ozi-auth-confirm><button id="b4">Ok</button></form>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['auth'], lang: 'pt-BR' });
+    var erros = [], todos = true, enviou = [];
+    window.addEventListener('error', function (e) { if (e.message !== 'Script error.') erros.push(e.message + ':' + e.lineno); });
+    window.addEventListener('submit', function (e) { if (!e.defaultPrevented) enviou.push(e.target.id); e.preventDefault(); });
+    function $(id) { return document.getElementById(id); }
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (ok || extra === undefined ? '' : ' — ' + JSON.stringify(extra));
+        $('resultados').appendChild(li);
+        todos = todos && !!ok;
+    }
+    function poe(id, v) { $(id).value = v; $(id).dispatchEvent(new Event('input', { bubbles: true })); }
+    function envia(n) { if (document.activeElement) document.activeElement.blur(); $('b' + n).click(); return document.activeElement.id; }
+    function aberto(f) { return !!Array.prototype.filter.call(document.querySelectorAll('#' + f + ' .ozi-auth-dropdown-pass'), function (d) { return d.getClientRects().length; }).length; }
+    var F = 'Xyz#Abcdef2026', vered = $('veredito');
+    var cao = setTimeout(function () { vered.textContent = '✗ FALHOU — não terminou em 9s'; vered.className = 'fail'; }, 9000);
+    OZI.ready(async function () {
+        try {
+            await new Promise(function (r) { setTimeout(r, 200); });
+            var a = envia(1);
+            check('1 em branco: foco na senha e as regras abertas', a === 'p1' && aberto('f1') && !enviou.length, [a, aberto('f1'), enviou]);
+            poe('p1', 'fraca'); a = envia(1);
+            check('2 senha fraca: foco na senha', a === 'p1', a);
+            poe('p1', F); a = envia(1);
+            check('3 só a confirmação falta: foco nela', a === 'c1', a);
+            poe('c1', F); a = envia(1);
+            check('4 tudo certo: envia, sem mexer no foco', a === '' && enviou.join() === 'f1', [a, enviou]);
+
+            a = envia(2);
+            check('5 usuário antes da senha: foco no usuário', a === 'u2', a);
+            poe('u2', 'maria'); a = envia(2);
+            check('6 a ordem é a do form: a senha antes do e-mail que está no fim', a === 'p2', a);
+            poe('p2', F); poe('c2', F); a = envia(2);
+            check('7 só o e-mail falta', a === 'm2', a);
+
+            var impede = function (e) { e.preventDefault(); };
+            $('f3').addEventListener('submit', impede); a = envia(3);
+            check('8 outro já impediu (como o Livewire): o foco fica', a === '', a);
+            $('f3').removeEventListener('submit', impede); a = envia(3);
+            check('9 sem ele: foco na senha', a === 'p3', a);
+
+            enviou = []; a = envia(4);
+            check('10 perfil em branco: envia', enviou.join() === 'f4' && a === '', [enviou, a]);
+            poe('c4', 'x'); a = envia(4);
+            check('11 perfil só com a confirmação: foco na senha', a === 'p4', a);
+        } catch (e) { check('sem exceção', false, String(e && e.stack || e)); }
+        clearTimeout(cao);
+        check('sem erro de JavaScript', !erros.length, erros);
+        vered.textContent = todos ? '✓ ACEITE ozi-auth envio barrado: PASSOU' : '✗ ACEITE ozi-auth envio barrado: FALHOU';
+        vered.className = todos ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

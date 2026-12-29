@@ -120,6 +120,21 @@ class ExamplesTest extends TestCase
         $this->assertSame(60, Customer::count());
     }
 
+    /** Dois visitantes ao mesmo tempo: o arquivo que o glob listou pode já ter sumido (aqui, um link quebrado). */
+    public function test_starting_over_ignores_a_file_that_is_gone(): void
+    {
+        $dir = sys_get_temp_dir() . '/ozi-examples';
+        if (!is_dir($dir)) mkdir($dir);
+        $gone = $dir . '/gone-' . getmypid() . '.sqlite';
+        if (!@symlink($dir . '/nothing-here', $gone)) $this->markTestSkipped('No permission to create a symlink here.');
+        try {
+            $this->assertContains($gone, glob($dir . '/*.sqlite'));
+            Examples::startOver();
+        } finally {
+            @unlink($gone);
+        }
+    }
+
     /** O login e o banco padrão do app não podem ser tocados: no site, entrar no exemplo não pode entrar no site. */
     public function test_the_app_keeps_its_own_database_and_login(): void
     {

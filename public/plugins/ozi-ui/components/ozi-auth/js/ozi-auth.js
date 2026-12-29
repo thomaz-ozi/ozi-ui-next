@@ -1248,12 +1248,29 @@
         _evaluateForm(form, 'user', field.matches(CURRENT_SEL));   // a senha atual não muda as regras: sem resumo falado
     }
 
+    // [3.x 2026-12-28] envio barrado: o foco vai ao 1º campo do form com regra faltando (na senha, abre as regras)
+    function _focusFirstBroken(form, result) {
+        var disabled = _getMode(form).disabled || {};
+        var p = _authParams(form);
+        var fails = function (k) { return !disabled[k] && result[k] === false; };
+        var broken = [];
+        if (p.mail && fails('mailValid')) broken.push(p.mail);
+        if (p.user && fails('userValid')) broken.push(p.user);
+        if (p.pass && _PASS_KEYS.some(fails)) broken.push(p.pass);
+        if (p.confirm && fails('passConfirm')) broken.push(p.confirm);
+        broken.sort(function (a, b) { return a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1; });
+        if (broken[0]) broken[0].focus();
+    }
+
     function _onSubmit(e) {
         var form = e.target;
         if (!form || form.nodeName !== 'FORM' || !_inited.has(form)) return;
         var result = _evaluateForm(form, 'user');
         if (result && !result.access) {
+            // já impedido por outro (Livewire, ozi-validate, o app): quem impediu cuida do foco
+            var mine = !e.defaultPrevented;
             e.preventDefault();
+            if (mine) _focusFirstBroken(form, result);
             _emit(form, 'ozi:auth-broken', { result: result, access: false, submit: true }, 'user');
         }
     }

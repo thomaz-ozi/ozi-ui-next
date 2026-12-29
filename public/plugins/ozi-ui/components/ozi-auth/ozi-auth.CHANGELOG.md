@@ -5,6 +5,14 @@ A partir da 3.x o plugin não tem número próprio: a versão é a do pacote (ta
 
 ---
 
+## [3.x] — 2026-12-28 · envio barrado leva ao campo
+
+- Form sem `data-ozi-auth-submit`: o envio com regra faltando era barrado sem nada mudar na tela. Agora o foco vai ao 1º campo
+  com problema, na ordem do form; na senha, as regras abrem. Se outro já impediu o envio (Livewire, ozi-validate, o app), o
+  foco não é mexido.
+- Os eventos ganharam descrição no manifesto.
+- Aceite `aceite-auth-envio-barrado.html`.
+
 ## [3.x] — 2026-12-12 · porte, camada 4: demo e bancadas; porte concluído (#51; autor 11/12)
 
 - **Livewire sem `wire:ignore` (autor):** depois de cada resposta, o morph deixava o form como o servidor mandou, sem

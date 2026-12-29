@@ -139,7 +139,9 @@ class ExamplesServiceProvider extends ServiceProvider
     public static function startOver(): void
     {
         foreach (glob(sys_get_temp_dir() . '/ozi-examples/*.sqlite') ?: [] as $old) {
-            if (basename($old) === basename((string) self::file()) || filemtime($old) < time() - 86400) @unlink($old);
+            // false: outro visitante apagou o arquivo entre o glob e aqui
+            $at = @filemtime($old);
+            if (basename($old) === basename((string) self::file()) || ($at !== false && $at < time() - 86400)) @unlink($old);
         }
     }
 
