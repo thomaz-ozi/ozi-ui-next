@@ -24,8 +24,10 @@
  "shared": [],
  "internal": [],
  "events": [
-  { "name": "ozi:alert-close", "detail": { "component": "'ozi-alert'", "name": "string | null", "value": "null", "source": "'user' | 'api'", "variant": "string" } },
-  { "name": "ozi:alert-closed", "detail": { "component": "'ozi-alert'", "name": "string | null", "value": "null", "source": "'user' | 'api'", "variant": "string" } }
+  { "name": "ozi:alert-close", "detail": { "component": "'ozi-alert'", "name": "string | null", "value": "null", "source": "'user' | 'api'", "variant": "string" },
+    "desc": { "pt-BR": "Vai fechar. `preventDefault()` mantém na tela", "en": "About to close. `preventDefault()` keeps it on screen", "es": "Va a cerrarse. `preventDefault()` lo mantiene en pantalla" } },
+  { "name": "ozi:alert-closed", "detail": { "component": "'ozi-alert'", "name": "string | null", "value": "null", "source": "'user' | 'api'", "variant": "string" },
+    "desc": { "pt-BR": "Fechou, depois da animação, um instante antes de sair da página", "en": "It closed, after the animation, right before leaving the page", "es": "Se cerró, después de la animación, un instante antes de salir de la página" } }
  ],
  "lang": [],
  "api": [
