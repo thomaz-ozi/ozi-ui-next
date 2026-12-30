@@ -7,6 +7,8 @@ use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Route;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use OziUI\Core\Commands\OziAgentsCommand;
+use OziUI\Core\Commands\OziCacheCommand;
+use OziUI\Core\Commands\OziClearCommand;
 use OziUI\Core\Commands\OziCheckCommand;
 use OziUI\Core\Commands\OziUpgradeCommand;
 
@@ -51,7 +53,9 @@ class OziCoreServiceProvider extends ServiceProvider
         $this->registerAssetRoute();
 
         if ($this->app->runningInConsole()) {
-            $this->commands([OziCheckCommand::class, OziUpgradeCommand::class, OziAgentsCommand::class]);
+            $this->commands([OziCheckCommand::class, OziUpgradeCommand::class, OziAgentsCommand::class, OziCacheCommand::class, OziClearCommand::class]);
+            // 3.x (#42 item 1, B17): Laravel 11.27+; antes disso, `php artisan ozi:cache` no deploy
+            if (method_exists($this, 'optimizes')) $this->optimizes('ozi:cache', 'ozi:clear', 'ozi-ui');
         }
 
         // 3.x (K1 camada 5): o hospedeiro das camadas Livewire, só com o Livewire instalado (ele é opcional)

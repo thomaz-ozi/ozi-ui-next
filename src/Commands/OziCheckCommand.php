@@ -5,6 +5,7 @@ namespace OziUI\Core\Commands;
 use Illuminate\Console\Command;
 use OziUI\Core\OziAssets;
 use OziUI\Core\OziSatellites;
+use OziUI\Core\OziScan;
 
 /**
  * Verificação do ecossistema ozi-ui (v2).
@@ -216,6 +217,9 @@ class OziCheckCommand extends Command
         // ── 6. Chaves do @oziScripts/@oziStyles nos Blade (OZI-W002, 2.10.0) ──
         // Só avisa (não muda o código de saída): é a mesma regra do aviso em runtime.
         $w002 += $this->checkBladeKeys(app(OziAssets::class));
+
+        // ── 6b. O que o @oziScripts sem lista carrega, por que e se o cache vale (3.x, #42 item 1) ──
+        $this->checkScan();
 
         // ── 7. --lint: atributos das views e plugins carregados (OZI-W001 / OZI-W003, 2.12.0) ──
         $lintFound = 0;
@@ -502,6 +506,26 @@ class OziCheckCommand extends Command
             }
         }
         return null;
+    }
+
+    /** A lista da varredura, com o motivo de cada chave e o estado do cache. Só informa. */
+    protected function checkScan(): void
+    {
+        $this->newLine();
+        try { $scan = (new OziScan())->run(); }
+        catch (\Throwable $e) { $this->line('  <fg=yellow>⚠</> ' . $this->t('scan.failed', ['error' => $e->getMessage()])); return; }
+
+        $this->line('  <fg=white>' . $this->t('scan.title', ['n' => count($scan['keys'])]) . '</>');
+        foreach ($scan['why'] as $key => $why) {
+            $this->line(sprintf('    <fg=white>%-18s</> <fg=gray>%s</>', $key, in_array($why, ['code', 'livewire'], true) ? $this->t('scan.' . $why) : $why));
+        }
+        if ($scan['all'] !== null) $this->line('  <fg=yellow>⚠</> ' . $this->t('scan.all', ['where' => $scan['all']]));
+
+        $cache = OziScan::load();
+        $where = $cache === null ? null : OziScan::stale($cache);
+        $this->line($cache === null ? '  <fg=gray>' . $this->t('scan.no_cache') . '</>'
+            : ($where === null ? '  <fg=green>✔</> ' . $this->t('scan.fresh')
+                : '  <fg=yellow>⚠</> ' . $this->t('scan.stale', ['where' => $where])));
     }
 
     /** Namespace de satélite => chave do @oziScripts dele (preenchido pelo withSatellites). */

@@ -5,6 +5,7 @@
  "namespace": "notify",
  "type": "module",
  "deps": [],
+ "always": true,
  "groups": [],
  "attributes": [],
  "shared": [],

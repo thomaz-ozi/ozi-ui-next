@@ -668,6 +668,8 @@ const registryJson = JSON.stringify({
     // [3.x, porta dos satélites] plugin que virou satélite: o ozi:check e o ozi:upgrade dizem "instale ozi-ui/<nome>"
     movedPrefixes: jsLiteral('MOVED_PREFIXES') || [],
     namespaces:   reg.namespaces.slice().sort(),
+    // [3.x, #42 item 1] "always": true = a API também é chamada só por código; o @oziScripts sem lista carrega sempre
+    always:       manifests.filter((m) => m.data.always === true).map((m) => m.data.namespace).sort(),
     zld:          { known: sorted(reg.zldKnown), author: sorted(reg.zldAuthor) },
 }, null, 1) + '\n';
 

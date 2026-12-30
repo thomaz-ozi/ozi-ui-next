@@ -714,6 +714,13 @@
   "toggle",
   "validate"
  ],
+ "always": [
+  "alert",
+  "confirm",
+  "modal",
+  "notify",
+  "sidebar"
+ ],
  "zld": {
   "known": [],
   "author": []
