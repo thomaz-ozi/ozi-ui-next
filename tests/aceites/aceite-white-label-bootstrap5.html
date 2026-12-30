@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-bs-theme="light">
+<head>
+<meta charset="UTF-8">
+<title>OZI-UI 3.x — Aceite: a cor da marca no tema bootstrap5</title>
+<style>
+    /* as variáveis do CSS pronto do Bootstrap 5.3.3 (o do CDN, sem Sass) */
+    :root, [data-bs-theme="light"] { --bs-primary: #0d6efd; --bs-primary-bg-subtle: #cfe2ff; --bs-primary-text-emphasis: #052c65; --bs-primary-border-subtle: #9ec5fe; --bs-body-bg: #fff; --bs-body-color: #212529; --bs-danger-bg-subtle: #f8d7da; }
+    [data-bs-theme="dark"] { --bs-primary-bg-subtle: #031633; --bs-primary-text-emphasis: #6ea8fe; --bs-primary-border-subtle: #084298; --bs-body-bg: #212529; --bs-body-color: #dee2e6; --bs-danger-bg-subtle: #2c0b0e; }
+    body { background: var(--bs-body-bg); color: var(--bs-body-color); } * { transition: none !important; }
+    .pass { color: #15803d; } .fail { color: #b91c1c; }
+</style>
+<link rel="stylesheet" href="../plugins/ozi-ui/themes/bootstrap5/tokens.css">
+<link rel="stylesheet" href="../plugins/ozi-ui/themes/bootstrap5/overrides.css">
+<link rel="stylesheet" href="../plugins/ozi-ui/themes/bootstrap5/dark.css">
+<style id="marca"></style>
+</head>
+<body>
+<h1>OZI-UI 3.x — a cor da marca no tema bootstrap5</h1>
+<p>Critério: sem marca, as cores são as do Bootstrap; com <code>--ozi-color-primary</code> ou <code>--bs-primary</code>, tudo que é da primária acompanha, no claro e no escuro.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+<div data-ozi-select="uf"></div>
+<script type="application/json" data-ozi-select-options="uf">[{"value":"SP","label":"São Paulo","selected":true},{"value":"RJ","label":"Rio"}]</script>
+<div id="al" data-ozi-alert="primary">Aviso</div>
+<div id="ad" data-ozi-alert="danger">Erro</div>
+<div data-bs-theme="dark"><div id="dentro" data-ozi-alert="primary">Aviso escuro numa página clara</div></div>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ theme: 'bootstrap5', plugins: ['select', 'alert'], lang: 'pt-BR' });
+    var ruins = 0, n = 0, $ = function (id) { return document.getElementById(id); }, q = function (s) { return document.querySelector(s); };
+    var espera = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var ate = async function (f) { for (var i = 0; i < 80; i++) { try { if (f()) return true; } catch (e) { } await espera(50); } return false; };
+    function check(nome, ok, extra) {
+        n++; if (!ok) ruins++;
+        var li = document.createElement('li'); li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✅ ' : '❌ ') + nome + (extra !== undefined ? ' — ' + extra : ''); $('resultados').appendChild(li);
+    }
+    var tela = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    var rgb = function (c) { tela.clearRect(0, 0, 1, 1); tela.fillStyle = c; tela.fillRect(0, 0, 1, 1); return [].slice.call(tela.getImageData(0, 0, 1, 1).data, 0, 4); };
+    var igual = function (a, b) { a = rgb(a); b = rgb(b); return a.every(function (x, i) { return Math.abs(x - b[i]) <= 2; }); };
+    var cs = function (el, p) { return getComputedStyle(el)[p]; };
+    var cores = function (al) {
+        return { fundo: cs($(al), 'backgroundColor'), texto: cs($(al), 'color'), borda: cs($(al), 'borderTopColor'),
+            foco: cs(q('.ozi-select-control'), 'borderTopColor'), escolhida: cs(q('.ozi-select-option[data-value="SP"]'), 'color') };
+    };
+    var todas = function (c, e) { return Object.keys(e).filter(function (k) { return !igual(c[k], e[k]); }).map(function (k) { return k + ' ' + c[k] + ' ≠ ' + e[k]; }); };
+    var modo = async function (m) { document.documentElement.setAttribute('data-bs-theme', m); await ate(function () { return document.documentElement.getAttribute('data-ozi-theme') === m; }); await espera(50); };
+    var mix = function (p, para) { return 'color-mix(in srgb, #7c3aed ' + p + '%, ' + para + ')'; };
+    var AZUL = { light: { fundo: '#cfe2ff', texto: '#052c65', borda: '#9ec5fe', foco: '#0d6efd', escolhida: '#052c65' },
+        dark: { fundo: '#031633', texto: '#6ea8fe', borda: '#084298', foco: '#0d6efd', escolhida: 'color-mix(in srgb, #6ea8fe 75%, #ffffff)' } };
+    var ROXO = { light: { fundo: mix(20, '#fff'), texto: mix(40, '#000'), borda: mix(40, '#fff'), foco: '#7c3aed', escolhida: mix(40, '#000') },
+        dark: { fundo: mix(20, '#000'), texto: mix(60, '#fff'), borda: mix(60, '#000'), foco: '#7c3aed', escolhida: mix(45, '#fff') } };
+
+    OZI.ready(async function () {
+        try {
+            await ate(function () { return q('.ozi-select-control') && cs($('al'), 'borderTopStyle') === 'solid'; });
+            q('.ozi-select-control').click(); q('.ozi-select-control').focus(); await espera(150);
+            for (var caso of [['sem marca, as cores do Bootstrap', '', AZUL], ['com --ozi-color-primary', ':root { --ozi-color-primary: #7c3aed; }', ROXO], ['com --bs-primary', ':root { --bs-primary: #7c3aed; }', ROXO]]) {
+                $('marca').textContent = caso[1];
+                for (var m of ['light', 'dark']) {
+                    await modo(m);
+                    var r = todas(cores('al'), caso[2][m]);
+                    check(caso[0] + ' (' + m + ')', !r.length, r.join(' · ') || undefined);
+                }
+                await modo('light');
+                var d = cores('dentro'), e = caso[2].dark, f = todas({ fundo: d.fundo, texto: d.texto, borda: d.borda }, { fundo: e.fundo, texto: e.texto, borda: e.borda });
+                check(caso[0] + ' (trecho escuro numa página clara)', !f.length, f.join(' · ') || undefined);
+            }
+            check('a cor de perigo não muda com a marca', igual(cs($('ad'), 'backgroundColor'), '#f8d7da'), cs($('ad'), 'backgroundColor'));
+            [].slice.call(document.querySelectorAll('link')).filter(function (l) { return /bootstrap5\/dark/.test(l.href); })[0].sheet.disabled = true;
+            await modo('dark');
+            var s = cores('al'), w = todas({ fundo: s.fundo, texto: s.texto, borda: s.borda }, { fundo: ROXO.dark.fundo, texto: ROXO.dark.texto, borda: ROXO.dark.borda });
+            check('sem o dark.css do tema, o alert escuro continua escuro', !w.length, w.join(' · ') || undefined);
+        } catch (e) { check('sem exceção', false, e && e.stack); }
+        $('veredito').textContent = (ruins ? '✗' : '✓') + ' ACEITE marca no bootstrap5: ' + (ruins ? 'FALHOU (' + ruins + '/' + n + ')' : 'PASSOU');
+    });
+</script>
+</body>
+</html>

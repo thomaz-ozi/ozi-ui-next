@@ -11,6 +11,10 @@ listed where they changed.
   theme, the Blade components write its classes and the JavaScript use it. An `oziConf({ theme })` in the page still wins,
   and the CSS follows it. A theme file your layout already links is not applied twice. Without the key nothing changes:
   an app that only calls `oziConf({ theme })` keeps linking the CSS itself.
+- **Your brand color in one line, also with the `bootstrap5` theme** (3.0): `:root { --ozi-color-primary: #7c3aed; }` after `@oziStyles`
+  now reaches the focus, the chosen option, the primary alert and dark mode, as in the other themes. It still starts from
+  `--bs-primary`, and the tints use Bootstrap's own math, so the default blue looks the same. The theme no longer reads
+  `--bs-primary-bg-subtle`, `-text-emphasis` and `-border-subtle`.
 - **`vendor:publish --tag=ozi-ui-config`** (3.0) publishes only `config/ozi-ui.php`. `--tag=ozi-ui` still publishes the assets
   and the config.
 - **Blade components** (3.0, new, layer 1): `<x-ozi-select>`, `<x-ozi-input>` and `<x-ozi-field>`. The attributes stay the
