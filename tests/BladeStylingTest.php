@@ -62,8 +62,10 @@ class BladeStylingTest extends TestCase
 
     public function test_the_tailwind_theme_puts_every_stylesheet_in_the_layer(): void
     {
-        $html = $this->styles(['ozi-ui.blade.theme' => 'tailwind']);
-        $this->assertStringNotContainsString('<link', $html);
+        $html = $this->styles(['ozi-ui.theme' => 'tailwind']);
+        // fora da camada, só as variáveis do tema: as do app têm de continuar vencendo
+        $this->assertSame(2, substr_count($html, '<link'));
+        $this->assertSame(2, preg_match_all('#<link [^>]*themes/tailwind/(tokens|dark)\.css#', $html));
         $this->assertMatchesRegularExpression('#<style data-ozi-css="([^"]+/ozi-select\.css\?v=[^"]*)">@layer properties, theme, base, components, utilities;'
             . '@import url\("\1"\) layer\(utilities\.ozi\);</style>#', $html);
         $this->assertSame(substr_count($html, '<style'), substr_count($html, 'layer(utilities.ozi)'));
@@ -71,7 +73,7 @@ class BladeStylingTest extends TestCase
 
     public function test_the_url_cannot_close_the_import(): void
     {
-        config(['ozi-ui.blade.theme' => 'tailwind']);
+        config(['ozi-ui.theme' => 'tailwind']);
         $html = (new OziAssets())->setBase('https://cdn.test/a"b<c')->styles(['select']);
         $this->assertSame(substr_count($html, '<style'), preg_match_all('#@import url\("[^"<]*a%22b%3Cc[^"<]*"\) layer#', $html), $html);
     }
@@ -79,10 +81,10 @@ class BladeStylingTest extends TestCase
     public function test_the_other_themes_keep_the_link_and_the_config_decides(): void
     {
         foreach (['default', 'bootstrap5'] as $theme) {
-            $this->assertStringNotContainsString('@import', $this->styles(['ozi-ui.blade.theme' => $theme]));
+            $this->assertStringNotContainsString('@import', $this->styles(['ozi-ui.theme' => $theme]));
         }
-        $this->assertStringNotContainsString('@import', $this->styles(['ozi-ui.blade.theme' => 'tailwind', 'ozi-ui.css_layer' => false]));
-        $this->assertStringContainsString('@import', $this->styles(['ozi-ui.blade.theme' => 'default', 'ozi-ui.css_layer' => true]));
+        $this->assertStringNotContainsString('@import', $this->styles(['ozi-ui.theme' => 'tailwind', 'ozi-ui.css_layer' => false]));
+        $this->assertStringContainsString('@import', $this->styles(['ozi-ui.theme' => 'default', 'ozi-ui.css_layer' => true]));
     }
 
     public function test_the_browser_only_hears_about_the_layer_when_the_config_decides(): void
@@ -191,7 +193,7 @@ class BladeStylingTest extends TestCase
 
     public function test_tailwind_merge_is_used_when_installed(): void
     {
-        config(['ozi-ui.blade.theme' => 'tailwind', 'ozi-ui.blade.classes' => ['input' => 'px-3 border', 'field' => 'mb-3', 'label' => 'text-sm']]);
+        config(['ozi-ui.theme' => 'tailwind', 'ozi-ui.blade.classes' => ['input' => 'px-3 border', 'field' => 'mb-3', 'label' => 'text-sm']]);
         $tag = '<x-ozi-input name="a" label="L" class="px-6" class:field="mb-8" class:label="text-lg" />';
         $x = $this->dom($tag);
         $this->assertSame('px-3 border px-6', $this->el($x, '//input')->getAttribute('class'), 'sem o pacote, as duas ficam');
@@ -201,7 +203,7 @@ class BladeStylingTest extends TestCase
         $this->assertSame('mb-8', $this->el($x, '//*[@data-ozi-field]')->getAttribute('class'));
         $this->assertSame('text-lg', $this->el($x, '//label')->getAttribute('class'));
         $this->assertSame('mb-8', $this->el($this->dom('<x-ozi-field name="a" class="mb-8"><input></x-ozi-field>'), '//*[@data-ozi-field]')->getAttribute('class'));
-        config(['ozi-ui.blade.theme' => 'bootstrap5']);
+        config(['ozi-ui.theme' => 'bootstrap5']);
         $this->assertSame('px-3 border px-6', $this->el($this->dom($tag), '//input')->getAttribute('class'), 'no Bootstrap não');
     }
 

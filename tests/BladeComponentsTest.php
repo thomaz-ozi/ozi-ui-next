@@ -218,7 +218,7 @@ class BladeComponentsTest extends TestCase
 
     public function test_classes_come_from_the_theme_and_the_config(): void
     {
-        config(['ozi-ui.blade' => ['theme' => 'bootstrap5', 'classes' => ['hint' => 'minha-dica']]]);
+        config(['ozi-ui.theme' => 'bootstrap5', 'ozi-ui.blade.classes' => ['hint' => 'minha-dica']]);
         $x = $this->dom('<x-ozi-input name="n" label="N" hint="h" />');
         $this->assertSame(['mb-3', 'form-label', 'form-control', 'minha-dica'], array_map(fn ($q) => $this->el($x, $q)->getAttribute('class'),
             ['//div', '//label', '//input', '//small']));
@@ -565,7 +565,7 @@ class BladeComponentsTest extends TestCase
 
     public function test_check_uses_the_theme_classes(): void
     {
-        config(['ozi-ui.blade.theme' => 'bootstrap5']);
+        config(['ozi-ui.theme' => 'bootstrap5']);
         $x = $this->dom('<x-ozi-check name="t" :options="[\'a\']" all="Todas" />');
         $this->assertSame([2, 2, 2], [$x->query('//div[@class="form-check"]')->length, $x->query('//input[@class="form-check-input"]')->length, $x->query('//label[@class="form-check-label"]')->length]);
     }

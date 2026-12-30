@@ -4,6 +4,9 @@ namespace OziUI\Core;
 
 class OziAssets
 {
+    /** Temas do pacote com CSS próprio (themes/<tema>/). O 'default' já é o visual dos componentes; o de um tema seu, você linka. */
+    private const THEME_FILES = ['bootstrap5', 'tailwind'];
+
     protected string $base;
     protected string $version;
     protected string $locale;
@@ -353,30 +356,56 @@ class OziAssets
 
         $layer = $this->cssLayer();
 
-        return $this->unknownKeysWarning('@oziStyles') . implode("\n", array_map(
+        return $this->unknownKeysWarning('@oziStyles') . implode("\n", [...array_map(
             fn($file) => $layer ? $this->layeredStyle($this->url($file)) : '<link rel="stylesheet" href="' . $this->url($file) . '">',
             $map
-        ));
+        ), ...$this->themeStyles($layer)]);
+    }
+
+    /** 3.x: o tema do app, dito uma vez em config('ozi-ui.theme'): CSS do tema, classes do Blade e o oziConf() do navegador. */
+    public static function theme(): string
+    {
+        return trim((string) config('ozi-ui.theme')) ?: 'default';
+    }
+
+    /**
+     * O CSS do tema, depois dos componentes. O `data-ozi-theme-file` deixa o core/ozi-conf.js [7d] trocar os arquivos se a
+     * página pedir outro tema no oziConf(), e desligar o repetido se o app já linka o mesmo arquivo. Na camada só entra o
+     * overrides.css: tokens e dark são variáveis, e as do app têm de continuar vencendo.
+     *
+     * @return list<string>
+     */
+    protected function themeStyles(bool $layer): array
+    {
+        $theme = self::theme();
+        if (!in_array($theme, self::THEME_FILES, true)) return [];
+
+        return array_map(function (string $name) use ($theme, $layer) {
+            $url = $this->url("themes/{$theme}/{$name}.css");
+            return $layer && $name === 'overrides'
+                ? $this->layeredStyle($url, $theme)
+                : '<link rel="stylesheet" data-ozi-theme-file="' . $theme . '" href="' . $url . '">';
+        }, ['tokens', 'overrides', 'dark']);
     }
 
     /**
      * 3.x (B47): no Tailwind 4 o CSS sai na camada `utilities.ozi`, e a classe do app (class="py-6") vence a do OZI.
-     * `css_layer` null = segue `blade.theme`. Só o navegador sabe se a página tem o Tailwind 4: sem ele, o
+     * `css_layer` null = segue o `theme`. Só o navegador sabe se a página tem o Tailwind 4: sem ele, o
      * core/ozi-conf.js [7c] troca de volta por <link>.
      */
     protected function cssLayer(): bool
     {
         $own = config('ozi-ui.css_layer');
 
-        return $own === null ? config('ozi-ui.blade.theme') === 'tailwind' : (bool) $own;
+        return $own === null ? self::theme() === 'tailwind' : (bool) $own;
     }
 
     /** Um <link> não aceita camada; o <style> com @import, sim. A ordem repete a do Tailwind, para valer se ele vier depois. */
-    protected function layeredStyle(string $url): string
+    protected function layeredStyle(string $url, ?string $theme = null): string
     {
         $css = str_replace(['"', '\\', '<', "\n"], ['%22', '%5C', '%3C', ''], $url);
 
-        return '<style data-ozi-css="' . e($url) . '">@layer properties, theme, base, components, utilities;'
+        return '<style data-ozi-css="' . e($url) . '"' . ($theme === null ? '' : ' data-ozi-theme-file="' . e($theme) . '"') . '>@layer properties, theme, base, components, utilities;'
              . '@import url("' . $css . '") layer(utilities.ozi);</style>';
     }
 
@@ -418,6 +447,8 @@ class OziAssets
                  . ' data-ozi-locale="' . htmlspecialchars($this->locale, ENT_QUOTES) . '"'
                  // 2.10.0: o aviso OZI-W001 (core/ozi-attrs.js) segue o APP_DEBUG (decisão #25)
                  . ' data-ozi-debug="' . ($this->isDebug() ? '1' : '0') . '"'
+                 // 3.x: o tema do config, antes do oziConf() da página
+                 . (self::theme() === 'default' ? '' : ' data-ozi-preset="' . e(self::theme()) . '"')
                  // 3.x (B47): só quando o config decide; sem ele, o navegador segue o tema do oziConf()
                  . (config('ozi-ui.css_layer') === null ? '' : ' data-ozi-css-layer="' . ($this->cssLayer() ? '1' : '0') . '"')
                  // 3.x (porta dos satélites): as entradas de cada satélite, para o _pluginMap do JS

@@ -288,6 +288,8 @@
         'data-ozi-theme-css',
         // [3.x B47] a folha do OZI posta na camada do Tailwind (OziConf [7c]; @oziStyles) e o valor do servidor no boot
         'data-ozi-css', 'data-ozi-css-js', 'data-ozi-css-layer',
+        // [3.x] config('ozi-ui.theme'): o tema para o boot e as folhas dele no @oziStyles (OziConf [7d])
+        'data-ozi-preset', 'data-ozi-theme-file',
         // [3.x B13] escrito pelo <x-ozi-select>: valor inicial que não está nas opções (o select avisa)
         'data-ozi-missing'];
 

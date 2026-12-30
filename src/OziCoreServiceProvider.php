@@ -35,10 +35,11 @@ class OziCoreServiceProvider extends ServiceProvider
             __DIR__ . '/../public/plugins/ozi-ui' => public_path('plugins/ozi-ui'),
         ], 'ozi-ui');
 
-        // Config publicável (mesmo tag, para sair junto no vendor:publish --tag=ozi-ui).
+        // Config: no `ozi-ui`, junto dos assets, e sozinho no `ozi-ui-config` (3.x), para quem só quer mudar o tema não
+        // ficar com uma cópia dos assets que envelhece.
         $this->publishes([
             __DIR__ . '/../config/ozi-ui.php' => config_path('ozi-ui.php'),
-        ], 'ozi-ui');
+        ], ['ozi-ui', 'ozi-ui-config']);
 
         // 3.x (porta dos satélites): cada satélite registrado sai no mesmo publish, em satellites/<nome>.
         // Os satélites registram no register() deles, que roda antes de qualquer boot().

@@ -51,6 +51,8 @@
  *      autocomplete.
  *    - (2026-12-26) `plugins` que não é 'all' nem lista (objeto ou texto) não carrega nada: agora avisa em
  *      desenvolvimento, com a lista e o lugar certo da configuração de cada plugin.
+ *    - (2026-12-29) [7d] CSS do tema escrito pelo @oziStyles a partir do config('ozi-ui.theme'): o oziConf({ theme }) da
+ *      página troca os arquivos, e o mesmo arquivo linkado à mão desliga o repetido.
  *    - (2026-12-16, K1) entradas 'layer' (modules/ozi-layer, o motor), 'modal' e 'sidebar' (deps: layer), no 'all'
  *    - (2026-12-16, K1 camada 2) 'layer' depende do 'load' (conteúdo por URL) e tem lang/{lang}.js
  *      antes do alert.
@@ -855,7 +857,7 @@
     function _layerOn() {
         var conf = _conf || _defaults;
         if (conf.cssLayer === true || conf.cssLayer === false) return conf.cssLayer;
-        // folha em camada escrita pelo servidor (config blade.theme) vale como tema tailwind
+        // folha em camada escrita pelo servidor (config theme) vale como tema tailwind
         if (conf.theme !== 'tailwind' && !document.querySelector('style[data-ozi-css]:not([data-ozi-css-js])')) return false;
         if (_hasTailwindLayers()) return true;
         return document.readyState === 'complete' ? false : null;
@@ -884,14 +886,64 @@
 
     function _toggleSheet(link, off) { if (link.sheet) link.sheet.disabled = off; }
 
+    /* ─────────────────────────────────────────────
+     * [7d] ARQUIVOS DO TEMA (3.x): config('ozi-ui.theme') no Laravel
+     *
+     * O @oziStyles escreve o CSS do tema do config com data-ozi-theme-file="<tema>". Aqui só se corrige o que o PHP não
+     * tem como saber: um oziConf({ theme }) diferente na página (desliga os do config e traz os do outro tema) e o mesmo
+     * arquivo linkado à mão (o do app fica, o repetido é desligado). Sem o atributo na página, nada acontece: quem só
+     * usa oziConf({ theme }) continua linkando o CSS. O HTML não muda, para o wire:navigate não repetir as folhas.
+     * ───────────────────────────────────────────── */
+    var THEME_FILES = ['bootstrap5', 'tailwind'];
+
+    function _path(url) { return String(url || '').split(/[?#]/)[0]; }
+
+    function _syncThemeFiles() {
+        if (typeof document === 'undefined') return;
+        var all   = Array.prototype.slice.call(document.querySelectorAll('[data-ozi-theme-file]'));
+        if (!all.length) return;
+        var theme = (_conf || _defaults).theme;
+        var mine  = function (t) { return all.filter(function (n) { return n.getAttribute('data-ozi-theme-file') === t; }); };
+
+        if (THEME_FILES.indexOf(theme) > -1 && !mine(theme).length) {
+            var from = all[0].getAttribute('data-ozi-theme-file'), last = all[all.length - 1];
+            mine(from).forEach(function (n) {
+                var link = document.createElement('link');
+                link.rel = 'stylesheet';
+                link.setAttribute('data-ozi-theme-file', theme);
+                link.href = _cssUrl(n).replace('/themes/' + from + '/', '/themes/' + theme + '/');
+                last.after(link);
+                last = link;
+                all.push(link);
+            });
+        }
+
+        var byHand = Array.prototype.filter.call(document.querySelectorAll('link[rel="stylesheet"]:not([data-ozi-theme-file])'), function (l) {
+            return !l.disabled;
+        }).map(function (l) { return _path(l.href); });
+        var seen = {};
+        all.forEach(function (n) {
+            var url = _path(_cssUrl(n));
+            n._oziOff = n.getAttribute('data-ozi-theme-file') !== theme || byHand.indexOf(url) > -1
+                || (!!seen[url] && !n._oziBack);   // _oziBack: sai sozinha quando o <link> que a troca carregar
+            if (!n._oziOff) seen[url] = true;
+            _toggleSheet(n, n._oziOff || !!(n._oziLayer && n._oziLayer._ozi));
+            if (n._oziWait) return;
+            n._oziWait = true;
+            n.addEventListener('load', function () { if (n._oziOff) _toggleSheet(n, true); });
+        });
+    }
+
     /** Põe as folhas do OZI na camada, ou de volta fora dela. Pode rodar quantas vezes for. */
     function _syncLayer() {
         if (typeof document === 'undefined') return;
+        _syncThemeFiles();
         var on = _layerOn();
         if (on === null) return;
         if (on) {
             Array.prototype.forEach.call(document.querySelectorAll('link[rel="stylesheet"]'), function (link) {
                 var url = String(link.href || ''), twin = link._oziLayer;
+                if (link._oziOff) { if (twin) { twin.remove(); link._oziLayer = null; } return; }   // [7d]
                 if (twin && twin.isConnected && twin.getAttribute('data-ozi-css') === url) { if (twin._ozi) _toggleSheet(link, true); return; }
                 if (!_isOziCss(url)) return;
                 var old = twin;
@@ -909,7 +961,7 @@
         }
         Array.prototype.forEach.call(document.querySelectorAll('link[rel="stylesheet"]'), function (link) {
             if (!link._oziLayer) return;
-            _toggleSheet(link, false);
+            _toggleSheet(link, !!link._oziOff);
             link._oziLayer.remove();
             link._oziLayer = null;
         });
@@ -920,7 +972,9 @@
             link.rel = 'stylesheet';
             link.onload = link.onerror = function () { st.remove(); };
             link.href = st.getAttribute('data-ozi-css');
+            if (st.hasAttribute('data-ozi-theme-file')) link.setAttribute('data-ozi-theme-file', st.getAttribute('data-ozi-theme-file'));
             st.before(link);
+            _syncThemeFiles();
         });
     }
 

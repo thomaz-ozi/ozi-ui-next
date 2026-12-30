@@ -11,6 +11,8 @@
  *  3.x (2026-12-26, #57 e B63): VERSION = versão do pacote; no fim, OziConf._checkSatellites() avisa o satélite que
  *    pede um core mais novo (no Laravel: arquivos publicados de um core antigo).
  *
+ *  3.x (2026-12-29): `data-ozi-preset` = config('ozi-ui.theme') do Laravel, aplicado antes do oziConf() da página.
+ *
  *  v1.2.0 (pacote 2.14.0, B39 da v3 antecipada) — `OZI.version` e `OZI.ready(fn)` também no
  *    caminho @oziScripts, como no ozi.js. `OZI.version` é a versão do ozi.js (o mesmo valor nos
  *    dois caminhos, decisão do autor em 02/12; o aceite-oziscripts-ready confere contra o ozi.js).
@@ -75,6 +77,9 @@
     if (window.OziConf) {
         window.OziConf.init();
         window.OziConf.apply({ core: { urlBase: base }, lang: locale });
+        // [3.x] config('ozi-ui.theme') do servidor; o oziConf({ theme }) da página ainda vence
+        var theme = me ? me.getAttribute('data-ozi-preset') : null;
+        if (theme) window.OziConf.apply({ theme: theme });
         // [3.x B47] config('ozi-ui.css_layer') do servidor; o oziConf({ cssLayer }) da página ainda vence
         var layer = me ? me.getAttribute('data-ozi-css-layer') : null;
         if (layer !== null) window.OziConf.apply({ cssLayer: layer === '1' });

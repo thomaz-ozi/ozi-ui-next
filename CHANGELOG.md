@@ -7,6 +7,12 @@ listed where they changed.
 ## [Unreleased]
 
 ### Added
+- **The theme in one place** (3.0): `'theme' => 'bootstrap5'` in `config/ozi-ui.php` makes `@oziStyles` add the CSS of the
+  theme, the Blade components write its classes and the JavaScript use it. An `oziConf({ theme })` in the page still wins,
+  and the CSS follows it. A theme file your layout already links is not applied twice. Without the key nothing changes:
+  an app that only calls `oziConf({ theme })` keeps linking the CSS itself.
+- **`vendor:publish --tag=ozi-ui-config`** (3.0) publishes only `config/ozi-ui.php`. `--tag=ozi-ui` still publishes the assets
+  and the config.
 - **Blade components** (3.0, new, layer 1): `<x-ozi-select>`, `<x-ozi-input>` and `<x-ozi-field>`. The attributes stay the
   contract; the tags write them, with label, hint, ids and ARIA linked, the `wire:ignore` around the select and the
   Laravel error (`$errors`, also `form.city`, `rows[0][uf]` and `tags.*`) shown by the component itself.
@@ -16,7 +22,7 @@ listed where they changed.
     reach the HTML. In Livewire a new `:options` after a render updates the list, and so do `:disabled` and `:required`.
   - `<x-ozi-input>` is a native `<input>`; `<x-ozi-field>` frames any control of yours (`textarea`, file, radios).
   - Outside Livewire, `:value` and `old()` fill the field; a password is never written back.
-  - `config('ozi-ui.blade')`: `theme` (`default`, `bootstrap5`, `tailwind`) and `classes` (`field`, `label`, `input`, `hint`).
+  - `config('ozi-ui.blade.classes')`: your classes for `field`, `label`, `input` and `hint`, in place of the theme's.
     A `components/ozi-select.blade.php` in the app wins over the package's. `ozi:check --lint` counts the tags as plugin use.
 - **More Blade components** (3.0, layers 2 and 3): `<x-ozi-autocomplete>`, `<x-ozi-time>`, `<x-ozi-editor>`, `<x-ozi-modal>`,
   `<x-ozi-sidebar>`, `<x-ozi-alert>`, `<x-ozi-alerts />`, `<x-ozi-check>`, `<x-ozi-auth-pass>` and `<x-ozi-auth-confirm>`.

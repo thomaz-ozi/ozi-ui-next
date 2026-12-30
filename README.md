@@ -202,31 +202,29 @@ highlighted, and runs `ozi:check --lint`. It never runs composer or touches `con
 `--dry-run` shows what it would do.
 
 **Themes.** A theme is data, not code: the same JavaScript serves `default`, `bootstrap5` and
-`tailwind`. Link the theme's CSS after `@oziStyles` and pick it with `oziConf()`:
+`tailwind`. Pick it once, in `config/ozi-ui.php` (`php artisan vendor:publish --tag=ozi-ui-config` creates the file):
 
-```blade
-@oziStyles
+```php
+'theme' => 'bootstrap5',
+```
+
+`@oziStyles` then adds the CSS of the theme, the Blade components write its classes and the JavaScript uses it.
+`oziConf({ theme: 'tailwind' })` in a page still wins there, and the CSS follows it. If your layout already links the
+theme's files, they are not applied twice.
+
+Without the config (plain HTML, or a theme of yours), link the CSS after the components and name the theme in `oziConf()`:
+
+```html
 <link rel="stylesheet" href="/plugins/ozi-ui/themes/bootstrap5/tokens.css">
 <link rel="stylesheet" href="/plugins/ozi-ui/themes/bootstrap5/overrides.css">
 <link rel="stylesheet" href="/plugins/ozi-ui/themes/bootstrap5/dark.css">
-
-@oziScripts
 <script>oziConf({ theme: 'bootstrap5' });</script>
 ```
 
 For a custom theme, copy `vendor/ozi-ui/core/public/plugins/ozi-ui/themes/_template/`.
 
-**Tailwind 4.** With the `tailwind` theme, the CSS of ozi-ui goes into the cascade layer `utilities.ozi`, so your
-utility classes win: `<x-ozi-select class:control="py-6 rounded-none" ... />`. Set `'theme' => 'tailwind'` under `blade` in
-`config/ozi-ui.php` and `@oziStyles` already writes it that way. The theme files you link yourself are moved into the
-layer by the JavaScript; to have them there from the first paint, import them in your page instead of linking:
-
-```blade
-@oziStyles
-<link rel="stylesheet" href="/plugins/ozi-ui/themes/tailwind/tokens.css">
-<style>@import url("/plugins/ozi-ui/themes/tailwind/overrides.css") layer(utilities.ozi);</style>
-<link rel="stylesheet" href="/plugins/ozi-ui/themes/tailwind/dark.css">
-```
+**Tailwind 4.** With `'theme' => 'tailwind'`, the CSS of ozi-ui goes into the cascade layer `utilities.ozi`, so your
+utility classes win: `<x-ozi-select class:control="py-6 rounded-none" ... />`.
 
 `oziConf({ cssLayer: false })` together with `'css_layer' => false` turns it off. Tailwind 3 has no layers in the browser, so
 nothing changes there.

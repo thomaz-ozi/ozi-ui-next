@@ -101,7 +101,7 @@ final class OziField
     public static function css(string $part, string $app = ''): string
     {
         $own   = config('ozi-ui.blade.classes.' . $part);
-        $theme = (string) config('ozi-ui.blade.theme', 'default');
+        $theme = OziAssets::theme();
         $base  = $own !== null ? (string) $own : (self::CLASSES[$theme] ?? self::CLASSES['default'])[$part];
 
         return self::join($base, $app);
@@ -114,7 +114,7 @@ final class OziField
     private static function join(string $base, string $app): string
     {
         if ($base === '' || $app === '') return $base . $app;
-        if (config('ozi-ui.blade.theme') !== 'bootstrap5' && ComponentAttributeBag::hasMacro('twMerge')) {
+        if (OziAssets::theme() !== 'bootstrap5' && ComponentAttributeBag::hasMacro('twMerge')) {
             return trim((string) (new ComponentAttributeBag(['class' => $app]))->twMerge($base)->get('class'));
         }
         return $base . ' ' . $app;

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>OZI-UI 3.x — Aceite: arquivos do tema pelo config do Laravel</title>
+<style>:root { --bs-primary: rgb(1, 2, 3); } .pass { color: #15803d; } .fail { color: #b91c1c; }</style>
+<!-- como o @oziStyles escreve com config('ozi-ui.theme') = 'bootstrap5' -->
+<link rel="stylesheet" data-ozi-theme-file="bootstrap5" href="../plugins/ozi-ui/themes/bootstrap5/tokens.css?v=9">
+<link rel="stylesheet" data-ozi-theme-file="bootstrap5" href="../plugins/ozi-ui/themes/bootstrap5/overrides.css?v=9">
+<link rel="stylesheet" data-ozi-theme-file="bootstrap5" href="../plugins/ozi-ui/themes/bootstrap5/dark.css?v=9">
+</head>
+<body>
+<h1>OZI-UI 3.x — arquivos do tema</h1>
+<p>Critério: o CSS escrito pelo <code>@oziStyles</code> vale; outro tema no <code>oziConf()</code> troca os arquivos; o mesmo arquivo linkado à mão
+desliga o repetido; o HTML das folhas não muda.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+<div data-ozi-select="uf"></div>
+<script type="application/json" data-ozi-select-options="uf">[{"value":"SP","label":"São Paulo"}]</script>
+<script>
+    var avisos = [], warn = console.warn;
+    console.warn = function () { avisos.push(Array.prototype.join.call(arguments, ' ')); warn.apply(console, arguments); };
+</script>
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ theme: 'bootstrap5', plugins: ['select'], lang: 'pt-BR' });
+    var ruins = 0, n = 0, $ = function (id) { return document.getElementById(id); };
+    var espera = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var ate = async function (f) { for (var i = 0; i < 80; i++) { try { if (f()) return true; } catch (e) { } await espera(50); } return false; };
+    function check(nome, ok, extra) {
+        n++; if (!ok) ruins++;
+        var li = document.createElement('li'); li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✅ ' : '❌ ') + nome + (extra !== undefined ? ' — ' + extra : ''); $('resultados').appendChild(li);
+    }
+    var nos = function (t) { return [].slice.call(document.querySelectorAll('[data-ozi-theme-file' + (t ? '="' + t + '"' : '') + ']')); };
+    var ligados = function (t) { return nos(t).filter(function (x) { return x.sheet && !x.sheet.disabled; }).length; };
+    var primaria = function () { return getComputedStyle(document.documentElement).getPropertyValue('--ozi-color-primary').trim(); };
+    var html = nos().map(function (x) { return x.outerHTML; }).join('');
+
+    OZI.ready(async function () {
+        try {
+            await espera(300);
+            check('1 o tema do config vale: 3 folhas ligadas e a cor do Bootstrap', ligados('bootstrap5') === 3 && primaria() === 'rgb(1, 2, 3)', ligados('bootstrap5') + ' ' + primaria());
+
+            oziConf({ theme: 'tailwind' });
+            await ate(function () { return ligados('tailwind') === 3; });
+            check('2 oziConf com outro tema: entram os 3 dele e saem os do config', ligados('tailwind') === 3 && ligados('bootstrap5') === 0 && primaria() !== 'rgb(1, 2, 3)', ligados('tailwind') + ' ' + ligados('bootstrap5') + ' ' + primaria());
+            check('3 os novos levam o mesmo ?v= e a mesma ordem', nos('tailwind').map(function (x) { return x.href.split('/').pop(); }).join() === 'tokens.css?v=9,overrides.css?v=9,dark.css?v=9');
+
+            oziConf({ theme: 'bootstrap5' }); await espera(50);
+            oziConf({ theme: 'tailwind' }); await espera(50);
+            oziConf({ theme: 'bootstrap5' }); await espera(50);
+            check('4 ida e volta não acumula folha', nos().length === 6 && ligados('bootstrap5') === 3 && ligados('tailwind') === 0, nos().length);
+
+            oziConf({ theme: 'default' }); await espera(50);
+            check('5 o tema default não tem arquivo: tudo desligado', ligados() === 0 && primaria() !== 'rgb(1, 2, 3)', primaria());
+            oziConf({ theme: 'bootstrap5' }); await espera(50);
+
+            var meu = document.createElement('link');
+            meu.rel = 'stylesheet'; meu.href = '../plugins/ozi-ui/themes/bootstrap5/tokens.css';
+            document.head.appendChild(meu);
+            document.dispatchEvent(new Event('livewire:navigated')); await espera(200);
+            check('6 o mesmo arquivo linkado à mão desliga só o repetido', ligados('bootstrap5') === 2 && nos('bootstrap5')[0].sheet.disabled && !meu.sheet.disabled && primaria() === 'rgb(1, 2, 3)', ligados('bootstrap5'));
+            meu.remove();
+            document.dispatchEvent(new Event('livewire:navigated')); await espera(50);
+            check('7 sem o do app, o do config volta', ligados('bootstrap5') === 3);
+
+            var copia = nos('bootstrap5')[0].cloneNode(); document.head.appendChild(copia);
+            await ate(function () { return copia.sheet; });
+            document.dispatchEvent(new Event('livewire:navigated')); await espera(50);
+            check('8 folha repetida pela navegação: vale uma', ligados('bootstrap5') === 3 && copia.sheet.disabled); copia.remove();
+
+            // Tailwind 4 na página: o overrides entra na camada, e sai dela com a troca de tema
+            document.documentElement.style.setProperty('--spacing', '.25rem');
+            oziConf({ theme: 'tailwind' });
+            var gemeo = function () { return [].slice.call(document.querySelectorAll('style[data-ozi-css]')).filter(function (x) { return /themes\//.test(x.getAttribute('data-ozi-css')); }); };
+            await ate(function () { return gemeo().length === 1 && ligados('tailwind') === 2; });
+            check('9 com o Tailwind 4, só o overrides vai para a camada', gemeo().length === 1 && /tailwind\/overrides/.test(gemeo()[0].getAttribute('data-ozi-css')) && ligados('tailwind') === 2, gemeo().length + ' ' + ligados('tailwind'));
+            oziConf({ theme: 'default' }); await espera(300);
+            check('10 a troca de tema tira também a folha da camada', gemeo().length === 0 && ligados() === 0, gemeo().length + ' ' + ligados());
+
+            // sem Tailwind 4, a folha que o servidor pôs na camada volta a ser <link>, e a antiga só sai com a nova carregada
+            document.documentElement.style.removeProperty('--spacing');
+            nos('tailwind').forEach(function (x) { x.remove(); });
+            var st = document.createElement('style'), u = new URL('../plugins/ozi-ui/themes/tailwind/overrides.css?v=8', location.href).href;
+            st.setAttribute('data-ozi-css', u); st.setAttribute('data-ozi-theme-file', 'tailwind'); st.textContent = '@import url("' + u + '") layer(utilities.ozi);';
+            document.head.appendChild(st);
+            oziConf({ theme: 'tailwind' });
+            var novo = st.previousElementSibling, antes = st.isConnected && !st.sheet.disabled && novo.tagName === 'LINK';
+            await ate(function () { return !st.isConnected; });
+            check('10b a folha da camada volta a ser link sem deixar a página sem ela', antes && !st.isConnected && novo.sheet && !novo.sheet.disabled, antes + ' ' + st.isConnected);
+            oziConf({ theme: 'default' });
+
+            check('11 o HTML das folhas do servidor não mudou', nos('bootstrap5').map(function (x) { return x.outerHTML; }).join('') === html);
+            OZI.hooks.afterRender.run(document.documentElement);
+            check('12 nenhum aviso de atributo desconhecido', !avisos.some(function (a) { return /theme-file|preset/.test(a); }), avisos.join(' | '));
+        } catch (e) { check('sem exceção', false, e && e.stack); }
+        $('veredito').textContent = (ruins ? '✗' : '✓') + ' ACEITE arquivos do tema: ' + (ruins ? 'FALHOU (' + ruins + '/' + n + ')' : 'PASSOU');
+    });
+</script>
+</body>
+</html>
