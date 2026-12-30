@@ -508,6 +508,9 @@ class OziCheckCommand extends Command
         return null;
     }
 
+    /** Acima disto (ms por página), a conferência do cache custa mais do que deveria, e o comando sugere 'all'. */
+    public static float $scanLimit = 10.0;
+
     /** A lista da varredura, com o motivo de cada chave e o estado do cache. Só informa. */
     protected function checkScan(): void
     {
@@ -521,11 +524,23 @@ class OziCheckCommand extends Command
         }
         if ($scan['all'] !== null) $this->line('  <fg=yellow>⚠</> ' . $this->t('scan.all', ['where' => $scan['all']]));
 
+        if (config('ozi-ui.scripts') !== 'used') {
+            $this->line('  <fg=gray>' . $this->t('scan.off') . '</>');
+            return;
+        }
+
+        $start = hrtime(true);
         $cache = OziScan::load();
         $where = $cache === null ? null : OziScan::stale($cache);
+        $ms    = (hrtime(true) - $start) / 1e6;
         $this->line($cache === null ? '  <fg=gray>' . $this->t('scan.no_cache') . '</>'
             : ($where === null ? '  <fg=green>✔</> ' . $this->t('scan.fresh')
                 : '  <fg=yellow>⚠</> ' . $this->t('scan.stale', ['where' => $where])));
+
+        // cache velho para na primeira diferença: o tempo só vale com ele em dia
+        if ($cache === null || $where !== null) return;
+        $params = ['ms' => number_format($ms, 1, $this->textLocale() === 'en' ? '.' : ',', '')];
+        $this->line($ms > self::$scanLimit ? '  <fg=yellow>⚠</> ' . $this->t('scan.slow', $params) : '  <fg=gray>' . $this->t('scan.cost', $params) . '</>');
     }
 
     /** Namespace de satélite => chave do @oziScripts dele (preenchido pelo withSatellites). */

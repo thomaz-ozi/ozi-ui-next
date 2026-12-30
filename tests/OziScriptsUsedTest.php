@@ -66,6 +66,12 @@ class OziScriptsUsedTest extends TestCase
         $this->assertSame($this->all(), $this->paths(['full']));
     }
 
+    /** Ligado por padrão no beta; a decisão final sai antes da 3.0.0 (#42 item 1). */
+    public function test_used_is_the_default(): void
+    {
+        $this->assertSame('used', (require __DIR__ . '/../config/ozi-ui.php')['scripts']);
+    }
+
     public function test_a_list_in_the_view_wins(): void
     {
         OziScan::save((new OziScan())->run());

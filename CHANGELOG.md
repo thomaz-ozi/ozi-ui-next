@@ -38,7 +38,8 @@ listed where they changed.
 - **`<x-ozi-badge>` and `<x-ozi-card>`** (3.0): CSS only, the same look in the three themes. In plain HTML,
   `data-ozi-badge="success"` and `data-ozi-card`. Load them with `@oziStyles` (keys `badge` and `card`);
   `ozi:check --lint` tells you when a view uses one and no `@oziStyles` loads it.
-- **`@oziScripts` can load only what the app uses** (3.0): with `'scripts' => 'used'` in `config/ozi-ui.php`, `php artisan optimize` (or the
+- **`@oziScripts` without a list loads only what the app uses** (3.0, on by default in the beta; `'scripts' => 'all'` in
+  `config/ozi-ui.php` goes back to every plugin). `php artisan optimize` (or the
   new `php artisan ozi:cache`, before Laravel 11.27) reads your views, the views of your packages, `app/` and your JavaScript, and writes the
   list of plugins. It is one list for the whole app, the same on every page, so `wire:navigate` and what arrives later are covered.
   - When in doubt it loads everything: without the cache, when any file it read has changed since, or when a name is built at
@@ -46,7 +47,9 @@ listed where they changed.
   - With `APP_DEBUG` on, every plugin is loaded, and the console says which one would be missing in production. HTML that comes from
     the database cannot be read in advance: pass a list to `@oziScripts` in that case.
   - `alert`, `confirm`, `modal`, `sidebar` and `notify` are always in, because they are also called from code.
-  - `ozi:check` shows the list, why each plugin is in it and whether the cache is valid. `ozi:clear` removes it. `@oziScripts([...])` still wins.
+  - It does not see a PHP class inside a package in `vendor/` that writes `data-ozi-*`, nor `<x-dynamic-component>` in the views of a package.
+  - `ozi:check` shows the list, why each plugin is in it, whether the cache is valid and how long the check takes on each page
+    (above 10 ms it suggests `'all'`). `ozi:clear` removes it. `@oziScripts([...])` still wins.
 - **`examples/`** (3.0): complete, tested files for each Blade component (view and Livewire class: simple, remote, edit...), and a
   plain form with controller. They come with the package, in `vendor/ozi-ui/core/examples/`; the app does not load them.
 - **`php artisan ozi:agents`** (3.0): shows the ozi-ui rules for AI assistants, the same text Laravel Boost reads. `--write` saves

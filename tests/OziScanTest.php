@@ -304,6 +304,22 @@ class OziScanTest extends TestCase
         $this->assertStringContainsString('resources/views/c.blade.php:1', $this->check());
     }
 
+    /** A conferência roda a cada página: acima de 10 ms, o comando sugere a saída. */
+    public function test_check_measures_the_cost(): void
+    {
+        $this->cached();
+        $out = $this->check();
+        $this->assertMatchesRegularExpression('/conferência a cada página: \d+,\d ms/u', $out);
+        $this->assertStringNotContainsString("'scripts' => 'all'", $out);
+
+        \OziUI\Core\Commands\OziCheckCommand::$scanLimit = 0.0;
+        try { $out = $this->check(); } finally { \OziUI\Core\Commands\OziCheckCommand::$scanLimit = 10.0; }
+        $this->assertStringContainsString("'scripts' => 'all'", $out);
+
+        config(['ozi-ui.scripts' => 'all']);
+        $this->assertStringContainsString("'scripts' => 'all' em config/ozi-ui.php: carrega tudo", $this->check());
+    }
+
     private function check(): string
     {
         clearstatcache();

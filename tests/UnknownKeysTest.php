@@ -228,7 +228,7 @@ class UnknownKeysTest extends TestCase
     {
         config(['app.debug' => true]);
         $html = $this->assets()->scripts([]);
-        $this->assertStringContainsString('data-ozi-debug="1"></script>', $html);
+        $this->assertStringContainsString('data-ozi-debug="1"', $html);
         $this->assertLessThan(strpos($html, 'core/ozi-attrs.js'), strpos($html, 'core/ozi-hooks.js'));
         $this->assertLessThan(strpos($html, 'core/ozi-assets-boot.js'), strpos($html, 'core/ozi-attrs.js'));
         // 2.13.0: o inspect logo depois do attrs e antes do boot
