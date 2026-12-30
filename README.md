@@ -229,8 +229,8 @@ utility classes win: `<x-ozi-select class:control="py-6 rounded-none" ... />`.
 `oziConf({ cssLayer: false })` together with `'css_layer' => false` turns it off. Tailwind 3 has no layers in the browser, so
 nothing changes there.
 
-**Languages.** `en`, `pt-BR` and `es`. The language follows your Laravel locale by default;
-`oziConf({ lang: 'es' })` overrides it.
+**Languages.** `en`, `pt-BR` and `es`. The language follows your Laravel locale by default; on a page
+without Laravel, it follows `<html lang>`, then the browser. `oziConf({ lang: 'es' })` overrides it.
 
 **Without Blade.** `ozi.js` also works on a plain HTML page: include
 `<script src="/plugins/ozi-ui/ozi.js"></script>` and it loads the plugins you list in

@@ -435,6 +435,7 @@
 
                 // [3.x B63] satélite que pede um core mais novo: avisa (dev) e carrega assim mesmo
                 window.OziConf._checkSatellites();
+                window.OziConf._checkLang();   // [B45] <html lang> sem dicionário
 
                 var loadList = window.OziConf.getLoadList();
                 _log('info', 'plugins a carregar:', loadList.map(function (p) { return p.name; }).join(', '));

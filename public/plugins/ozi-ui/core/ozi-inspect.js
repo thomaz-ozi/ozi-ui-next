@@ -680,7 +680,7 @@
                 plugin: ns, key: key, root: _describe(root),
                 loaded: !!api, mounted: null,
                 config: [], parts: [], problems: problems,
-                state: null, pluginConf: null, theme: null, events: [], eventsNote: null
+                state: null, pluginConf: null, theme: null, lang: null, events: [], eventsNote: null
             };
 
             if (!manifest) problems.push({ code: 'manifest-unavailable', message: _t('noManifest', { url: res.url || '?' }) });
@@ -697,6 +697,8 @@
             if (api) _depProblems(ns, problems);
             _duplicateProblems(root, ns, key, problems);
             out.theme = _theme(ns, problems);
+            // [B45] idioma ativo e de onde veio: conf | server | html | browser | fallback | use
+            out.lang = window.OziConf && typeof window.OziConf._lang === 'function' ? window.OziConf._lang() : null;
             _unknownProblems(root, problems);
             _livewireProblems(root, problems);
 

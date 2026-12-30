@@ -15,7 +15,7 @@
  *
  * NAO faz:
  *   - Nao carrega arquivos de idioma (responsabilidade do ozi-assets.js, ex-ozi-loader.js)
- *   - Nao detecta idioma do browser automaticamente
+ *   - Nao detecta o idioma da pagina: quem decide e o ozi-conf.js [5b] (3.x, B45)
  *   - Nao traduz HTML diretamente — so retorna strings
  *
  * Dependencias: ozi-conf.js (lang, fallbackLang, log)
@@ -46,6 +46,7 @@
     // ---------------------------------------------
 
     var _current  = 'pt-BR';   // idioma ativo
+    var _base     = null;      // [B45] 'en-GB' ativo: 'en', que completa o que o dicionario do app nao tem
     var _fallback = 'en';      // idioma de fallback
     var _dicts    = {};        // { 'pt-BR': { common: {...} }, 'en': {...} }
 
@@ -232,6 +233,14 @@
     }
 
 
+    /** [B45] outro dicionario registrado do mesmo idioma ('pt' -> 'pt-BR', 'en-GB' -> 'en'), ou null. */
+    function _sameLanguage(locale) {
+        var base = locale.split('-')[0];
+        if (locale !== base && _dicts[base]) return base;
+        return Object.keys(_dicts).filter(function (l) { return l !== locale && l.split('-')[0] === base; })[0] || null;
+    }
+
+
     // ---------------------------------------------
     // [5] MERGE PROFUNDO DE DICIONARIOS
     // Merge recursivo — nunca sobrescreve chaves existentes
@@ -278,6 +287,12 @@
         // 1. idioma ativo
         var value = _resolve(key, _current);
         if (value !== undefined) return value;
+
+        // 1b. [B45] o mesmo idioma sem a regiao
+        if (_base) {
+            value = _resolve(key, _base);
+            if (value !== undefined) return value;
+        }
 
         // 2. fallback
         if (_fallback && _fallback !== _current) {
@@ -333,6 +348,10 @@
                 window.OziLang.register(locale, _baseDicts[locale]);
             });
 
+            // [B45] 'pt' -> 'pt-BR', como no use()
+            _fallback = _normalizeLocale(_fallback);
+            if (!_dicts[_fallback]) _fallback = _sameLanguage(_fallback) || _fallback;
+
             // aplica idioma configurado
             window.OziLang.use(lang || 'pt-BR');
 
@@ -370,8 +389,13 @@
             if (!locale) return;
 
             var normalized = _normalizeLocale(locale);
+            var same       = _sameLanguage(normalized);
 
-            if (!_dicts[normalized]) {
+            // so o idioma, sem dicionario com esse nome: vale o registrado ('pt' -> 'pt-BR')
+            if (same && !_dicts[normalized] && normalized.indexOf('-') < 0) { normalized = same; same = null; }
+            _base = normalized.indexOf('-') > -1 ? same : null;
+
+            if (!_dicts[normalized] && !_base) {
                 _log('warn', 'use("' + locale + '"): dicionario nao registrado. Registre antes de usar.');
             }
 

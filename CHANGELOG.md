@@ -304,6 +304,13 @@ listed where they changed.
   right list and where each plugin's settings go (`components`, `modules`, `behaviors`, `integrations`).
 
 ### Changed
+- **The language follows your page** (3.0): the default of `lang` is now `'app'` (it was `'en'` outside Laravel). The first one
+  that exists wins: the Laravel locale (with `@oziScripts`), `<html lang>`, the browser languages, `fallbackLang`. So a page
+  with `<html lang="pt-BR">` and no `oziConf({ lang })` now speaks Portuguese. To keep the 2.x behavior: `oziConf({ lang: 'en' })`.
+  - `pt` and `pt-PT` use `pt-BR`; `es-MX` uses `es`. With `oziConf({ lang: 'en-GB' })` the texts come from `en` and the time
+    format follows the region. A dictionary you register for `en-GB` wins, and `en` fills what it lacks.
+  - A `<html lang>` without a dictionary (`fr`) uses `fallbackLang` and says so once in the console, in development.
+  - `OZI.inspect(el).lang` shows the language and where it came from. `OZI.conf.lang` is always the real language, never `'app'`.
 - **The components follow your page, not the operating system** (3.0): the default of `themeMode` is now `'app'` (it was
   `'auto'`). A light page on a dark Windows used to show dark components; now they are light. To keep the 2.x behavior:
   `oziConf({ themeMode: 'auto' })`. A `data-ozi-theme="dark"` that your app writes on `<html>` still wins.

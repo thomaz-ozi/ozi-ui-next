@@ -47,7 +47,7 @@
 
     var me     = document.currentScript;
     var base   = (me && me.getAttribute('data-ozi-base')) || '';
-    var locale = (me && me.getAttribute('data-ozi-locale')) || 'en';
+    var locale = me ? me.getAttribute('data-ozi-locale') : null;
     var debug  = me ? me.getAttribute('data-ozi-debug') : null;
 
     var OZI = window.OZI = window.OZI ||
@@ -76,7 +76,8 @@
     // configuração da tela anterior não vaza para esta (a fila abaixo traz a desta)
     if (window.OziConf) {
         window.OziConf.init();
-        window.OziConf.apply({ core: { urlBase: base }, lang: locale });
+        window.OziConf.apply({ core: { urlBase: base } });
+        window.OziConf._serverLang(locale);   // [B45] o locale do Laravel; o oziConf({ lang }) da página ainda vence
         // [3.x] config('ozi-ui.theme') do servidor; o oziConf({ theme }) da página ainda vence
         var theme = me ? me.getAttribute('data-ozi-preset') : null;
         if (theme) window.OziConf.apply({ theme: theme });
@@ -103,7 +104,7 @@
         OZI.lang = window.OziLang;
         if (typeof window.OziLang.init === 'function') {
             var c = OZI.conf || {};
-            window.OziLang.init(c.lang || locale, c.fallbackLang || 'en');
+            window.OziLang.init(c.lang || locale || 'en', c.fallbackLang || 'en');
         }
     }
     initLang();
@@ -131,5 +132,6 @@
 
     // 3.x B63: depois da fila, já com o idioma e o warnUnknown da página
     if (window.OziConf && typeof window.OziConf._checkSatellites === 'function') window.OziConf._checkSatellites();
+    if (window.OziConf && typeof window.OziConf._checkLang === 'function') window.OziConf._checkLang();
 
 })(window, document);

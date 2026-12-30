@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>caso do aceite-lang-app (B45)</title>
+<script>
+    // ?html= idioma do <html> · nav= navigator.languages (vírgulas) · conf= JSON do oziConf · server= locale do @oziScripts
+    var q = new URLSearchParams(location.search);
+    if (q.has('html')) document.documentElement.lang = q.get('html');
+    var nav = (q.get('nav') || 'en-US').split(',');
+    Object.defineProperty(navigator, 'languages', { get: function () { return nav; } });
+    Object.defineProperty(navigator, 'language',  { get: function () { return nav[0]; } });
+    window.avisos = [];
+    var _w = console.warn; console.warn = function () { avisos.push(Array.prototype.join.call(arguments, ' ')); _w.apply(console, arguments); };
+</script>
+</head>
+<body>
+<div data-ozi-select="s"><option value="1">Um</option></div>
+<script>
+    var B = '../plugins/ozi-ui/', conf = JSON.parse(q.get('conf') || '{}'), srcs, i = 0;
+    if (q.has('server')) {
+        window.__oziConfQueue = q.has('conf') ? [conf] : [];
+        srcs = ['core/helpers/ozi-helpers.js', 'core/ozi-conf.js', 'core/ozi-attrs.js', 'core/ozi-lang.js', 'core/ozi-assets-boot.js', 'core/ozi-assets-ready.js'];
+    } else srcs = ['ozi.js'];
+    (function next() {
+        if (i === srcs.length) return;
+        var s = document.createElement('script');
+        s.src = B + srcs[i++]; s.async = false; s.onload = next;
+        if (/assets-boot/.test(s.src)) { s.setAttribute('data-ozi-base', B); s.setAttribute('data-ozi-locale', q.get('server')); s.setAttribute('data-ozi-debug', '1'); }
+        // o ozi.js e o boot leem document.currentScript: a tag entra pelo parser do próprio documento
+        document.body.appendChild(s);
+        if (/ozi\.js$/.test(s.src)) s.addEventListener('load', function () { conf.plugins = ['select']; oziConf(conf); });
+    })();
+</script>
+</body>
+</html>

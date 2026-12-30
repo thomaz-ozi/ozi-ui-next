@@ -116,7 +116,7 @@
     var _defaults = {
         theme:       'default',   // 'default' | 'bootstrap5' | 'tailwind' | 'custom'
         themeMode:   'app',       // 'app' (segue o app) | 'auto' (segue o sistema) | 'light' | 'dark' — ver core/ozi-theme.js
-        lang:        'en',        // 'en' | 'pt-BR' | qualquer locale registrado
+        lang:        'app',       // 'app' (segue o app, ver [5b]) | 'en' | 'pt-BR' | 'es' | locale do app; no boot vira o idioma real
         fallbackLang:'en',
         cssLayer:    null,        // camada do CSS (B47): null = só no Tailwind 4 | true | false — ver [7c]
         warnUnknown: null,        // null = só em dev (APP_DEBUG / localhost) | true | false — ver core/ozi-attrs.js
@@ -618,6 +618,69 @@
     }
 
     /* ─────────────────────────────────────────────
+     * [5b] IDIOMA (B45, #43 item 6)
+     *
+     * lang: 'app' (o padrão): o locale do Laravel (@oziScripts) → <html lang> → navigator.languages →
+     * fallbackLang. O oziConf({ lang }) vence todos. O OZI.conf.lang guarda sempre o idioma real, nunca 'app'.
+     * Detectado, cai num dos LANGS; pedido no oziConf, a região fica ('en-GB') e os textos vêm do 'en'.
+     * ───────────────────────────────────────────── */
+
+    var LANGS = ['pt-BR', 'en', 'es'];   // os dicionários publicados; a mesma lista do OziAssets::normalizeLocale
+    var _langAsked, _langServer, _langInfo;
+
+    function _resetLang() { _langAsked = 'app'; _langServer = null; _langInfo = { source: 'fallback' }; }
+    _resetLang();
+
+    /** 'pt' | 'pt_BR' | 'pt-PT' → 'pt-BR'; 'es-MX' → 'es'; sem dicionário → null. */
+    function _publishedLang(raw) {
+        var tag  = String(raw || '').trim().replace(/_/g, '-').toLowerCase();
+        var base = tag.split('-')[0];
+        if (!base) return null;
+        var exact = LANGS.filter(function (l) { return l.toLowerCase() === tag; })[0];
+        return exact || LANGS.filter(function (l) { return l.toLowerCase().split('-')[0] === base; })[0] || null;
+    }
+
+    /** O idioma da página, com o motivo em _langInfo. */
+    function _resolveLang(fallbackLang) {
+        var asked = String(_langAsked || 'app').trim().replace(/_/g, '-');
+        if (asked && asked.toLowerCase() !== 'app') {
+            _langInfo = { source: 'conf' };
+            var p = asked.split('-');
+            // só o idioma ('pt') vira o publicado; com região, fica o que o app pediu
+            return (p.length === 1 && _publishedLang(asked)) || (p[0].toLowerCase() + (p[1] ? '-' + p[1].toUpperCase() : ''));
+        }
+        if (_langServer) { _langInfo = { source: 'server' }; return _langServer; }
+
+        var fallback = _publishedLang(fallbackLang) || fallbackLang || 'en';
+        var page = ((document.documentElement && document.documentElement.getAttribute('lang')) || '').trim();
+        if (page) {
+            var own = _publishedLang(page);
+            _langInfo = own ? { source: 'html' } : { source: 'fallback', missing: page };
+            return own || fallback;
+        }
+        var nav = window.navigator || {};
+        var list = (nav.languages && nav.languages.length ? nav.languages : [nav.language]) || [];
+        for (var i = 0; i < list.length; i++) {
+            var hit = _publishedLang(list[i]);
+            if (hit) { _langInfo = { source: 'browser' }; return hit; }
+        }
+        _langInfo = { source: 'fallback' };
+        return fallback;
+    }
+
+    /** <html lang> sem dicionário: um aviso, em desenvolvimento, depois do boot (quando já se sabe o idioma). */
+    function _checkLang() {
+        var h = window.OziHelpers || (window.OZI && window.OZI.helpers);
+        if (!_langInfo.missing || !h || typeof h._devWarn !== 'function') return;
+        var tag = '"' + _langInfo.missing + '"', used = '"' + _conf.lang + '"', has = LANGS.join(', ');
+        h._devWarn('conf:lang-missing', {
+            'pt-BR': '<html lang=' + tag + '>: o ozi-ui não tem esse idioma (' + has + '); usando ' + used + '. Com dicionário próprio, use oziConf({ lang: ' + tag + ' }).',
+            en:      '<html lang=' + tag + '>: ozi-ui does not have this language (' + has + '); using ' + used + '. With your own dictionary, use oziConf({ lang: ' + tag + ' }).',
+            es:      '<html lang=' + tag + '>: ozi-ui no tiene ese idioma (' + has + '); se usa ' + used + '. Con un diccionario propio, use oziConf({ lang: ' + tag + ' }).'
+        }, 'conf');
+    }
+
+    /* ─────────────────────────────────────────────
      * [7] RESOLUÇÃO DE ARQUIVOS DE UM PLUGIN
      * ───────────────────────────────────────────── */
 
@@ -628,18 +691,23 @@
         var base   = String(urlBase || './plugins/ozi-ui/').replace(/\/$/, '') + '/';
         var locale = String(lang || 'en');
 
-        function resolvePath(path) {
+        function resolvePath(path, loc) {
             if (!path) return null;
+            path = path.replace('{lang}', loc || locale);
             // [3.x] entrada de satélite já vem com a URL inteira (base do satélite, não a do core)
-            if (_isAbsolute(path)) return path.replace('{lang}', locale);
-            return base + path.replace('{lang}', locale);
+            return _isAbsolute(path) ? path : base + path;
         }
+
+        // [B45] idioma só do app ('en-GB', 'fr'): antes do arquivo dele, o publicado que completa os textos
+        var published = LANGS.indexOf(locale) > -1 ? null :
+            (_publishedLang(locale) || _publishedLang((_conf || _defaults).fallbackLang) || 'en');
 
         return {
             name: pluginName,
             js:   resolvePath(def.js),
             css:  resolvePath(def.css),
-            lang: resolvePath(def.lang)
+            lang: resolvePath(def.lang),
+            langBase: published ? resolvePath(def.lang, published) : null
         };
     }
 
@@ -1014,6 +1082,8 @@
         init: function () {
             // clona defaults
             _conf = _deepMerge({}, _defaults);
+            _resetLang();
+            _conf.lang = _resolveLang(_conf.fallbackLang);
 
             // aplica preset do tema
             var preset = _presets[_conf.theme] || _presets['default'];
@@ -1058,6 +1128,10 @@
             });
             _deepMerge(_conf, rest);
 
+            // [5b] o lang guardado é o idioma real; 'app' (ou vazio) volta a seguir o app
+            if (userConfig.lang !== undefined) _langAsked = userConfig.lang;
+            if (userConfig.lang !== undefined || userConfig.fallbackLang) _conf.lang = _resolveLang(_conf.fallbackLang);
+
             // depois do boot (e no @oziScripts, onde ninguém resolve a lista); no boot do ozi.js quem avisa é o
             // _resolvePlugins, já com o idioma e o warnUnknown do app valendo
             if (window.OZI && window.OZI.conf === _conf) _warnPluginsShape(userConfig.plugins);
@@ -1078,7 +1152,10 @@
 
         /** Retorna a configuração ativa (ou os defaults se não inicializado) */
         get: function () {
-            return _conf || _deepMerge({}, _defaults);
+            if (_conf) return _conf;
+            var c = _deepMerge({}, _defaults);
+            c.lang = _resolveLang(c.fallbackLang);
+            return c;
         },
 
         /**
@@ -1090,7 +1167,7 @@
         getLoadList: function () {
             var conf    = _conf || _defaults;
             var urlBase = conf.core && conf.core.urlBase ? conf.core.urlBase : _defaults.core.urlBase;
-            var lang    = conf.lang || _defaults.lang;
+            var lang    = this.get().lang;
             var plugins = _resolvePlugins(conf.plugins || 'all');
 
             return plugins.map(function (name) {
@@ -1120,6 +1197,19 @@
         _themeCss: _themeCss,
         _layeredCss: _layeredCss,   // [7c]
         _checkSatellites: _checkSatellites,
+        /** [5b] o locale do Laravel, pelo core/ozi-assets-boot.js */
+        _serverLang: function (locale) {
+            _langServer = locale || null;
+            if (_conf) _conf.lang = _resolveLang(_conf.fallbackLang);
+        },
+        _checkLang: _checkLang,
+        /** [5b] { current, source }: conf | server | html | browser | fallback | use (OZI.lang.use); o OZI.inspect mostra */
+        _lang: function () {
+            var now = window.OZI && window.OZI.lang && window.OZI.lang.current, set = this.get().lang;
+            var out = { current: now || set, source: now && now !== set ? 'use' : _langInfo.source };
+            if (_langInfo.missing && out.source === 'fallback') out.missing = _langInfo.missing;
+            return out;
+        },
         /** [B63] pela chave do plugin: null, ou o que o satélite dele pede e o core não atende */
         _satelliteCore: function (key) {
             var e = _pluginMap[key];

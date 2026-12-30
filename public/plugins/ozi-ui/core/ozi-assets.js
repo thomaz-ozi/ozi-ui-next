@@ -171,7 +171,10 @@
                 return Promise.resolve();
             })
             .then(function () {
-                // lang — opcional
+                // lang — opcional; [B45] antes dele, o publicado que completa um idioma só do app
+                if (pluginDef.lang && pluginDef.langBase) {
+                    return _loadJS(pluginDef.langBase, true).then(function () { return _loadJS(pluginDef.lang, true); });
+                }
                 if (pluginDef.lang) {
                     return _loadJS(pluginDef.lang, true);
                 }

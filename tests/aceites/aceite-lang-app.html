@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite idioma automático (B45)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; word-break: break-word; } #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+    iframe { position: absolute; left: -9999px; width: 600px; height: 400px; }
+</style>
+</head>
+<body>
+<h1>Aceite idioma automático <small>(#43 item 6, B45: <code>lang: 'app'</code>)</small></h1>
+<p>Critério: sem <code>oziConf({ lang })</code>, o idioma é o do Laravel, senão o do <code>&lt;html lang&gt;</code>, senão o do
+navegador, senão o <code>fallbackLang</code>. <code>pt</code> vale <code>pt-BR</code>; <code>&lt;html lang&gt;</code> sem dicionário
+cai no fallback com um aviso; o motivo aparece no <code>OZI.inspect</code>.</p>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+<script>
+    var todos = true;
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra && !ok ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        todos = ok && todos;
+    }
+    var LOADING = { 'pt-BR': 'Carregando...', en: 'Loading...', es: 'Cargando...' };
+    function caso(p) {
+        var u = new URLSearchParams();
+        Object.keys(p).forEach(function (k) { u.set(k, k === 'conf' ? JSON.stringify(p[k]) : p[k]); });
+        var f = document.createElement('iframe');
+        f.src = '_lang-caso.html?' + u;
+        document.body.appendChild(f);
+        return new Promise(function (ok, fail) {
+            var t0 = Date.now();
+            (function olha() {
+                var w = f.contentWindow;
+                if (w && w.OZI && w.OZI.isReady && w.OZI.lang && w.OZI.lang.t) return setTimeout(function () { ok(w); }, 60);
+                if (Date.now() - t0 > 9000) return fail(new Error('sem boot: ' + u));
+                setTimeout(olha, 40);
+            })();
+        });
+    }
+    async function espera(nome, p, lang, source) {
+        var w = await caso(p), info = w.OziConf._lang ? w.OziConf._lang() : {};
+        var base = LOADING[lang] ? lang : lang.split('-')[0];
+        check(nome, w.OZI.lang.current === lang && w.OZI.conf.lang === lang && info.source === source && w.OZI.lang.t('common.loading') === LOADING[base],
+            JSON.stringify([w.OZI.lang.current, w.OZI.conf.lang, info, w.OZI.lang.t('common.loading')]));
+        return w;
+    }
+    var avisosLang = function (w) { return w.avisos.filter(function (a) { return /idioma|language|lang/i.test(a); }); };
+    (async function () {
+        try {
+            var w = await espera('1. <html lang="pt-BR">, sem oziConf → pt-BR', { html: 'pt-BR' }, 'pt-BR', 'html');
+            check('1b. o dicionário do plugin veio no idioma', w.document.querySelector('script[src*="ozi-select/lang/pt-BR.js"]') && !w.document.querySelector('script[src*="ozi-select/lang/en.js"]'));
+            var ins = await w.OZI.inspect('[data-ozi-select]');
+            check('1c. OZI.inspect mostra o idioma e o motivo', !!ins && !!ins.lang && ins.lang.current === 'pt-BR' && ins.lang.source === 'html', JSON.stringify(ins && ins.lang));
+            await espera('2. <html lang="pt"> → pt-BR', { html: 'pt' }, 'pt-BR', 'html');
+            await espera('3. <html lang="es-MX"> → es', { html: 'es-MX' }, 'es', 'html');
+            await espera('4. sem lang no <html>: o primeiro idioma do navegador que tem dicionário', { nav: 'fr,es-AR,en' }, 'es', 'browser');
+            w = await espera('5. navegador sem nenhum: fallback, sem aviso (é escolha de quem visita)', { nav: 'fr,de' }, 'en', 'fallback');
+            check('5b. sem aviso', avisosLang(w).length === 0, avisosLang(w).join(' | '));
+            w = await espera('6. <html lang="fr">: fallback, e não o idioma do navegador (a página é francesa)', { html: 'fr', nav: 'pt-BR' }, 'en', 'fallback');
+            check('6b. avisa uma vez, com o idioma e o que fazer', avisosLang(w).length === 1 && /"fr"/.test(avisosLang(w)[0]) && /oziConf/.test(avisosLang(w)[0]), avisosLang(w).join(' | '));
+            await espera('7. o fallbackLang do app vale (e "pt" vira pt-BR)', { html: 'fr', conf: { fallbackLang: 'pt' } }, 'pt-BR', 'fallback');
+            w = await espera("7b. fallbackLang: 'pt' com outro idioma ativo", { html: 'es', conf: { fallbackLang: 'pt' } }, 'es', 'html');
+            w.OZI.lang.register('pt-BR', { teste: { so: 'só em português' } });
+            check('7c. o texto que falta no es vem do pt-BR', w.OZI.lang.t('teste.so') === 'só em português', w.OZI.lang.t('teste.so'));
+            w = await espera('8. oziConf({ lang }) vence o <html>', { html: 'fr', conf: { lang: 'es' } }, 'es', 'conf');
+            check('8b. e não avisa sobre o <html>', avisosLang(w).length === 0, avisosLang(w).join(' | '));
+            await espera("9. oziConf({ lang: 'app' }) é o padrão", { html: 'es', conf: { lang: 'app' } }, 'es', 'html');
+            await espera("10. oziConf({ lang: 'pt' }) → pt-BR", { html: 'en', conf: { lang: 'pt' } }, 'pt-BR', 'conf');
+            w = await espera("11. oziConf({ lang: 'en-GB' }) fica en-GB (a hora usa) com os textos do en", { html: 'pt-BR', conf: { lang: 'en-GB' } }, 'en-GB', 'conf');
+            check('11b. os textos do plugin vêm do en, sem chave crua', w.OZI.lang.t('select.searchPlaceholder') === w.OZI.lang.getDict('en').select.searchPlaceholder, w.OZI.lang.t('select.searchPlaceholder'));
+            w.OZI.lang.register('en-GB', { common: { loading: 'One moment' } });
+            check('11c. o dicionário en-GB do app vence o en', w.OZI.lang.t('common.loading') === 'One moment');
+            w.OZI.lang.use('pt');
+            check("12. OZI.lang.use('pt') com a página aberta → pt-BR; o inspect diz que foi o use()", w.OZI.lang.current === 'pt-BR' && w.OziConf._lang().source === 'use', JSON.stringify([w.OZI.lang.current, w.OziConf._lang()]));
+            await espera('13. @oziScripts: o locale do Laravel vence o <html>', { server: 'es', html: 'en' }, 'es', 'server');
+            await espera("14. @oziScripts: lang: 'app' continua o do Laravel", { server: 'es', html: 'en', conf: { lang: 'app' } }, 'es', 'server');
+            await espera('15. @oziScripts: oziConf({ lang }) da página vence', { server: 'es', html: 'en', conf: { lang: 'pt-BR' } }, 'pt-BR', 'conf');
+        } catch (e) { check('sem exceção', false, String(e && e.stack || e)); }
+        var v = document.getElementById('veredito');
+        v.textContent = (todos ? '✓' : '✗') + ' ACEITE lang-app: ' + (todos ? 'PASSOU' : 'FALHOU');
+        v.className = todos ? 'pass' : 'fail';
+    })();
+</script>
+</body>
+</html>

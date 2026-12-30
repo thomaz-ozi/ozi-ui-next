@@ -20,7 +20,7 @@ O `window.OziConf` é o contrato interno entre os arquivos do core.
 
 ```js
 oziConf({
-    lang:      'pt-BR',
+    lang:      'app',
     theme:     'bootstrap5',
     themeMode: 'app',
 
@@ -50,7 +50,7 @@ oziConf({
 
 | Opção | Tipo | Default | Descrição |
 |---|---|---|---|
-| `lang` | string | `'en'` | Idioma: `'en'`, `'pt-BR'` ou `'es'`. No Laravel, o padrão é o locale do app |
+| `lang` | string | `'app'` | Idioma: `'app'` segue o app (ver abaixo), ou `'en'`, `'pt-BR'`, `'es'` |
 | `fallbackLang` | string | `'en'` | Idioma usado quando falta uma tradução |
 | `theme` | string | `'default'` | `'default'`, `'bootstrap5'`, `'tailwind'` ou `'custom'` |
 | `themeMode` | string | `'app'` | Modo de cor (ver abaixo) |
@@ -101,6 +101,22 @@ Os módulos abaixo têm também opções sem atributo:
 | `modules.notify.duplicates` | `false` | Aceita avisos repetidos |
 | `modules.load.progressBarGlobalClass` | `''` | Classe extra na barra de progresso global |
 | `modules.load.legacyNames` | `false` | Envia o campo JSON com o nome da 2.x |
+
+---
+
+## Idioma
+
+Com `lang: 'app'`, vale o primeiro que existir:
+
+1. no Laravel, o locale do app;
+2. o `<html lang>` da página;
+3. os idiomas do navegador;
+4. o `fallbackLang`.
+
+`pt` e `pt-PT` usam `pt-BR`; `es-MX` usa `es`. Um `<html lang>` sem dicionário (`fr`) usa o `fallbackLang`, com um
+aviso no console em desenvolvimento. O `OZI.inspect` mostra o idioma e o motivo.
+
+Para fixar o idioma, use `oziConf({ lang: 'es' })`. Com região (`'en-GB'`), os textos vêm do `en` e a hora segue a região.
 
 ---
 
