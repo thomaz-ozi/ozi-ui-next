@@ -110,7 +110,7 @@ final class OziScan
         $finder = app('view')->getFinder();
         $dirs   = array_merge($dirs, $finder->getPaths(), ...array_values($finder->getHints()));
 
-        $own  = self::slash((string) realpath(__DIR__ . '/..')) . '/';
+        $own  = self::slash((string) realpath(__DIR__ . '/../resources')) . '/';
         $out  = [];
         foreach ($dirs as $dir) {
             $dir  = self::slash((string) $dir);

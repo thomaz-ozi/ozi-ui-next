@@ -99,6 +99,12 @@
         }
     }
 
+    // 3.x (B17): em desenvolvimento, a lista da varredura; sem ela (lista na view, produção), nada a comparar
+    var used = me ? me.getAttribute('data-ozi-used') : null;
+    if (window.OziAttrs && window.OziAttrs._setUsed) {
+        try { window.OziAttrs._setUsed(used ? JSON.parse(used) : null); } catch (e) { window.OziAttrs._setUsed(null); }
+    }
+
     function initLang() {
         if (!window.OziLang) return;
         OZI.lang = window.OziLang;

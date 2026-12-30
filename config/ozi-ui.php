@@ -16,6 +16,11 @@ return [
     // null = ligado com o tema 'tailwind'; true ou false decide. No navegador: oziConf({ cssLayer: false }).
     'css_layer' => null,
 
+    // O que o @oziScripts sem lista carrega. 'all' = todos os plugins. 'used' = só o que o app usa (views, app/, JS),
+    // a mesma lista em todas as páginas; quem a grava é o `php artisan optimize` (ou ozi:cache) no deploy. Sem ela, ou
+    // com um arquivo mudado depois, carrega todos. Uma lista na view, @oziScripts(['select']), vence.
+    'scripts' => 'all',
+
     // Pasta dos assets, dentro de public/.
     'base_path' => 'plugins/ozi-ui',
 

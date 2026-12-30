@@ -94,3 +94,27 @@ jobs:
       # o runner lê o #veredito em tempo real via DevTools Protocol
       - name: Rodar aceites
         run: node tests/aceites/run.mjs
+
+  # B17 (#42 item 1): o @oziScripts sem lista num Laravel + Livewire de verdade, no navegador
+  app-b17:
+    name: App de prova (@oziScripts sem lista)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Instalar dependências
+        run: composer update --prefer-dist --no-interaction --no-progress
+
+      - name: Oito provas
+        run: node tests/app-b17/run.mjs

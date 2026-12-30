@@ -412,6 +412,8 @@ class OziAssets
     {
         $this->unknownKeys = [];
         $this->renamedUsed = [];
+        $this->compare = null;
+        if ($only === []) $only = $this->usedKeys();
         $map = $this->resolveKeys($this->availableScripts, $only, true);
 
         $helpersUrl      = $this->base . 'core/helpers/ozi-helpers.js?v='  . $this->version;
@@ -446,6 +448,8 @@ class OziAssets
                  . ' data-ozi-locale="' . htmlspecialchars($this->locale, ENT_QUOTES) . '"'
                  // 2.10.0: o aviso OZI-W001 (core/ozi-attrs.js) segue o APP_DEBUG (decisão #25)
                  . ' data-ozi-debug="' . ($this->isDebug() ? '1' : '0') . '"'
+                 // 3.x (B17): em desenvolvimento, o que a varredura achou; o ozi-attrs.js compara com a página
+                 . ($this->compare === null ? '' : ' data-ozi-used="' . e((string) json_encode($this->compare)) . '"')
                  // 3.x: o tema do config, antes do oziConf() da página
                  . (self::theme() === 'default' ? '' : ' data-ozi-preset="' . e(self::theme()) . '"')
                  // 3.x (B47): só quando o config decide; sem ele, o navegador segue o tema do oziConf()
@@ -490,6 +494,45 @@ class OziAssets
         // o aviso vai no TOPO: o fim da saída é sempre o ozi-assets-ready.js
         return $this->unknownKeysWarning('@oziScripts', true)
              . $head . "\n" . $body . "\n" . '<script src="' . $readyUrl . '"></script>';
+    }
+
+    /** O que a varredura achou, para o navegador comparar (só com APP_DEBUG); null = nada a comparar. */
+    protected ?array $compare = null;
+
+    /**
+     * 3.x (#42 item 1, B17): as chaves do `@oziScripts` sem lista. [] = tudo, que é a resposta para toda dúvida: sem
+     * cache, cache velho, algo que a varredura não lê, erro. Com APP_DEBUG também: ali só se compara.
+     */
+    protected function usedKeys(): array
+    {
+        if (config('ozi-ui.scripts') !== 'used') return [];
+        try {
+            if ($this->isDebug()) {
+                $file = storage_path('framework/cache/ozi-ui-scan.php');
+                $scan = OziScan::load($file);
+                if ($scan === null || OziScan::stale($scan) !== null) OziScan::save($scan = (new OziScan())->run($scan), $file);
+                if ($scan['all'] === null) $this->compare = array_values($this->expandDeps($scan['keys']));
+                return [];
+            }
+            $cache = OziScan::load();
+            if ($cache === null) return [];
+            $where = OziScan::stale($cache);
+            if ($where !== null) $this->logStale($cache['id'], $where);
+            return $where === null && $cache['all'] === null ? $cache['keys'] : [];
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    /** Uma vez por cache, não a cada página: o id do cache já avisado fica em storage/. */
+    protected function logStale(string $id, string $where): void
+    {
+        $file = storage_path('framework/cache/ozi-ui-stale');
+        if (@file_get_contents($file) === $id || @file_put_contents($file, $id) === false) return;
+        logger()->warning('[OZI] ' . sprintf([
+            'pt-BR' => '%s mudou depois do ozi:cache: o @oziScripts está carregando todos os plugins. Rode php artisan optimize (ou php artisan ozi:cache) no fim do deploy.',
+            'es'    => '%s cambió después de ozi:cache: @oziScripts está cargando todos los plugins. Ejecute php artisan optimize (o php artisan ozi:cache) al final del deploy.',
+        ][$this->locale] ?? '%s changed after ozi:cache: @oziScripts is loading every plugin. Run php artisan optimize (or php artisan ozi:cache) at the end of the deploy.', $where));
     }
 
     /**

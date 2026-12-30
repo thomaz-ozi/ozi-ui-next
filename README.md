@@ -185,6 +185,10 @@ the sanitizer it needs. `@oziStyles` does not, so list `validate` there to style
 php artisan vendor:publish --tag=ozi-ui
 ```
 
+**Only what the app uses** (3.0). With `'scripts' => 'used'` in `config/ozi-ui.php`, `@oziScripts` loads only the plugins your app
+uses. `php artisan optimize` writes the list on deploy; without it, or when a file changed after it, every plugin is loaded.
+With `APP_DEBUG` on, the console says which plugin would be missing in production.
+
 **Health check.** `php artisan ozi:check` verifies the installation and fails if anything is
 missing or out of sync. `php artisan ozi:check --lint` (2.12+) also checks every `data-ozi-*`
 attribute in your Blade views against the plugin manifests (with the correct name for a typo) and

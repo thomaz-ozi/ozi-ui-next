@@ -278,7 +278,7 @@
         'data-ozi-exclude-message',
         // [3.x K5 camada 3, ponto 4b] fim depois do início (ozi-time `-start`)
         'data-ozi-after-message'];
-    var SHARED_INTERNAL = ['data-ozi-base', 'data-ozi-locale', 'data-ozi-debug', 'data-ozi-satellites', 'data-ozi-component-hidden', 'data-ozi-group',
+    var SHARED_INTERNAL = ['data-ozi-base', 'data-ozi-locale', 'data-ozi-debug', 'data-ozi-used', 'data-ozi-satellites', 'data-ozi-component-hidden', 'data-ozi-group',
         'data-ozi-group-toggle', 'data-ozi-heading', 'data-ozi-class', 'data-ozi-img-tmp', 'data-ozi-page',
         // [3.x #49 A9] a <mark> do OZI.helpers.highlight (search, autocomplete). Achado do anel 2 do autocomplete: o
         // scan do afterRender (morph do Livewire) via a lista aberta e acusava OZI-W001
@@ -572,12 +572,33 @@
         console.warn(msg, el);
     }
 
+    // [3.x, #42 item 1, B17] o que a varredura do app achou (o OziAssets.php manda em desenvolvimento, quando carrega
+    // tudo): um atributo de plugin que ela não viu é um plugin que faltaria em produção
+    var _used = null;
+
+    function _compare(el, name) {
+        var h = _helpersDev(), key = name === 'data-ozi-editor-md' ? 'editor-md' : null;
+        if (!key) {
+            var ns = name.slice(9).split('-')[0];
+            if (!REGISTRY[ns]) return;   // compartilhado: é do validate, que entra sempre
+            key = ns === 'livewire' ? 'livewire-adapter' : ns;
+        }
+        if (!h || _used.indexOf(key) > -1) return;
+        var fix = "@oziScripts([..., '" + key + "'])";
+        h._devWarn('scan:' + key, {
+            'pt-BR': name + " está nesta página, mas a leitura do app não o encontrou. Em produção (APP_DEBUG=false) o plugin '" + key + "' não seria carregado. Use " + fix + ", ou 'scripts' => 'all' em config/ozi-ui.php.",
+            en:      name + " is on this page, but the app scan did not find it. In production (APP_DEBUG=false) the plugin '" + key + "' would not be loaded. Use " + fix + ", or 'scripts' => 'all' in config/ozi-ui.php.",
+            es:      name + " está en esta página, pero la lectura de la app no lo encontró. En producción (APP_DEBUG=false) el plugin '" + key + "' no se cargaría. Use " + fix + ", o 'scripts' => 'all' en config/ozi-ui.php."
+        }, '');
+    }
+
     function _checkEl(el) {
         var attrs = el.attributes;
         if (!attrs) return;
         for (var i = 0; i < attrs.length; i++) {
             var name = attrs[i].name;
-            if (name.indexOf('data-ozi-') !== 0 || _known[name]) continue;
+            if (name.indexOf('data-ozi-') !== 0) continue;
+            if (_known[name]) { if (_used) _compare(el, name); continue; }
             if (_pending(name)) continue;   // [3.x] satélite a caminho: a varredura do registro dele confere
             _warnOnce(el, name);
         }
@@ -822,6 +843,7 @@
         },
         /** [1.2.1] a dica de um atributo que saiu, no idioma ativo (a do registro é a chave) */
         hintText: function (hint) { return _hintText(hint); },
+        _setUsed: function (list) { _used = Array.isArray(list) ? list : null; },   // [3.x, B17] core/ozi-assets-boot.js
         /** [3.x] atributo de plugin que virou satélite, sem o satélite: { package, since } ou null */
         moved:   function (name) {
             var g = _moved(String(name || '').toLowerCase());

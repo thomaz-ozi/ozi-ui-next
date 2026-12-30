@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite do aviso da varredura (B17)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; word-break: break-word; } #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+</style>
+<script>
+    window.avisos = [];
+    var _w = console.warn; console.warn = function () { avisos.push(Array.prototype.join.call(arguments, ' ')); _w.apply(console, arguments); };
+</script>
+</head>
+<body>
+<h1>Aceite do aviso da varredura <small>(#42 item 1, B17)</small></h1>
+<p>Critério: em desenvolvimento o <code>@oziScripts</code> carrega tudo e compara a página com o que a varredura achou. Um
+atributo de plugin que ela não achou vira um aviso, uma vez por plugin, com a chave que faltaria em produção.</p>
+<div data-ozi-time-step="15"></div><div data-ozi-time-min="08:00"></div>
+<div data-ozi-toggle-trigger="#x"></div><input data-ozi-required><div data-ozi-editor-md></div><div data-ozi-load-url="/x"></div>
+<div id="depois"></div>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+<script src="../plugins/ozi-ui/core/helpers/ozi-helpers.js"></script>
+<script src="../plugins/ozi-ui/core/ozi-conf.js"></script>
+<script src="../plugins/ozi-ui/core/ozi-lang.js"></script>
+<script src="../plugins/ozi-ui/core/ozi-hooks.js"></script>
+<script src="../plugins/ozi-ui/core/ozi-attrs.js"></script>
+<script src="../plugins/ozi-ui/core/ozi-assets-boot.js" data-ozi-base="../plugins/ozi-ui/" data-ozi-locale="pt-BR" data-ozi-debug="1" data-ozi-used='["load","toggle","validate"]'></script>
+<script src="../plugins/ozi-ui/core/ozi-assets-ready.js"></script>
+<script>
+    var todos = true;
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra && !ok ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        todos = ok && todos;
+    }
+    var da = function (k) { return avisos.filter(function (a) { return /@oziScripts/.test(a) && a.indexOf("'" + k + "'") > -1; }); };
+    OZI.ready(function () { setTimeout(function () {
+        OziAttrs.scan(document);
+        check('1. o time não foi achado: um aviso só, apesar dos dois atributos', da('time').length === 1, avisos.join(' | '));
+        check('1b. diz o atributo, a chave e o que fazer', /data-ozi-time-step/.test(da('time')[0]) && /APP_DEBUG/.test(da('time')[0]), da('time')[0]);
+        check('2. o editor-md é uma chave à parte', da('editor-md').length === 1, avisos.join(' | '));
+        check('3. o que a varredura achou não avisa (toggle, load)', !da('toggle').length && !da('load').length, avisos.join(' | '));
+        check('4. atributo do validate, que entra sempre, não avisa', avisos.filter(function (a) { return /@oziScripts/.test(a); }).length === 2, avisos.join(' | '));
+        document.getElementById('depois').innerHTML = '<div data-ozi-select="uf"></div>';
+        OziAttrs.scan(document.getElementById('depois'));
+        check('5. o que chega depois também é conferido', da('select').length === 1, avisos.join(' | '));
+        OziAttrs._setUsed(null);
+        document.getElementById('depois').innerHTML = '<div data-ozi-search=".a"></div>';
+        OziAttrs.scan(document.getElementById('depois'));
+        check('6. sem a lista (@oziScripts com lista na view), nada a comparar', !da('search').length, avisos.join(' | '));
+        check('7. o próprio data-ozi-used não é acusado de desconhecido', !avisos.some(function (a) { return /OZI-W001/.test(a); }), avisos.join(' | '));
+        var v = document.getElementById('veredito');
+        v.textContent = (todos ? '✓' : '✗') + ' ACEITE scripts-usados: ' + (todos ? 'PASSOU' : 'FALHOU');
+        v.className = todos ? 'pass' : 'fail';
+    }, 50); });
+</script>
+</body>
+</html>

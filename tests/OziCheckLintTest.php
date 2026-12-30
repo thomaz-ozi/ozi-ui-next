@@ -55,7 +55,7 @@ class OziCheckLintTest extends TestCase
         $this->assertStringContainsString("Controller.php:4 'zld-load' mudou para 'load' na 3.0 (o nome antigo ainda funciona", $out);
         $this->assertStringContainsString('Controller.php:6 HTTP_X_ZLD mudou para HTTP_X_OZI_LOAD', $out);
         $this->assertStringContainsString('resources/js/ozi-lint-fixture.js:1 X-ZLD mudou para X-OZI-Load', $out);
-        $this->assertStringNotContainsString('Controller.php:7', $out);
+        $this->assertStringNotContainsString('OZI-W005 app/OziLintFixture/Controller.php:7', $out);
         $this->assertSame(5, substr_count($out, 'OZI-W005'), $out);   // linha 2 tem duas leituras: um achado por linha
         $this->assertStringContainsString('--lint: 5 achado(s) nas views e no código do app.', $out);
         // só aponta: o código do app fica como estava
