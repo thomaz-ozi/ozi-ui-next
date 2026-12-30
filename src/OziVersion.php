@@ -59,7 +59,7 @@ final class OziVersion
     }
 
     /**
-     * [3.x, porta dos satélites] ?v= de outro pacote ozi-ui/* (satélite): o mesmo cálculo, pelo InstalledVersions dele.
+     * [3.x, porta dos satélites] ?v= de outro pacote (satélite ozi-ui/* ou ozi-device/*): o mesmo cálculo, pelo InstalledVersions dele.
      * Sem o pacote no InstalledVersions, "dev".
      */
     public static function cacheKeyOf(string $package): string

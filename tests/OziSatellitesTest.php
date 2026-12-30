@@ -242,6 +242,51 @@ class OziSatellitesTest extends TestCase
         $this->assertStringNotContainsString('OZI-W002', $html);
     }
 
+    // ── origens da porta (#73): lista fechada, ozi-ui e ozi-device; nome final único no conjunto ──
+
+    public function test_ozi_device_package_enters_with_its_own_version(): void
+    {
+        $name = OziSatellites::register($this->descriptor([
+            'format' => 1, 'package' => 'ozi-device/x', 'plugins' => ['x' => ['deps' => ['load'], 'js' => 'js/x.js']],
+        ]));
+        OziVersion::fakePackage('ozi-device/x', 'v0.4.0', 'fed9876abc');
+
+        $this->assertSame('x', $name);
+        $this->assertSame([], OziSatellites::problemMessages('pt-BR'));
+        $this->assertSame('ozi-device/x', OziSatellites::all()['x']['package']);
+
+        $emitted = $this->emitted($this->assets()->scripts(['x']));
+        $this->assertArrayHasKey('satellites/x/js/x.js', $emitted);
+        $this->assertStringContainsString('0.4.0', $emitted['satellites/x/js/x.js']);
+    }
+
+    public function test_the_list_of_origins_is_closed_and_core_is_reserved(): void
+    {
+        foreach (['acme/x', 'ozi-devices/x', 'xozi-device/x', 'ozi-device/', 'ozi-device/a/b', 'ozi-ui/core', 'ozi-device/core'] as $package) {
+            $name = OziSatellites::register($this->descriptor([
+                'format' => 1, 'package' => $package, 'plugins' => ['x' => ['js' => 'js/x.js']],
+            ]));
+            $this->assertNull($name, $package);
+        }
+        $this->assertSame(['sonda'], array_keys(OziSatellites::all()));
+        $this->assertStringContainsString('ozi-ui/<nome> e ozi-device/<nome>', OziSatellites::problemMessages('pt-BR')[0]);
+    }
+
+    public function test_same_final_name_from_another_origin_keeps_the_first_and_warns(): void
+    {
+        $name = OziSatellites::register($this->descriptor([
+            'format' => 1, 'package' => 'ozi-device/sonda', 'plugins' => ['x' => ['js' => 'js/x.js']],
+        ]));
+
+        $this->assertNull($name);
+        $this->assertSame('ozi-ui/sonda', OziSatellites::all()['sonda']['package']);
+        foreach (['pt-BR', 'en', 'es'] as $locale) {
+            $text = implode("\n", OziSatellites::problemMessages($locale));
+            $this->assertStringContainsString('"ozi-device/sonda"', $text, $locale);
+            $this->assertStringContainsString('"ozi-ui/sonda"', $text, $locale);
+        }
+    }
+
     public function test_registering_the_same_descriptor_twice_is_a_no_op(): void
     {
         $this->assertSame('sonda', OziSatellites::register(self::SONDA));

@@ -5,7 +5,7 @@ namespace OziUI\Core;
 /**
  * Porta interna dos satélites (3.x, #63 item 3; desenho em ozi-ui-docs/v3/desenho/porta-satelites.md).
  *
- * @internal Só para pacotes `ozi-ui/*`, fora da doc pública. Congelada até a 4.0: `register()`, o formato 1 do
+ * @internal Só para pacotes `ozi-ui/*` e `ozi-device/*` (#73, lista fechada em ORIGINS), fora da doc pública. Congelada até a 4.0: `register()`, o formato 1 do
  * `ozi-satellite.json`, a URL `plugins/ozi-ui/satellites/<nome>/…` e o `data-ozi-satellites` do boot.
  *
  * O service provider do satélite, no `register()`:
@@ -28,6 +28,12 @@ namespace OziUI\Core;
 final class OziSatellites
 {
     public const FORMAT = 1;
+
+    /**
+     * Origens aceitas (#73). O nome final é único no conjunto (vira chave, pasta e URL): ozi-ui/x e ozi-device/x não
+     * convivem, vale o primeiro. `core` é reservado nas duas. A mesma lista está no _addPlugins do core/ozi-conf.js.
+     */
+    public const ORIGINS = ['ozi-ui', 'ozi-device'];
 
     /** Campos de uma entrada de plugin; os de arquivo são caminhos relativos a "assets". */
     public const FILE_FIELDS = ['js', 'css', 'lang', 'icons', 'manifest'];
@@ -64,11 +70,16 @@ final class OziSatellites
         }
 
         $package = (string) ($data['package'] ?? '');
-        if (!preg_match('#^ozi-ui/([a-z][a-z0-9-]*)$#', $package, $m) || $m[1] === 'core') {
+        if (!preg_match('#^(?:' . implode('|', self::ORIGINS) . ')/([a-z][a-z0-9-]*)$#D', $package, $m) || $m[1] === 'core') {
             return self::problem('package', ['file' => $path, 'package' => $package]);
         }
         $name = $m[1];
-        if (isset(self::$satellites[$name])) return self::problem('twice', ['package' => $package]);
+        if (isset(self::$satellites[$name])) {
+            $first = self::$satellites[$name]['package'];
+            return $first === $package
+                ? self::problem('twice', ['package' => $package])
+                : self::problem('name', ['package' => $package, 'name' => $name, 'first' => $first]);
+        }
 
         $root = realpath(dirname($real) . '/' . trim((string) ($data['assets'] ?? 'public'), '/'));
         if ($root === false || !is_dir($root)) return self::problem('assets', ['package' => $package]);
@@ -195,10 +206,11 @@ final class OziSatellites
             'missing' => 'descritor de satélite não encontrado: {file}.',
             'json'    => 'descritor de satélite com JSON inválido: {file}.',
             'format'  => 'descritor de satélite com "format" {format} em {file} (este core entende o 1).',
-            'package' => 'satélite "{package}" em {file}: a porta só aceita pacotes ozi-ui/<nome>.',
+            'package' => 'satélite "{package}" em {file}: a porta só aceita pacotes ozi-ui/<nome> e ozi-device/<nome>.',
             'core'    => 'satélite "{package}": "core" {core} inválido (use só a versão mínima, como "3.0"); o campo foi ignorado.',
             'cycle'   => 'satélite "{package}": dependência circular entre os plugins dele: {path}.',
             'twice'   => 'satélite "{package}" registrado duas vezes (descritores diferentes); vale o primeiro.',
+            'name'    => 'satélite "{package}": o nome "{name}" já é do "{first}"; vale o primeiro, e este ficou de fora.',
             'assets'  => 'satélite "{package}": a pasta de "assets" não existe.',
             'key'     => 'satélite "{package}": chave de plugin "{key}" inválida.',
             'file'    => 'satélite "{package}", plugin "{key}": "{field}" aponta "{path}", que não existe na pasta de assets.',
@@ -211,10 +223,11 @@ final class OziSatellites
             'missing' => 'satellite descriptor not found: {file}.',
             'json'    => 'satellite descriptor with invalid JSON: {file}.',
             'format'  => 'satellite descriptor with "format" {format} in {file} (this core understands 1).',
-            'package' => 'satellite "{package}" in {file}: the port only accepts ozi-ui/<name> packages.',
+            'package' => 'satellite "{package}" in {file}: the port only accepts ozi-ui/<name> and ozi-device/<name> packages.',
             'core'    => 'satellite "{package}": invalid "core" {core} (use only the minimum version, like "3.0"); the field was ignored.',
             'cycle'   => 'satellite "{package}": circular dependency between its plugins: {path}.',
             'twice'   => 'satellite "{package}" registered twice (different descriptors); the first one wins.',
+            'name'    => 'satellite "{package}": the name "{name}" already belongs to "{first}"; the first one wins and this one was left out.',
             'assets'  => 'satellite "{package}": the "assets" folder does not exist.',
             'key'     => 'satellite "{package}": invalid plugin key "{key}".',
             'file'    => 'satellite "{package}", plugin "{key}": "{field}" points to "{path}", which does not exist in the assets folder.',
@@ -227,10 +240,11 @@ final class OziSatellites
             'missing' => 'descriptor de satélite no encontrado: {file}.',
             'json'    => 'descriptor de satélite con JSON no válido: {file}.',
             'format'  => 'descriptor de satélite con "format" {format} en {file} (este core entiende el 1).',
-            'package' => 'satélite "{package}" en {file}: la puerta solo acepta paquetes ozi-ui/<nombre>.',
+            'package' => 'satélite "{package}" en {file}: la puerta solo acepta paquetes ozi-ui/<nombre> y ozi-device/<nombre>.',
             'core'    => 'satélite "{package}": "core" {core} no válido (use solo la versión mínima, como "3.0"); el campo se ignoró.',
             'cycle'   => 'satélite "{package}": dependencia circular entre sus plugins: {path}.',
             'twice'   => 'satélite "{package}" registrado dos veces (descriptores distintos); vale el primero.',
+            'name'    => 'satélite "{package}": el nombre "{name}" ya es de "{first}"; vale el primero y este quedó fuera.',
             'assets'  => 'satélite "{package}": la carpeta de "assets" no existe.',
             'key'     => 'satélite "{package}": clave de plugin "{key}" no válida.',
             'file'    => 'satélite "{package}", plugin "{key}": "{field}" apunta a "{path}", que no existe en la carpeta de assets.',

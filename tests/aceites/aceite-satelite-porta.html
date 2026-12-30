@@ -154,10 +154,24 @@ desconhecida são recusados com aviso.</p>
                 OziConf.getPluginMap().novo.deps.join() === 'load' && avDep.length === 1, avDep.join(' | ')) && todos;
             var fora = OziConf._addPlugins({ x: { js: 'x.js' } }, { package: 'acme/x', base: '/a/' });
             var core = OziConf._addPlugins({ y: { js: 'y.js' } }, { package: 'ozi-ui/core', base: '/c/' });
-            todos = check('5d pacote fora de ozi-ui/* (e o próprio ozi-ui/core) recusado',
-                fora.length === 0 && core.length === 0 && !OziConf.getPluginMap().x && !OziConf.getPluginMap().y) && todos;
+            var dcore = OziConf._addPlugins({ w: { js: 'w.js' } }, { package: 'ozi-device/core', base: '/d/' });
+            todos = check('5d origem fora da lista recusada, e também os nomes ozi-ui/core e ozi-device/core',
+                fora.length === 0 && core.length === 0 && dcore.length === 0 &&
+                !OziConf.getPluginMap().x && !OziConf.getPluginMap().y && !OziConf.getPluginMap().w) && todos;
             var cdn = OziConf._addPlugins({ z: { js: 'z.js' } }, { package: 'ozi-ui/zeta', base: 'https://cdn.example/gh/thomaz-ozi/ozi-ui-satellite-zeta@1.2.3/public/' });
             todos = check('5e versão pela URL do CDN (@1.2.3)', cdn.join() === 'z' && OziConf._satellites().zeta.version === '1.2.3') && todos;
+
+            // ── 6. a segunda origem da porta (#73) e o nome final único
+            var dev = OziConf._addPlugins({ aparelho: { js: 'a.js', deps: ['load'] } }, { package: 'ozi-device/aparelho', base: '/d/', version: '0.4.0' });
+            todos = check('6a pacote ozi-device/* entra pela mesma porta',
+                dev.join() === 'aparelho' && OziConf._satellites().aparelho.package === 'ozi-device/aparelho' &&
+                OziConf.getPluginMap().aparelho.js === '/d/a.js', JSON.stringify(OziConf._satellites().aparelho)) && todos;
+            var antes6 = avisos.length;
+            var igual = OziConf._addPlugins({ outra: { js: 'o.js' } }, { package: 'ozi-device/sonda', base: '/d/' });
+            var avNome = avisos.slice(antes6).filter(function (a) { return a.indexOf('ozi-device/sonda') > -1 && a.indexOf('ozi-ui/sonda') > -1; });
+            todos = check('6b mesmo nome final em outra origem: vale o primeiro, e avisa',
+                igual.length === 0 && !OziConf.getPluginMap().outra && OziConf._satellites().sonda.package === 'ozi-ui/sonda' &&
+                avNome.length === 1, avNome.join(' | ')) && todos;
 
             todos = check('zero erros JS', erros.length === 0, erros.join(' | ') || null) && todos;
         } catch (err) {

@@ -652,8 +652,9 @@
     /* ─────────────────────────────────────────────
      * [7b] SATÉLITES (3.x, porta interna, #63 item 3)
      *
-     * Interno (com `_`), fora da doc; congelado até a 4.0. Um satélite (`ozi-ui/<nome>`) põe as entradas
-     * dele no _pluginMap, no formato do mapa, com caminhos relativos à base dele:
+     * Interno (com `_`), fora da doc; congelado até a 4.0. Um satélite (`ozi-ui/<nome>` ou `ozi-device/<nome>`, #73) põe
+     * as entradas dele no _pluginMap, no formato do mapa, com caminhos relativos à base dele. O nome final é
+     * único no conjunto: ozi-ui/x e ozi-device/x não convivem, vale o primeiro (avisa):
      *   - @oziScripts: o core/ozi-assets-boot.js, com o que o PHP mandou no `data-ozi-satellites`;
      *   - CDN/standalone: o `ozi-satellite.js` do satélite, carregado pelo ozi.js a partir do
      *     `oziConf({ satellites: [url] })`.
@@ -686,17 +687,26 @@
     function _addPlugins(entries, info) {
         info = info || {};
         var pkg  = String(info.package || '');
-        var m    = /^ozi-ui\/([a-z][a-z0-9-]*)$/.exec(pkg);
+        var m    = /^(?:ozi-ui|ozi-device)\/([a-z][a-z0-9-]*)$/.exec(pkg);   // = OziSatellites::ORIGINS
         if (!m || m[1] === 'core') {
             _satWarn('package:' + pkg, {
-                'pt-BR': 'satélite "' + pkg + '" recusado: a porta só aceita pacotes ozi-ui/<nome>.',
-                en:      'satellite "' + pkg + '" refused: the port only accepts ozi-ui/<name> packages.',
-                es:      'satélite "' + pkg + '" rechazado: la puerta solo acepta paquetes ozi-ui/<nombre>.'
+                'pt-BR': 'satélite "' + pkg + '" recusado: a porta só aceita pacotes ozi-ui/<nome> e ozi-device/<nome>.',
+                en:      'satellite "' + pkg + '" refused: the port only accepts ozi-ui/<name> and ozi-device/<name> packages.',
+                es:      'satélite "' + pkg + '" rechazado: la puerta solo acepta paquetes ozi-ui/<nombre> y ozi-device/<nombre>.'
             });
             return [];
         }
         var name = m[1];
-        if (_satellites[name]) return _satellites[name].keys.slice();   // wire:navigate roda o boot de novo
+        if (_satellites[name]) {
+            var first = _satellites[name].package;
+            if (first === pkg) return _satellites[name].keys.slice();   // wire:navigate roda o boot de novo
+            _satWarn('name:' + pkg, {
+                'pt-BR': 'satélite "' + pkg + '": o nome "' + name + '" já é do "' + first + '"; vale o primeiro, e este ficou de fora.',
+                en:      'satellite "' + pkg + '": the name "' + name + '" already belongs to "' + first + '"; the first one wins and this one was left out.',
+                es:      'satélite "' + pkg + '": el nombre "' + name + '" ya es de "' + first + '"; vale el primero y este quedó fuera.'
+            });
+            return [];
+        }
 
         var base = String(info.base || '').replace(/\/?$/, '/');
         var own  = Object.keys(entries || {});
