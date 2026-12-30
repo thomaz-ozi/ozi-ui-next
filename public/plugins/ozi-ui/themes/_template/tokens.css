@@ -32,7 +32,6 @@
     /* --ozi-color-warning:        ; */
     /* --ozi-color-warning-light:  ; */
     /* --ozi-color-info:           ; */
-    /* --ozi-color-info-light:     ; */
 
     /* ─── NEUTROS (escala 50→900) ────────────────────────── */
     /* --ozi-color-white:          ; */
@@ -52,7 +51,6 @@
     /* --ozi-font-size-xs:         ; */
     /* --ozi-font-size-sm:         ; */
     /* --ozi-font-size-base:       ; */
-    /* --ozi-font-size-lg:         ; */
 
     /* ─── BORDAS E RAIOS ─────────────────────────────────── */
     /* --ozi-border-width:         ; */
@@ -61,11 +59,9 @@
     /* --ozi-radius-sm:            ; */
     /* --ozi-radius-md:            ; */
     /* --ozi-radius-lg:            ; */
-    /* --ozi-radius-xl:            ; */
     /* --ozi-radius-full:          ; */   /* ex: 9999px — pills */
 
     /* ─── SOMBRAS ────────────────────────────────────────── */
-    /* --ozi-shadow-sm:            ; */
     /* --ozi-shadow-md:            ; */
     /* --ozi-shadow-lg:            ; */
 
@@ -76,7 +72,6 @@
 
     /* ─── Z-INDEX ────────────────────────────────────────── */
     /* --ozi-z-dropdown:           ; */
-    /* --ozi-z-modal:              ; */
     /* --ozi-z-toast:              ; */
 
     /* ─── FUNDOS DE COMPONENTES ──────────────────────────── */

@@ -838,9 +838,9 @@
 
     /* toolbar responsiva — min-width estilo Bootstrap (mesma tabela numerica,
        consistente com a direcao de breakpoint ja fechada com o usuario).
-       Valores tambem documentados em --ozi-editor-bp-* no CSS (so como fonte
-       citavel — @media nao aceita var() na condicao, os literais no CSS sao
-       a fonte real, mantidos em sincronia manualmente). Ordem ascendente:
+       Os mesmos valores estao LITERAIS nas media queries do ozi-editor.css
+       (@media nao aceita var() na condicao): mudar aqui exige mudar la.
+       Ordem ascendente:
        usada tal qual pra computar "proximo breakpoint declarado". */
     var TOOLBAR_BREAKPOINTS = [
         { name: 'sm',  px: 576 },

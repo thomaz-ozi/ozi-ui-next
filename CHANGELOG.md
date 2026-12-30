@@ -860,6 +860,11 @@ listed where they changed.
     one for the active theme is added before the plugin's own CSS and swapped when `oziConf({ theme })` changes it.
 
 ### Removed
+- **17 CSS tokens that nothing read** (setting them had no effect): `--ozi-color-black`, `--ozi-color-info-light`,
+  `--ozi-color-secondary-hover`, `--ozi-font-size-lg`, `--ozi-font-weight-bold`, `--ozi-font-weight-normal`,
+  `--ozi-radius-xl`, `--ozi-shadow-sm`, `--ozi-spacing-5`, `--ozi-spacing-6`, `--ozi-spacing-8`, `--ozi-z-modal` and
+  `--ozi-editor-bp-sm`, `-md`, `-lg`, `-xl` and `-xxl`. No component changes. If your own CSS uses one of them in a
+  `var()`, define it in your app or write the value there.
 - **`core/ozi-core.js` and `core/ozi-core.css`**, the v1 entry point, with the v0 names `window.oziCore` and
   `window.OziFrameworks` (and `integrations/ozi-integrations-core.js`, which only defined the latter). Load `ozi.js` or
   `@oziScripts`, and use `oziConf()`, `window.OZI` and `OZI.integrations`. `ozi:check --lint` (and `ozi:upgrade`) points to

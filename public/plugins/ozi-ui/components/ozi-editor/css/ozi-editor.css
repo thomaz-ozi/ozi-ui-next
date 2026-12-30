@@ -143,16 +143,10 @@
     --ozi-editor-active-color:    var(--ozi-editor-btn-active-color, var(--ozi-color-primary,       #3b82f6));
     --ozi-editor-uicolor:         var(--ozi-color-primary,       #3b82f6);
 
-    /* toolbar responsiva — min-width estilo Bootstrap (mesma tabela numerica
-       do ozi-editor.js TOOLBAR_BREAKPOINTS). So como fonte CITAVEL: @media
-       nao aceita var() na condicao, os valores nas media queries de
-       "SHOW/HIDE POR BREAKPOINT" abaixo sao LITERAIS — mudar aqui exige
-       mudar la tambem (e no JS), nao ha como sincronizar automaticamente. */
-    --ozi-editor-bp-sm:  576px;
-    --ozi-editor-bp-md:  768px;
-    --ozi-editor-bp-lg:  992px;
-    --ozi-editor-bp-xl:  1200px;
-    --ozi-editor-bp-xxl: 1400px;
+    /* toolbar responsiva: os valores (576, 768, 992, 1200 e 1400px) sao LITERAIS
+       nas media queries de "SHOW/HIDE POR BREAKPOINT" abaixo e na tabela
+       TOOLBAR_BREAKPOINTS do ozi-editor.js; mudar um exige mudar o outro. Sem
+       token: @media nao aceita var() na condicao (B23). */
 }
 
 
