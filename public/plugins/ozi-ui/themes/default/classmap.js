@@ -29,7 +29,8 @@
             buttonSecondary: 'ozi-btn-secondary',
             buttonDanger:    'ozi-btn-danger',
 
-            // — utilitários —
+            // — estados — (3.0, B18: só o loading é lido por um plugin, o autocomplete; hidden, active, badge e o
+            //   button acima não têm leitor nem estilo no pacote)
             hidden:   'ozi-hidden',
             loading:  'ozi-loading',
             disabled: 'ozi-disabled',

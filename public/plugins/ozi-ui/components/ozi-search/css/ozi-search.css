@@ -3,7 +3,7 @@
  * Versão: 1.0.3
  *
  * [1.0.3] FIX tema: o número da página atual usa --ozi-color-white (como o botão primário do
- *         ozi-utilities), não #fff fixo. No escuro o tema precisa de uma primária clara para
+ *         tema), não #fff fixo. No escuro o tema precisa de uma primária clara para
  *         contrastar com o fundo, e o #fff fixo sumia nela: nenhum tema escuro passava em
  *         contraste. Sem tema, no claro, segue branco. Achado pelo verificador da A16.
  *

@@ -15,8 +15,8 @@
  *   - Carrega lang (.js) como script normal
  *   - Evita carregar o mesmo arquivo duas vezes
  *   - Auto-detecta urlBase pelo path do ozi.js no DOM
- *   - Carrega shared/css/ozi-reset.css e shared/css/ozi-utilities.css
- *     automaticamente antes de qualquer plugin
+ *   - Carrega shared/css/ozi-reset.css automaticamente antes de qualquer plugin
+ *     (3.0, #42 B18: o ozi-utilities.css saiu; cada classe mora no CSS do plugin que a usa)
  *
  * Changelog (linha 2.x, como ozi-loader.js):
  *   - v1.0.2: [FIX] CSS de plugin é inserido ANTES da primeira folha de tema do ozi
@@ -215,36 +215,24 @@
     }
 
     /* ─────────────────────────────────────────────
-     * [7] CARREGAMENTO DOS CSS COMPARTILHADOS
+     * [7] CARREGAMENTO DO CSS COMPARTILHADO
      *
-     * ozi-reset.css e ozi-utilities.css devem ser
-     * carregados ANTES de qualquer plugin, pois definem
-     * classes usadas por todos:
-     *   .ozi-disabled, .ozi-loading, .ozi-hidden,
-     *   .ozi-feedback, .ozi-invalid, .ozi-valid, etc.
-     *
-     * Carregados em paralelo — não bloqueiam JS.
+     * O ozi-reset.css entra ANTES de qualquer plugin e não bloqueia o JS.
      * ───────────────────────────────────────────── */
 
     function _loadSharedCSS(urlBase, log) {
         var base = String(urlBase || '').replace(/\/$/, '') + '/';
 
-        var files = [
-            base + 'shared/css/ozi-reset.css',
-            base + 'shared/css/ozi-utilities.css'
-        ];
+        var url = base + 'shared/css/ozi-reset.css';
 
-        // paralelo — ambos injetados juntos, sem esperar um pelo outro
-        files.forEach(function (url) {
-            _loadCSS(url);
-            if (log) console.log('[OZI:assets] shared CSS: ' + url);
-        });
+        _loadCSS(url);
+        if (log) console.log('[OZI:assets] shared CSS: ' + url);
     }
 
     /* ─────────────────────────────────────────────
      * [8] CARREGAMENTO DA LISTA DE PLUGINS
      *
-     * Carrega shared CSS primeiro (paralelo),
+     * Carrega o CSS compartilhado primeiro,
      * depois plugins em sequência estrita.
      * ───────────────────────────────────────────── */
 

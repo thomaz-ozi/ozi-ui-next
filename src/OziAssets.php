@@ -24,7 +24,6 @@ class OziAssets
      */
     protected array $availableStyles = [
         'reset'        => 'shared/css/ozi-reset.css',
-        'utilities'    => 'shared/css/ozi-utilities.css',
         'validate'     => 'modules/ozi-validate/css/ozi-validate.css',
         'notify'       => 'modules/ozi-notify/css/ozi-notify.css',   // 3.x (K3): os avisos que aparecem e somem
         'load'         => 'modules/ozi-load/css/ozi-load.css',
@@ -188,8 +187,8 @@ class OziAssets
     // pacote instalar (com ele, a chave vem do descritor e não chega aqui). Mesma tabela do MOVED_PREFIXES do JS.
     protected array $movedKeys = ['audio' => ['package' => 'ozi-device/audio', 'since' => '3.0']];
 
-    // 3.x: a ponte da v1 (eventos do OZI para código em jQuery) saiu com o jQuery distribuído (B2)
-    protected array $removedKeys = ['shims-v1' => '3.0', 'change-v1-shim' => '3.0', 'check-v1-shim' => '3.0', 'copy' => '2.0', 'paste' => '2.0', 'toggle-plugin' => '3.0', 'check-plugin' => '3.0', 'select-plugin' => '3.0', 'autocomplete-plugin' => '3.0', 'audio-plugin' => '3.0', 'auth-plugin' => '3.0', 'editor-plugin' => '3.0'];
+    // 3.x: a ponte da v1 (eventos do OZI para código em jQuery) saiu com o jQuery distribuído (B2); 'utilities' (CSS), na B18
+    protected array $removedKeys = ['shims-v1' => '3.0', 'change-v1-shim' => '3.0', 'check-v1-shim' => '3.0', 'copy' => '2.0', 'paste' => '2.0', 'toggle-plugin' => '3.0', 'check-plugin' => '3.0', 'utilities' => '3.0', 'select-plugin' => '3.0', 'autocomplete-plugin' => '3.0', 'audio-plugin' => '3.0', 'auth-plugin' => '3.0', 'editor-plugin' => '3.0'];
 
     protected const W002_TEXT = [
         'pt-BR' => ['unknown' => "OZI-W002 chave desconhecida '%s' em %s.", 'suggest' => "Você quis dizer '%s'?",

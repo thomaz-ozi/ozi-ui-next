@@ -103,6 +103,10 @@
 
 /* ─── INPUT GROUP (wrap do toggle) ─────────────── */
 
+/* a borda dos campos que o auth marca (3.0, B18): as mesmas do ozi-validate.css, que pode não estar na página */
+input.ozi-invalid { border-color: var(--ozi-invalid-border, #ef4444) !important; }
+input.ozi-valid   { border-color: var(--ozi-valid-border, #22c55e) !important; }
+
 .ozi-auth-input-group {
     display:   flex;
     align-items: stretch;

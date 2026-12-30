@@ -4,7 +4,7 @@
  *
  * As 8 cores são as do ozi-alert (--ozi-alert-{cor}-*, definidas pelos temas): quem muda o tema muda os dois. Sem valor
  * (ou cor desconhecida) = secondary. Uma só: style="--ozi-badge-bg: …". Forma: --ozi-badge-padding, -font-size,
- * -font-weight, -radius, -border-width, -gap. Não é o .ozi-badge do ozi-utilities.css, que segue como estava.
+ * -font-weight, -radius, -border-width, -gap. Não é o .ozi-badge do ozi-utilities.css da 2.x, que saiu.
  */
 
 [data-ozi-badge] {

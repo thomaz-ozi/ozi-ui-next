@@ -10,10 +10,8 @@
  *   - v1.0.1: [FIX-A] .ozi-feedback sincronizado — adicionado display:block
  *     para .ozi-select-feedback.is-visible (sistema do ozi-select.js).
  *     Antes só .ozi-validated .ozi-feedback mostrava — o select usa .is-visible.
- *   - v1.0.1: [FIX-B] Removidas .ozi-hidden e .ozi-sr-only duplicadas
- *     (já definidas em shared/css/ozi-utilities.css).
- *   - v1.0.1: [FIX-D] .ozi-disabled removida deste arquivo
- *     (definida em ozi-utilities.css com valor correto).
+ *   - v1.0.1: [FIX-B] Removidas .ozi-hidden e .ozi-sr-only (saíram do pacote na 3.0, B18).
+ *   - v1.0.1: [FIX-D] .ozi-disabled removida deste arquivo (mora no ozi-validate.css).
  */
 
 /* ─── ESTADOS DE VALIDAÇÃO ──────────────────────────── */

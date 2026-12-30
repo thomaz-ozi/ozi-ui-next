@@ -113,6 +113,13 @@
     padding-right:       calc(2.25 * var(--ozi-rem, 1rem));
 }
 
+/* classMap loading (3.0, B18: vinha do ozi-utilities.css): o campo apagado enquanto a busca corre */
+.ozi-autocomplete-input.ozi-loading {
+    opacity:        0.6;
+    pointer-events: none;
+    cursor:         wait;
+}
+
 
 /* ─── DROPDOWN ──────────────────────────────────────── */
 

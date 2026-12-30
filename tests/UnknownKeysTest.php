@@ -83,6 +83,20 @@ class UnknownKeysTest extends TestCase
         $this->assertStringNotContainsString("unknown key &#039;loaddata&#039;", $html);
     }
 
+    /** 3.0 (#42 B18): o ozi-utilities.css saiu; quem pede a chave no @oziStyles é avisado e o resto carrega. */
+    public function test_utilities_style_was_removed_in_3_0(): void
+    {
+        config(['app.debug' => true]);
+        $this->app->setLocale('en');
+
+        $html = $this->assets()->styles(['utilities', 'select']);
+
+        $this->assertStringContainsString("OZI-W002 unknown key &#039;utilities&#039; in @oziStyles. It was removed in 3.0.", $html);
+        $this->assertStringContainsString('components/ozi-select/css/ozi-select.css', $html);
+        $this->assertStringNotContainsString('shared/css/ozi-utilities.css', $html . $this->assets()->styles([]));
+        $this->assertFileDoesNotExist(__DIR__ . '/../public/plugins/ozi-ui/shared/css/ozi-utilities.css');
+    }
+
     /** 3.x (#44, piloto etapa 2): a ficha do toggle saiu; quem ainda a pede é avisado, o resto carrega. */
     public function test_toggle_plugin_was_removed_in_3_0(): void
     {

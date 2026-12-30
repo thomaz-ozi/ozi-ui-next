@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite sem-utilities (B18)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; word-break: break-word; } #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<h1>Aceite sem-utilities <small>(B18: o ozi-utilities.css saiu do pacote)</small></h1>
+<p>Critério: sem o arquivo e sem tema na página, cada estado que ele desenhava continua igual no CSS do plugin dono:
+<code>.ozi-invalid</code>/<code>.ozi-valid</code>/<code>.ozi-feedback</code>/<code>.ozi-disabled</code> no validate,
+<code>.ozi-loading</code> no autocomplete (só no campo dele).</p>
+<fieldset id="inv" class="ozi-invalid"><legend>a</legend></fieldset>
+<fieldset id="val" class="ozi-valid"><legend>b</legend></fieldset>
+<div id="borda" class="ozi-invalid" style="border:1px solid #000">c</div>
+<div class="ozi-validated"><div id="msg" class="ozi-feedback">Erro</div></div>
+<div id="msg0" class="ozi-feedback">Erro</div>
+<div id="off" class="ozi-disabled">d</div>
+<input id="busca" class="ozi-autocomplete-input ozi-loading">
+<div id="app" class="ozi-loading">do app</div>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['autocomplete', 'check'] });   // sem tema linkado: só o CSS que o carregador traz
+    var erros = [];
+    window.addEventListener('error', function (ev) { erros.push(ev.message); });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra && !ok ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var st = function (id) { return getComputedStyle(document.getElementById(id)); };
+    var VERMELHO = 'rgb(239, 68, 68)', VERDE = 'rgb(34, 197, 94)';
+    OZI.ready(async function () {
+        await new Promise(function (r) { setTimeout(r, 300); });
+        var links = Array.prototype.map.call(document.querySelectorAll('link[rel="stylesheet"]'), function (l) { return l.href; });
+        var ok = check('1. o carregador traz o ozi-reset.css e não pede o ozi-utilities.css',
+            links.some(function (h) { return /ozi-reset\.css/.test(h); }) && !links.some(function (h) { return /ozi-utilities/.test(h); }), links.join(' '));
+        ok = check('2. validate: a borda de qualquer elemento .ozi-invalid / .ozi-valid (fieldset e div do ozi-check)',
+            st('inv').borderTopColor === VERMELHO && st('val').borderTopColor === VERDE && st('borda').borderTopColor === VERMELHO,
+            [st('inv').borderTopColor, st('val').borderTopColor, st('borda').borderTopColor].join(' / ')) && ok;
+        ok = check('3. validate: a mensagem aparece com .ozi-validated e tem a cor de erro (não a do texto)',
+            st('msg').display === 'block' && st('msg0').display === 'none' && st('msg').color !== getComputedStyle(document.body).color, st('msg').color) && ok;
+        ok = check('4. validate: .ozi-disabled', st('off').opacity === '0.5' && st('off').cursor === 'not-allowed', st('off').opacity) && ok;
+        ok = check('5. autocomplete: o campo buscando (.ozi-loading) fica apagado e não recebe clique',
+            st('busca').opacity === '0.6' && st('busca').pointerEvents === 'none' && st('busca').cursor === 'wait', st('busca').opacity) && ok;
+        ok = check('6. .ozi-loading fora do autocomplete é do app: o pacote não a desenha', st('app').opacity === '1', st('app').opacity) && ok;
+        ok = check('sem erros de JS', erros.length === 0, erros.join(' | ')) && ok;
+        var v = document.getElementById('veredito');
+        v.textContent = (ok ? '✓' : '✗') + ' ACEITE sem-utilities: ' + (ok ? 'PASSOU' : 'FALHOU');
+        v.className = ok ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

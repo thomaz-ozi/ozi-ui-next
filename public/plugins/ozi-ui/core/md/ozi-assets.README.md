@@ -19,7 +19,7 @@ lá o `OziAssets.php` escreve as tags no servidor.
 - Injeta `.css` com `<link>` sem bloquear a sequência JS, **antes** da primeira folha de tema já linkada
   (`…/themes/<tema>/*.css`), para manter a ordem framework → componentes → tema.
 - Nunca carrega o mesmo URL duas vezes (nem o que já está na página com o mesmo `src`/`href`).
-- Antes dos plugins, carrega o CSS compartilhado (`shared/css/ozi-reset.css` e `ozi-utilities.css`).
+- Antes dos plugins, carrega o `shared/css/ozi-reset.css`.
 - Detecta o `urlBase` pelo `src` do `ozi.js` na página.
 
 ## O que não faz

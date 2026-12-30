@@ -186,8 +186,8 @@ dialog.ozi-modal::backdrop {
 .ozi-modal-icon--danger  { color: var(--ozi-alert-danger-color,  color-mix(in srgb, var(--ozi-color-danger, #ef4444) 40%, #000000)); }
 
 /*
- * Botões do tema default (classMap: ozi-btn-primary / -secondary / -danger). O shared/css/ozi-utilities.css é
- * opcional: o modal traz o que precisa, com especificidade zero (:where), e o utilities ou o app vencem.
+ * Botões do tema default (classMap: ozi-btn-primary / -secondary / -danger). O modal traz o que
+ * precisa, com especificidade zero (:where), e o app vence.
  * No bootstrap5 e no tailwind, as classes do classMap já desenham o botão e nada disto se aplica.
  */
 :where(.ozi-modal-btn.ozi-btn-primary, .ozi-modal-btn.ozi-btn-secondary, .ozi-modal-btn.ozi-btn-danger) {

@@ -91,7 +91,6 @@
     /* ─── TRANSIÇÕES ────────────────────────────────── */
 
     --ozi-transition-fast:      150ms ease;
-    --ozi-transition-base:      250ms ease;
     --ozi-transition-slow:      400ms ease;
 
     /* ─── Z-INDEX ───────────────────────────────────── */

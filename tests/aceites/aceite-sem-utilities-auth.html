@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OZI-UI 3.x — Aceite sem-utilities-auth (B18)</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.2rem; } .pass { color: #15803d; } .fail { color: #b91c1c; }
+    li { margin: .3rem 0; word-break: break-word; } #veredito { font-weight: bold; font-size: 1.1rem; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<h1>Aceite sem-utilities-auth <small>(B18: o ozi-utilities.css saiu do pacote)</small></h1>
+<p>Critério: o auth não depende do validate; pedido sozinho, a senha fraca e a boa continuam com a borda vermelha e verde.</p>
+<form><input id="senha" type="password" data-ozi-auth-pass aria-label="Senha">
+<input id="conf" type="password" data-ozi-auth-confirm aria-label="Confirmar">
+<button type="submit" data-ozi-auth-submit>Enviar</button></form>
+<ul id="resultados"></ul>
+<div id="veredito">aguardando boot…</div>
+
+<script src="../plugins/ozi-ui/ozi.js"></script>
+<script>
+    oziConf({ plugins: ['auth'] });   // sem tema linkado: só o CSS que o carregador traz
+    var erros = [];
+    window.addEventListener('error', function (ev) { erros.push(ev.message); });
+    function check(nome, ok, extra) {
+        var li = document.createElement('li');
+        li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra && !ok ? ' — ' + extra : '');
+        document.getElementById('resultados').appendChild(li);
+        return ok;
+    }
+    var st = function (id) { return getComputedStyle(document.getElementById(id)); };
+    var VERMELHO = 'rgb(239, 68, 68)', VERDE = 'rgb(34, 197, 94)';
+    OZI.ready(async function () {
+        await new Promise(function (r) { setTimeout(r, 300); });
+        var links = Array.prototype.map.call(document.querySelectorAll('link[rel="stylesheet"]'), function (l) { return l.href; });
+        var ok = check('1. o carregador traz o ozi-reset.css e não pede o ozi-utilities.css',
+            links.some(function (h) { return /ozi-reset\.css/.test(h); }) && !links.some(function (h) { return /ozi-utilities/.test(h); }), links.join(' '));
+        var digita = async function (id, v) { var e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); await new Promise(function (r) { setTimeout(r, 400); }); };
+        ok = check('2. o validate não está na página', !links.some(function (h) { return /ozi-validate/.test(h); })) && ok;
+        await digita('senha', 'a');
+        ok = check('3. senha fraca: borda vermelha', document.getElementById('senha').classList.contains('ozi-invalid') && st('senha').borderTopColor === VERMELHO, st('senha').borderTopColor) && ok;
+        await digita('senha', 'Xk9#mPq2$vLw7!');
+        ok = check('4. senha boa: borda verde', document.getElementById('senha').classList.contains('ozi-valid') && st('senha').borderTopColor === VERDE, document.getElementById('senha').className + ' ' + st('senha').borderTopColor) && ok;
+        ok = check('sem erros de JS', erros.length === 0, erros.join(' | ')) && ok;
+        var v = document.getElementById('veredito');
+        v.textContent = (ok ? '✓' : '✗') + ' ACEITE sem-utilities-auth: ' + (ok ? 'PASSOU' : 'FALHOU');
+        v.className = ok ? 'pass' : 'fail';
+    });
+</script>
+</body>
+</html>

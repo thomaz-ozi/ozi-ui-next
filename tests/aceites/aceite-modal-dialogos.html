@@ -127,13 +127,8 @@ visíveis.</p>
         document.body.appendChild(amostra);
         var primaria = getComputedStyle(amostra).backgroundColor;
         amostra.remove();
-        // o carregador JS (anel 1) traz sempre o ozi-utilities; no @oziStyles ele é opcional: mede com ele desligado
-        var utils = Array.prototype.filter.call(document.querySelectorAll('link[rel="stylesheet"]'), function (l) { return /ozi-utilities\.css/.test(l.href); });
-        utils.forEach(function (l) { l.disabled = true; });
         var bg = getComputedStyle(bts[1]).backgroundColor;
-        utils.forEach(function (l) { l.disabled = false; });
-        todos = check('1i tema default: o modal desenha o botão sem o ozi-utilities (OK na cor primária)', utils.length > 0 && bg === primaria,
-            utils.length + ' link(s) desligado(s); ' + bg + ' / ' + primaria) && todos;
+        todos = check('1i tema default: o modal desenha o botão (OK na cor primária)', bg === primaria, bg + ' / ' + primaria) && todos;
         todos = check('1j foco no OK (variante primary)', document.activeElement === bts[1], ativo()) && todos;
         var ic = d.querySelector('.ozi-modal-header > .ozi-modal-icon');
         todos = check('1k ícone da variante no cabeçalho (SVG, aria-hidden, cor do token do alert)', !!ic && ic.classList.contains('ozi-modal-icon--primary')

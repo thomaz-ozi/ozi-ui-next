@@ -862,9 +862,30 @@ listed where they changed.
     one for the active theme is added before the plugin's own CSS and swapped when `oziConf({ theme })` changes it.
 
 ### Removed
-- **17 CSS tokens that nothing read** (setting them had no effect): `--ozi-color-black`, `--ozi-color-info-light`,
+- **`shared/css/ozi-utilities.css`.** The `ozi.js` loader no longer requests it, and `@oziStyles(['utilities'])` warns
+  (OZI-W002) that it was removed in 3.0; the rest still loads. Components look the same: what they used moved to the
+  CSS of the plugin that applies it. If your page links the file by hand, remove the `<link>`.
+  - Still in the package: `.ozi-invalid`, `.ozi-valid`, `.ozi-feedback`, `.ozi-validated` and `.ozi-disabled` (in
+    `ozi-validate.css`; `ozi-auth.css` repeats the field borders), and `.ozi-loading`, now only on the
+    `ozi-autocomplete` field. For another element, write the style in your app.
+  - Gone, because no component used them. If your own markup does, replace them:
+
+    | Class | Use instead |
+    |---|---|
+    | `.ozi-hidden` | the `hidden` attribute, or `d-none` / `hidden` from Bootstrap / Tailwind |
+    | `.ozi-invisible`, `.ozi-visible` | `visibility` in your CSS, or `invisible` / `visible` from the framework |
+    | `.ozi-sr-only` | `visually-hidden` (Bootstrap) or `sr-only` (Tailwind) |
+    | `.ozi-active` | `font-weight: 600` in your CSS |
+    | `.ozi-form-busy` | `.ozi-load-busy`, which `ozi-load` applies by itself |
+    | `.ozi-badge` with `.ozi-badge-primary`, `-success`, `-danger`, `-warning` | `data-ozi-badge="success"` (and the other variants) on the element, from `ozi-badge.css` |
+    | `.ozi-btn`, and `.ozi-btn-primary`, `-secondary`, `-danger` outside a dialog | your app's or framework's button (the dialog buttons keep their style) |
+    | `.ozi-spin`, `.ozi-fade-in` and the `ozi-spin`, `ozi-fade-in`, `ozi-slide-down` keyframes | your own `@keyframes`, or `animate-spin` (Tailwind) / `spinner-border` (Bootstrap) |
+  - The `button`, `hidden`, `active` and `badge` keys of the `default` theme's `classMap` still exist, but no plugin reads
+    them and their classes no longer have a style.
+- **18 CSS tokens that nothing read** (setting them had no effect): `--ozi-color-black`, `--ozi-color-info-light`,
   `--ozi-color-secondary-hover`, `--ozi-font-size-lg`, `--ozi-font-weight-bold`, `--ozi-font-weight-normal`,
-  `--ozi-radius-xl`, `--ozi-shadow-sm`, `--ozi-spacing-5`, `--ozi-spacing-6`, `--ozi-spacing-8`, `--ozi-z-modal` and
+  `--ozi-radius-xl`, `--ozi-shadow-sm`, `--ozi-spacing-5`, `--ozi-spacing-6`, `--ozi-spacing-8`,
+  `--ozi-transition-base`, `--ozi-z-modal` and
   `--ozi-editor-bp-sm`, `-md`, `-lg`, `-xl` and `-xxl`. No component changes. If your own CSS uses one of them in a
   `var()`, define it in your app or write the value there.
 - **`core/ozi-core.js` and `core/ozi-core.css`**, the v1 entry point, with the v0 names `window.oziCore` and

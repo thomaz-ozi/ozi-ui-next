@@ -3,7 +3,7 @@
  * Versão: a do pacote (3.x, #57).
  *
  * 3.x (#42 B18): as classes de validação (.ozi-invalid, .ozi-valid, .ozi-feedback, .ozi-validated,
- * .ozi-disabled) moram aqui, não mais no shared/css/ozi-utilities.css. O arquivo carrega SEMPRE com o
+ * .ozi-disabled) moram aqui; o shared/css/ozi-utilities.css saiu na 3.0. O arquivo carrega SEMPRE com o
  * validate (_pluginMap e @oziStyles com dependências), em qualquer tema.
  *
  * Changelog:
@@ -52,6 +52,14 @@
     --ozi-icon-invalid: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' width='12' height='12' fill='none' stroke='%23ef4444'%3e%3ccircle cx='6' cy='6' r='4.5'/%3e%3cpath stroke-linejoin='round' d='M5.8 3.6h.4L6 6.5z'/%3e%3ccircle cx='6' cy='8.2' r='.6' fill='%23ef4444' stroke='none'/%3e%3c/svg%3e");
     --ozi-icon-valid:   url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3e%3cpath fill='%2322c55e' d='M2.3 6.73.6 4.53c-.4-1.04.46-1.4 1.1-.8l1.1 1.4 3.4-3.8c.6-.63 1.6-.27 1.2.7l-4 4.6c-.43.5-.8.4-1.1.1'/%3e%3c/svg%3e");
 }
+
+
+/* ─── QUALQUER ELEMENTO ──────────────────────────────────────────────────────── */
+
+/* 3.0 (B18): a borda de quem recebe a classe sem ser campo (o fieldset e o container do ozi-check). O !important vence
+   a borda do CSS do componente, que carrega depois. O ozi-auth.css repete as duas: ele não depende do validate. */
+.ozi-invalid { border-color: var(--ozi-invalid-border, #ef4444) !important; }
+.ozi-valid   { border-color: var(--ozi-valid-border, #22c55e) !important; }
 
 
 /* ─── INPUT / TEXTAREA ───────────────────────────────────────────────────────── */
@@ -171,9 +179,10 @@ input[type="radio"].ozi-valid ~ label {
     width:      100%;
     margin-top: var(--ozi-spacing-1, 0.25rem);
     font-size:  var(--ozi-feedback-font-size, 0.875rem);
+    color:      var(--ozi-feedback-color, color-mix(in srgb, var(--ozi-invalid-color, #ef4444) 80%, var(--ozi-color-gray-900, currentColor)));
 }
 
-/* form inteiro validado (classMap formValidated): todo feedback aparece (vinha do ozi-utilities.css) */
+/* form inteiro validado (classMap formValidated): todo feedback aparece */
 .ozi-validated .ozi-feedback { display: block; }
 
 /* mostra feedback quando campo tem ozi-invalid */
