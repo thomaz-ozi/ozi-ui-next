@@ -25,7 +25,7 @@ desconhecida são recusados com aviso.</p>
 <div id="s1" data-ozi-sonda="um"></div>
 <div id="s2" data-ozi-sonda="dois" data-ozi-sonda-label="rotulo"></div>
 <div id="sTypo" data-ozi-sonda="tres" data-ozi-sonda-lable="x"></div>
-<!-- [3.x] o audio saiu do core para o satélite ozi-ui/audio, que esta página NÃO carrega -->
+<!-- [3.x] o audio saiu do core para o satélite ozi-device/audio, que esta página NÃO carrega -->
 <div id="sAudio" data-ozi-audio-url="x.mp3"></div>
 
 <script>
@@ -112,16 +112,16 @@ desconhecida são recusados com aviso.</p>
             todos = check('3c o namespace entrou no registro (OZI.attrs.meta) como os do core',
                 OZI.attrs.meta().namespaces.indexOf('sonda') > -1) && todos;
             var mv = OZI.attrs.moved('data-ozi-audio-url');
-            todos = check('3d plugin que saiu do core vira "instale" (audio → ozi-ui/audio, satélite ausente); o que mora no core não (search)',
-                !!mv && mv.package === 'ozi-ui/audio' && mv.since === '3.0' &&
+            todos = check('3d plugin que saiu do core vira "instale" (audio → ozi-device/audio, satélite ausente); o que mora no core não (search)',
+                !!mv && mv.package === 'ozi-device/audio' && mv.since === '3.0' &&
                 OZI.attrs.moved('data-ozi-search') === null && OZI.attrs.moved('data-ozi-sonda') === null,
                 JSON.stringify(mv)) && todos;
             var avAudio = avisos.filter(function (a) { return a.indexOf('data-ozi-audio-url') > -1; });
-            todos = check('3e atributo do audio sem o satélite: um aviso só, que manda instalar o ozi-ui/audio',
-                avAudio.length === 1 && avAudio[0].indexOf('composer require ozi-ui/audio') > -1, avAudio.join(' | ')) && todos;
+            todos = check('3e atributo do audio sem o satélite: um aviso só, que manda instalar o ozi-device/audio',
+                avAudio.length === 1 && avAudio[0].indexOf('composer require ozi-device/audio') > -1, avAudio.join(' | ')) && todos;
             var avConf = avisos.filter(function (a) { return a.indexOf('[OZI:conf] plugin desconhecido ignorado: "audio"') > -1; });
             todos = check('3f oziConf({ plugins: ["audio"] }) sem o satélite: o aviso do conf diz o que instalar',
-                avConf.length === 1 && avConf[0].indexOf('composer require ozi-ui/audio') > -1, avConf.join(' | ')) && todos;
+                avConf.length === 1 && avConf[0].indexOf('composer require ozi-device/audio') > -1, avConf.join(' | ')) && todos;
 
             // ── 4. inspect e manifesto
             var page = await OZI.inspect(undefined, { print: false });

@@ -95,7 +95,7 @@ cpSync(join(ROOT, 'public/plugins/ozi-ui'), join(site, 'plugins/ozi-ui'), { recu
 cpSync(PAGES_DIR, join(site, 'teste-v2'), { recursive: true, filter: (p) => statSync(p).isDirectory() || p.endsWith('.html') || /[\\/]temas-gerados[\\/].*\.css$/.test(p) || /[\\/]_satelite-[^\\/]+[\\/]/.test(p) });
 if (SAT) {
     const desc = JSON.parse(readFileSync(join(SAT, 'ozi-satellite.json'), 'utf8').replace(/^﻿/, ''));
-    const name = String(desc.package || '').replace(/^ozi-ui\//, '');
+    const name = String(desc.package || '').replace(/^(?:ozi-ui|ozi-device)\//, '');   // = OziSatellites::ORIGINS
     if (!/^[a-z][a-z0-9-]*$/.test(name)) { console.error(`--satellite: "package" inválido (${desc.package})`); process.exit(2); }
     cpSync(join(SAT, desc.assets || 'public'), join(site, 'plugins/ozi-ui/satellites', name), { recursive: true });
 }

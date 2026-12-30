@@ -846,8 +846,8 @@ listed where they changed.
   - `OZI.inspect()` shows where each value came from and keeps the plugin's own events in its history (not only
     `ozi:change`).
 
-- **Satellite packages** (3.x, groundwork for `ozi-ui/audio`). Some plugins move out of the core into their own
-  `ozi-ui/<name>` packages. Installing one is enough: `composer require ozi-ui/audio` registers it, and its keys work
+- **Satellite packages** (3.x, groundwork for `ozi-device/audio`). Some plugins move out of the core into their own
+  packages. Installing one is enough: `composer require ozi-device/audio` registers it, and its keys work
   in `@oziScripts` / `@oziStyles` like the core's, with their own version in `?v=`. Without Laravel, add its file to
   `oziConf({ satellites: ['…/ozi-satellite.js'] })`. A satellite's files are served under
   `plugins/ozi-ui/satellites/<name>/` and published with `vendor:publish --tag=ozi-ui`.
@@ -876,8 +876,8 @@ listed where they changed.
   `shims-v1`, `change-v1-shim` or `check-v1-shim` in `@oziScripts` warns (OZI-W002) that it was removed in 3.0. If your app
   still has `$(el).on('ozi:change', (event, items) => …)`, listen to the native event and read `event.detail`; an app
   that uses jQuery loads its own copy.
-- **`ozi-audio` left the core: it is now the satellite `ozi-ui/audio`** (1.0.0). Install it with
-  `composer require ozi-ui/audio` and nothing else changes: the `audio` key, the attributes, the events and the
+- **`ozi-audio` left the core: it is now the satellite `ozi-device/audio`** (1.0.0). Install it with
+  `composer require ozi-device/audio` and nothing else changes: the `audio` key, the attributes, the events and the
   `livewire` group work as before. The audio parts of the core themes (tokens, dark mode, Bootstrap and Tailwind
   adjustments) and the clarity skin go with it. Without the package:
   - `@oziScripts(['audio'])` / `@oziStyles(['audio'])` warn (OZI-W002) with the `composer require` line, and the rest

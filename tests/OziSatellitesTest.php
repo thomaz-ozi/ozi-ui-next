@@ -106,7 +106,7 @@ class OziSatellitesTest extends TestCase
         $this->assertSame('svg/', $data['sonda']['plugins']['sonda']['icons']);
     }
 
-    /** Entrada `themes` (CSS por tema, ozi-ui/audio 1.0): só arquivos de dentro do satélite e nomes válidos. */
+    /** Entrada `themes` (CSS por tema, ozi-device/audio 1.0): só arquivos de dentro do satélite e nomes válidos. */
     public function test_themes_entry_keeps_valid_files_and_warns_the_rest(): void
     {
         OziSatellites::reset();

@@ -29,7 +29,7 @@
  *    - (2026-12-15/16, porta dos satélites, #63) [7b]: `_addPlugins` (entradas de um satélite ozi-ui/<nome>, no 'all'
  *      depois dos plugins do core e antes das integrações), fila `__oziSatellites` (CDN), `_satellites()`, `icons`
  *      na entrada e `_themeCss(chave)` (CSS do plugin por tema, entrada `themes`, troca com o oziConf({ theme })).
- *      A entrada 'audio' saiu: vem do satélite ozi-ui/audio 1.0.0. Plugin desconhecido que virou satélite
+ *      A entrada 'audio' saiu: vem do satélite ozi-device/audio 1.0.0. Plugin desconhecido que virou satélite
  *      (OziAttrs.moved) diz no aviso o que instalar; o aviso sai uma vez por nome. O ?v= do CSS por tema é o
  *      `cache` do data-ozi-satellites (o mesmo dos outros arquivos do satélite) ou a versão da URL no CDN.
  *    - (2026-12-26, B61) dependência circular não estoura mais a pilha no _resolvePlugins: avisa em desenvolvimento com o
@@ -348,7 +348,7 @@
             lang: null
         },
 
-        // 'audio' saiu na 3.0 para o satélite ozi-ui/audio (#63): a entrada vem dele, pela porta ([7b])
+        // 'audio' saiu na 3.0 para o satélite ozi-device/audio (#63): a entrada vem dele, pela porta ([7b])
 
         'auth': {
             deps: ['password-rules'],
@@ -681,7 +681,7 @@
 
     /**
      * @param {object} entries  { chave: { deps, js, css, lang, icons, manifest } } (relativos a info.base)
-     * @param {object} info     { package: 'ozi-ui/audio', base: 'https://…/satellites/audio/', version?: '1.0.0', core?: '3.0' }
+     * @param {object} info     { package: 'ozi-device/audio', base: 'https://…/satellites/audio/', version?: '1.0.0', core?: '3.0' }
      * @returns {string[]} chaves que entraram
      */
     function _addPlugins(entries, info) {

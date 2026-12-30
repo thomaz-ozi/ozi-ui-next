@@ -14,7 +14,7 @@ namespace OziUI\Core;
  *
  * Descritor (dados, fonte única para o PHP e o JS):
  *
- *     { "format": 1, "package": "ozi-ui/audio", "core": "3.0", "assets": "public",
+ *     { "format": 1, "package": "ozi-device/audio", "core": "3.0", "assets": "public",
  *       "plugins": { "audio": { "deps": ["load"], "js": "js/ozi-audio.js", "css": "css/ozi-audio.css",
  *                               "lang": "lang/{lang}.js", "icons": "svg/", "manifest": "ozi-audio.manifest.json" } },
  *       "groups": { "livewire": ["audio"] } }

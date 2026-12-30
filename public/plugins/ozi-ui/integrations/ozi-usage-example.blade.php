@@ -26,7 +26,7 @@
 
 @oziStyles(['select', 'autocomplete', 'editor', 'loaddata'])
 
-{{-- 'audio' vem do satélite ozi-ui/audio (composer require ozi-ui/audio): instalado, a chave vale aqui --}}
+{{-- 'audio' vem do satélite ozi-device/audio (composer require ozi-device/audio): instalado, a chave vale aqui --}}
 @oziScripts(['forms', 'editor', 'auth', 'check', 'search', 'toggle', 'livewire'])
 
 {{-- [2] Tema classmap — só se o app usa bootstrap5/tailwind --}}

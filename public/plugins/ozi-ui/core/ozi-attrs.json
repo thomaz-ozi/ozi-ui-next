@@ -690,7 +690,7 @@
  "movedPrefixes": [
   {
    "prefix": "data-ozi-audio",
-   "package": "ozi-ui/audio",
+   "package": "ozi-device/audio",
    "since": "3.0"
   }
  ],

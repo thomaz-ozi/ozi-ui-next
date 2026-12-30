@@ -146,7 +146,7 @@ class UnknownKeysTest extends TestCase
     }
 
     /**
-     * 3.x (#50, camada 3): a ficha do audio saiu; (#63) o audio inteiro saiu para o satélite ozi-ui/audio. Sem o
+     * 3.x (#50, camada 3): a ficha do audio saiu; (#63) o audio inteiro saiu para o satélite ozi-device/audio. Sem o
      * satélite, 'audio' diz qual pacote instalar e 'audio-plugin' segue "saiu na 3.0"; nada do audio é emitido.
      */
     public function test_audio_moved_to_its_satellite_in_3_0(): void
@@ -156,13 +156,13 @@ class UnknownKeysTest extends TestCase
 
         $html = $this->assets()->scripts(['audio', 'audio-plugin']);
 
-        $this->assertStringContainsString("OZI-W002 unknown key &#039;audio&#039; in @oziScripts. It moved out of the core in 3.0 and belongs to the ozi-ui/audio package: install it with composer require ozi-ui/audio.", $html);
+        $this->assertStringContainsString("OZI-W002 unknown key &#039;audio&#039; in @oziScripts. It moved out of the core in 3.0 and belongs to the ozi-device/audio package: install it with composer require ozi-device/audio.", $html);
         $this->assertStringContainsString("OZI-W002 unknown key &#039;audio-plugin&#039; in @oziScripts. It was removed in 3.0.", $html);
-        $this->assertStringNotContainsString('ozi-audio', str_replace(['&#039;audio&#039;', 'ozi-ui/audio'], '', $html));
+        $this->assertStringNotContainsString('ozi-audio', str_replace(['&#039;audio&#039;', 'ozi-device/audio'], '', $html));
         $lw = $this->assets()->scripts(['livewire']);
         $this->assertStringNotContainsString('ozi-audio', $lw);
         $css = $this->assets()->styles(['audio']);
-        $this->assertStringContainsString("OZI-W002 unknown key &#039;audio&#039; in @oziStyles. It moved out of the core in 3.0 and belongs to the ozi-ui/audio package", $css);
+        $this->assertStringContainsString("OZI-W002 unknown key &#039;audio&#039; in @oziStyles. It moved out of the core in 3.0 and belongs to the ozi-device/audio package", $css);
     }
 
     public function test_auth_plugin_was_removed_in_3_0(): void

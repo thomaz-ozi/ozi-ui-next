@@ -148,7 +148,7 @@ class OziAssets
     protected array $groups = [
         'auth'     => ['validate', 'password', 'auth', 'check', 'toggle'],
         'forms'    => ['validate', 'actions', 'load', 'select', 'autocomplete'],
-        // 3.x (#63): o 'audio' entra aqui pelo descritor do satélite ozi-ui/audio ("groups": { "livewire": [...] })
+        // 3.x (#63): o 'audio' entra aqui pelo descritor do satélite ozi-device/audio ("groups": { "livewire": [...] })
         'livewire' => ['select', 'autocomplete', 'auth', 'editor', 'search-plugin', 'livewire-adapter', 'layer-host'],
         'full'     => [], // array vazio = todos
     ];
@@ -186,7 +186,7 @@ class OziAssets
 
     // 3.x (#63): chave de um plugin que saiu do core para um satélite; sem o satélite instalado, o W002 diz qual
     // pacote instalar (com ele, a chave vem do descritor e não chega aqui). Mesma tabela do MOVED_PREFIXES do JS.
-    protected array $movedKeys = ['audio' => ['package' => 'ozi-ui/audio', 'since' => '3.0']];
+    protected array $movedKeys = ['audio' => ['package' => 'ozi-device/audio', 'since' => '3.0']];
 
     // 3.x: a ponte da v1 (eventos do OZI para código em jQuery) saiu com o jQuery distribuído (B2)
     protected array $removedKeys = ['shims-v1' => '3.0', 'change-v1-shim' => '3.0', 'check-v1-shim' => '3.0', 'copy' => '2.0', 'paste' => '2.0', 'toggle-plugin' => '3.0', 'check-plugin' => '3.0', 'select-plugin' => '3.0', 'autocomplete-plugin' => '3.0', 'audio-plugin' => '3.0', 'auth-plugin' => '3.0', 'editor-plugin' => '3.0'];

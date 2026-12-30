@@ -316,7 +316,7 @@
     // satélite pelo nome; o build-manifest leva a tabela para o ozi-attrs.json (ozi:check e ozi:upgrade).
     // Só vale quando o namespace não está no registro: enquanto o plugin mora no core, não avisa.
     var MOVED_PREFIXES = [
-        { prefix: 'data-ozi-audio', package: 'ozi-ui/audio', since: '3.0' }
+        { prefix: 'data-ozi-audio', package: 'ozi-device/audio', since: '3.0' }
     ];
 
     var _known  = {};   // nome -> true

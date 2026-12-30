@@ -22,7 +22,7 @@ class BladeDirectivesTest extends TestCase
 
         $this->assertStringContainsString('behaviors/ozi-toggle/js/ozi-toggle.js', $scripts);
         $this->assertStringContainsString('behaviors/ozi-toggle/css/ozi-toggle.css', $styles);
-        // 3.x (#63): o audio saiu para o satélite ozi-ui/audio; sem ele instalado, "tudo" não o traz
+        // 3.x (#63): o audio saiu para o satélite ozi-device/audio; sem ele instalado, "tudo" não o traz
         $this->assertStringNotContainsString('ozi-audio', $scripts . $styles);
     }
 
