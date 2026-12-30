@@ -28,17 +28,12 @@
             feedback:       '',   // classe da mensagem de erro
 
             // — botões —
-            button:          '',  // botão padrão
             buttonPrimary:   '',
             buttonSecondary: '',
             buttonDanger:    '',
 
-            // — utilitários —
-            hidden:   '',         // esconde elemento
-            loading:  '',         // estado de carregamento
-            disabled: '',         // elemento desabilitado
-            active:   '',         // elemento ativo
-            badge:    ''          // badge / pill
+            // — estado do campo buscando (ozi-autocomplete) —
+            loading:  ''         // estado de carregamento
         }
     });
 

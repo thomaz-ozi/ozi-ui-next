@@ -880,8 +880,10 @@ listed where they changed.
     | `.ozi-badge` with `.ozi-badge-primary`, `-success`, `-danger`, `-warning` | `data-ozi-badge="success"` (and the other variants) on the element, from `ozi-badge.css` |
     | `.ozi-btn`, and `.ozi-btn-primary`, `-secondary`, `-danger` outside a dialog | your app's or framework's button (the dialog buttons keep their style) |
     | `.ozi-spin`, `.ozi-fade-in` and the `ozi-spin`, `ozi-fade-in`, `ozi-slide-down` keyframes | your own `@keyframes`, or `animate-spin` (Tailwind) / `spinner-border` (Bootstrap) |
-  - The `button`, `hidden`, `active` and `badge` keys of the `default` theme's `classMap` still exist, but no plugin reads
-    them and their classes no longer have a style.
+- **Five `classMap` keys that no plugin read**: `button`, `hidden`, `active`, `badge` and `disabled`, in every theme.
+  Setting them had no effect. To change the dialog buttons, use `buttonPrimary`, `buttonSecondary` and `buttonDanger`. If
+  your own code reads one of them from `OZI.conf.classMap`, define it in `oziConf({ classMap: { … } })`: your keys are kept.
+- **`shared/svg/shared-svgs.svg`**, an icon sheet that nothing loaded. If you copied icons from it, keep them in your app.
 - **18 CSS tokens that nothing read** (setting them had no effect): `--ozi-color-black`, `--ozi-color-info-light`,
   `--ozi-color-secondary-hover`, `--ozi-font-size-lg`, `--ozi-font-weight-bold`, `--ozi-font-weight-normal`,
   `--ozi-radius-xl`, `--ozi-shadow-sm`, `--ozi-spacing-5`, `--ozi-spacing-6`, `--ozi-spacing-8`,

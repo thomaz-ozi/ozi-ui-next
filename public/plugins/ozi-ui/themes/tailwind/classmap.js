@@ -28,17 +28,12 @@
             feedback:       'text-red-600 text-sm mt-1',
 
             // — botões —
-            button:          'px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors',
             buttonPrimary:   'px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors',
             buttonSecondary: 'px-4 py-2 bg-gray-200 text-gray-800 rounded hover:bg-gray-300 transition-colors',
             buttonDanger:    'px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700 transition-colors',
 
-            // — utilitários —
-            hidden:   'hidden',
-            loading:  'opacity-50 pointer-events-none',
-            disabled: 'opacity-50 cursor-not-allowed pointer-events-none',
-            active:   'ring-2 ring-blue-500',
-            badge:    'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium'
+            // — estado do campo buscando (ozi-autocomplete) —
+            loading:  'opacity-50 pointer-events-none'
         }
     });
 

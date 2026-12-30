@@ -23,17 +23,12 @@
             feedback:       'invalid-feedback',
 
             // — botões —
-            button:          'btn btn-primary',
             buttonPrimary:   'btn btn-primary',
             buttonSecondary: 'btn btn-secondary',
             buttonDanger:    'btn btn-danger',
 
-            // — utilitários —
-            hidden:   'd-none',
-            loading:  '',
-            disabled: 'disabled',
-            active:   'active',
-            badge:    'badge'
+            // — estado do campo buscando (ozi-autocomplete) —
+            loading:  ''
         }
     });
 

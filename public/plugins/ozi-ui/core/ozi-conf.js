@@ -155,11 +155,9 @@
             valid:         'ozi-valid',
             formValidated: 'ozi-validated',
             feedback:      'ozi-feedback',
-            button:          'ozi-btn',
             buttonPrimary:   'ozi-btn-primary',
             buttonSecondary: 'ozi-btn-secondary',
-            buttonDanger:    'ozi-btn-danger',
-            disabled:      'ozi-disabled'
+            buttonDanger:    'ozi-btn-danger'
         },
 
         'bootstrap5': {
@@ -167,11 +165,9 @@
             valid:         'is-valid',
             formValidated: 'was-validated',
             feedback:      'invalid-feedback',
-            button:          'btn btn-primary',
             buttonPrimary:   'btn btn-primary',
             buttonSecondary: 'btn btn-secondary',
-            buttonDanger:    'btn btn-danger',
-            disabled:      'disabled'
+            buttonDanger:    'btn btn-danger'
         },
 
         'tailwind': {
@@ -179,12 +175,10 @@
             valid:         'border-green-500 text-green-600',
             formValidated: 'ozi-validated',
             feedback:      'text-red-600 text-sm mt-1',
-            button:        'px-4 py-2 bg-blue-600 text-white rounded',
             // [K2 camada 4] os mesmos textos de themes/tailwind/classmap.js (o @source dele cobre o build)
             buttonPrimary:   'px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors',
             buttonSecondary: 'px-4 py-2 bg-gray-200 text-gray-800 rounded hover:bg-gray-300 transition-colors',
-            buttonDanger:    'px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700 transition-colors',
-            disabled:      'opacity-50 cursor-not-allowed'
+            buttonDanger:    'px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700 transition-colors'
         }
     };
 

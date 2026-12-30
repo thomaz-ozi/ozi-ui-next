@@ -55,4 +55,28 @@ class ThemePresetsTest extends BaseTestCase
         $this->assertSame(self::KEYS, array_keys($classmap), "themes/$theme/classmap.js sem as chaves dos botões");
         $this->assertSame($classmap, $preset, "o preset '$theme' do core difere de themes/$theme/classmap.js");
     }
+
+    /** 3.0 (#42 item 2): button, hidden, active, badge e disabled saíram; chave sem leitor não volta em silêncio. */
+    public function test_every_class_map_key_is_read_by_a_plugin(): void
+    {
+        $read = [];
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(self::ROOT, \FilesystemIterator::SKIP_DOTS)) as $file) {
+            if ($file->getExtension() !== 'js') continue;
+            preg_match_all('/\b(?:_classMap|_classMapOf|_cls)\(\s*\'(\w+)\'/', (string) file_get_contents($file->getPathname()), $m);
+            $read = array_merge($read, $m[1]);
+        }
+        $this->assertContains('loading', $read);
+
+        $declared = [];
+        foreach (['default', 'bootstrap5', 'tailwind'] as $theme) $declared["preset $theme"] = self::presetBlock($theme);
+        foreach (['default', 'bootstrap5', 'tailwind', '_template'] as $theme) {
+            $js = (string) file_get_contents(self::ROOT . "themes/$theme/classmap.js");
+            $declared["themes/$theme"] = substr($js, (int) strpos($js, 'classMap: {') + 11);
+        }
+        foreach ($declared as $where => $text) {
+            preg_match_all("/^\s*(\w+)\s*:\s*'/m", $text, $m);
+            $this->assertNotEmpty($m[1], $where);
+            $this->assertSame([], array_values(array_diff($m[1], $read)), "$where tem chave do classMap que nenhum plugin lê");
+        }
+    }
 }

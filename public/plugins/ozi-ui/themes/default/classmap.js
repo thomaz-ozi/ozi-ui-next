@@ -24,18 +24,12 @@
             feedback:       'ozi-feedback',
 
             // — botões —
-            button:          'ozi-btn',
             buttonPrimary:   'ozi-btn-primary',
             buttonSecondary: 'ozi-btn-secondary',
             buttonDanger:    'ozi-btn-danger',
 
-            // — estados — (3.0, B18: só o loading é lido por um plugin, o autocomplete; hidden, active, badge e o
-            //   button acima não têm leitor nem estilo no pacote)
-            hidden:   'ozi-hidden',
-            loading:  'ozi-loading',
-            disabled: 'ozi-disabled',
-            active:   'ozi-active',
-            badge:    'ozi-badge'
+            // — estado do campo buscando (ozi-autocomplete) —
+            loading:  'ozi-loading'
         }
     });
 

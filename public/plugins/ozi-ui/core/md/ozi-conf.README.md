@@ -114,11 +114,9 @@ Liga os nomes internos às classes do framework. O tema já preenche; use `class
 | `valid` | `ozi-valid` | `is-valid` | `border-green-500 text-green-600` |
 | `formValidated` | `ozi-validated` | `was-validated` | `ozi-validated` |
 | `feedback` | `ozi-feedback` | `invalid-feedback` | `text-red-600 text-sm mt-1` |
-| `button` | `ozi-btn` | `btn btn-primary` | `px-4 py-2 bg-blue-600…` |
 | `buttonPrimary` | `ozi-btn-primary` | `btn btn-primary` | `px-4 py-2 bg-blue-600…` |
 | `buttonSecondary` | `ozi-btn-secondary` | `btn btn-secondary` | `px-4 py-2 bg-gray-200…` |
 | `buttonDanger` | `ozi-btn-danger` | `btn btn-danger` | `px-4 py-2 bg-red-600…` |
-| `disabled` | `ozi-disabled` | `disabled` | `opacity-50 cursor-not-allowed` |
 
 ```js
 oziConf({
