@@ -249,17 +249,16 @@ final class OziScan
 
     // ── cache ────────────────────────────────────────────────────────────
 
-    /** O cache do deploy (`ozi:cache`, dentro do `optimize`). */
+    /** O cache do deploy (`ozi:cache`, dentro do `optimize`). JSON: um .php ficaria no OPcache, e a lista velha com ele. */
     public static function path(): string
     {
-        return app()->bootstrapPath('cache/ozi-ui.php');
+        return app()->bootstrapPath('cache/ozi-ui.json');
     }
 
     public static function load(?string $path = null): ?array
     {
         $path ??= self::path();
-        if (!is_file($path)) return null;
-        try { $cache = include $path; } catch (\Throwable) { return null; }
+        $cache = is_file($path) ? json_decode((string) @file_get_contents($path), true) : null;
         return is_array($cache) && ($cache['format'] ?? null) === self::FORMAT ? $cache : null;
     }
 
@@ -267,9 +266,8 @@ final class OziScan
     {
         $path ??= self::path();
         $tmp = $path . '.' . bin2hex(random_bytes(4)) . '.tmp';
-        if (@file_put_contents($tmp, '<?php return ' . var_export($scan, true) . ';') === false) return false;
+        if (@file_put_contents($tmp, json_encode($scan, JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE)) === false) return false;
         if (!@rename($tmp, $path)) { @unlink($tmp); return false; }
-        if (function_exists('opcache_invalidate')) @opcache_invalidate($path, true);
         return true;
     }
 

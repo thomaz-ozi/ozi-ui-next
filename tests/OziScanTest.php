@@ -256,7 +256,7 @@ class OziScanTest extends TestCase
     public function test_clear_and_broken_file(): void
     {
         $this->cached();
-        file_put_contents(OziScan::path(), '<?php return ["format" => 0];');
+        file_put_contents(OziScan::path(), '{"format":0}');
         $this->assertNull(OziScan::load());
         Artisan::call('ozi:clear');
         $this->assertFileDoesNotExist(OziScan::path());
@@ -319,15 +319,15 @@ class OziScanTest extends TestCase
         for ($i = 0; $i < 2000; $i++) {
             $this->file('resources/views/p' . intdiv($i, 20) . "/v$i.blade.php", '<div data-ozi-select>');
         }
-        $cache = (new OziScan())->run();
+        OziScan::save($cache = (new OziScan())->run());
         $times = [];
         for ($i = 0; $i < 15; $i++) {
             $t = hrtime(true);
-            $this->assertNull(OziScan::stale($cache));
+            $this->assertNull(OziScan::stale(OziScan::load()));   // como o @oziScripts: lê o cache e confere
             $times[] = (hrtime(true) - $t) / 1e6;
         }
         sort($times);
-        fwrite(STDERR, sprintf("\n[B17] conferir %d arquivos e %d pastas: mediana %.2f ms, pior %.2f ms (%s, PHP %s)\n",
+        fwrite(STDERR, sprintf("\n[B17] ler o cache e conferir %d arquivos e %d pastas: mediana %.2f ms, pior %.2f ms (%s, PHP %s)\n",
             count($cache['files']), count($cache['dirs']), $times[7], $times[14], PHP_OS_FAMILY, PHP_VERSION));
         $this->assertLessThan(500, $times[7]);
     }

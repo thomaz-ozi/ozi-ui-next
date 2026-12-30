@@ -57,7 +57,8 @@ const porta = await new Promise((ok) => { const s = createServer().listen(0, '12
 const base = `http://127.0.0.1:${porta}`;
 let php;
 const sobe = async () => {
-    php = spawn('php', ['-S', `127.0.0.1:${porta}`, join(app, 'index.php')], { env, cwd: raiz, stdio: 'ignore' });
+    // OPcache como em produção, que não olha o disco a cada página (Windows: OZI_PHP_ARGS="-d zend_extension=opcache")
+    php = spawn('php', [...(process.env.OZI_PHP_ARGS || '').split(' ').filter(Boolean), '-d', 'opcache.enable=1', '-d', 'opcache.enable_cli=1', '-d', 'opcache.revalidate_freq=60', '-S', `127.0.0.1:${porta}`, join(app, 'index.php')], { env, cwd: raiz, stdio: 'ignore' });
     let r = '';
     for (let i = 0; i < 60; i++) {
         r = await fetch(base + '/parcial').then(async (x) => x.ok || x.status + ' ' + (await x.text()).replace(/<style[\s\S]*?<\/style>|<[^>]+>|\s+/g, ' ').slice(0, 400), (e) => String(e));

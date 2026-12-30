@@ -31,7 +31,7 @@ class OziScriptsUsedTest extends TestCase
 
     private function clean(): void
     {
-        File::delete([OziScan::path(), storage_path('framework/cache/ozi-ui-stale'), storage_path('framework/cache/ozi-ui-scan.php')]);
+        File::delete([OziScan::path(), storage_path('framework/cache/ozi-ui-stale'), storage_path('framework/cache/ozi-ui-scan.json')]);
     }
 
     private function paths(array $only = []): array

@@ -508,7 +508,7 @@ class OziAssets
         if (config('ozi-ui.scripts') !== 'used') return [];
         try {
             if ($this->isDebug()) {
-                $file = storage_path('framework/cache/ozi-ui-scan.php');
+                $file = storage_path('framework/cache/ozi-ui-scan.json');
                 $scan = OziScan::load($file);
                 if ($scan === null || OziScan::stale($scan) !== null) OziScan::save($scan = (new OziScan())->run($scan), $file);
                 if ($scan['all'] === null) $this->compare = array_values($this->expandDeps($scan['keys']));
