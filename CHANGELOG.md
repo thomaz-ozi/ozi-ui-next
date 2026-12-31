@@ -6,7 +6,7 @@ listed where they changed.
 
 ## [Unreleased]
 
-## [3.0.0-beta.1] — unreleased
+## [3.0.0-beta.1] — 2026-12-31
 
 First public beta of 3.0. **Do not use it in production.** It is only in the `ozi-ui-next` repository, not on Packagist,
 so no app on `^2.0` receives it.
@@ -1838,6 +1838,7 @@ A v1 compatibility ramp (jQuery shims, `zld*` aliases) is included and opt-in. `
 `ozi-paste` were discontinued. See the [migration guide](https://oziui.com/en/docs/migration).
 
 [Unreleased]: https://github.com/thomaz-ozi/ozi-ui/compare/v2.13.3...HEAD
+[3.0.0-beta.1]: https://github.com/thomaz-ozi/ozi-ui-next/compare/v2.14.0...v3.0.0-beta.1
 [2.13.3]: https://github.com/thomaz-ozi/ozi-ui/compare/v2.13.2...v2.13.3
 [2.13.2]: https://github.com/thomaz-ozi/ozi-ui/compare/v2.13.1...v2.13.2
 [2.13.1]: https://github.com/thomaz-ozi/ozi-ui/compare/v2.13.0...v2.13.1
