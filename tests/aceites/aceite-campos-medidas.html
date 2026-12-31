@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>OZI-UI 3.x — Aceite: medidas e cantos dos campos nos três temas</title>
+<style>.pass { color: #15803d; } .fail { color: #b91c1c; } iframe { width: 600px; height: 420px; border: 1px solid #ccc; }</style>
+</head>
+<body>
+<h1>OZI-UI 3.x — <code>--ozi-rem</code>, <code>--ozi-radius-md</code> e <code>--ozi-select-radius</code></h1>
+<p>Critério: com <code>html { font-size: 10px }</code> e <code>--ozi-rem: 16px</code>, os campos têm as medidas da página comum. O raio geral muda
+todos; o do select muda só ele. Nos três temas.</p>
+<ul id="resultados"></ul>
+<div id="veredito">rodando…</div>
+<div id="quadros"></div>
+<script>
+    var ruins = 0, n = 0, $ = function (id) { return document.getElementById(id); };
+    function check(nome, ok, extra) {
+        n++; if (!ok) ruins++;
+        var li = document.createElement('li'); li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra !== undefined && extra !== '' ? ' — ' + extra : ''); $('resultados').appendChild(li);
+    }
+    var P = '../plugins/ozi-ui/', TEMAS = { 'default': ['dark'], bootstrap5: ['tokens', 'overrides', 'dark'], tailwind: ['tokens', 'overrides', 'dark'] };
+    var CSS = ['shared/css/ozi-reset', 'modules/ozi-validate/css/ozi-validate', 'components/ozi-select/css/ozi-select', 'components/ozi-autocomplete/css/ozi-autocomplete',
+        'components/ozi-editor/css/ozi-editor', 'components/ozi-auth/css/ozi-auth', 'components/ozi-check/css/ozi-check'];
+    var ALVOS = ['ozi-field', 'ozi-label', 'ozi-input', 'ozi-hint', 'ozi-check', 'ozi-invalid', 'ozi-feedback', 'ozi-select-control', 'ozi-select-dropdown', 'ozi-select-search', 'ozi-select-option', 'ozi-select-tag',
+        'ozi-autocomplete-input', 'ozi-autocomplete-dropdown', 'ozi-autocomplete-option', 'ozi-editor-wrap', 'ozi-editor-toolbar', 'ozi-editor-btn', 'ozi-editor-content', 'ozi-auth-btn-toggle', 'ozi-auth-btn-generate'];
+    var CAMPOS = '<div class="ozi-field"><label class="ozi-label">a</label><input class="ozi-input" value="a"><small class="ozi-hint">a</small></div><div class="ozi-check"><input type="checkbox"><span>a</span></div>'
+        + '<input class="ozi-invalid" value="a"><div class="ozi-feedback" data-ozi-validate-feedback>a</div><div class="ozi-select-control"><span class="ozi-select-tag">a</span></div>'
+        + '<div class="ozi-select-dropdown" style="display:block;position:static"><input class="ozi-select-search" value="a"><div class="ozi-select-option">a</div></div><input class="ozi-autocomplete-input" value="a">'
+        + '<div class="ozi-autocomplete-dropdown" style="display:block;position:static"><div class="ozi-autocomplete-option">a</div></div><div class="ozi-editor-wrap"><div class="ozi-editor-toolbar"><button class="ozi-editor-btn">a</button></div>'
+        + '<div class="ozi-editor-content">a</div></div><button class="ozi-auth-btn-toggle">a</button><button class="ozi-auth-btn-generate">a</button>';
+    var PROPS = ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'marginTop', 'marginBottom', 'fontSize', 'rowGap', 'columnGap', 'minHeight',
+        'borderTopLeftRadius', 'borderBottomRightRadius', 'boxShadow', 'backgroundSize', 'height'];
+
+    async function quadro(tema, css) {
+        var f = document.createElement('iframe');
+        f.srcdoc = '<!doctype html><html data-ozi-theme="light"><head>' + CSS.concat(TEMAS[tema].map(function (c) { return 'themes/' + tema + '/' + c; })).map(function (c) { return '<link rel="stylesheet" href="' + P + c + '.css">'; }).join('')
+            + '<style>body{font-size:16px} *{transition:none!important} ' + css + '</style></head><body>' + CAMPOS + '</body></html>';
+        $('quadros').appendChild(f); await new Promise(function (r) { f.onload = r; });
+        var out = {};
+        ALVOS.forEach(function (a) {
+            var e = f.contentDocument.querySelector('.' + a), c = f.contentWindow.getComputedStyle(e);
+            PROPS.forEach(function (p) { out[a + '.' + p] = c[p]; });
+        });
+        f.remove();
+        return out;
+    }
+    // 1/64 px: o navegador arredonda as medidas
+    var igual = function (a, b) { return a === b || (a.replace(/-?[\d.]+/g, '#') === b.replace(/-?[\d.]+/g, '#') && a.match(/-?[\d.]+/g).every(function (x, i) { return Math.abs(x - b.match(/-?[\d.]+/g)[i]) < 0.02; })); };
+    var difere = function (a, b) { return Object.keys(a).filter(function (k) { return !igual(a[k], b[k]); }); };
+    var RAIO = function (m, a) { return m[a + '.borderTopLeftRadius']; };
+
+    (async function () {
+        try {
+            for (var tema of Object.keys(TEMAS)) {
+                var base = await quadro(tema, ''), raiz = await quadro(tema, 'html{font-size:10px}'), rem = await quadro(tema, 'html{font-size:10px} :root{--ozi-rem:16px}');
+                check(tema + ': 0 premissa, a raiz de 10px encolhe os campos', difere(base, raiz).length > 20, difere(base, raiz).length);
+                var d = difere(base, rem);
+                check(tema + ': 1 --ozi-rem: 16px devolve todas as medidas', !d.length, d.map(function (k) { return k + ' ' + base[k] + '≠' + rem[k]; }).slice(0, 6).join(' | '));
+
+                var geral = await quadro(tema, ':root{--ozi-radius-md:13px}');
+                var fora = ['ozi-select-control', 'ozi-select-dropdown', 'ozi-autocomplete-input', 'ozi-autocomplete-dropdown', 'ozi-input'].filter(function (a) {
+                    return RAIO(geral, a) !== '13px' && !(tema === 'default' && a === 'ozi-autocomplete-input');   // no visual padrão ele é o próprio .ozi-input
+                });
+                check(tema + ': 2 o raio geral chega ao select e aos outros', !fora.length, fora.join(' '));
+
+                var so = await quadro(tema, ':root{--ozi-select-radius:21px}');
+                check(tema + ': 3 o raio do select muda o select', RAIO(so, 'ozi-select-control') === '21px' && RAIO(so, 'ozi-select-dropdown') === '21px', RAIO(so, 'ozi-select-control') + ' ' + RAIO(so, 'ozi-select-dropdown'));
+                var vazou = difere(base, so).filter(function (k) { return !/^ozi-select-(control|dropdown|search)\./.test(k); });
+                check(tema + ': 4 e só ele', !vazou.length, vazou.join(' '));
+                var dois = await quadro(tema, ':root{--ozi-radius-md:13px;--ozi-select-radius:21px}');
+                check(tema + ': 5 com os dois, o do select vence nele', RAIO(dois, 'ozi-select-control') === '21px' && RAIO(dois, 'ozi-autocomplete-dropdown') === '13px');
+            }
+        } catch (e) { check('sem exceção', false, e && e.stack); }
+        $('veredito').textContent = (ruins ? '✗' : '✓') + ' ACEITE medidas dos campos: ' + (ruins ? 'FALHOU (' + ruins + '/' + n + ')' : 'PASSOU');
+    })();
+</script>
+</body>
+</html>

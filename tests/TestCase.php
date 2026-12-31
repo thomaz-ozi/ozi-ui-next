@@ -36,7 +36,8 @@ abstract class TestCase extends Orchestra
     {
         return array_values(array_filter(
             $this->emittedPaths($html),
-            fn (string $path) => !str_starts_with($path, 'core/') && !str_contains($path, '/lang/')
+            // o CSS do tema tem o teste dele (ThemeConfigTest)
+            fn (string $path) => !str_starts_with($path, 'core/') && !str_starts_with($path, 'themes/') && !str_contains($path, '/lang/')
         ));
     }
 

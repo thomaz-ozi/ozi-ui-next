@@ -4,8 +4,8 @@
  *
  * Só remapeie tokens --ozi-* — os componentes se ajustam sozinhos.
  * Dois mecanismos (ative os dois para robustez):
- *   1. [data-ozi-theme="dark"]  → controle manual (via JS/toggle)
- *   2. @media (prefers-color-scheme: dark) → automático pelo SO
+ *   1. [data-ozi-theme="dark"]  → o OZI escreve conforme a página (modo 'app', o padrão), ou você
+ *   2. @media (prefers-color-scheme: dark) → segue o sistema, só no modo 'auto' (o atributo no seletor)
  *
  * DICA: mantenha os dois blocos com os MESMOS tokens (evita divergência —
  * foi um bug corrigido no tailwind/dark.css na F3). Se seu framework já tem
@@ -30,7 +30,7 @@
 
 /* 2) Dark automático pelo sistema (mesmos tokens do bloco acima) */
 @media (prefers-color-scheme: dark) {
-    :root:not([data-ozi-theme="light"]) {
+    [data-ozi-theme-mode="auto"]:not([data-ozi-theme="light"]) {
         /* repita aqui os mesmos remapeamentos do bloco 1 */
     }
 }

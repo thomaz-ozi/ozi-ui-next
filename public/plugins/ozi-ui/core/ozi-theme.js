@@ -22,7 +22,8 @@
  *     (componentes e themes/*\/dark.css) já reage a esse atributo; nenhum CSS muda de contrato.
  *
  * Modos (oziConf({ themeMode }) ou <html data-ozi-theme-mode="...">; o oziConf vence):
- *   'auto'  — não toca no <html>: o CSS segue o sistema (@media prefers-color-scheme). Era o padrão da 2.x.
+ *   'auto'  — segue o sistema: o CSS (@media prefers-color-scheme) só vale com data-ozi-theme-mode="auto" no <html>.
+ *             Quem o escreve no markup não depende do JS; o oziConf() o escreve daqui. Era o padrão da 2.x.
  *   'light' — força claro.   'dark' — força escuro.
  *   'app'   — padrão. Detecta o tema do app, em camadas, da mais explícita para a mais genérica:
  *               1. `data-bs-theme` no <html>/<body> ou na caixa que cobre a tela (Bootstrap 5.3)
@@ -80,6 +81,8 @@
     var _written  = null;    // último valor escrito aqui
     var _surface  = [];      // <html>, <body> e as caixas que cobrem a tela, de fora para dentro
     var _owned    = false;   // o data-ozi-theme atual foi escrito por este arquivo
+    var _hostMode = null;    // o data-ozi-theme-mode do host, guardado enquanto o 'auto' escreve o dele
+    var _marked   = false;
     var _hostAttr = null;    // valor que o host tinha antes de assumirmos (restaurado no 'auto')
     var _observer = null;
     var _mql      = null;
@@ -228,6 +231,28 @@
         _written = null;
     }
 
+    // o @media do CSS só vale com esta marca: sem ela (e sem JS) o sistema não escurece os campos numa página clara
+    function _markAuto() {
+        if (root.getAttribute('data-ozi-theme-mode') === 'auto') return;
+        if (!_marked) _hostMode = root.getAttribute('data-ozi-theme-mode');
+        _marked = true;
+        root.setAttribute('data-ozi-theme-mode', 'auto');
+    }
+
+    function _unmarkAuto() {
+        if (!_marked) return;
+        if (_hostMode === null) root.removeAttribute('data-ozi-theme-mode');
+        else root.setAttribute('data-ozi-theme-mode', _hostMode);
+        _marked = false;
+        _hostMode = null;
+    }
+
+    // o wire:navigate tira do <html> o que o servidor não mandou; no 'app' quem repõe é o refresh()
+    function _onNavigated() {
+        if (_mode === 'auto') _markAuto();
+        else if (_mode !== 'app') _write(_mode);
+    }
+
     // no padrão, o `data-ozi-theme` que o app pôs no <html> é a escolha dele
     function _hostChose() {
         if (!_implicit) return false;
@@ -322,11 +347,12 @@
         var previous = _mode;
         _mode = mode;
         _implicit = false;
+        if (mode !== 'auto') _unmarkAuto();
 
         if (mode === 'app') { _start(); return; }
         if (previous === 'app') _stop();
 
-        if (mode === 'auto') _release();
+        if (mode === 'auto') { _release(); _markAuto(); }
         else _write(mode);
     }
 
@@ -352,6 +378,7 @@
     };
 
     window.OziTheme = OziTheme;
+    document.addEventListener('livewire:navigated', _onNavigated);
 
     // [9] modo declarado no markup, senão o padrão — vale até um oziConf({ themeMode }) dizer outra coisa
     var initial = root.getAttribute('data-ozi-theme-mode');

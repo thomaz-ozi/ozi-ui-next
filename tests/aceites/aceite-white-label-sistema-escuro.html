@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-ozi-theme-mode="auto">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -28,7 +28,7 @@
 <h1>Aceite white-label <small>(escuro do sistema, <code>prefers-color-scheme: dark</code>)</small></h1>
 <p>⚠️ Precisa de <code>prefers-color-scheme: dark</code> emulado: o <code>run.mjs</code> faz isso por esta
 página (<code>EMULATE_MEDIA</code>). Aberta à mão num sistema claro, o passo 0 falha de propósito.</p>
-<p>Critério: no escuro do sistema (sem <code>data-ozi-theme</code>), a regra de escuro dos componentes tem
+<p>Critério: no escuro do sistema (modo <code>auto</code>, sem <code>data-ozi-theme</code>), a regra de escuro dos componentes tem
 especificidade (0,3,0), maior que o <code>:root</code> do cliente. Mesmo assim a marca chega a todos os
 tokens de destaque, porque eles derivam da <code>--ozi-color-primary</code> em vez de redeclarar um azul.</p>
 <ul id="resultados"></ul>

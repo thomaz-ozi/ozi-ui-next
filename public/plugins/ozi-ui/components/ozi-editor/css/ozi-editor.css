@@ -169,7 +169,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-    :root:not([data-ozi-theme="light"]):not([data-bs-theme="light"]) {
+    [data-ozi-theme-mode="auto"]:not([data-ozi-theme="light"]):not([data-bs-theme="light"]) {
         --ozi-editor-bg:              var(--ozi-editor-content-bg, #1f2937);
         --ozi-editor-border:          var(--ozi-editor-content-border, #374151);
         --ozi-editor-shadow:          0 8px 20px rgba(0, 0, 0, 0.3);

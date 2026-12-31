@@ -42,12 +42,15 @@ class ThemeConfigTest extends TestCase
         }
     }
 
-    /** Quem vem da 2.x e só usa oziConf({ theme }) não muda: nada novo na página. */
-    public function test_without_a_theme_nothing_is_added(): void
+    /** O visual padrão já está nos componentes; do tema dele, só o escuro. */
+    public function test_without_a_theme_only_the_dark_file_is_added(): void
     {
         foreach (['default', '', null] as $theme) {
             config(['ozi-ui.theme' => $theme]);
-            $this->assertStringNotContainsString('themes/', (new OziAssets())->styles());
+            $css = (new OziAssets())->styles(['select']);
+            $this->assertSame(['default/dark'], $this->files($css));
+            $this->assertGreaterThan(strpos($css, 'ozi-select.css'), strpos($css, 'default/dark.css'));
+            $this->assertFileExists(__DIR__ . '/../public/plugins/ozi-ui/themes/default/dark.css');
             $this->assertStringNotContainsString('data-ozi-preset', (new OziAssets())->scripts());
             $this->assertSame('default', OziAssets::theme());
         }

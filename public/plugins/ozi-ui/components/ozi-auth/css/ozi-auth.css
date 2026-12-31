@@ -24,8 +24,8 @@
     /* — borda e foco via tokens globais — */
     --ozi-auth-border-color:        var(--ozi-border-color,       #d1d5db);
     --ozi-auth-focus-color:         var(--ozi-border-color-focus, var(--ozi-color-primary, #3b82f6));
-    --ozi-auth-focus-shadow:        0 0 0 0.2rem color-mix(in srgb, var(--ozi-auth-focus-color) 15%, transparent);
-    --ozi-auth-radius:              var(--ozi-radius-md,          0.375rem);
+    --ozi-auth-focus-shadow:        0 0 0 calc(0.2 * var(--ozi-rem, 1rem)) color-mix(in srgb, var(--ozi-auth-focus-color) 15%, transparent);
+    --ozi-auth-radius:              var(--ozi-radius-md,          calc(0.375 * var(--ozi-rem, 1rem)));
 
     /* — toggle (show/hide senha) — */
     --ozi-auth-toggle-bg:           var(--ozi-select-bg,          #ffffff);
@@ -46,7 +46,7 @@
     --ozi-auth-alert-bg:            var(--ozi-select-bg,          #ffffff);
     --ozi-auth-alert-border:        var(--ozi-border-color,       #d1d5db);
     --ozi-auth-alert-shadow:        var(--ozi-shadow-md,          0 4px 6px -1px rgba(0,0,0,0.1));
-    --ozi-auth-alert-radius:        var(--ozi-radius-md,          0.375rem);
+    --ozi-auth-alert-radius:        var(--ozi-radius-md,          calc(0.375 * var(--ozi-rem, 1rem)));
     --ozi-auth-alert-title-color:   var(--ozi-color-gray-700,     #374151);
 
     /* — estados de regras via tokens semânticos — */
@@ -85,7 +85,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-    :root:not([data-ozi-theme="light"]):not([data-bs-theme="light"]) {
+    [data-ozi-theme-mode="auto"]:not([data-ozi-theme="light"]):not([data-bs-theme="light"]) {
         --ozi-auth-toggle-bg:         #1f2937;
         --ozi-auth-toggle-border:     #374151;
         --ozi-auth-toggle-color:      #f9fafb;
@@ -174,7 +174,7 @@ input.ozi-valid   { border-color: var(--ozi-valid-border, #22c55e) !important; }
     color:            var(--ozi-auth-toggle-color);
     cursor:           pointer;
     font:             inherit;
-    font-size:        var(--ozi-font-size-sm, 0.875rem);
+    font-size:        var(--ozi-font-size-sm, calc(0.875 * var(--ozi-rem, 1rem)));
     white-space:      nowrap;
     flex-shrink:      0;
 }
@@ -207,7 +207,7 @@ input.ozi-valid   { border-color: var(--ozi-valid-border, #22c55e) !important; }
 
 .ozi-auth-caps {
     margin-top: calc(0.25 * var(--ozi-rem, 1rem));
-    font-size:  var(--ozi-font-size-xs, 0.75rem);
+    font-size:  var(--ozi-font-size-xs, calc(0.75 * var(--ozi-rem, 1rem)));
     font-weight: var(--ozi-font-weight-medium, 500);
     color:      var(--ozi-auth-toggle-color);   /* neutro legível (o amarelo do warning não tem contraste); o escuro vem junto */
 }
@@ -245,7 +245,7 @@ input.ozi-valid   { border-color: var(--ozi-valid-border, #22c55e) !important; }
     align-items: center;
     gap:         calc(0.5 * var(--ozi-rem, 1rem));
     margin-top:  calc(0.25 * var(--ozi-rem, 1rem));
-    font-size:   var(--ozi-font-size-xs, 0.75rem);
+    font-size:   var(--ozi-font-size-xs, calc(0.75 * var(--ozi-rem, 1rem)));
 }
 
 .ozi-auth-meter-bar {
@@ -309,9 +309,9 @@ input.ozi-valid   { border-color: var(--ozi-valid-border, #22c55e) !important; }
     align-items:   center;
     gap:           var(--ozi-auth-rule-gap);
     padding:       calc(0.1875 * var(--ozi-rem, 1rem)) calc(0.25 * var(--ozi-rem, 1rem));
-    font-size:     var(--ozi-font-size-sm,  0.875rem);
+    font-size:     var(--ozi-font-size-sm,  calc(0.875 * var(--ozi-rem, 1rem)));
     line-height:   1.4;
-    border-radius: var(--ozi-radius-sm, 0.25rem);
+    border-radius: var(--ozi-radius-sm, calc(0.25 * var(--ozi-rem, 1rem)));
 }
 
 .ozi-auth-dropdown-item--valid   { color: var(--ozi-auth-valid-color); }
@@ -348,7 +348,7 @@ input.ozi-valid   { border-color: var(--ozi-valid-border, #22c55e) !important; }
 }
 
 .ozi-auth-alert-title {
-    font-size:     var(--ozi-font-size-sm,    0.875rem);
+    font-size:     var(--ozi-font-size-sm,    calc(0.875 * var(--ozi-rem, 1rem)));
     font-weight:   var(--ozi-font-weight-semibold, 600);
     color:         var(--ozi-auth-alert-title-color);
     margin-bottom: calc(0.5 * var(--ozi-rem, 1rem));
@@ -367,7 +367,7 @@ input.ozi-valid   { border-color: var(--ozi-valid-border, #22c55e) !important; }
     display:     flex;
     align-items: center;
     gap:         var(--ozi-auth-rule-gap);
-    font-size:   var(--ozi-font-size-sm, 0.875rem);
+    font-size:   var(--ozi-font-size-sm, calc(0.875 * var(--ozi-rem, 1rem)));
     line-height: 1.4;
 }
 
@@ -390,7 +390,7 @@ input.ozi-valid   { border-color: var(--ozi-valid-border, #22c55e) !important; }
 /* ─── SUMMARY ───────────────────────────────────── */
 
 .ozi-auth-summary {
-    font-size:   var(--ozi-font-size-xs, 0.75rem);
+    font-size:   var(--ozi-font-size-xs, calc(0.75 * var(--ozi-rem, 1rem)));
     font-weight: var(--ozi-font-weight-medium, 500);
     margin-top:  calc(0.5 * var(--ozi-rem, 1rem));
 }
@@ -416,7 +416,7 @@ input.ozi-valid   { border-color: var(--ozi-valid-border, #22c55e) !important; }
     color:                var(--ozi-auth-badge-color);
     padding:              calc(0.0625 * var(--ozi-rem, 1rem)) calc(0.4375 * var(--ozi-rem, 1rem));
     border-radius:        var(--ozi-radius-full, 9999px);
-    font-size:            var(--ozi-font-size-xs, 0.75rem);
+    font-size:            var(--ozi-font-size-xs, calc(0.75 * var(--ozi-rem, 1rem)));
     font-weight:          var(--ozi-font-weight-medium, 500);
     line-height:          1.6;
     vertical-align:       middle;

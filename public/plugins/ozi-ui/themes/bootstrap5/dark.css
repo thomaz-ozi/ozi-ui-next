@@ -44,7 +44,7 @@
 
 /* auto — respeita preferência do sistema (sem BS5 data-attribute) */
 @media (prefers-color-scheme: dark) {
-    :root:not([data-bs-theme="light"]):not([data-ozi-theme="light"]) {
+    [data-ozi-theme-mode="auto"]:not([data-bs-theme="light"]):not([data-ozi-theme="light"]) {
         --ozi-color-white:         #212529;
         --ozi-color-gray-50:       #2b3035;
         --ozi-color-gray-100:      #343a40;

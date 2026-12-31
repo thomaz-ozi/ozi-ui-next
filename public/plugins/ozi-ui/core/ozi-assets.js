@@ -116,7 +116,7 @@
     function _themeAnchor() {
         var links = document.head.querySelectorAll('link[rel="stylesheet"]');
         for (var i = 0; i < links.length; i++) {
-            if (/\/themes\/[^\/]+\/[^\/?#]+\.css(?:[?#]|$)/.test(links[i].href || '')) return links[i];
+            if (links[i].getAttribute('data-ozi-theme-file') !== 'default' && /\/themes\/[^\/]+\/[^\/?#]+\.css(?:[?#]|$)/.test(links[i].href || '')) return links[i];
         }
         return null;
     }
@@ -229,7 +229,22 @@
         var url = base + 'shared/css/ozi-reset.css';
 
         _loadCSS(url);
+        _loadDefaultDark(base);
         if (log) console.log('[OZI:assets] shared CSS: ' + url);
+    }
+
+    /**
+     * [3.x] O escuro do visual padrão, que no Laravel vem do @oziStyles. No começo do <head>: as cores que o app
+     * escreveu continuam vencendo. Com um tema do pacote no oziConf(), ou já linkado, o escuro é o dele.
+     */
+    function _loadDefaultDark(base) {
+        var conf = window.OziConf && window.OziConf.get ? window.OziConf.get() : {};
+        if (conf.theme === 'bootstrap5' || conf.theme === 'tailwind' || _themeAnchor()) return;
+        var link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.setAttribute('data-ozi-theme-file', 'default');
+        link.href = base + 'themes/default/dark.css';
+        document.head.insertBefore(link, document.head.firstChild);
     }
 
     /* ─────────────────────────────────────────────

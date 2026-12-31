@@ -16,7 +16,7 @@
     --ozi-color-gray-900: #faf6f0;
 }
 @media (prefers-color-scheme: dark) {
-    :root:not([data-ozi-theme="light"]) {
+    [data-ozi-theme-mode="auto"]:not([data-ozi-theme="light"]) {
         --ozi-color-primary: #fb923c;
         --ozi-color-primary-hover: #fdba74;
         --ozi-color-success: #22c55e;

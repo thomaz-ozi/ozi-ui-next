@@ -53,7 +53,8 @@ desliga o repetido; o HTML das folhas não muda.</p>
             check('4 ida e volta não acumula folha', nos().length === 6 && ligados('bootstrap5') === 3 && ligados('tailwind') === 0, nos().length);
 
             oziConf({ theme: 'default' }); await espera(50);
-            check('5 o tema default não tem arquivo: tudo desligado', ligados() === 0 && primaria() !== 'rgb(1, 2, 3)', primaria());
+            await ate(function () { return ligados('default') === 1; });
+            check('5 o tema default só tem o escuro', ligados() === 1 && ligados('default') === 1 && /default\/dark\.css\?v=9$/.test(nos('default')[0].href) && primaria() !== 'rgb(1, 2, 3)', primaria());
             oziConf({ theme: 'bootstrap5' }); await espera(50);
 
             var meu = document.createElement('link');
@@ -77,7 +78,7 @@ desliga o repetido; o HTML das folhas não muda.</p>
             await ate(function () { return gemeo().length === 1 && ligados('tailwind') === 2; });
             check('9 com o Tailwind 4, só o overrides vai para a camada', gemeo().length === 1 && /tailwind\/overrides/.test(gemeo()[0].getAttribute('data-ozi-css')) && ligados('tailwind') === 2, gemeo().length + ' ' + ligados('tailwind'));
             oziConf({ theme: 'default' }); await espera(300);
-            check('10 a troca de tema tira também a folha da camada', gemeo().length === 0 && ligados() === 0, gemeo().length + ' ' + ligados());
+            check('10 a troca de tema tira também a folha da camada', gemeo().length === 0 && ligados() === 1, gemeo().length + ' ' + ligados());
 
             // sem Tailwind 4, a folha que o servidor pôs na camada volta a ser <link>, e a antiga só sai com a nova carregada
             document.documentElement.style.removeProperty('--spacing');
@@ -92,6 +93,15 @@ desliga o repetido; o HTML das folhas não muda.</p>
             oziConf({ theme: 'default' });
 
             check('11 o HTML das folhas do servidor não mudou', nos('bootstrap5').map(function (x) { return x.outerHTML; }).join('') === html);
+            // config sem tema (só o escuro do padrão) e oziConf({ theme }): o app é que linka o CSS do tema, como na 2.x
+            nos().forEach(function (x) { x.remove(); });
+            var esc = document.createElement('link'); esc.rel = 'stylesheet'; esc.setAttribute('data-ozi-theme-file', 'default');
+            esc.href = '../plugins/ozi-ui/themes/default/dark.css?v=9'; document.head.appendChild(esc);
+            await ate(function () { return esc.sheet; });
+            oziConf({ theme: 'bootstrap5' }); await espera(100);
+            check('11b do padrão para o Bootstrap: o escuro do padrão sai e nada é baixado', nos().length === 1 && esc.sheet.disabled, nos().length);
+            oziConf({ theme: 'custom' }); await espera(50);
+            check('11c num tema do app, o escuro do padrão fica de base', nos().length === 1 && !esc.sheet.disabled);
             OZI.hooks.afterRender.run(document.documentElement);
             check('12 nenhum aviso de atributo desconhecido', !avisos.some(function (a) { return /theme-file|preset/.test(a); }), avisos.join(' | '));
         } catch (e) { check('sem exceção', false, e && e.stack); }

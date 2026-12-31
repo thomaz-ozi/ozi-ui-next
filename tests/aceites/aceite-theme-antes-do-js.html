@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>OZI-UI 3.x — Aceite: sistema escuro, página clara, com e sem JS</title>
+<style>.pass { color: #15803d; } .fail { color: #b91c1c; } iframe { width: 600px; height: 420px; border: 1px solid #ccc; }</style>
+</head>
+<body>
+<h1>OZI-UI 3.x — o sistema escuro só vale no modo <code>auto</code></h1>
+<p>⚠️ Precisa de <code>prefers-color-scheme: dark</code> emulado (o <code>run.mjs</code> faz isso).</p>
+<p>Critério: num sistema escuro, a página clara tem campos claros sem JS, antes do JS, enquanto ele carrega e depois, nos três
+temas. Com <code>data-ozi-theme-mode="auto"</code> no <code>&lt;html&gt;</code>, o sistema manda, também sem JS.</p>
+<ul id="resultados"></ul>
+<div id="veredito">rodando…</div>
+<div id="quadros"></div>
+<script>
+    var ruins = 0, n = 0, $ = function (id) { return document.getElementById(id); };
+    var espera = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    function check(nome, ok, extra) {
+        n++; if (!ok) ruins++;
+        var li = document.createElement('li'); li.className = ok ? 'pass' : 'fail';
+        li.textContent = (ok ? '✓ ' : '✗ ') + nome + (extra !== undefined && extra !== '' ? ' — ' + extra : ''); $('resultados').appendChild(li);
+    }
+    var P = '../plugins/ozi-ui/', TEMAS = { 'default': ['dark'], bootstrap5: ['tokens', 'overrides', 'dark'], tailwind: ['tokens', 'overrides', 'dark'] };
+    var CSS = ['shared/css/ozi-reset', 'modules/ozi-validate/css/ozi-validate', 'components/ozi-select/css/ozi-select', 'components/ozi-autocomplete/css/ozi-autocomplete',
+        'components/ozi-editor/css/ozi-editor', 'components/ozi-auth/css/ozi-auth', 'components/ozi-check/css/ozi-check'];
+    var CAMPOS = '<input class="ozi-input" value="a"><div class="ozi-select-control">a</div><div class="ozi-select-dropdown" style="display:block;position:static"><div class="ozi-select-option">a</div></div>'
+        + '<input class="ozi-input ozi-autocomplete-input" value="a"><div class="ozi-editor-wrap"><div class="ozi-editor-toolbar">a</div><div class="ozi-editor-content">a</div></div>';
+
+    // como o @oziStyles escreve: componentes e depois o tema
+    function quadro(tema, atributos, js, corpo) {
+        var f = document.createElement('iframe'), feito = new Promise(function (r) { f.onload = r; });
+        f.srcdoc = '<!doctype html><html ' + atributos + '><head>' + CSS.map(function (c) { return '<link rel="stylesheet" href="' + P + c + '.css">'; }).join('')
+            + TEMAS[tema].map(function (c) { return '<link rel="stylesheet" data-ozi-theme-file="' + tema + '" href="' + P + 'themes/' + tema + '/' + c + '.css">'; }).join('')
+            + (corpo ? '<style>:root{--bs-body-color:#dee2e6}</style>' : '')   // o Bootstrap escuro troca a cor do texto
+            + '</head><body style="' + (corpo || 'background:#fff;color:#111827') + '">' + CAMPOS + (js || '') + '</body></html>';
+        $('quadros').appendChild(f);
+        return feito.then(function () { return f; });
+    }
+    function rgba(c) {
+        var m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/.exec(c); if (m) return [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]];
+        m = /color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.]+))?/.exec(c); return m ? [m[1] * 255, m[2] * 255, m[3] * 255, m[4] === undefined ? 1 : +m[4]] : [0, 0, 0, 0];
+    }
+    function lum(c) { var x = rgba(c).slice(0, 3).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * x[0] + 0.7152 * x[1] + 0.0722 * x[2]; }
+    var ALVOS = ['.ozi-input', '.ozi-select-control', '.ozi-select-option', '.ozi-autocomplete-input', '.ozi-editor-toolbar', '.ozi-editor-content'];
+    // [campo, luminância do fundo que aparece, contraste do texto]
+    function cores(f) {
+        var w = f.contentWindow;
+        return ALVOS.map(function (a) {
+            var e = w.document.querySelector(a), t = lum(w.getComputedStyle(e).color), b = e;
+            while (b && rgba(w.getComputedStyle(b).backgroundColor)[3] < 0.5) b = b.parentElement;
+            var l = b ? lum(w.getComputedStyle(b).backgroundColor) : 1;
+            return [a, l, (Math.max(l, t) + 0.05) / (Math.min(l, t) + 0.05)];
+        });
+    }
+    var claro = function (f) { return cores(f).filter(function (c) { return c[1] < 0.5 || c[2] < 4.5; }).map(function (c) { return c[0] + ' ' + c[1].toFixed(2) + '/' + c[2].toFixed(1); }).join(' | '); };
+    var escuro = function (f) { return cores(f).filter(function (c) { return c[1] > 0.18 || c[2] < 4.5; }).map(function (c) { return c[0] + ' ' + c[1].toFixed(2) + '/' + c[2].toFixed(1); }).join(' | '); };
+    function tokens(f) {
+        var w = f.contentWindow, nomes = {}, out = {}, css = w.getComputedStyle(w.document.documentElement);
+        (function anda(regras) { [].forEach.call(regras, function (r) { if (r.cssRules) anda(r.cssRules); (r.cssText.match(/--ozi-[a-z0-9-]+/g) || []).forEach(function (x) { nomes[x] = 1; }); }); })(
+            [].concat.apply([], [].map.call(w.document.styleSheets, function (s) { return [].slice.call(s.cssRules); })));
+        Object.keys(nomes).forEach(function (x) { out[x] = css.getPropertyValue(x).trim(); });
+        return out;
+    }
+    var difere = function (a, b) { return Object.keys(a).filter(function (k) { return a[k] !== b[k]; }); };
+
+    // a cada quadro desenhado, desde antes do ozi.js: algum campo escureceu?
+    var AMOSTRA = '<script>window.escuros=[];(function v(){["ozi-input","ozi-select-control","ozi-editor-content"].forEach(function(c){var m=/(\\d+), (\\d+), (\\d+)/.exec(getComputedStyle(document.querySelector("."+c)).backgroundColor);if(m&&+m[1]<128)escuros.push(c+"@"+Math.round(performance.now()))});window.amostras=(window.amostras||0)+1;requestAnimationFrame(v)})()<\/script>';
+    var OZI_JS = function (conf) { return AMOSTRA + '<script src="' + P + 'ozi.js"><\/script><script>oziConf(' + JSON.stringify(conf) + ');OZI.ready(function(){window.pronto=true})<\/script>'; };
+    var pronto = async function (f) { for (var i = 0; i < 100 && !f.contentWindow.pronto; i++) await espera(50); await espera(250); };
+
+    (async function () {
+        try {
+            check('0 premissa: sistema emulado em escuro', matchMedia('(prefers-color-scheme: dark)').matches);
+            for (var tema of Object.keys(TEMAS)) {
+                var sem = await quadro(tema, ''), fixo = await quadro(tema, 'data-ozi-theme="light"');
+                if (tema === 'default') check('0 premissa: o quadro também vê o sistema escuro', sem.contentWindow.matchMedia('(prefers-color-scheme: dark)').matches);
+                check(tema + ': 1 sem JS, campos claros e legíveis', !claro(sem), claro(sem));
+                var d = difere(tokens(sem), tokens(fixo));
+                check(tema + ': 2 sem JS, todo token --ozi-* é o do claro', !d.length && Object.keys(tokens(sem)).length > 60, d.slice(0, 4).join(' '));
+
+                var com = await quadro(tema, '', OZI_JS({ theme: tema, plugins: ['select', 'editor', 'autocomplete'], lang: 'pt-BR' }));
+                await pronto(com);
+                var w = com.contentWindow;
+                check(tema + ': 3 nenhum campo pisca escuro enquanto o JS carrega', w.amostras > 5 && !w.escuros.length, w.amostras + ' amostras ' + w.escuros.slice(0, 3).join(' '));
+                check(tema + ': 4 depois do JS, claro', w.document.documentElement.getAttribute('data-ozi-theme') === 'light' && !claro(com), claro(com));
+
+                // o modo auto é do sistema
+                var auto = await quadro(tema, 'data-ozi-theme-mode="auto"', '', 'background:#111827;color:#f9fafb');
+                check(tema + ': 5 auto no <html>, sem JS: segue o sistema, legível', !escuro(auto), escuro(auto));
+                var autoClaro = await quadro(tema, 'data-ozi-theme-mode="auto" data-ozi-theme="light"');
+                check(tema + ': 6 auto com data-ozi-theme="light": o atributo vence', !claro(autoClaro), claro(autoClaro));
+
+                // o atributo liga o escuro, e tudo fica legível
+                var esc = await quadro(tema, 'data-ozi-theme="dark"', '', 'background:#111827;color:#f9fafb');
+                check(tema + ': 7 data-ozi-theme="dark": escuro e legível', !escuro(esc), escuro(esc));
+            }
+
+            // oziConf({ themeMode }) e o wire:navigate, que tira do <html> os atributos que o servidor não mandou
+            var f = await quadro('default', '', OZI_JS({ themeMode: 'auto', plugins: ['select'], lang: 'pt-BR' }), 'background:#111827;color:#f9fafb');
+            await pronto(f); w = f.contentWindow; var h = w.document.documentElement;
+            check('8 oziConf auto: segue o sistema', !escuro(f) && w.OZI.theme.current() === 'dark', escuro(f));
+            var navega = function () { [].slice.call(h.attributes).forEach(function (a) { h.removeAttribute(a.name); }); w.document.dispatchEvent(new w.Event('livewire:navigated')); };
+            navega(); await espera(200);
+            check('9 e continua depois do wire:navigate', !escuro(f), escuro(f));
+            w.oziConf({ themeMode: 'dark' }); navega(); await espera(200);
+            check('10 o escuro fixo também continua', h.getAttribute('data-ozi-theme') === 'dark' && !escuro(f), escuro(f));
+            w.document.body.style.cssText = 'background:#fff;color:#111827';
+            w.oziConf({ themeMode: 'app' }); await espera(300);
+            check('11 de volta ao app: nenhum resto do auto', !h.hasAttribute('data-ozi-theme-mode') && h.getAttribute('data-ozi-theme') === 'light' && !claro(f), claro(f));
+
+            // sem PHP: o ozi.js traz o escuro do visual padrão
+            f = document.createElement('iframe');
+            f.srcdoc = '<!doctype html><html><head><style>[data-ozi-theme="dark"]{--ozi-color-gray-600:rgb(9, 9, 9)}</style></head><body style="background:#111827;color:#f9fafb">' + CAMPOS
+                + '<script src="' + P + 'ozi.js"><\/script><script>oziConf({plugins:["select","editor","autocomplete"],lang:"pt-BR"});OZI.ready(function(){window.pronto=true})<\/script></body></html>';
+            $('quadros').appendChild(f); await new Promise(function (r) { f.onload = r; }); await pronto(f);
+            check('12 sem PHP, página escura: campos escuros e legíveis', !escuro(f), escuro(f));
+            check('13 e a cor que o app escreveu no <head> continua vencendo', f.contentWindow.getComputedStyle(f.contentDocument.documentElement).getPropertyValue('--ozi-color-gray-600').trim() === 'rgb(9, 9, 9)');
+        } catch (e) { check('sem exceção', false, e && e.stack); }
+        $('veredito').textContent = (ruins ? '✗' : '✓') + ' ACEITE theme antes do JS: ' + (ruins ? 'FALHOU (' + ruins + '/' + n + ')' : 'PASSOU');
+    })();
+</script>
+</body>
+</html>

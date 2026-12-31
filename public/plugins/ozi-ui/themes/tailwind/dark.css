@@ -78,7 +78,7 @@
 
 /* auto — respeita preferência do sistema (paridade com o bloco .dark acima) */
 @media (prefers-color-scheme: dark) {
-    :root:not(.light):not([data-ozi-theme="light"]) {
+    [data-ozi-theme-mode="auto"]:not(.light):not([data-ozi-theme="light"]) {
         --ozi-feedback-color:       var(--color-red-400, #f87171);  /* texto da mensagem de erro */
 
         --ozi-color-white:          #111827;  /* gray-900 */

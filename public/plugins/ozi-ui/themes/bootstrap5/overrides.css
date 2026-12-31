@@ -35,7 +35,7 @@
 .ozi-select-control,
 .ozi-autocomplete-input {
     width:            100%;
-    padding:          .375rem .75rem;
+    padding:          calc(0.375 * var(--ozi-rem, 1rem)) calc(0.75 * var(--ozi-rem, 1rem));
     font-size:        var(--ozi-font-size-base);
     font-weight:      400;
     line-height:      1.5;
@@ -52,11 +52,14 @@
    ações lado a lado); o block anterior empilhava esse layout. */
 .ozi-autocomplete-input { display: block; }
 
+/* [3.x] cada um com o seu token: os dois partem do --ozi-radius-md */
+.ozi-select-control { border-radius: var(--ozi-select-radius); }
+
 .ozi-select-control:focus,
 .ozi-autocomplete-input:focus {
     border-color: var(--ozi-border-color-focus);
     outline:      0;
-    box-shadow:   0 0 0 .25rem color-mix(in srgb, var(--ozi-color-primary) 25%, transparent);
+    box-shadow:   0 0 0 calc(0.25 * var(--ozi-rem, 1rem)) color-mix(in srgb, var(--ozi-color-primary) 25%, transparent);
 }
 
 /* oziEditor alinhado ao .form-control */
@@ -69,13 +72,13 @@
     background-color: var(--ozi-editor-content-bg);
     border:           var(--ozi-border-width) solid var(--ozi-border-color);
     border-radius:    0 0 var(--ozi-radius-md) var(--ozi-radius-md);
-    padding:          .375rem .75rem;
+    padding:          calc(0.375 * var(--ozi-rem, 1rem)) calc(0.75 * var(--ozi-rem, 1rem));
 }
 
 .ozi-editor-content:focus {
     border-color: var(--ozi-border-color-focus);
     outline:      0;
-    box-shadow:   0 0 0 .25rem color-mix(in srgb, var(--ozi-color-primary) 25%, transparent);
+    box-shadow:   0 0 0 calc(0.25 * var(--ozi-rem, 1rem)) color-mix(in srgb, var(--ozi-color-primary) 25%, transparent);
 }
 
 /* ─── TOOLBAR DO EDITOR — alinhado ao BS5 ───────────── */
@@ -85,14 +88,14 @@
     border:        var(--ozi-border-width) solid var(--ozi-border-color);
     border-bottom: none;
     border-radius: var(--ozi-radius-md) var(--ozi-radius-md) 0 0;
-    padding:       .25rem .5rem;
+    padding:       calc(0.25 * var(--ozi-rem, 1rem)) calc(0.5 * var(--ozi-rem, 1rem));
     display:       flex;
     flex-wrap:     wrap;
-    gap:           .25rem;
+    gap:           calc(0.25 * var(--ozi-rem, 1rem));
 }
 
 .ozi-editor-btn {
-    padding:       .25rem .5rem;
+    padding:       calc(0.25 * var(--ozi-rem, 1rem)) calc(0.5 * var(--ozi-rem, 1rem));
     background:    transparent;
     border:        1px solid transparent;
     border-radius: var(--ozi-radius-sm);
@@ -118,22 +121,24 @@
     min-width:     100%;
     margin-top:    2px;
 }
+.ozi-select-dropdown       { border-radius: var(--ozi-select-radius); }
+.ozi-autocomplete-dropdown { border-radius: var(--ozi-autocomplete-dropdown-radius); }
 
 .ozi-select-option {
-    padding:     .375rem .75rem;
+    padding:     calc(0.375 * var(--ozi-rem, 1rem)) calc(0.75 * var(--ozi-rem, 1rem));
     cursor:      pointer;
     font-size:   var(--ozi-font-size-base);
     transition:  background .1s ease;
     display:     flex;
     align-items: center;
-    gap:         .5rem;
+    gap:         calc(0.5 * var(--ozi-rem, 1rem));
 }
 .ozi-select-option:hover     { background: var(--ozi-color-gray-100); }
 .ozi-select-option.is-selected { background: var(--ozi-color-primary-light); color: var(--ozi-select-selected-color); }
 
 .ozi-select-search {
     width:         100%;
-    padding:       .375rem .75rem;
+    padding:       calc(0.375 * var(--ozi-rem, 1rem)) calc(0.75 * var(--ozi-rem, 1rem));
     border:        none;
     border-bottom: var(--ozi-border-width) solid var(--ozi-border-color);
     outline:       none;
@@ -143,8 +148,8 @@
 .ozi-select-tag {
     display:       inline-flex;
     align-items:   center;
-    gap:           .25rem;
-    padding:       .125rem .5rem;
+    gap:           calc(0.25 * var(--ozi-rem, 1rem));
+    padding:       calc(0.125 * var(--ozi-rem, 1rem)) calc(0.5 * var(--ozi-rem, 1rem));
     background:    var(--ozi-color-primary-light);
     color:         var(--ozi-color-primary);
     border-radius: var(--ozi-radius-full);
@@ -183,5 +188,5 @@
 .ozi-editor-wrap.is-invalid .ozi-editor-content:focus,
 .ozi-editor-wrap.ozi-invalid .ozi-editor-content:focus {
     border-color: var(--ozi-color-danger);
-    box-shadow:   0 0 0 .25rem color-mix(in srgb, var(--ozi-color-danger) 25%, transparent);
+    box-shadow:   0 0 0 calc(0.25 * var(--ozi-rem, 1rem)) color-mix(in srgb, var(--ozi-color-danger) 25%, transparent);
 }

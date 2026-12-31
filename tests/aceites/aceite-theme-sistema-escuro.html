@@ -56,6 +56,8 @@ mantém editor, select, check e validate CLAROS mesmo com o sistema escuro; o ap
         var c = [m[1], m[2], m[3]].map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
         return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
     }
+    // o tom é do tema (o dark.css do visual padrão usa o gray-50)
+    function escuro(hex) { return hex === '#1f2937' || hex === '#111827'; }
     function selectBg() {
         return getComputedStyle(document.querySelector('[data-ozi-select="tema"] .ozi-select-control')).backgroundColor;
     }
@@ -101,7 +103,7 @@ mantém editor, select, check e validate CLAROS mesmo com o sistema escuro; o ap
             todos = check('2. app escuro → dark', attr() === 'dark', attr()) && todos;
             await wait(250);   // .ozi-select-control tem transition de 150 ms no background-color
             todos = check('2. editor e select escuros',
-                rootVar('--ozi-editor-bg') === '#1f2937' && lum(selectBg()) < 0.18, selectBg()) && todos;
+                escuro(rootVar('--ozi-editor-bg')) && lum(selectBg()) < 0.18, selectBg()) && todos;
             document.body.classList.remove('dark-mode');
             await wait(250);
 
@@ -111,7 +113,7 @@ mantém editor, select, check e validate CLAROS mesmo com o sistema escuro; o ap
             todos = check('3. auto: atributo removido', attr() === null, attr()) && todos;
             await wait(250);
             todos = check('3. auto + sistema escuro: editor escuro (como sempre foi)',
-                rootVar('--ozi-editor-bg') === '#1f2937', rootVar('--ozi-editor-bg')) && todos;
+                escuro(rootVar('--ozi-editor-bg')), rootVar('--ozi-editor-bg')) && todos;
             todos = check('3. auto + sistema escuro: select escuro (escuro próprio, v1.5.0 do CSS)',
                 lum(selectBg()) < 0.18, selectBg()) && todos;
             todos = check('3. auto: check e validate no escuro do sistema',

@@ -77,7 +77,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-    :root:not([data-ozi-theme="light"]):not([data-bs-theme="light"]) {
+    [data-ozi-theme-mode="auto"]:not([data-ozi-theme="light"]):not([data-bs-theme="light"]) {
         --ozi-autocomplete-dropdown-bg:         #1f2937;
         --ozi-autocomplete-dropdown-border:     1px solid #374151;
         --ozi-autocomplete-option-color:        #f9fafb;

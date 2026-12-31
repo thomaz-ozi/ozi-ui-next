@@ -963,10 +963,14 @@
      *
      * O @oziStyles escreve o CSS do tema do config com data-ozi-theme-file="<tema>". Aqui só se corrige o que o PHP não
      * tem como saber: um oziConf({ theme }) diferente na página (desliga os do config e traz os do outro tema) e o mesmo
-     * arquivo linkado à mão (o do app fica, o repetido é desligado). Sem o atributo na página, nada acontece: quem só
-     * usa oziConf({ theme }) continua linkando o CSS. O HTML não muda, para o wire:navigate não repetir as folhas.
+     * arquivo linkado à mão (o do app fica, o repetido é desligado). O tema 'default' só tem o dark.css (o claro
+     * dele já é o dos componentes); quem só usa oziConf({ theme }) continua linkando o CSS do tema. O HTML não muda, para o wire:navigate não repetir as folhas.
      * ───────────────────────────────────────────── */
-    var THEME_FILES = ['bootstrap5', 'tailwind'];
+    var THEME_FILES = {   // = OziAssets::THEME_FILES
+        'default':  ['dark'],
+        bootstrap5: ['tokens', 'overrides', 'dark'],
+        tailwind:   ['tokens', 'overrides', 'dark']
+    };
 
     function _path(url) { return String(url || '').split(/[?#]/)[0]; }
 
@@ -975,15 +979,18 @@
         var all   = Array.prototype.slice.call(document.querySelectorAll('[data-ozi-theme-file]'));
         if (!all.length) return;
         var theme = (_conf || _defaults).theme;
+        if (!THEME_FILES[theme]) theme = 'default';   // o tema do app parte do visual padrão
         var mine  = function (t) { return all.filter(function (n) { return n.getAttribute('data-ozi-theme-file') === t; }); };
 
-        if (THEME_FILES.indexOf(theme) > -1 && !mine(theme).length) {
-            var from = all[0].getAttribute('data-ozi-theme-file'), last = all[all.length - 1];
-            mine(from).forEach(function (n) {
+        // do 'default' (config sem tema) não se traz nada: quem só usa oziConf({ theme }) linka o CSS dele
+        var from = all.filter(function (n) { return n.getAttribute('data-ozi-theme-file') !== 'default'; })[0];
+        if (from && !mine(theme).length) {
+            var last = all[all.length - 1], model = _cssUrl(from);
+            THEME_FILES[theme].forEach(function (name) {
                 var link = document.createElement('link');
                 link.rel = 'stylesheet';
                 link.setAttribute('data-ozi-theme-file', theme);
-                link.href = _cssUrl(n).replace('/themes/' + from + '/', '/themes/' + theme + '/');
+                link.href = model.replace(/\/themes\/[^\/]+\/[^\/?#]+\.css/, '/themes/' + theme + '/' + name + '.css');
                 last.after(link);
                 last = link;
                 all.push(link);

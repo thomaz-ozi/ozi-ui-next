@@ -42,17 +42,17 @@
     --ozi-color-gray-900:       #111827;
 
     --ozi-font-family:          ui-sans-serif, system-ui, sans-serif;
-    --ozi-font-size-xs:         0.75rem;
-    --ozi-font-size-sm:         0.875rem;
-    --ozi-font-size-base:       1rem;
+    --ozi-font-size-xs:         calc(0.75 * var(--ozi-rem));
+    --ozi-font-size-sm:         calc(0.875 * var(--ozi-rem));
+    --ozi-font-size-base:       var(--ozi-rem);
 
     --ozi-border-width:         1px;
     --ozi-border-color:         #e5e7eb;   /* gray-200 */
     --ozi-border-color-focus:   var(--ozi-color-primary);   /* blue-500 */
 
-    --ozi-radius-sm:            0.125rem;  /* rounded-sm */
-    --ozi-radius-md:            0.375rem;  /* rounded    */
-    --ozi-radius-lg:            0.5rem;    /* rounded-lg */
+    --ozi-radius-sm:            calc(0.125 * var(--ozi-rem));  /* rounded-sm */
+    --ozi-radius-md:            calc(0.375 * var(--ozi-rem));  /* rounded    */
+    --ozi-radius-lg:            calc(0.5 * var(--ozi-rem));    /* rounded-lg */
     --ozi-radius-full:          9999px;    /* rounded-full */
 
     --ozi-shadow-md:            0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -1px rgba(0,0,0,0.06);
@@ -67,7 +67,7 @@
     --ozi-select-bg:            #ffffff;
     --ozi-select-border:        #e5e7eb;
     --ozi-select-border-focus:  var(--ozi-color-primary);
-    --ozi-select-radius:        0.375rem;
+    --ozi-select-radius:        var(--ozi-radius-md);
     --ozi-select-option-hover-bg:   #f3f4f6;
     --ozi-select-option-selected-bg:var(--ozi-color-primary-light);
     /* [3.x B23] usados pelo ozi-select e antes só pelo valor de reserva do var() */
@@ -139,5 +139,5 @@
     --ozi-feedback-color:       var(--color-red-600, #dc2626);  /* texto da mensagem de erro */
     --ozi-valid-color:          #22c55e;
     --ozi-valid-border:         #22c55e;
-    --ozi-feedback-font-size:   0.875rem;
+    --ozi-feedback-font-size:   calc(0.875 * var(--ozi-rem));
 }

@@ -4,8 +4,12 @@ namespace OziUI\Core;
 
 class OziAssets
 {
-    /** Temas do pacote com CSS próprio (themes/<tema>/). O 'default' já é o visual dos componentes; o de um tema seu, você linka. */
-    private const THEME_FILES = ['bootstrap5', 'tailwind'];
+    /** Os arquivos de themes/<tema>/. O 'default' já é o visual dos componentes, e só falta o escuro; o de um tema seu, você linka. */
+    private const THEME_FILES = [
+        'default'    => ['dark'],
+        'bootstrap5' => ['tokens', 'overrides', 'dark'],
+        'tailwind'   => ['tokens', 'overrides', 'dark'],
+    ];
 
     protected string $base;
     protected string $version;
@@ -377,14 +381,12 @@ class OziAssets
     protected function themeStyles(bool $layer): array
     {
         $theme = self::theme();
-        if (!in_array($theme, self::THEME_FILES, true)) return [];
-
         return array_map(function (string $name) use ($theme, $layer) {
             $url = $this->url("themes/{$theme}/{$name}.css");
             return $layer && $name === 'overrides'
                 ? $this->layeredStyle($url, $theme)
                 : '<link rel="stylesheet" data-ozi-theme-file="' . $theme . '" href="' . $url . '">';
-        }, ['tokens', 'overrides', 'dark']);
+        }, self::THEME_FILES[$theme] ?? []);
     }
 
     /**

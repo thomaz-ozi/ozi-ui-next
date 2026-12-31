@@ -105,7 +105,7 @@ reagem ao atributo.</p>
             todos = check('2. body.dark-mode → data-ozi-theme="dark" (observer, sem código do app)', attr() === 'dark', attr()) && todos;
             await wait(250);   // .ozi-select-control tem transition de 150 ms no background-color
             todos = check('2. [OZI-09] select escuro sem tema linkado', lum(selectBg()) < 0.18, selectBg()) && todos;
-            todos = check('2. editor escuro (--ozi-editor-bg)', rootVar('--ozi-editor-bg') === '#1f2937', rootVar('--ozi-editor-bg')) && todos;
+            todos = check('2. editor escuro (--ozi-editor-bg)', ['#1f2937', '#111827'].indexOf(rootVar('--ozi-editor-bg')) > -1, rootVar('--ozi-editor-bg')) && todos;
             todos = check('2. check: opacidade do escuro (.35) — o bloco antes era CSS inválido',
                 rootVar('--ozi-check-disabled-opacity') === '.35', rootVar('--ozi-check-disabled-opacity')) && todos;
             todos = check('2. validate: ícone do escuro (#f87171)', rootVar('--ozi-icon-invalid').indexOf('f87171') !== -1) && todos;

@@ -33,7 +33,7 @@
 Critérios, os mesmos do prompt oficial da página "Temas e skins":</p>
 <ol class="info">
     <li><b>Forma:</b> só os seletores <code>:root</code> (tokens.css) e <code>[data-ozi-theme="dark"]</code> +
-        <code>@media (prefers-color-scheme: dark) { :root:not([data-ozi-theme="light"]) }</code> (dark.css); só
+        <code>@media (prefers-color-scheme: dark) { [data-ozi-theme-mode="auto"]:not([data-ozi-theme="light"]) }</code> (dark.css); só
         propriedades <code>--ozi-*</code>; nenhum valor vazio.</li>
     <li><b>Só token com efeito:</b> todo token declarado é lido por algum CSS do pacote (direto ou via outro token).</li>
     <li><b>Escuro coerente:</b> os dois blocos do dark.css declaram os mesmos tokens com os mesmos valores.</li>
@@ -186,7 +186,7 @@ Critérios, os mesmos do prompt oficial da página "Temas e skins":</p>
             Array.prototype.forEach.call(regras(txt['dark.css']), function (r) {
                 if (r.selectorText === '[data-ozi-theme="dark"]') blocoAttr = lerBloco(r, 'dark.css [data-ozi-theme]');
                 else if (r.media && /prefers-color-scheme:\s*dark/.test(r.media.mediaText) && r.cssRules.length === 1 &&
-                         r.cssRules[0].selectorText === ':root:not([data-ozi-theme="light"])') blocoMedia = lerBloco(r.cssRules[0], 'dark.css @media');
+                         r.cssRules[0].selectorText === '[data-ozi-theme-mode="auto"]:not([data-ozi-theme="light"])') blocoMedia = lerBloco(r.cssRules[0], 'dark.css @media');
                 else problemasForma.push('dark.css: regra não permitida "' + (r.selectorText || r.cssText.slice(0, 60)) + '"');
             });
             // texto cru: declarações que o CSSOM jogou fora (sintaxe quebrada) e propriedades fora do padrão

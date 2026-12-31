@@ -13,7 +13,7 @@
 
 /* auto — respeita preferência do sistema */
 @media (prefers-color-scheme: dark) {
-    :root:not([data-ozi-theme="light"]) {
+    [data-ozi-theme-mode="auto"]:not([data-ozi-theme="light"]) {
         --ozi-color-white:          #1f2937;
         --ozi-color-gray-50:        #111827;
         --ozi-color-gray-100:       #1f2937;

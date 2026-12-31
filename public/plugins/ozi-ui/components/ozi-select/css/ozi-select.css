@@ -146,7 +146,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-    :root:not([data-ozi-theme="light"]):not([data-bs-theme="light"]) {
+    [data-ozi-theme-mode="auto"]:not([data-ozi-theme="light"]):not([data-bs-theme="light"]) {
         --ozi-select-bg:                var(--ozi-color-gray-100,        #1f2937);
         --ozi-select-search-bg:         var(--ozi-color-gray-100,        #1f2937);
         --ozi-select-border-color:      var(--ozi-select-border, var(--ozi-border-color, #4b5563));

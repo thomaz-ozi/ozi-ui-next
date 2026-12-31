@@ -84,7 +84,7 @@ label:has(.ozi-check-disabled) {
 }
 
 @media (prefers-color-scheme: dark) {
-    :root:not([data-ozi-theme="light"]):not([data-bs-theme="light"]) {
+    [data-ozi-theme-mode="auto"]:not([data-ozi-theme="light"]):not([data-bs-theme="light"]) {
         --ozi-check-disabled-opacity: .35;
     }
 }

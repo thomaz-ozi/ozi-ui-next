@@ -144,6 +144,6 @@
  *
  * ## dark.css
  *
- * Use @media (prefers-color-scheme: dark) para suporte automático,
- * ou [data-ozi-theme="dark"] para controle manual via JavaScript.
+ * Use [data-ozi-theme="dark"], que o OZI escreve no <html> conforme a página, e, para o modo 'auto' (segue o
+ * sistema), @media (prefers-color-scheme: dark) { [data-ozi-theme-mode="auto"]:not([data-ozi-theme="light"]) { … } }.
  */

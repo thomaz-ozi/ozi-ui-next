@@ -41,7 +41,8 @@ Use `theme: 'default' | 'bootstrap5' | 'tailwind'` para partir de um preset.
 - **classMap:** só é preciso mapear os tokens que os seus componentes usam.
   Referência de tokens e uso por plugin: `ozi-ui-docs/dev/_meta/classMap-tokens.md`.
 - **dark.css:** mantenha os dois blocos (`[data-ozi-theme="dark"]` e
-  `@media (prefers-color-scheme: dark)`) com os mesmos remapeamentos.
+  `@media (prefers-color-scheme: dark)`) com os mesmos remapeamentos. O do sistema só vale com
+  `[data-ozi-theme-mode="auto"]` no seletor: sem isso, uma página clara num sistema escuro mostra campos escuros.
 
 ## Referências prontas
 

@@ -17,7 +17,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-    :root:not([data-ozi-theme="light"]) {
+    [data-ozi-theme-mode="auto"]:not([data-ozi-theme="light"]) {
         /* Primary must be light: button text is the dark background */
         --ozi-color-primary: #cbd5e1;
         --ozi-color-primary-hover: #e2e8f0;

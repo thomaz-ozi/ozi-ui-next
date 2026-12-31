@@ -326,6 +326,10 @@ listed where they changed.
 - **The components follow your page, not the operating system** (3.0): the default of `themeMode` is now `'app'` (it was
   `'auto'`). A light page on a dark Windows used to show dark components; now they are light. To keep the 2.x behavior:
   `oziConf({ themeMode: 'auto' })`. A `data-ozi-theme="dark"` that your app writes on `<html>` still wins.
+  - The same without JavaScript and before it runs: the dark of the operating system now needs `data-ozi-theme-mode="auto"` on
+    `<html>` (`oziConf({ themeMode: 'auto' })` writes it, and it survives `wire:navigate`, as do `'light'` and `'dark'`). A theme
+    of yours with `@media (prefers-color-scheme: dark)`: change `:root:not([data-ozi-theme="light"])` to
+    `[data-ozi-theme-mode="auto"]:not([data-ozi-theme="light"])`.
   - `'app'` now also reads gradients and the element that covers the screen (apps that paint a wrapper instead of
     `<body>`), and the new `<body>` after `wire:navigate`. A background image cannot be read: set `'light'` or `'dark'`.
   - The color of the page wins over the `dark` class on `<html>`: Flux adds the class from the operating system, even when
@@ -936,6 +940,12 @@ listed where they changed.
   in 3.0.
 
 ### Fixed
+- **Dark mode without a theme**: the input was white with white text and the editor text was dark on dark, because nothing loaded
+  the dark file of the `default` theme. `@oziStyles` (and `ozi.js`) now load `themes/default/dark.css`. Light does not change.
+- **`--ozi-select-radius` had no effect** with the `bootstrap5` and `tailwind` themes. It now rounds the select alone, and still
+  starts from `--ozi-radius-md`, which rounds every field.
+- **`--ozi-rem` reaches every field**: `<x-ozi-input>`, labels, hints, error messages, the auth fields, and the paddings, font
+  sizes, corners and shadows of the `bootstrap5` and `tailwind` themes. With a 16px root nothing changes.
 - **`OZI.hooks.beforeRender` with Livewire 4** ran on the whole document at every component update, because the
   `commit` hook now receives a single object. It runs only on the component's element, and does not run when that
   element is unknown. `ctx` carries `component`, `event: 'commit'` and `source` (`livewire4`, or `livewire3` for the
