@@ -50,7 +50,7 @@ php artisan optimize        # writes the list of plugins your app uses
 If your app uses `ozi-audio`, install both together (instead of the second line above):
 
 ```bash
-composer config repositories.ozi-device-audio git https://github.com/thomaz-ozi/ozi-device-audio
+composer config repositories.ozi-device-audio git https://github.com/ozistack-tools/ozi-device-audio
 composer require "ozi-ui/core:^3.0@beta" "ozi-device/audio:^1.0@beta"
 ```
 

@@ -169,7 +169,7 @@ AJAX without JavaScript: collect fields, validate, send, and render the response
 `ozi-password-rules`, `ozi-editor-sanitize`.
 
 **Satellite packages** (3.0): some plugins live in their own package and work like the core's
-once installed. `ozi-audio` (audio recording and playback) is [`ozi-device/audio`](https://github.com/thomaz-ozi/ozi-device-audio); its key `audio`
+once installed. `ozi-audio` (audio recording and playback) is [`ozi-device/audio`](https://github.com/ozistack-tools/ozi-device-audio); its key `audio`
 then works in `@oziScripts` / `@oziStyles`. Without Laravel, add its `ozi-satellite.js` to
 `oziConf({ satellites: [...] })`.
 

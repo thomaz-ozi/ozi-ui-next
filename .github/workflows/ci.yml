@@ -90,6 +90,11 @@ jobs:
       - name: Manifestos em dia (sem deriva)
         run: node tools/build-manifest.mjs --check
 
+      # ozi-stack e ozistack (sem o -tools) no GitHub são contas de outras pessoas
+      - name: Endereços (nenhuma conta alheia)
+        if: always()
+        run: node tools/check-enderecos.mjs
+
       # JS puro, sem build: cada página carrega só o ozi.js do pacote e escreve o veredito;
       # o runner lê o #veredito em tempo real via DevTools Protocol
       - name: Rodar aceites
