@@ -1,10 +1,66 @@
 # Changelog
 
 All notable changes to `ozi-ui/core`. The package follows [Semantic Versioning](https://semver.org):
-any `2.x` release is a drop-in upgrade for `^2.0`. Plugin versions (e.g. `ozi-editor` 4.9) are
+any `2.x` release is a drop-in upgrade for `^2.0`; `3.0` is not. Plugin versions (e.g. `ozi-editor` 4.9) are
 listed where they changed.
 
 ## [Unreleased]
+
+## [3.0.0-beta.1] — unreleased
+
+First public beta of 3.0. **Do not use it in production.** It is only in the `ozi-ui-next` repository, not on Packagist,
+so no app on `^2.0` receives it.
+
+- **Things may still be removed before 3.0.0.** The review of what 2.x left behind is not done yet. Names and defaults may also change.
+- **Tried in complete apps only on** Windows, Laravel 13, PHP 8.4 and Livewire 4. The automated tests also run on Linux, with
+  PHP 8.2 to 8.4 and Laravel 10 to 13, but never with Livewire 3. Reports from other setups help the most.
+
+**What is new**
+
+- Blade components: `<x-ozi-select>`, `<x-ozi-input>` and `<x-ozi-field>`, with label, hint and the Laravel error in place.
+- New components: `ozi-modal`, `ozi-sidebar`, `ozi-notify`, `ozi-confirm`, `ozi-alert` and `ozi-time`.
+- `@oziScripts` without a list loads only the plugins your app uses, after `php artisan optimize`.
+- One key for the theme (`'theme' => 'bootstrap5'`) and one line for your color (`--ozi-color-primary`).
+- `el.value` and `wire:model` work directly on the select, autocomplete, editor and audio.
+
+**What breaks** (each one is detailed below)
+
+| In 2.x | In 3.0 |
+|---|---|
+| `ozi-select` sent the value and the label | Sends only the value: `city_label` stops arriving, with no error. For both: `data-ozi-select-submit-mode="value-label"` |
+| `data-ozi-required=""` did not require the field | Requires it. Use `="false"` to turn it off |
+| Dark mode followed the operating system | Follows your page. To go back: `oziConf({ themeMode: 'auto' })` |
+| Texts were in English outside Laravel | Follow `<html lang>`. To go back: `oziConf({ lang: 'en' })` |
+| `ozi:check-change` | `ozi:change` |
+| The server received `X-ZLD` from `ozi-loaddata` | Receives `X-OZI-Load: true` from `ozi-load` (the old attributes still work, with a warning) |
+| `ozi-audio` came with the core | Is a package of its own: `ozi-device/audio` |
+| jQuery, the v1 bridge and `ozi-utilities.css` came with the package | Removed |
+
+**How to test**
+
+In a branch or a copy of your app, with Git installed:
+
+```bash
+composer config repositories.ozi-ui git https://github.com/thomaz-ozi/ozi-ui-next
+composer require "ozi-ui/core:^3.0@beta"
+php artisan ozi:upgrade     # updates the published copy, if any, and lists the 2.x names in your views
+php artisan optimize        # writes the list of plugins your app uses
+```
+
+Use `git`, not `vcs`: with `vcs`, Composer asks GitHub about every tag and stops at the limit for those without a token.
+
+Report what you find at <https://github.com/thomaz-ozi/ozi-ui-next/issues>, with the output of `php artisan ozi:check`.
+
+**How to go back to 2.x**
+
+```bash
+php artisan optimize:clear
+composer config --unset repositories.ozi-ui
+composer require "ozi-ui/core:^2.0"
+php artisan ozi:upgrade
+```
+
+Undo in Git what you changed in your views for 3.0: 2.x does not know the new names.
 
 ### Added
 - **The theme in one place** (3.0): `'theme' => 'bootstrap5'` in `config/ozi-ui.php` makes `@oziStyles` add the CSS of the
@@ -58,6 +114,9 @@ listed where they changed.
 - **`ozi:check --lint` checks the options of the `<x-ozi-*>` tags** (3.0, `OZI-W006`): Blade turns an unknown option into an HTML
   attribute with no effect. The lint points to the line and suggests the right name (`placeholder` on a select is
   `value-placeholder`). It reads the `@props` of the component, yours if you replaced it.
+- **`ozi:check --lint` asks you to check code that reads the label of a select** (3.0): with a select `city` that does not set
+  `submit-mode`, a `city_label` or `city_subLabel` in the PHP or JavaScript of your app is listed, because 3.0 sends only the
+  value. It is a guess, so the exit code does not change; writing `submit-mode` on the select silences it.
 - **`data-ozi-field`** (3.0): the frame of a field. A `data-ozi-error` on it applies to the field inside.
 - **A satellite declares the minimum core it needs** (3.0): `"core": "3.0"` in `ozi-satellite.json` (optional; works like
   Composer's `^3.0`, pre-releases included). When the page runs an older core, the browser warns in development and
@@ -940,6 +999,9 @@ listed where they changed.
   in 3.0.
 
 ### Fixed
+- **`ozi:check` right after `composer update`**, in an app with a published copy: it compared the package with the old copy, so
+  `--lint` said OK to names that changed in 3.0. It now reads the package, says the copy is from another version and points to
+  `php artisan ozi:upgrade`. The first line shows the installed version.
 - **Dark mode without a theme**: the input was white with white text and the editor text was dark on dark, because nothing loaded
   the dark file of the `default` theme. `@oziStyles` (and `ozi.js`) now load `themes/default/dark.css`. Light does not change.
 - **`--ozi-select-radius` had no effect** with the `bootstrap5` and `tailwind` themes. It now rounds the select alone, and still

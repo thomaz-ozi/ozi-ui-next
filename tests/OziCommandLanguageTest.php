@@ -46,7 +46,7 @@ class OziCommandLanguageTest extends TestCase
         [$exit, $out] = $this->check();
 
         $this->assertSame(1, $exit, $out);
-        $this->assertStringContainsString('— Ecosystem check (v2)', $out);
+        $this->assertStringContainsString('— Ecosystem check (' . \OziUI\Core\OziVersion::label() . ')', $out);
         $this->assertStringContainsString("unknown attribute 'data-ozi-select-multple' — did you mean 'data-ozi-select-multiple'?", $out);
         $this->assertStringContainsString('✔ Installation OK', $out);
         $this->assertStringContainsString('--lint: 1 finding(s) in the views and app code.', $out);

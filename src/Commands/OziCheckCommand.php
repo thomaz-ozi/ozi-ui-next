@@ -6,6 +6,7 @@ use Illuminate\Console\Command;
 use OziUI\Core\OziAssets;
 use OziUI\Core\OziSatellites;
 use OziUI\Core\OziScan;
+use OziUI\Core\OziVersion;
 
 /**
  * Verificação do ecossistema ozi-ui (v2).
@@ -122,7 +123,7 @@ class OziCheckCommand extends Command
     public function handle(): int
     {
         $this->newLine();
-        $this->line('  <fg=red>ozi</><fg=#e67e22>-ui</> ' . $this->t('check.title'));
+        $this->line('  <fg=red>ozi</><fg=#e67e22>-ui</> ' . $this->t('check.title', ['v' => OziVersion::label()]));
         $this->newLine();
 
         $this->published = public_path(config('ozi-ui.base_path', 'plugins/ozi-ui'));
@@ -136,6 +137,15 @@ class OziCheckCommand extends Command
             : '  <fg=gray>' . $this->t('check.mode.route') . '</>');
         if ($this->pkg === null) {
             $this->line('  <fg=yellow>' . $this->t('check.pkg_unreachable') . '</>');
+        }
+
+        // Cópia de outra versão (composer update sem o ozi:upgrade): comparar com ela dava dezenas de "deriva", e o
+        // --lint lia o registro velho e dizia OK a nome que mudou. O resto do comando confere o pacote.
+        $oldCopy = $isPublished && $this->isOldCopy();
+        if ($oldCopy) {
+            $this->line('  <fg=red>✘</> ' . $this->t('check.old_copy', ['base' => config('ozi-ui.base_path', 'plugins/ozi-ui')]));
+            $this->published = null;
+            $allOk           = false;
         }
         $this->newLine();
 
@@ -237,6 +247,10 @@ class OziCheckCommand extends Command
             $this->line('  <fg=green>' . $this->t('check.install_ok') . '</> ' . $this->t('check.summary_tail'));
         } elseif ($allOk) {
             $this->line('  <fg=green>' . $this->t('check.all_ok') . '</> ' . $this->t('check.summary_tail'));
+        } elseif ($oldCopy) {
+            $this->line('  <fg=yellow>' . $this->t('check.problems') . '</> ' . $this->t('check.old_copy_fix'));
+            $this->newLine();
+            $this->line('    <fg=white>php artisan ozi:upgrade</>');
         } else {
             $this->line('  <fg=yellow>' . $this->t('check.problems') . '</> ' . $this->t('check.problems_1'));
             $this->line('  <fg=yellow>  ' . $this->t('check.problems_2') . '</>');
@@ -487,10 +501,49 @@ class OziCheckCommand extends Command
             }
         }
 
+        $this->lintSelectLabels($list);
+
         if ($found === 0) {
             $this->line('  <fg=green>✔</> <fg=white>' . $this->t('check.lint_app_ok') . '</> <fg=gray>OK</>');
         }
         return $found;
+    }
+
+    /**
+     * 3.0: o ozi-select sem submit-mode envia só o valor; na 2.x ia também o rótulo. Se o PHP ou o JS do app lê
+     * `cidade_label` ou `cidade_subLabel`, diz para verificar. É um palpite (o nome pode ser uma coluna do banco): não conta
+     * como achado nem muda o código de saída. Escrever o submit-mode no select, com qualquer valor, cala o aviso.
+     *
+     * @param list<string> $list arquivos do app (.php e .js; as views estão entre eles)
+     */
+    protected function lintSelectLabels(array $list): void
+    {
+        $rel     = fn (string $path) => ltrim(str_replace([base_path(), '\\'], ['', '/'], $path), '/');
+        $selects = [];
+        foreach ($list as $path) {
+            $src = (string) file_get_contents($path);
+            // padrão do site inteiro: oziConf({ components: { select: { 'submit-mode': 'value-label' } } })
+            if (preg_match('/[\'"]submit-mode[\'"]\s*:\s*[\'"]value-label[\'"]/', $src)) return;
+            if (!str_ends_with($path, '.blade.php')) continue;
+            foreach (OziTagLint::selectsWithoutMode($src) as $s) $selects[$s['field']] ??= $s + ['where' => $rel($path) . ':' . $s['line']];
+        }
+        if (!$selects) return;
+
+        $re = '/(?<![\w-])(' . implode('|', array_map(fn ($f) => preg_quote((string) $f, '/'), array_keys($selects))) . ')_(label|subLabel)(?![\w-])/';
+        foreach ($list as $path) {
+            if (str_ends_with($path, '.blade.php')) continue;   // na view o nome costuma ser um id ou um <label>
+            $src = (string) file_get_contents($path);
+            if (!preg_match($re, $src)) continue;
+            foreach (preg_split('/\R/', $src) as $i => $line) {
+                preg_match_all($re, $line, $hits, PREG_SET_ORDER);
+                foreach (array_unique($hits, SORT_REGULAR) as [$name, $field, $part]) {
+                    $s = $selects[$field];
+                    if (in_array(strtolower($part), $s['extra'], true)) continue;
+                    $this->line('  <fg=cyan>?</> ' . $this->t('check.select_label', ['where' => $rel($path) . ':' . ($i + 1),
+                        'name' => $name, 'field' => $field, 'view' => $s['where'], 'attr' => $s['attr']]));
+                }
+            }
+        }
     }
 
     /** Chave do @oziScripts que um atributo conhecido exige, ou null (atributo compartilhado). */
@@ -752,6 +805,14 @@ class OziCheckCommand extends Command
 
         $this->line(sprintf('  <fg=red>✘</> <fg=white>%-58s</> <fg=red>%s</>', $file, $this->t('check.file_missing', ['label' => $label])));
         return false;
+    }
+
+    /** A cópia em public/ tem o número de versão do ozi.js diferente do pacote? */
+    protected function isOldCopy(): bool
+    {
+        if ($this->pkg === null) return false;
+        $read = fn (string $dir) => preg_match("/^\\s*version:\\s*'([^']+)'/m", (string) @file_get_contents($dir . '/ozi.js'), $m) ? $m[1] : null;
+        return $read($this->published) !== $read($this->pkg);
     }
 
     /** Origem onde o arquivo existe: 'published', 'package' ou null (o texto sai pelo t()). */

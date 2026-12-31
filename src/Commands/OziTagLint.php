@@ -30,9 +30,7 @@ final class OziTagLint
     /** @return list<array{line:int,tag:string,name:string,props:list<string>,suggest:list<string>}> */
     public function check(string $src): array
     {
-        // o que está em comentário ou em @verbatim não vira tag; as linhas continuam contando
-        $blank = static fn (array $m) => preg_replace('/[^\n]/', ' ', $m[0]);
-        $src   = (string) preg_replace_callback(['/\{\{--.*?--\}\}/s', '/@verbatim\b.*?@endverbatim\b/s'], $blank, $src);
+        $src = self::withoutComments($src);
 
         $found = [];
         preg_match_all('/<x-ozi-([a-z][a-z0-9-]*)(?=[\s\/>])/', $src, $tags, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
@@ -49,6 +47,42 @@ final class OziTagLint
         return $found;
     }
 
+    /**
+     * Os ozi-select da view que não escolhem o submit-mode: na 3.0 eles enviam só o valor. Nome montado em tempo de execução
+     * fica de fora (não dá para saber o campo).
+     *
+     * @return list<array{line:int,field:string,attr:string,extra:list<string>}>
+     */
+    public static function selectsWithoutMode(string $src): array
+    {
+        if (!str_contains($src, 'ozi-select')) return [];
+        $src = self::withoutComments($src);
+        $out = [];
+        preg_match_all('/<([a-z][\w.-]*)(?=[\s\/>])/', $src, $tags, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+        foreach ($tags as [[$open, $at], [$tag]]) {
+            $attrs = [];
+            foreach (self::attributes($src, $at + strlen($open)) as [$name, , $value]) $attrs[$name] = $value;
+            [$key, $pre] = $tag === 'x-ozi-select' ? ['name', ''] : ['data-ozi-select', 'data-ozi-select-'];
+            if (!array_key_exists($key, $attrs)) continue;
+
+            $mode  = array_key_exists($pre . 'submit-mode', $attrs) ? $attrs[$pre . 'submit-mode'] : '';
+            $field = array_key_exists($pre . 'submit-name', $attrs) ? $attrs[$pre . 'submit-name'] : $attrs[$key];
+            if ($mode === null || in_array($mode, ['value', 'value-label'], true)) continue;
+            if ($field === null || !preg_match('/^\w[\w-]*$/', $field)) continue;
+            $out[] = ['line' => substr_count($src, "\n", 0, $at) + 1, 'field' => $field, 'attr' => $pre . 'submit-mode',
+                'extra' => array_map('strtolower', preg_split('/[\s,]+/', (string) ($attrs[$pre . 'submit-extra'] ?? ''), -1, PREG_SPLIT_NO_EMPTY))];
+        }
+
+        return $out;
+    }
+
+    /** O que está em comentário ou em @verbatim não vira tag; as linhas continuam contando. */
+    private static function withoutComments(string $src): string
+    {
+        $blank = static fn (array $m) => preg_replace('/[^\n]/', ' ', $m[0]);
+        return (string) preg_replace_callback(['/\{\{--.*?--\}\}/s', '/@verbatim\b.*?@endverbatim\b/s'], $blank, $src);
+    }
+
     /** @param list<string> $props */
     private function exists(string $tag, string $name, array $props): bool
     {
@@ -63,7 +97,7 @@ final class OziTagLint
     /**
      * Os nomes escritos numa tag, a partir do fim do `<x-ozi-…`, até o `>` que a fecha (o que está entre aspas não conta).
      *
-     * @return list<array{0:string,1:int}> nome (sem o `:` do Blade) e posição
+     * @return list<array{0:string,1:int,2:?string}> nome (sem o `:` do Blade), posição e valor (null = expressão do PHP)
      */
     private static function attributes(string $src, int $i): array
     {
@@ -82,7 +116,8 @@ final class OziTagLint
                 continue;
             }
             // `:name="…"` e o atalho `:$name`; `::class` (do Alpine) fica como está
-            $out[] = [preg_replace('/^:\$?(?=\w)/', '', $m[1]), $i];
+            $out[] = [preg_replace('/^:\$?(?=\w)/', '', $m[1]), $i,
+                $m[1][0] === ':' ? null : trim(ltrim($m[2] ?? '', "= \t\r\n"), '"\'')];
             $i += strlen($m[0]);
         }
 

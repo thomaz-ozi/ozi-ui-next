@@ -309,6 +309,81 @@ class OziCheckLintTest extends TestCase
         $this->assertStringContainsString('OZI-W002', $out);
     }
 
+    /**
+     * 3.0: sem submit-mode, o ozi-select envia só o valor (na 2.x ia também o cidade_label). O app que lê o rótulo deixa de
+     * recebê-lo sem erro nenhum. É um "verifique": o nome pode ser outra coisa, então não muda o código de saída.
+     */
+    public function test_app_code_reading_the_label_of_a_select(): void
+    {
+        $this->writeView('layout', "@oziScripts(['select'])\n");
+        $this->writeView('form', implode("\n", [
+            '<div class="x" title="a > b"',
+            '     data-ozi-select="cidade"></div>',
+            '<x-ozi-select name="uf" :options="$ufs->all()" />',
+            '<div data-ozi-select="k" data-ozi-select-submit-name="bairro"></div>',
+            '<div data-ozi-select="pais" data-ozi-select-submit-mode="value-label"></div>',
+            '<x-ozi-select name="cor" submit-mode="value" :options="[]" />',
+            '<div data-ozi-select="rua" data-ozi-select-submit-extra="subLabel"></div>',
+            '<div data-ozi-select="{{ $campo }}"></div>',
+            '{{-- <div data-ozi-select="velho"></div> --}}',
+        ]) . "\n");
+        File::ensureDirectoryExists(app_path('OziLintFixture'));
+        file_put_contents(app_path('OziLintFixture/Controller.php'), implode("\n", [
+            '<?php',
+            "\$a = \$request->input('cidade_label');",                             // 2: avisa
+            '$b = $request->uf_subLabel;',                                         // 3: avisa
+            "\$c = [\$r['pais_label'], \$r['cor_label'], \$r['rua_subLabel']];",   // 4: quem escolheu o modo não é avisado
+            "\$d = [\$r['cidade_labels'], \$r['minha_cidade_label'], \$r['velho_label'], \$r['cidade']];",   // 5: outros nomes
+            "\$e = \$r['rua_label'];",                                            // 6: avisa (o extra pede só o subLabel)
+        ]) . "\n");
+        File::ensureDirectoryExists(resource_path('js'));
+        file_put_contents(resource_path('js/ozi-lint-fixture.js'), "form.elements['bairro_label'].value;\n");
+
+        [$exit, $out] = $this->lint();
+
+        $this->assertSame(0, $exit, $out);
+        $this->assertStringContainsString("Verifique app/OziLintFixture/Controller.php:2 'cidade_label'", $out);
+        $this->assertStringContainsString('resources/views/ozi-lint-fixture/form.blade.php:1', $out);
+        $this->assertStringContainsString("Controller.php:3 'uf_subLabel'", $out);
+        $this->assertStringContainsString("Controller.php:6 'rua_label'", $out);
+        $this->assertStringContainsString("resources/js/ozi-lint-fixture.js:1 'bairro_label'", $out);
+        $this->assertSame(4, substr_count($out, 'Verifique '), $out);
+
+        // o padrão do site inteiro também resolve
+        file_put_contents(resource_path('js/ozi-lint-fixture.js'), "oziConf({ components: { select: { 'submit-mode': 'value-label' } } });\n");
+        $this->assertStringNotContainsString('Verifique ', $this->lint()[1]);
+    }
+
+    /**
+     * Ensaio do beta: app da 2.x com cópia em public/, logo depois do composer. A cópia velha dizia que os atributos que
+     * mudaram na 3.0 estavam OK, e a comparação com ela dava dezenas de "deriva". Vale o pacote, e o passo é o ozi:upgrade.
+     */
+    public function test_published_copy_of_another_version_is_not_used(): void
+    {
+        $this->writeView('layout', "@oziScripts(['load'])\n<button data-zld-url=\"/x\">vai</button>\n");
+        $copy = public_path('plugins/ozi-ui');
+        File::copyDirectory(__DIR__ . '/../public/plugins/ozi-ui', $copy);
+        try {
+            [, $same] = $this->lint();
+            $this->assertStringNotContainsString('é de outra versão', $same, 'cópia igual ao pacote: sem aviso');
+
+            file_put_contents($copy . '/ozi.js', preg_replace("/version:\\s*'[^']+'/", "version: '2.2.0'", file_get_contents($copy . '/ozi.js')));
+            file_put_contents($copy . '/core/ozi-attrs.json', json_encode(['known' => [], 'zld' => ['known' => ['data-zld-url']]]));
+            file_put_contents($copy . '/core/ozi-conf.js', "var _pluginMap = {\n 'velho': { js: 'modules/velho.js' }\n};\n");
+            [$exit, $out] = $this->lint();
+        } finally {
+            File::deleteDirectory(public_path('plugins'));
+        }
+
+        $this->assertSame(1, $exit, $out);
+        $this->assertStringContainsString('A cópia em public/plugins/ozi-ui é de outra versão', $out);
+        $this->assertStringContainsString('php artisan ozi:upgrade', $out);
+        $this->assertStringContainsString("'data-zld-url' foi renomeado para 'data-ozi-load-url'", $out, 'o lint usa o registro do pacote');
+        $this->assertStringNotContainsString('deriva', str_replace('sem deriva', '', $out));
+        // o --force traria também o config, por cima do que o app mudou
+        $this->assertStringNotContainsString('vendor:publish --tag=ozi-ui --force', $out);
+    }
+
     /** 3.x (#40 B25): a presença liga em todo campo; o OZI-W004 ("vazio é ambíguo", 2.13.1) saiu. */
     public function test_empty_required_is_no_longer_flagged(): void
     {

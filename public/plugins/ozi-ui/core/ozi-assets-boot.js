@@ -56,7 +56,7 @@
     OZI.helpers = window.OziHelpers || OZI.helpers || {};
 
     // v1.2.0: mesmo contrato do ozi.js. Manter VERSION igual ao `version` do ozi.js (o aceite confere).
-    var VERSION = '3.0.0';
+    var VERSION = '3.0.0-beta.1';
     if (!OZI.version) OZI.version = VERSION;
     if (!OZI._readyCallbacks) OZI._readyCallbacks = [];
     if (typeof OZI.ready !== 'function') {
