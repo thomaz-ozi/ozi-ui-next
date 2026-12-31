@@ -25,9 +25,14 @@ React and Inertia. Planning a large project? Read
 
 ## Quick start
 
+The 3.0 beta is not on Packagist. In a branch or a copy of your app, with Git installed:
+
 ```bash
-composer require ozi-ui/core
+composer config repositories.ozi-ui git https://github.com/thomaz-ozi/ozi-ui-next
+composer require "ozi-ui/core:^3.0@beta"
 ```
+
+What breaks, and how to go back to 2.x: [CHANGELOG.md](CHANGELOG.md).
 
 ```blade
 <head>
@@ -163,8 +168,8 @@ AJAX without JavaScript: collect fields, validate, send, and render the response
 **Internal modules** (loaded automatically as dependencies): `ozi-layer`, `ozi-suggest`, `ozi-actions`,
 `ozi-password-rules`, `ozi-editor-sanitize`.
 
-**Satellite packages** (3.0): some plugins live in their own `ozi-ui/<name>` package and work like the core's
-once installed. `ozi-audio` (audio recording and playback) is `composer require ozi-device/audio`; its key `audio`
+**Satellite packages** (3.0): some plugins live in their own package and work like the core's
+once installed. `ozi-audio` (audio recording and playback) is [`ozi-device/audio`](https://github.com/thomaz-ozi/ozi-device-audio); its key `audio`
 then works in `@oziScripts` / `@oziStyles`. Without Laravel, add its `ozi-satellite.js` to
 `oziConf({ satellites: [...] })`.
 

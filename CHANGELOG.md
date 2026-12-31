@@ -47,6 +47,13 @@ php artisan ozi:upgrade     # updates the published copy, if any, and lists the 
 php artisan optimize        # writes the list of plugins your app uses
 ```
 
+If your app uses `ozi-audio`, install both together (instead of the second line above):
+
+```bash
+composer config repositories.ozi-device-audio git https://github.com/thomaz-ozi/ozi-device-audio
+composer require "ozi-ui/core:^3.0@beta" "ozi-device/audio:^1.0@beta"
+```
+
 Use `git`, not `vcs`: with `vcs`, Composer asks GitHub about every tag and stops at the limit for those without a token.
 
 Report what you find at <https://github.com/thomaz-ozi/ozi-ui-next/issues>, with the output of `php artisan ozi:check`.
@@ -55,6 +62,7 @@ Report what you find at <https://github.com/thomaz-ozi/ozi-ui-next/issues>, with
 
 ```bash
 php artisan optimize:clear
+composer remove ozi-device/audio                         # only if you installed it: 2.x brings the audio
 composer config --unset repositories.ozi-ui
 composer require "ozi-ui/core:^2.0"
 php artisan ozi:upgrade
